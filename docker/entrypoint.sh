@@ -4,6 +4,8 @@ set -euo pipefail
 cd /usr/src/ebwiki
 rm -f tmp/pids/server.pid
 
+bundle check || bundle install
+
 if [ -n "${BLACKOPS_DATABASE_PASSWORD:-}" ]; then
   export PGPASSWORD="${PGPASSWORD:-$BLACKOPS_DATABASE_PASSWORD}"
 fi
