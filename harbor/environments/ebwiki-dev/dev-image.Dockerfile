@@ -21,6 +21,10 @@ RUN apt-get update -qq \
     && rm -rf /var/lib/apt/lists/*
 
 # The repo image ran `bundle install --without test production`, which bundler
-# remembers. The environment variable takes precedence over that setting.
-ENV BUNDLE_WITHOUT=production
-RUN bundle install
+# remembers in its config. Reset it in every scope, then fail the build here if
+# the test gems are still missing.
+RUN bundle config unset --global without \
+    && bundle config unset --local without \
+    && bundle config set --global without production \
+    && bundle install \
+    && bundle exec ruby -e 'require "capybara/rspec"'
