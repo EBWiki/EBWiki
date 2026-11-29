@@ -16,7 +16,7 @@ export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH
 cat > db/migrate/20990101000000_create_harbor_annotation_samples.rb <<'RUBY'
 # frozen_string_literal: true
 
-class CreateHarborAnnotationSamples < ActiveRecord::Migration[7.1]
+class CreateHarborAnnotationSamples < ActiveRecord::Migration[8.1]
   def change
     create_table :harbor_annotation_samples do |t|
       t.string :label, null: false

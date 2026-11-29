@@ -11,5 +11,7 @@ export PGPASSWORD=ebwiki
 export PGDATABASE=blackops_test
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
 
+/usr/bin/psql --set ON_ERROR_STOP=1 --file db/structure.sql "$DATABASE_URL"
 bundle exec rails db:migrate
-bundle exec annotaterb models HarborAnnotationSample
+# annotaterb takes model file paths, not class names.
+bundle exec annotaterb models app/models/harbor_annotation_sample.rb
