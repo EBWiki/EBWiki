@@ -54,7 +54,7 @@ harbor run --path harbor/tasks --include-task-name fix-failing-spec --agent orac
 
 Seeds only. Never restore a production dump into a Harbor sandbox.
 
-CI validates task layout with `harbor/bin/check-tasks` and runs **oracle-only** smoke on `smoke-rails-version` (public `ebwiki/ebwiki:latest`, no model API keys). Boot and spec-fix oracle trials stay local until the eval image runway lands.
+CI validates task layout with `harbor/bin/check-tasks`, then runs every task twice, with no model API keys: the oracle agent must score 1.0 and the nop agent must score 0.0. Each job builds `ebwiki/ebwiki:dev` itself. `harbor/bin/check-run-result` reads each run's result table and also fails the gate when a trial never ran (`Trials 0`) or raised (`Exceptions` above 0), because Harbor reports `Mean: 0.000` for a crashed run too. Test it with `python3 -m unittest discover -s harbor/test -v`.
 
 ## Run a real agent (last)
 

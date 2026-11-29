@@ -21,14 +21,18 @@ jobs:
       - name: Validate task directories and registry.json
         run: python3 harbor/bin/check-tasks
 
-  build-ebwiki-dev:
-    name: Build ebwiki/ebwiki:dev for Harbor tasks
+      - name: Unit-test the run result gate
+        run: python3 -m unittest discover -s harbor/test -v
+
+  oracle-ebwiki-dev:
+    name: Oracle all ebwiki-dev tasks (every trial runs, mean must be 1.0)
     needs: [check-tasks]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3.7.0
 
-      - name: Build dev image (compose when #4473 lands; docker build on this stack base)
+      # Built in this job: an image built in another job stays on that runner.
+      - name: Build ebwiki/ebwiki:dev for the tasks that use it
         run: |
           set -euo pipefail
           if [ -f compose.yaml ]; then
@@ -36,13 +40,6 @@ jobs:
           else
             docker build -t ebwiki/ebwiki:dev .
           fi
-
-  oracle-ebwiki-dev:
-    name: Oracle all ebwiki-dev tasks (mean must be 1.0)
-    needs: [check-tasks, build-ebwiki-dev]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3.7.0
 
       - name: Install Harbor CLI
         run: |
@@ -59,21 +56,28 @@ jobs:
           for t in "${TASKS[@]}"; do
             OUTPUT="$(harbor run --path harbor/tasks --include-task-name "$t" --agent oracle --env docker --yes 2>&1)"
             printf '%s\n' "$OUTPUT"
-            MEAN="$(printf '%s\n' "$OUTPUT" | grep -oP 'Mean:\s+\K[0-9.]+' | tail -1 || true)"
-            echo "oracle task=$t mean=${MEAN:-unknown}"
-            if [ -z "$MEAN" ] || ! awk -v r="$MEAN" 'BEGIN { exit (r + 0 >= 1.0) ? 0 : 1 }'; then
-              echo "Oracle failed task=$t mean=${MEAN:-unknown}"
+            if ! printf '%s\n' "$OUTPUT" | python3 harbor/bin/check-run-result --gate oracle --task "$t"; then
               FAIL=1
             fi
           done
           exit "$FAIL"
 
   nop-ebwiki-dev:
-    name: Nop all ebwiki-dev tasks (mean must be 0.0)
-    needs: [check-tasks, build-ebwiki-dev]
+    name: Nop all ebwiki-dev tasks (every trial runs, mean must be 0.0)
+    needs: [check-tasks]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3.7.0
+
+      # Built in this job: an image built in another job stays on that runner.
+      - name: Build ebwiki/ebwiki:dev for the tasks that use it
+        run: |
+          set -euo pipefail
+          if [ -f compose.yaml ]; then
+            docker compose build web
+          else
+            docker build -t ebwiki/ebwiki:dev .
+          fi
 
       - name: Install Harbor CLI
         run: |
@@ -89,10 +93,7 @@ jobs:
           for t in "${TASKS[@]}"; do
             OUTPUT="$(harbor run --path harbor/tasks --include-task-name "$t" --agent nop --env docker --yes 2>&1)"
             printf '%s\n' "$OUTPUT"
-            MEAN="$(printf '%s\n' "$OUTPUT" | grep -oP 'Mean:\s+\K[0-9.]+' | tail -1 || true)"
-            echo "nop task=$t mean=${MEAN:-unknown}"
-            if [ -z "$MEAN" ] || ! awk -v r="$MEAN" 'BEGIN { exit (r + 0 == 0.0) ? 0 : 1 }'; then
-              echo "Nop gate failed task=$t mean=${MEAN:-unknown}"
+            if ! printf '%s\n' "$OUTPUT" | python3 harbor/bin/check-run-result --gate nop --task "$t"; then
               FAIL=1
             fi
           done
