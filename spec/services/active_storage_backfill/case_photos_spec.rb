@@ -111,7 +111,12 @@ RSpec.describe ActiveStorageBackfill::CasePhotos do
           record.update_columns(avatar: 'remote-avatar.jpg', default_avatar_url: nil)
         end
       end
-      let(:fog_file) { instance_double(CarrierWave::Storage::Fog::File, exists?: true) }
+      let(:fog_file) do
+        instance_double(
+          CarrierWave::Storage::Fog::File,
+          exists?: true, filename: 'remote-avatar.jpg', content_type: 'image/jpeg'
+        )
+      end
 
       before do
         allow(case_record.avatar).to receive(:file).and_return(fog_file)
