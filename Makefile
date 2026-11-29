@@ -34,4 +34,16 @@ prchecks: rspec
 	$(COMPOSE) exec web bundle exec rubocop
 	$(COMPOSE) exec web bundle exec brakeman -A --no-pager
 
-.PHONY: all build clean down exec logs prchecks rspec run shell start stop test up
+bootstrap:
+	./scripts/bootstrap.sh
+
+plan:
+	./scripts/staging-plan.sh
+
+snapshot:
+	doppler run --project ebwiki --config infra -- ./scripts/staging-db-snapshot.sh
+
+apply:
+	./scripts/staging-apply.sh
+
+.PHONY: all apply bootstrap build clean down exec logs plan prchecks rspec run shell snapshot start stop test up
