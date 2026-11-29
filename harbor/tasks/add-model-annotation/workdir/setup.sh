@@ -13,7 +13,7 @@ export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH
 
 /usr/bin/psql --set ON_ERROR_STOP=1 --file db/structure.sql "$DATABASE_URL"
 
-cat > db/migrate/20990101000000_create_harbor_annotation_samples.rb <<'RUBY'
+cat > db/migrate/20261129000000_create_harbor_annotation_samples.rb <<'RUBY'
 # frozen_string_literal: true
 
 class CreateHarborAnnotationSamples < ActiveRecord::Migration[8.1]
