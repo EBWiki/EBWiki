@@ -62,6 +62,15 @@ jobs:
           done
           exit "$FAIL"
 
+      - name: Upload Harbor job results (verifier logs) on failure
+        if: failure()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: harbor-jobs-oracle
+          path: jobs/
+          if-no-files-found: ignore
+          retention-days: 7
+
   nop-ebwiki-dev:
     name: Nop all ebwiki-dev tasks (every trial runs, mean must be 0.0)
     needs: [check-tasks]
@@ -98,3 +107,12 @@ jobs:
             fi
           done
           exit "$FAIL"
+
+      - name: Upload Harbor job results (verifier logs) on failure
+        if: failure()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: harbor-jobs-nop
+          path: jobs/
+          if-no-files-found: ignore
+          retention-days: 7
