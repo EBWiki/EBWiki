@@ -38,7 +38,8 @@ jobs:
           if [ -f compose.yaml ]; then
             docker compose build web
           else
-            docker build -t ebwiki/ebwiki:dev .
+            docker build -t ebwiki/ebwiki:app .
+            docker build -t ebwiki/ebwiki:dev -f harbor/environments/ebwiki-dev/dev-image.Dockerfile harbor/environments/ebwiki-dev
           fi
 
       - name: Install Harbor CLI
@@ -91,7 +92,8 @@ jobs:
           if [ -f compose.yaml ]; then
             docker compose build web
           else
-            docker build -t ebwiki/ebwiki:dev .
+            docker build -t ebwiki/ebwiki:app .
+            docker build -t ebwiki/ebwiki:dev -f harbor/environments/ebwiki-dev/dev-image.Dockerfile harbor/environments/ebwiki-dev
           fi
 
       - name: Install Harbor CLI
