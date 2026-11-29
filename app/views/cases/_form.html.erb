@@ -45,9 +45,9 @@
 	</div>
 
 	<div class="cold-md-12">
-		<fieldset class="fsStyle" data-controller="nested-form">
+		<fieldset class="fsStyle">
 			<legend class="legendStyle">Subjects Information <%= image_tag('help_icon.png', data: {:toggle => 'popover', :container => 'body', :trigger => 'hover',:placement => "bottom", :title => "Subject's Information", :content => "This is where you will add information about age, gender and other characteristics of the subject. Each case requires at least one subject."})%></legend>
-			<div data-nested-form-target="container">
+			<div>
 		    <%= f.simple_fields_for :subjects do |subject| %>
 		      <%= render 'subject_fields', :f => subject %>
 		    <% end %>

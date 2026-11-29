@@ -23,9 +23,9 @@ RSpec.describe 'cases Hotwire wiring', type: :request do
       expect(response.body).not_to include("onclick=\"$('input[id=lefile_article]').click();\"")
     end
 
-    it 'wires nested-form Stimulus on subjects' do
-      expect(response.body).to include('data-controller="nested-form"')
-      expect(response.body).to include('data-nested-form-target="container"')
+    it 'leaves adding and removing subjects to cocoon in this step' do
+      expect(response.body).not_to include('data-controller="nested-form"')
+      expect(response.body).to include('add_fields')
     end
   end
 
@@ -41,6 +41,20 @@ RSpec.describe 'cases Hotwire wiring', type: :request do
       expect(response.body).to include('data-controller="show-more"')
       expect(response.body).to include('data-show-more-target="item"')
       expect(response.body).not_to include('li:gt(10)')
+    end
+  end
+
+  describe 'GET /cases/:slug with 11 links' do
+    let(:this_case) { create(:case) }
+
+    before do
+      11.times { create(:link, linkable: this_case) }
+      get "/cases/#{this_case.slug}"
+    end
+
+    it 'marks all 11 links as show-more items and sets the cutoff to 10' do
+      expect(response.body.scan('data-show-more-target="item"').size).to eq(11)
+      expect(response.body).to include('data-show-more-threshold-value="10"')
     end
   end
 end
