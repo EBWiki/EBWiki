@@ -9,5 +9,5 @@ RUN apt-get update -qq \
     && apt-get install -y --no-install-recommends postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
-RUN bundle config set --global without production \
+RUN bundle config set --local without production \
     && bundle install
