@@ -19,13 +19,17 @@ RSpec.describe 'Branded home page', type: :request do
     end
 
     it 'links stylesheets with relative asset paths when no asset host is configured' do
-      expect(Rails.application.config.action_controller.asset_host).to be_blank
+      original_host = Rails.application.config.action_controller.asset_host
+      Rails.application.config.action_controller.asset_host = nil
+      get '/'
 
       hrefs = response.body.scan(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/i)
       hrefs += response.body.scan(/<link[^>]*href="([^"]+)"[^>]*rel="stylesheet"/i)
       expect(hrefs.flatten).not_to be_empty
       expect(hrefs.flatten).to all(match(%r{\A/assets/}))
       expect(hrefs.flatten).not_to(be_any { |href| href.match?(%r{\Ahttps?://}) })
+    ensure
+      Rails.application.config.action_controller.asset_host = original_host
     end
   end
 end
