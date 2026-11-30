@@ -21,8 +21,9 @@ This is the main bar. Graphic polish is not.
 
 - **One CI suite** on `main`: RSpec, RuboCop, Brakeman, markdown links.
   CodeQL is the security scan. That pair is merge truth.
-- **One review bot:** GitHub Copilot leaves first-pass comments. Those
-  comments are not an Approve and cannot replace a human.
+- **First-pass comments:** CodeRabbit reviews ready pull requests
+  automatically. GitHub Copilot may also comment. Those comments are
+  not an Approve and cannot replace a human.
 - **One required Approve:** a human in `.github/CODEOWNERS` (currently
   `@gktreviewer`). Hosted review apps do not replace that.
 - **Dependabot** for grouped patch/minor and security only. Semver-major
@@ -30,9 +31,10 @@ This is the main bar. Graphic polish is not.
 - **Ready list:** leftover Dependabot duplicates and agent rewrites are
   closed or drafted the same week. A landing PR is the named change plus
   the smallest unlock.
-- **Roles do not stack:** Cursor implements. Copilot comments. Humans
-  Approve. Do not also run CodeRabbit or Factory Droid on the same PR.
-  Do not request Copilot as an Approver.
+- **Roles:** Cursor implements. CodeRabbit and Copilot may leave
+  first-pass comments. Humans Approve. Do not run Factory Droid. Do
+  not request Copilot as an Approver. CodeRabbit comments are not an
+  Approve.
 - **Libraries:** URL parsing, embed allowlists, and other non-view logic
   live in `lib/` (for example `VideoEmbed`), not in a page helper's
   private methods.
@@ -114,18 +116,19 @@ quality checks:
 - Polymorphic `linkable_type` / `linkable_id`: new `has_many :links`
   must use `as: :linkable`.
 - CI (`RSpec`, `RuboCop`, `Brakeman`, markdown links) plus CodeQL is
-  merge truth. Copilot may comment. Required Approve is a human
-  reviewer (`CODEOWNERS`).
+  merge truth. CodeRabbit and Copilot may comment. Required Approve is
+  a human reviewer (`CODEOWNERS`).
 
 ## Review quality
 
-- One review bot per PR: GitHub Copilot, comments only. Leave it on.
+- First-pass comments: CodeRabbit reviews ready pull requests
+  automatically. GitHub Copilot may also comment. Leave both on.
+  These comments are not an Approve.
 - One required Approve per PR: a human listed in
   `.github/CODEOWNERS` (currently `@gktreviewer`).
-- Do not request CodeRabbit or Factory Droid. CodeRabbit's OSS plan
-  rate-limits mid-review and is not the remaining bot. Droid workflows
-  are removed. Copilot comments do not count as Approve. Do not request
-  Copilot as an Approver.
+- You may type `@coderabbitai review` for a one-off review, including
+  on a draft. Do not request Factory Droid. Droid workflows are
+  removed. Do not request Copilot as an Approver.
 - Agent drafts that rewrite half the repo are closed or converted to
   draft the same week. A landing PR is the named change plus the
   smallest unlock (config, one cop, one spec helper).
@@ -139,8 +142,9 @@ public project writing. They follow the same bar as product copy.
   produced it.
 - Do not quote private chat, Cursor transcripts, or first-person asides.
 - Do not publish credentials, review logins, or dump-restore steps.
-- A required review request is a human reviewer. Copilot comments on
-  its own. Do not `@coderabbitai review`. No status chatter.
+- A required review request is a human reviewer. CodeRabbit and Copilot
+  comment on their own. You may type `@coderabbitai review` for a
+  one-off review. No status chatter.
 
 ## How we avoid missing work
 
