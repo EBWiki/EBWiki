@@ -11,6 +11,7 @@ git_source(:github) { |repo_name| "https://github.com/#{repo_name}.git" }
 gem 'active_median', '~> 0.2'
 gem 'activerecord-session_store', '~> 2.3'
 gem 'acts_as_follower', github: 'EBWiki/acts_as_follower', branch: 'main'
+gem 'aws-sdk-s3', '~> 1.0', require: false
 gem 'bootsnap', '~> 1.26', require: false
 gem 'bootstrap3-datetimepicker-rails', '~> 4.17'
 gem 'bootstrap-sass', '>= 3.4.1'
