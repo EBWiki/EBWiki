@@ -56,7 +56,7 @@ RSpec.describe 'Memorial photos browse', type: :request do
     get memorial_photos_path, params: { name: 'No Photo' }
 
     expect(response).to have_http_status(:ok)
-    card = Nokogiri::HTML(response.body).at_css('article', text: /No Photo Person/)
+    card = Nokogiri::HTML(response.body).css('article').find { |a| a.text.include?('No Photo Person') }
     expect(card).to be_present
     expect(card.at_css('.memorial-photos__name-card')).to be_present
     expect(card.at_css('img')).to be_nil
@@ -64,7 +64,8 @@ RSpec.describe 'Memorial photos browse', type: :request do
 
   it 'renders a neutral name card and no credit when the photo is hidden' do
     create(:case, :memorial_photo_shown, title: 'Hidden Photo Person', photo_status: 'hidden',
-                                         photo_url: 'https://example.com/hidden-photo.jpg', state: state)
+                                         photo_url: 'https://example.com/hidden-photo.jpg',
+                                         city: 'Houston', state: state)
 
     get memorial_photos_path, params: { name: 'Hidden Photo' }
 
@@ -74,7 +75,7 @@ RSpec.describe 'Memorial photos browse', type: :request do
   end
 
   it 'points every card label at a title that is on the page' do
-    create(:case, title: 'Name Card Person', state: state)
+    create(:case, title: 'Name Card Person', city: 'Houston', state: state)
 
     get memorial_photos_path
 
