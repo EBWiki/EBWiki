@@ -4,12 +4,14 @@ require 'uri'
 require_relative 'commons_rights'
 require_relative 'hit'
 require_relative 'plain_text'
+require_relative 'source_policy'
 
 module FriendlyPhotos
   class WikipediaSource
     API = 'https://en.wikipedia.org/w/api.php'
     PROVIDER = 'wikipedia'
     PAGE_IMAGE_PROPS = 'original|name'
+    PAGE_IMAGE_LICENSE = 'Wikipedia page image'
 
     def self.provider_name
       PROVIDER
@@ -54,11 +56,13 @@ module FriendlyPhotos
       image = page.dig('original', 'source').to_s
       return if image.strip.empty?
 
-      rights = rights_for(page['pageimage'])
+      rights = rights_for(page['pageimage'], image)
       build_hit(page, image, rights)
     end
 
-    def rights_for(filename)
+    def rights_for(filename, image)
+      return unless SourcePolicy.commons_file_url?(image)
+
       @rights.call(filename)
     rescue StandardError => e
       @reporter.report(
@@ -82,7 +86,7 @@ module FriendlyPhotos
       label = rights&.dig(:license).to_s.strip
       return label unless label.empty?
 
-      'Wikipedia page image'
+      PAGE_IMAGE_LICENSE
     end
 
     def page_url(page)

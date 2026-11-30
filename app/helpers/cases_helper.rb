@@ -7,11 +7,19 @@ module CasesHelper
   end
 
   def case_portrait_url(this_case)
+    reviewed = reviewed_portrait_url(this_case)
+    return reviewed if reviewed
     return this_case.avatar.large_avatar.url if this_case.avatar?
 
-    url = this_case.default_avatar_url.to_s
-    return url if FriendlyPhotos::SourcePolicy.allowed_image_url?(url)
-
     nil
+  end
+
+  private
+
+  def reviewed_portrait_url(this_case)
+    url = this_case.default_avatar_url.to_s
+    return unless FriendlyPhotos::SourcePolicy.allowed_image_url?(url)
+
+    url
   end
 end

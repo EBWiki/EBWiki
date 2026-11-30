@@ -12,9 +12,11 @@ class FriendlyPhotoAttacher
     outcome = FriendlyPhotos::ApplyCandidate.new.call(hit: @hit)
     raise ArgumentError, outcome.error unless outcome.success
 
-    previous_id = newest_version_id
-    @record.update!(default_avatar_url: @hit.image_url)
-    rewrite_new_version(previous_id)
+    @record.transaction do
+      previous_id = newest_version_id
+      @record.update!(default_avatar_url: @hit.image_url)
+      rewrite_new_version(previous_id)
+    end
   end
 
   private
@@ -25,9 +27,19 @@ class FriendlyPhotoAttacher
 
   def rewrite_new_version(previous_id)
     version = version_rows.first
-    return if version.nil? || version.id == previous_id
+    return note_unchanged_portrait if version.nil? || version.id == previous_id
 
     version.update!(comment: history_comment)
+  end
+
+  def note_unchanged_portrait
+    return if version_rows.pick(:comment) == history_comment
+
+    @record.paper_trail.save_with_version
+    fresh = version_rows.first
+    return if fresh.nil?
+
+    fresh.update!(comment: history_comment)
   end
 
   def version_rows

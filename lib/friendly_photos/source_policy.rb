@@ -50,6 +50,11 @@ module FriendlyPhotos
       text.to_s.match?(BLOCKED_TEXT)
     end
 
+    def self.commons_file_url?(url)
+      uri = https_uri(url)
+      uri&.host == 'upload.wikimedia.org' && uri.path.start_with?('/wikipedia/commons/')
+    end
+
     def self.usable_host(url)
       host = https_host_name(url)
       return if host.to_s.empty?
@@ -59,11 +64,15 @@ module FriendlyPhotos
     end
 
     def self.https_host_name(url)
+      https_uri(url)&.host.to_s.downcase
+    end
+
+    def self.https_uri(url)
       uri = URI.parse(url.to_s.strip)
       return unless uri.is_a?(URI::HTTPS)
       return if uri.userinfo
 
-      uri.host.to_s.downcase
+      uri
     rescue URI::InvalidURIError
       nil
     end
@@ -84,7 +93,7 @@ module FriendlyPhotos
       PAGE_HOSTS.include?(host) || host.end_with?('.flickr.com')
     end
 
-    private_class_method :usable_host, :https_host_name, :blocked_target?,
+    private_class_method :usable_host, :https_host_name, :https_uri, :blocked_target?,
                          :wikimedia_image_host?, :flickr_image_host?, :page_host?
   end
 end

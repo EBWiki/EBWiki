@@ -4,6 +4,7 @@ require_relative 'commons_rights'
 require_relative 'commons_source'
 require_relative 'mugshot'
 require_relative 'openverse_source'
+require_relative 'rights_path'
 require_relative 'source_policy'
 require_relative 'wikipedia_source'
 
@@ -53,14 +54,27 @@ module FriendlyPhotos
     end
 
     def prepare(hits)
-      hits.uniq(&:image_url)
-          .reject { |hit| SourcePolicy.excluded_hit?(hit) }
-          .map { |hit| mark_mugshot(hit) }
+      hits.group_by(&:image_url).filter_map { |_, group| combine(group) }
     end
 
-    def mark_mugshot(hit)
-      hit.likely_mugshot = Mugshot.marked?(hit)
-      hit
+    def combine(group)
+      return if group.any? { |hit| SourcePolicy.excluded_hit?(hit) }
+
+      chosen = group.max_by { |hit| rights_rank(hit) }
+      chosen.likely_mugshot = group.any? { |hit| hit.likely_mugshot || Mugshot.marked?(hit) }
+      chosen
+    end
+
+    def rights_rank(hit)
+      return 0 if page_image_only?(hit)
+      return 1 if RightsPath.recorded?(hit)
+
+      0
+    end
+
+    def page_image_only?(hit)
+      hit.license == WikipediaSource::PAGE_IMAGE_LICENSE &&
+        RightsPath.sanitize_url(hit.license_url).nil?
     end
   end
 end

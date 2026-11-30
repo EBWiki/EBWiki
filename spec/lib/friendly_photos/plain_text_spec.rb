@@ -9,6 +9,11 @@ RSpec.describe FriendlyPhotos::PlainText do
     expect(text).to eq('County archive')
   end
 
+  it 'decodes a character reference before the booking words are read' do
+    expect(described_class.strip('County booking&#32;photo')).to eq('County booking photo')
+    expect(described_class.strip('County booking&amp;#32;photo')).to eq('County booking photo')
+  end
+
   it 'leaves a long run of angle brackets as text when no tag closes' do
     marks = '<' * 40
 

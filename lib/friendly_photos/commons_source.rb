@@ -8,6 +8,7 @@ module FriendlyPhotos
   class CommonsSource
     API = 'https://commons.wikimedia.org/w/api.php'
     PROVIDER = 'wikimedia_commons'
+    IMAGE_TYPES = %w[image/jpeg image/png image/gif image/webp].freeze
 
     def self.provider_name
       PROVIDER
@@ -33,7 +34,7 @@ module FriendlyPhotos
         gsrnamespace: '6',
         gsrlimit: '8',
         prop: 'imageinfo',
-        iiprop: 'url|extmetadata'
+        iiprop: 'url|mime|extmetadata'
       }
     end
 
@@ -49,6 +50,7 @@ module FriendlyPhotos
 
       info = Array(page['imageinfo']).first
       return unless info.is_a?(Hash) && info['url']
+      return unless IMAGE_TYPES.include?(info['mime'].to_s)
 
       build_hit(page, info)
     end

@@ -1,9 +1,15 @@
 # frozen_string_literal: true
 
+require 'cgi'
+
 module FriendlyPhotos
   module PlainText
     def self.strip(value)
-      collapse_space(drop_tags(value.to_s))
+      collapse_space(drop_tags(decode_entities(drop_tags(value.to_s))))
+    end
+
+    def self.decode_entities(text)
+      CGI.unescapeHTML(CGI.unescapeHTML(text))
     end
 
     def self.drop_tags(text)
@@ -34,6 +40,7 @@ module FriendlyPhotos
       text.split.join(' ')
     end
 
-    private_class_method :drop_tags, :copy_until_tag, :append_rest, :collapse_space
+    private_class_method :decode_entities, :drop_tags, :copy_until_tag, :append_rest,
+                         :collapse_space
   end
 end
