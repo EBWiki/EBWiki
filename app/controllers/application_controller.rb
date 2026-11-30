@@ -10,15 +10,6 @@ class ApplicationController < ActionController::Base
   rescue_from ActionController::InvalidAuthenticityToken, with: :log_invalid_token_attempt
   rescue_from Pundit::NotAuthorizedError, with: :user_not_authorized
 
-  # rubocop:disable Rails/UnknownEnv -- staging is a valid custom environment
-  if Rails.env.staging? || ENV['HOST'] == 'ebwiki-newstack.herokuapp.com'
-    http_basic_authenticate_with name: ENV.fetch('STAGING_USERNAME', nil),
-                                 password: ENV.fetch(
-                                   'STAGING_PASSWORD', nil
-                                 )
-  end
-  # rubocop:enable Rails/UnknownEnv
-
   # Prevent CSRF attacks by raising an exception.
   # For APIs, you may want to use :null_session instead.
   protect_from_forgery with: :exception, prepend: true
@@ -41,7 +32,7 @@ class ApplicationController < ActionController::Base
   private
 
   def set_state_objects
-    @set_state_objects ||= SortCollectionOrdinally.call(collection: State.all)
+    @state_objects = SortCollectionOrdinally.call(collection: State.all)
   end
 
   def log_invalid_token_attempt(exception)
