@@ -1,9 +1,13 @@
 {
-  "name": "ebwiki-e2e",
+  "name": "ebwiki-railway-iac",
   "private": true,
+  "description": "Railway Infrastructure as Code evaluator for staging plan/apply, and the Playwright e2e suite",
   "scripts": {
     "e2e": "playwright test",
     "e2e:headed": "playwright test --headed"
+  },
+  "dependencies": {
+    "railway": "^3.17.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0"
