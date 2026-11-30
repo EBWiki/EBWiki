@@ -63,9 +63,9 @@ Case search lives in Postgres (`cases.tsv` with a GIN index). After
 Railway staging runs `release-tasks.sh` as the pre-deploy command
 (`railway.toml`); Heroku uses the same script via the `release:` process type
 in `Procfile`. The script runs `bundle exec rails db:migrate` and, when
-`RAILS_ENV=staging`, may run `rails staging:sample_content`. It does not use
-`set -e`, so a failed migrate does not by itself prevent the staging sample-data
-task from running. Whether a failed pre-deploy blocks the new image depends on
-the platform's treatment of the script's exit status.
+`RAILS_ENV=staging`, runs `rails staging:sample_content` only after migration
+succeeds. It uses `set -euo pipefail`, so a failed migration exits nonzero before
+any later task runs. Whether that failure blocks the new image depends on the
+platform's treatment of the script's exit status.
 
 And with that, we're done!

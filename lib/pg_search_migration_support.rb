@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
+IndexCatalogEntry = Struct.new(:valid, :definition, keyword_init: true) do
+  alias_method :valid?, :valid
+end
+
 # Catalog-driven cleanup for pg_search-related migrations (trigram indexes, pg_trgm).
+# rubocop:disable Metrics/ModuleLength
 module PgSearchMigrationSupport
   OWNED_TITLE_TRGM_INDEX_NAMES = %w[
     index_cases_on_title_trgm
@@ -9,7 +14,7 @@ module PgSearchMigrationSupport
   ].freeze
 
   PLAIN_TITLE_TRGM_DEF = /\(\s*title\s+gin_trgm_ops\s*\)/i
-  COALESCED_TITLE_TRGM_DEF = /coalesce\s*\(\s*.*title.*\).*gin_trgm_ops/i
+  COALESCED_TITLE_TRGM_DEF = /coalesce\s*\(\s*(?:cast\s*\(\s*)?\(?\s*title\b/i
 
   TITLE_TRGM_CANDIDATES_SQL = <<~SQL.squish
     SELECT cn.nspname AS index_schema,
@@ -35,6 +40,59 @@ module PgSearchMigrationSupport
     SQL
   end
 
+  def cases_table_schema(connection)
+    connection.select_value(<<~SQL.squish)
+      SELECT tn.nspname
+      FROM pg_class t
+      JOIN pg_namespace tn ON tn.oid = t.relnamespace
+      WHERE t.oid = #{cases_table_oid(connection).to_i}
+    SQL
+  end
+
+  def qualified_cases_index_name(connection, index_name)
+    schema = cases_table_schema(connection)
+    connection.quote_table_name("#{schema}.#{index_name}")
+  end
+
+  # rubocop:disable Metrics/MethodLength
+  def index_entry_on_cases_table(connection, index_name)
+    table_oid = cases_table_oid(connection)
+    return unless table_oid
+
+    schema = cases_table_schema(connection)
+    row = connection.select_one(<<~SQL.squish)
+      SELECT i.indisvalid,
+             pg_get_indexdef(c.oid) AS indexdef
+      FROM pg_class c
+      JOIN pg_index i ON i.indexrelid = c.oid
+      JOIN pg_namespace cn ON cn.oid = c.relnamespace
+      WHERE cn.nspname = #{connection.quote(schema)}
+        AND c.relname = #{connection.quote(index_name)}
+        AND c.relkind = 'i'
+        AND i.indrelid = #{table_oid.to_i}
+    SQL
+    return unless row
+
+    IndexCatalogEntry.new(
+      valid: row['indisvalid'].in?([true, 't']),
+      definition: row['indexdef']
+    )
+  end
+  # rubocop:enable Metrics/MethodLength
+
+  def plain_title_trgm_index_def?(definition)
+    return false if definition.blank?
+    return false if coalesced_title_trgm_index_def?(definition)
+
+    definition.match?(PLAIN_TITLE_TRGM_DEF)
+  end
+
+  def coalesced_title_trgm_index_def?(definition)
+    return false if definition.blank?
+
+    definition.match?(COALESCED_TITLE_TRGM_DEF)
+  end
+
   def cases_title_trgm_index_candidates(connection)
     table_oid = cases_table_oid(connection)
     return [] unless table_oid
@@ -49,13 +107,21 @@ module PgSearchMigrationSupport
   def owned_title_trgm_index?(index_name, indexdef)
     return false unless OWNED_TITLE_TRGM_INDEX_NAMES.include?(index_name)
 
-    indexdef.match?(PLAIN_TITLE_TRGM_DEF) || indexdef.match?(COALESCED_TITLE_TRGM_DEF)
+    plain_title_trgm_index_def?(indexdef) || coalesced_title_trgm_index_def?(indexdef)
   end
 
   def drop_owned_cases_gin_trgm_indexes!(migration)
     connection = migration.connection
     cases_title_trgm_index_candidates(connection).each do |row|
       drop_or_skip_owned_index!(migration, connection, row)
+    end
+  end
+
+  def with_catalog_lock_timeouts(migration, &)
+    migration.connection.transaction do
+      migration.execute "SET LOCAL lock_timeout = '30s'"
+      migration.execute "SET LOCAL statement_timeout = '1h'"
+      yield
     end
   end
 
@@ -84,3 +150,4 @@ module PgSearchMigrationSupport
     migration.say "Skipping disable_extension pg_trgm (#{e.message.squish})"
   end
 end
+# rubocop:enable Metrics/ModuleLength

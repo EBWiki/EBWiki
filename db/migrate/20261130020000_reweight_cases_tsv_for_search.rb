@@ -26,46 +26,46 @@ class ReweightCasesTsvForSearch < ActiveRecord::Migration[8.1]
   SQL
 
   def up
-    drop_search_indexes_concurrently
+    drop_owned_title_trgm_indexes_concurrently
 
     rewrite_tsv_column(WEIGHTED_TSV_SQL)
 
+    ensure_cases_tsv_gin_index
+    ensure_plain_title_trgm_index
+  end
+
+  def down
+    drop_owned_title_trgm_indexes_concurrently
+
+    rewrite_tsv_column(UNWEIGHTED_TSV_SQL)
+
+    ensure_cases_tsv_gin_index
+  end
+
+  private
+
+  def drop_owned_title_trgm_indexes_concurrently
+    PgSearchMigrationSupport.drop_owned_cases_gin_trgm_indexes!(self)
+  end
+
+  def ensure_cases_tsv_gin_index
     add_index :cases, :tsv,
               using: :gin,
               name: 'index_cases_on_tsv',
               algorithm: :concurrently,
               if_not_exists: true
+  end
 
+  def ensure_plain_title_trgm_index
     execute <<~SQL.squish
       CREATE INDEX CONCURRENTLY IF NOT EXISTS index_cases_on_title_trgm
       ON cases USING gin (title gin_trgm_ops)
     SQL
   end
 
-  def down
-    drop_search_indexes_concurrently
-
-    rewrite_tsv_column(UNWEIGHTED_TSV_SQL)
-
-    add_index :cases, :tsv,
-              using: :gin,
-              name: 'index_cases_on_tsv',
-              algorithm: :concurrently,
-              if_not_exists: true
-  end
-
-  private
-
-  def drop_search_indexes_concurrently
-    execute 'DROP INDEX CONCURRENTLY IF EXISTS index_cases_on_tsv'
-    PgSearchMigrationSupport.drop_owned_cases_gin_trgm_indexes!(self)
-  end
-
   def rewrite_tsv_column(generation_sql)
     say_with_time 'Rewrite cases.tsv (ACCESS EXCLUSIVE during ALTER TABLE only)' do
-      connection.transaction do
-        execute "SET LOCAL lock_timeout = '30s'"
-        execute "SET LOCAL statement_timeout = '1h'"
+      PgSearchMigrationSupport.with_catalog_lock_timeouts(self) do
         execute 'ALTER TABLE cases DROP COLUMN IF EXISTS tsv'
         execute <<~SQL.squish
           ALTER TABLE cases

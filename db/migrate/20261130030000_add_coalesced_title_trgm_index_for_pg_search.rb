@@ -1,12 +1,9 @@
 # frozen_string_literal: true
 
-IndexCatalogEntry = Struct.new(:valid, :definition, keyword_init: true) do
-  alias_method :valid?, :valid
-end
+require Rails.root.join('lib/pg_search_migration_support')
 
 # pg_search trigram conditions use coalesce(cast(title AS text), ''). The plain
 # title GIN index does not match that expression; this index does.
-# rubocop:disable Metrics/ClassLength
 class AddCoalescedTitleTrgmIndexForPgSearch < ActiveRecord::Migration[8.1]
   disable_ddl_transaction!
 
@@ -39,56 +36,18 @@ class AddCoalescedTitleTrgmIndexForPgSearch < ActiveRecord::Migration[8.1]
 
   private
 
-  def with_catalog_lock_timeouts
-    connection.transaction do
-      execute "SET LOCAL lock_timeout = '30s'"
-      execute "SET LOCAL statement_timeout = '1h'"
-      yield
-    end
-  end
-
-  # rubocop:disable Metrics/MethodLength
   def index_entry(index_name)
-    row = connection.select_one(<<~SQL.squish)
-      SELECT i.indisvalid,
-             pg_get_indexdef(c.oid) AS indexdef
-      FROM pg_class c
-      JOIN pg_index i ON i.indexrelid = c.oid
-      JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public'
-        AND c.relname = #{connection.quote(index_name)}
-        AND c.relkind = 'i'
-    SQL
-    return unless row
-
-    IndexCatalogEntry.new(
-      valid: row['indisvalid'].in?([true, 't']),
-      definition: row['indexdef']
-    )
+    PgSearchMigrationSupport.index_entry_on_cases_table(connection, index_name)
   end
-  # rubocop:enable Metrics/MethodLength
 
   def live_coalesced_and_valid?
     entry = index_entry(LIVE_INDEX)
-    entry&.valid? && coalesced_title_index_def?(entry.definition)
+    entry&.valid? && PgSearchMigrationSupport.coalesced_title_trgm_index_def?(entry.definition)
   end
 
   def live_plain_and_valid?
     entry = index_entry(LIVE_INDEX)
-    entry&.valid? && plain_title_trigram_def?(entry.definition)
-  end
-
-  def coalesced_title_index_def?(definition)
-    return false if definition.blank?
-
-    definition.match?(/coalesce\s*\(\s*.*title/i)
-  end
-
-  def plain_title_trigram_def?(definition)
-    return false if definition.blank?
-    return false if coalesced_title_index_def?(definition)
-
-    definition.match?(/\(\s*title\s+gin_trgm_ops\s*\)/i)
+    entry&.valid? && PgSearchMigrationSupport.plain_title_trgm_index_def?(entry.definition)
   end
 
   def reconcile_invalid_temp_index!(temp_name)
@@ -119,20 +78,24 @@ class AddCoalescedTitleTrgmIndexForPgSearch < ActiveRecord::Migration[8.1]
     SQL
   end
 
+  # rubocop:disable Metrics/MethodLength
   def remove_live_index_blocking_promotion!(target_shape)
     entry = index_entry(LIVE_INDEX)
     return unless entry
 
     keep_live = case target_shape
                 when :coalesced
-                  entry.valid? && coalesced_title_index_def?(entry.definition)
+                  entry.valid? &&
+                  PgSearchMigrationSupport.coalesced_title_trgm_index_def?(entry.definition)
                 when :plain
-                  entry.valid? && plain_title_trigram_def?(entry.definition)
+                  entry.valid? &&
+                  PgSearchMigrationSupport.plain_title_trgm_index_def?(entry.definition)
                 end
     return if keep_live
 
     execute "DROP INDEX CONCURRENTLY #{quote_index(LIVE_INDEX)}"
   end
+  # rubocop:enable Metrics/MethodLength
 
   def promote_temp_index!(from_name, to_name)
     return if live_index_matches_after_promotion?(from_name, to_name)
@@ -140,8 +103,9 @@ class AddCoalescedTitleTrgmIndexForPgSearch < ActiveRecord::Migration[8.1]
     temp = index_entry(from_name)
     raise "Expected valid #{from_name} before rename" unless temp&.valid?
 
-    with_catalog_lock_timeouts do
-      execute "ALTER INDEX #{quote_index(from_name)} RENAME TO #{quote_index(to_name)}"
+    PgSearchMigrationSupport.with_catalog_lock_timeouts(self) do
+      rename_to = connection.quote_table_name(to_name)
+      execute "ALTER INDEX #{quote_index(from_name)} RENAME TO #{rename_to}"
     end
   end
 
@@ -154,7 +118,6 @@ class AddCoalescedTitleTrgmIndexForPgSearch < ActiveRecord::Migration[8.1]
   end
 
   def quote_index(name)
-    connection.quote_table_name(name)
+    PgSearchMigrationSupport.qualified_cases_index_name(connection, name)
   end
 end
-# rubocop:enable Metrics/ClassLength
