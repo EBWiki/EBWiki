@@ -48,11 +48,10 @@ module ActiveStorageBackfill
 
     def process_case(case_record, counts)
       return skip_blank!(counts) if legacy_avatar_identifier(case_record).blank?
+      return skip_already_attached!(counts) if case_record.photo.attached?
 
       source = source_file(case_record)
       return skip_missing!(case_record, counts) unless source
-
-      return skip_already_attached!(counts) if case_record.photo.attached?
 
       return if @dry_run
 
@@ -93,7 +92,9 @@ module ActiveStorageBackfill
     def source_file(case_record)
       identifier = legacy_avatar_identifier(case_record)
       read_stored_avatar_file(case_record, identifier)
-    rescue Excon::Error
+    # Only a missing S3 object counts as a missing file. Timeouts, socket
+    # errors and other HTTP statuses propagate and are counted as errors.
+    rescue Excon::Error::NotFound
       nil
     end
 
