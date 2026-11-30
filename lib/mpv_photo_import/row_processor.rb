@@ -77,16 +77,15 @@ module MpvPhotoImport
       created.positive? ? report.record_review! : report.record_kept!
     end
 
-    # Returns true when a new review row was written. A row for the same case and image,
-    # whatever its status, means a person has it already, so a rerun adds nothing.
+    # Returns the new review row, or nil when one exists for the same case and image.
+    # Whatever its status, a person has it already, so a rerun adds nothing.
     def enqueue_review(case_record, row, match_detail)
       image_url = row.victim_image_url
-      return false if CaseMpvPhotoReview.exists?(case: case_record, victim_image_url: image_url)
+      return if CaseMpvPhotoReview.exists?(case: case_record, victim_image_url: image_url)
 
       CaseMpvPhotoReview.create!(
         review_attributes(row).merge(case: case_record, match_detail: match_detail.to_json)
       )
-      true
     end
 
     def review_attributes(row)

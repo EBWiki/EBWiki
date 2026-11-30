@@ -8,8 +8,8 @@ describe 'mpv_photo_import:run' do
 
   before do
     Rake.application = rake
-    Rake.application.rake_require('mpv_photo_import', [Rails.root.join('lib/tasks').to_s])
     Rake::Task.define_task(:environment)
+    load Rails.root.join('lib/tasks/mpv_photo_import.rake')
     importer = instance_double(MpvPhotoImport::Importer, call: report)
     allow(MpvPhotoImport::Importer).to receive(:new).and_return(importer)
   end
