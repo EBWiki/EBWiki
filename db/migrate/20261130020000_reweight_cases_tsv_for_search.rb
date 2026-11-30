@@ -58,7 +58,7 @@ class ReweightCasesTsvForSearch < ActiveRecord::Migration[8.1]
 
   def drop_search_indexes_concurrently
     execute 'DROP INDEX CONCURRENTLY IF EXISTS index_cases_on_tsv'
-    PgSearchMigrationSupport.drop_cases_gin_trgm_indexes!(connection)
+    PgSearchMigrationSupport.drop_owned_cases_gin_trgm_indexes!(self)
   end
 
   def rewrite_tsv_column(generation_sql)

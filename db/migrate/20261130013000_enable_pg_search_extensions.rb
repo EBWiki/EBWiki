@@ -10,7 +10,7 @@ class EnablePgSearchExtensions < ActiveRecord::Migration[8.1]
   end
 
   def down
-    PgSearchMigrationSupport.drop_cases_gin_trgm_indexes!(connection)
+    PgSearchMigrationSupport.drop_owned_cases_gin_trgm_indexes!(self)
     PgSearchMigrationSupport.disable_pg_trgm_extension_safely(self)
   end
 end
