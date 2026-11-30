@@ -322,7 +322,7 @@ CREATE TABLE public.cases (
     default_avatar_url character varying,
     blurb text,
     cause_of_death public.cause_of_death,
-    tsv tsvector GENERATED ALWAYS AS (to_tsvector('english'::regconfig, (((((((((COALESCE(title, ''::character varying))::text || ' '::text) || COALESCE(blurb, ''::text)) || ' '::text) || COALESCE(overview, ''::text)) || ' '::text) || (COALESCE(city, ''::character varying))::text) || ' '::text) || COALESCE(summary, ''::text)))) STORED
+    tsv tsvector GENERATED ALWAYS AS (((((setweight(to_tsvector('english'::regconfig, COALESCE((title)::text, ''::text)), 'A'::"char") || setweight(to_tsvector('english'::regconfig, COALESCE((city)::text, ''::text)), 'B'::"char")) || setweight(to_tsvector('english'::regconfig, COALESCE(blurb, ''::text)), 'C'::"char")) || setweight(to_tsvector('english'::regconfig, COALESCE(overview, ''::text)), 'C'::"char")) || setweight(to_tsvector('english'::regconfig, COALESCE(summary, ''::text)), 'D'::"char"))) STORED
 );
 
 
@@ -1524,6 +1524,13 @@ CREATE INDEX index_cases_on_title ON public.cases USING btree (title);
 
 
 --
+-- Name: index_cases_on_title_trgm; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_cases_on_title_trgm ON public.cases USING gin (title public.gin_trgm_ops);
+
+
+--
 -- Name: index_cases_on_tsv; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1800,6 +1807,7 @@ ALTER TABLE ONLY public.mailboxer_receipts
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261130020000'),
 ('20261130013000'),
 ('20260428201731'),
 ('20260428164616'),

@@ -123,4 +123,18 @@ RSpec.describe CaseSearch do
     expect(results).to include(body_only)
     expect(results.index(title_match)).to be < results.index(body_only)
   end
+
+  it 'uses the GIN index on cases.tsv for tsearch queries' do
+    expect(Case.search_text('Alphawolf').to_sql).to include('tsv')
+
+    plan = Case.connection.transaction do
+      Case.connection.execute('SET LOCAL enable_seqscan = off')
+      Case.connection.select_values(<<~SQL.squish).join("\n")
+        EXPLAIN SELECT id FROM cases
+        WHERE tsv @@ to_tsquery('english', 'Alphawolf:*')
+      SQL
+    end
+
+    expect(plan).to match(/index_cases_on_tsv/i)
+  end
 end
