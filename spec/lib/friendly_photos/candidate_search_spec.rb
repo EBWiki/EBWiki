@@ -27,11 +27,17 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
   end
 
   def route(url, params)
-    return :wikipedia if url.include?('en.wikipedia.org')
+    return :wikipedia if host_name(url) == 'en.wikipedia.org'
     return :rights if params[:titles]
     return :commons if params.key?(:generator)
 
     :openverse
+  end
+
+  def host_name(url)
+    URI.parse(url.to_s).host
+  rescue URI::InvalidURIError
+    nil
   end
 
   def base_responses
@@ -52,7 +58,7 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
 
     expect(wikipedia_hit.license).to eq('CC BY 4.0')
     expect(wikipedia_hit.license_url).to eq('https://creativecommons.org/licenses/by/4.0/')
-    wikipedia_call = http.calls.find { |call| call[:url].include?('en.wikipedia.org') }
+    wikipedia_call = http.calls.find { |call| host_name(call[:url]) == 'en.wikipedia.org' }
     rights_call = http.calls.find { |call| call[:params][:titles] }
     expect(wikipedia_call[:params][:piprop]).to eq('original|name')
     expect(rights_call[:params][:titles]).to eq('File:Jane_Doe_portrait.jpg')
