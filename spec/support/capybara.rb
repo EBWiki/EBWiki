@@ -21,7 +21,7 @@ module ChromeStorageResetFix
   end
 end
 
-Capybara::Selenium::ChromeDriver.prepend(ChromeStorageResetFix)
+Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeStorageResetFix)
 
 Capybara.register_driver :headless_chrome do |app|
   options = Selenium::WebDriver::Chrome::Options.new
