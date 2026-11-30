@@ -16,6 +16,10 @@ module CaseSearchable
                         dictionary: 'english',
                         tsvector_column: 'tsv',
                         prefix: true
+                      },
+                      trigram: {
+                        word_similarity: true,
+                        threshold: 0.3
                       }
                     }
   end

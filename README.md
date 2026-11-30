@@ -30,8 +30,7 @@ In general, contributors will use the following languages, frameworks, and techn
 
 * [Ruby 3.2.0](https://www.ruby-lang.org/en/downloads/)
 * [Rails 7.0.0](http://rubyonrails.org/)
-* [Elasticsearch](https://www.elastic.co/products/elasticsearch)
-* [Postgres 12](https://www.postgresql.org/) or higher
+* [Postgres 12](https://www.postgresql.org/) or higher (full-text case search via Postgres, not a separate search cluster)
 * [Redis](https://redis.io/)
 * [AWS S3](https://aws.amazon.com/free/)
 * [NodeJS](https://nodejs.org/en/)
