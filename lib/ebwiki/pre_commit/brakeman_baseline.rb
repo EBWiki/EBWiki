@@ -35,7 +35,8 @@ module Ebwiki
       private
 
       def format_warning(warning)
-        "#{warning.file}:#{warning.line} #{warning.warning_type} (#{warning.fingerprint})"
+        "#{warning.file}:#{warning.line} #{warning.warning_type} " \
+          "[#{warning.confidence_name}] #{warning.message} (#{warning.fingerprint})"
       end
 
       def approved_fingerprints
