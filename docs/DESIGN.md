@@ -21,9 +21,9 @@ This is the main bar. Graphic polish is not.
 
 - **One CI suite** on `main`: RSpec, RuboCop, Brakeman, markdown links.
   CodeQL is the security scan. That pair is merge truth.
-- **First-pass comments:** CodeRabbit reviews ready pull requests
-  automatically. GitHub Copilot may also comment. Those comments are
-  not an Approve and cannot replace a human.
+- **First-pass comments:** CodeRabbit and Factory Droid review ready
+  pull requests automatically. GitHub Copilot may also comment. Those
+  comments are not an Approve and cannot replace a human.
 - **One required Approve:** a human in `.github/CODEOWNERS` (currently
   `@gktreviewer`). Hosted review apps do not replace that.
 - **Dependabot** for grouped patch/minor and security only. Semver-major
@@ -31,10 +31,9 @@ This is the main bar. Graphic polish is not.
 - **Ready list:** leftover Dependabot duplicates and agent rewrites are
   closed or drafted the same week. A landing PR is the named change plus
   the smallest unlock.
-- **Roles:** Cursor implements. CodeRabbit and Copilot may leave
-  first-pass comments. Humans Approve. Do not run Factory Droid. Do
-  not request Copilot as an Approver. CodeRabbit comments are not an
-  Approve.
+- **Roles:** Cursor implements. CodeRabbit, Factory Droid, and Copilot
+  may leave first-pass comments. Humans Approve. Neither bot replaces
+  a human Approve. Do not request Copilot as an Approver.
 - **Libraries:** URL parsing, embed allowlists, and other non-view logic
   live in `lib/` (for example `VideoEmbed`), not in a page helper's
   private methods.
@@ -115,19 +114,18 @@ quality checks:
 - Polymorphic `linkable_type` / `linkable_id`: new `has_many :links`
   must use `as: :linkable`.
 - CI (`RSpec`, `RuboCop`, `Brakeman`, markdown links) plus CodeQL is
-  merge truth. CodeRabbit and Copilot may comment. Required Approve is
-  a human reviewer (`CODEOWNERS`).
+  merge truth. CodeRabbit, Factory Droid, and Copilot may comment.
+  Required Approve is a human reviewer (`CODEOWNERS`).
 
 ## Review quality
 
-- First-pass comments: CodeRabbit reviews ready pull requests
-  automatically. GitHub Copilot may also comment. Leave both on.
-  These comments are not an Approve.
+- First-pass comments: CodeRabbit and Factory Droid review ready pull
+  requests automatically. GitHub Copilot may also comment. Leave all
+  three on. These comments are not an Approve.
 - One required Approve per PR: a human listed in
   `.github/CODEOWNERS` (currently `@gktreviewer`).
-- You may type `@coderabbitai review` for a one-off review, including
-  on a draft. Do not request Factory Droid. Droid workflows are
-  removed. Do not request Copilot as an Approver.
+- You may type `@coderabbitai review` or `@droid` for a one-off review,
+  including on a draft. Do not request Copilot as an Approver.
 - Agent drafts that rewrite half the repo are closed or converted to
   draft the same week. A landing PR is the named change plus the
   smallest unlock (config, one cop, one spec helper).
