@@ -30,7 +30,7 @@ gem 'geocoder', '~> 1.6'
 gem 'gibbon', '~> 3.4'
 gem 'groupdate', '~> 5.0'
 gem 'hightop', '~> 0.2'
-gem 'httparty', '~> 0.24'
+gem 'httparty', '~> 0.25'
 gem 'image_processing', '~> 1.12'
 gem 'jb', '~> 0.9.1'
 gem 'jquery-rails', '~> 4.4'
@@ -95,10 +95,10 @@ group :test do
   gem 'capybara', '~> 3.40'
   gem 'database_cleaner-active_record', '~> 2.0'
   gem 'launchy', '~> 2.5'
-  gem 'selenium-webdriver', '~> 4.53'
+  gem 'selenium-webdriver', '~> 4.54'
   gem 'shoulda-matchers', '~> 4.4', '>= 4.4.1'
   gem 'vcr', '~> 6.4'
-  gem 'webmock', '~>3.35'
+  gem 'webmock', '~>3.42'
 end
 
 group :production do

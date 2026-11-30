@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
 echo "*** Running any new migrations ***"
 bundle exec rails db:migrate
