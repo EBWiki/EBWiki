@@ -9,7 +9,7 @@
     <div class="memorial-photos__field">
       <%= label_tag :state_id, 'State' %>
       <%= select_tag :state_id,
-                     options_from_collection_for_select(@set_state_objects, :id, :name, filters.state_id),
+                     options_from_collection_for_select(@state_objects, :id, :name, filters.state_id),
                      include_blank: 'All states',
                      class: 'form-control' %>
     </div>
