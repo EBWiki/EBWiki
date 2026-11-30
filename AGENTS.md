@@ -24,9 +24,11 @@ On failure, find the root cause before proposing a fix (Superpowers `systematic-
 
 No completion claim without fresh evidence (Superpowers `verification-before-completion`). Ruby: the relevant RSpec examples, plus RuboCop on touched files. UI: exercise the changed flow in the browser or the closest substitute. Do not run the full Rails suite for docs-only work. Use `.cursor/skills/verifying-before-completion/SKILL.md`.
 
+Before committing Ruby changes, run `bundle exec rubocop -a` on the changed files and commit any autocorrect fixes. Do not add an inline `rubocop:disable` just to get past CI; if a disable is truly needed, explain why in the pull request.
+
 ### 5. Review
 
-Request review when the named change is verified. Receive review by checking the codebase, not by performative agreement. Merge Approve is a human in CODEOWNERS (`@gktreviewer`). Cursor implements. Do not also request CodeRabbit, Copilot, or Factory Droid. Do not self-Approve.
+Request review when the named change is verified. Receive review by checking the codebase, not by performative agreement. Merge Approve is a human in CODEOWNERS (`@gktreviewer`). Cursor implements. CodeRabbit and Factory Droid review ready pull requests automatically and leave first-pass comments only. Those comments are not an Approve. You may type `@coderabbitai review` or `@droid` for a one-off review, including on a draft. Do not request Copilot as an Approver. Do not self-Approve.
 
 Subagent-driven development only when there is an implementation plan with mostly independent tasks in this session. Do not spawn subagents for a tightly coupled one-concern change.
 
@@ -35,6 +37,10 @@ Subagent-driven development only when there is an implementation plan with mostl
 A landing PR is the named change plus the smallest unlock. If the diff is mixed or too large to review, split (`make-pr-easy-to-review`: do not polish around an unreviewable PR). See `.cursor/rules/landing-pr.mdc` and `.cursor/skills/splitting-oversized-prs/SKILL.md`.
 
 PR title and body are project writing: complete sentences, name the change, no chat or first-person asides. Follow `ce-commit-push-pr` conventions when that skill is available. Do not add Compound Engineering branding unless `.compound-engineering/config.yaml` explicitly turns it on (this repo keeps it off).
+
+## Writing for people
+
+Before writing any PR title, PR description, commit message, or doc, follow `.cursor/skills/humanify/SKILL.md`.
 
 ## Do not
 
