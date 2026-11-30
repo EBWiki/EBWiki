@@ -30,7 +30,7 @@ In general, contributors will use the following languages, frameworks, and techn
 
 * [Ruby 3.2.0](https://www.ruby-lang.org/en/downloads/)
 * [Rails 7.0.0](http://rubyonrails.org/)
-* [Postgres 12](https://www.postgresql.org/) or higher (full-text case search via Postgres, not a separate search cluster)
+* [PostgreSQL 17](https://www.postgresql.org/) (same major version as CI; 14+ works for local use). Case search uses `pg_trgm` and `tsv` GIN indexes in Postgres—on managed hosts the extension must be preinstalled or the migration role needs superuser to run `CREATE EXTENSION pg_trgm`.
 * [Redis](https://redis.io/)
 * [AWS S3](https://aws.amazon.com/free/)
 * [NodeJS](https://nodejs.org/en/)

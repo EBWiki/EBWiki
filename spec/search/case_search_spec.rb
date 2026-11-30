@@ -96,7 +96,61 @@ RSpec.describe CaseSearch do
     expect(results.to_a).to eq([baton_rouge_case, houston_case, older_shooting_case])
   end
 
-  it 'orders nonblank search results by pg_search rank, then date and id' do
+  it 'ranks an exact title token above a weaker fuzzy title match' do
+    will_exact = FactoryBot.create(
+      :case,
+      title: 'Will Smith custody update',
+      blurb: 'Background',
+      overview: 'Overview',
+      city: 'Houston',
+      state: texas,
+      date: 3.months.ago,
+      summary: 'summary'
+    )
+    will_fuzzy = FactoryBot.create(
+      :case,
+      title: 'Williamsville traffic stop',
+      blurb: 'Background',
+      overview: 'Overview',
+      city: 'Dallas',
+      state: texas,
+      date: 1.day.ago,
+      summary: 'summary'
+    )
+
+    results = described_class.new(query: 'Will').call.to_a
+    expect(results).to include(will_exact, will_fuzzy)
+    expect(results.first).to eq(will_exact)
+  end
+
+  it 'ranks an exact personal name above a fuzzier title match' do
+    william_exact = FactoryBot.create(
+      :case,
+      title: 'William Henderson case',
+      blurb: 'Background',
+      overview: 'Overview',
+      city: 'Houston',
+      state: texas,
+      date: 4.months.ago,
+      summary: 'summary'
+    )
+    william_fuzzy = FactoryBot.create(
+      :case,
+      title: 'Williamsville area incident',
+      blurb: 'Background',
+      overview: 'Overview',
+      city: 'Dallas',
+      state: texas,
+      date: 1.day.ago,
+      summary: 'summary'
+    )
+
+    results = described_class.new(query: 'William').call.to_a
+    expect(results).to include(william_exact, william_fuzzy)
+    expect(results.first).to eq(william_exact)
+  end
+
+  it 'orders nonblank search results by combined rank, then date and id' do
     title_match = FactoryBot.create(
       :case,
       title: 'Alphawolf custody case',

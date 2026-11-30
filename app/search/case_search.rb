@@ -31,8 +31,7 @@ class CaseSearch
   end
 
   def rank_ordered_scope(scope)
-    scope.search_text(query).with_pg_search_rank
-         .reorder(pg_search_rank: :desc, date: :desc, id: :desc)
+    scope.search_text(query)
   end
 
   def paginate(scope)

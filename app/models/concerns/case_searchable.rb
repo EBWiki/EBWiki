@@ -11,15 +11,17 @@ module CaseSearchable
 
     pg_search_scope :search_text,
                     against: :title,
+                    ranked_by: ':tsearch + (0.5 * :trigram)',
+                    order_within_rank: 'cases.date DESC, cases.id DESC',
                     using: {
                       tsearch: {
                         dictionary: 'english',
                         tsvector_column: 'tsv',
                         prefix: true
                       },
+                      # Title-only fuzzy matching; weighted tsv covers body and city text.
                       trigram: {
-                        word_similarity: true,
-                        only: :title
+                        word_similarity: true
                       }
                     }
   end
