@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require Rails.root.join('lib/pg_search_migration_support')
+
 # Rewrites cases.tsv as a weighted tsvector so tsearch can use the GIN index
 # while preserving title/city/body rank weights used by pg_search.
 class ReweightCasesTsvForSearch < ActiveRecord::Migration[8.1]
@@ -55,8 +57,8 @@ class ReweightCasesTsvForSearch < ActiveRecord::Migration[8.1]
   private
 
   def drop_search_indexes_concurrently
-    execute 'DROP INDEX CONCURRENTLY IF EXISTS index_cases_on_title_trgm'
     execute 'DROP INDEX CONCURRENTLY IF EXISTS index_cases_on_tsv'
+    PgSearchMigrationSupport.drop_cases_gin_trgm_indexes!(connection)
   end
 
   def rewrite_tsv_column(generation_sql)

@@ -1,11 +1,16 @@
 # frozen_string_literal: true
 
+require Rails.root.join('lib/pg_search_migration_support')
+
 class EnablePgSearchExtensions < ActiveRecord::Migration[8.1]
+  disable_ddl_transaction!
+
   def up
     enable_extension 'pg_trgm'
   end
 
   def down
-    disable_extension 'pg_trgm'
+    PgSearchMigrationSupport.drop_cases_gin_trgm_indexes!(connection)
+    PgSearchMigrationSupport.disable_pg_trgm_extension_safely(self)
   end
 end

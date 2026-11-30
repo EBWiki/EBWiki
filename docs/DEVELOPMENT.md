@@ -50,7 +50,7 @@ The EBWiki repo has a `db/seeds.rb` file that you can use to add some basic data
 
 ## Third-Party Services
 * Postgres full-text search (`pg_search`) for searching cases, backed by the `cases.tsv` column.
-* Postgres 12 or higher
+* PostgreSQL 17+ (CI and Docker run 17; `db/structure.sql` requires 17+). `pg_trgm` is trusted on PostgreSQL 13+, so a database owner with `CREATE` can run `CREATE EXTENSION pg_trgm`; some managed hosts require preinstalling it.
 * Redis
 * Sumologic
 

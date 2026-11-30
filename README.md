@@ -30,7 +30,7 @@ In general, contributors will use the following languages, frameworks, and techn
 
 * [Ruby 3.2.0](https://www.ruby-lang.org/en/downloads/)
 * [Rails 7.0.0](http://rubyonrails.org/)
-* [PostgreSQL 12+](https://www.postgresql.org/) (minimum supported; generated `tsv`, `pg_trgm` word similarity, and concurrent GIN migrations). CI runs PostgreSQL 17. Case search uses `pg_trgm` and `tsv` GIN indexes in Postgres—on managed hosts the extension must be preinstalled or the migration role needs superuser to run `CREATE EXTENSION pg_trgm`.
+* [PostgreSQL 17+](https://www.postgresql.org/) (minimum supported; `db/structure.sql` uses server settings such as `transaction_timeout`). CI and Docker use PostgreSQL 17. Case search uses `pg_trgm` and `tsv` GIN indexes—`pg_trgm` is a trusted extension on PostgreSQL 13+, so a database owner with `CREATE` can install it; some managed hosts still require preinstalling the extension.
 * [Redis](https://redis.io/)
 * [AWS S3](https://aws.amazon.com/free/)
 * [NodeJS](https://nodejs.org/en/)
