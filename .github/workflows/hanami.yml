@@ -2,6 +2,9 @@ name: Hanami
 
 on: [pull_request, workflow_dispatch]
 
+permissions:
+  contents: read
+
 # The preview suite uses a throwaway local Postgres with trust authentication.
 # It refuses any other DATABASE_URL before it loads tables.
 
