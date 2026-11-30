@@ -7,7 +7,8 @@ module Ebwiki
     module_function
 
     def verify_repo!(repo_root: Dir.pwd)
-      PreCommit::BrakemanRunner.new(repo_root: repo_root).run_full_repo!
+      logger = ->(_level, message) { warn("[brakeman-gate] #{message}") }
+      PreCommit::BrakemanRunner.new(repo_root: repo_root).run_full_repo!(logger: logger)
     end
   end
 end

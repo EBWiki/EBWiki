@@ -23,17 +23,20 @@ module Ebwiki
       end
 
       # Writes staged blob content for RuboCop paths under a temp tree (no working tree reads).
+      # Yields only the paths that exist in the index, so a support file the repo doesn't
+      # have (for example .rubocop_todo.yml) is never handed to RuboCop as a missing file.
       def with_staged_rubocop_files(paths)
         Dir.mktmpdir('ebwiki-rubocop-') do |root|
-          paths.each do |relative_path|
+          written = paths.filter_map do |relative_path|
             content = @git.blob_at_index(relative_path)
             next if content.nil?
 
             target = File.join(root, relative_path)
             FileUtils.mkdir_p(File.dirname(target))
             File.write(target, content)
+            target
           end
-          yield root, paths.map { |p| File.join(root, p) }
+          yield root, written
         end
       end
 
