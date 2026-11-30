@@ -13,21 +13,31 @@ class CaseSearch
   end
 
   def call
-    scope = Case.all
-    scope = scope.where(state_id: options[:state_id]) if options[:state_id].present?
-
-    scope =
-      if query
-        scope.search_text(query).with_pg_search_rank
-             .reorder(pg_search_rank: :desc, date: :desc, id: :desc)
-      else
-        scope.reorder(date: :desc, id: :desc)
-      end
-
-    scope.includes(:state).page(options[:page]).per(PER_PAGE)
+    paginate(ordered_scope(filtered_scope))
   end
 
   private
+
+  def filtered_scope
+    scope = Case.all
+    scope = scope.where(state_id: options[:state_id]) if options[:state_id].present?
+    scope
+  end
+
+  def ordered_scope(scope)
+    return rank_ordered_scope(scope) if query
+
+    scope.reorder(date: :desc, id: :desc)
+  end
+
+  def rank_ordered_scope(scope)
+    scope.search_text(query).with_pg_search_rank
+         .reorder(pg_search_rank: :desc, date: :desc, id: :desc)
+  end
+
+  def paginate(scope)
+    scope.includes(:state).page(options[:page]).per(PER_PAGE)
+  end
 
   def normalize_query(value)
     text = value.to_s.strip
