@@ -1,4 +1,13 @@
-# One review bot, one human Approve
+# First-pass comments, one human Approve
+
+**Update, 29 November 2026.** CodeRabbit automatic reviews are on again
+for ready pull requests on this public repository. Comments are
+first-pass notes only. They are not an Approve. Drafts are not reviewed
+automatically. A reviewer can type `@coderabbitai review` for a one-off
+review. Required Approve is still `@gktreviewer` via `CODEOWNERS`.
+GitHub Copilot may still comment. Factory Droid stays retired. The
+September 2026 notes below are the earlier cleanup that turned
+CodeRabbit off. They are kept as history.
 
 EBWiki used to run several review and coding agents on the same PRs.
 Comments conflicted, required Approve was unclear, and leftover bot
