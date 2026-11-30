@@ -78,9 +78,7 @@ class Case < ApplicationRecord
     art.address_changed? || art.city_changed? || art.state_id_changed? || art.zipcode_changed?
   } # auto-fetch coordinates
 
-  before_save :set_default_avatar_url if proc do |art|
-    art.avatar.changed?
-  end
+  before_save :set_default_avatar_url, if: :will_save_change_to_avatar?
 
   # Scopes
   scope :most_recent_occurrences, lambda { |duration|

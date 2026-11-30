@@ -1,0 +1,6 @@
+<%= form_with url: case_friendly_photo_path(@this_case) do %>
+  <% friendly_photo_fields(hit).each do |name, value| %>
+    <%= hidden_field_tag name, value %>
+  <% end %>
+  <%= submit_tag 'Use this photo', class: 'btn btn-primary' %>
+<% end %>

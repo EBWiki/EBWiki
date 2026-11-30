@@ -14,8 +14,8 @@
   <!-- Portfolio Item Row -->
   <div class="row">
     <div class="col-md-3">
-      <% if @this_case.avatar? %>
-        <%= image_tag(@this_case.avatar.large_avatar.url, :class => "img-responsive articleImage") %>
+      <% if (portrait = case_portrait_url(@this_case)) %>
+        <%= image_tag(portrait, :class => "img-responsive articleImage") %>
       <% else %>
         <%= image_tag('default-user-icon.png', :size => "250x250", :class => "img-responsive articleImage") %>
       <% end %>
@@ -25,6 +25,9 @@
       </div>
       <div class="row case-btns">
         <%= render 'button_group' %>
+        <% if user_signed_in? %>
+          <p><%= link_to 'Find a photo', case_friendly_photo_path(@this_case), class: 'btn btn-default' %></p>
+        <% end %>
       </div>
       <%= render "comments/add_comment_form" %>
       <div class="commentList" >
