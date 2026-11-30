@@ -2,10 +2,19 @@
 
 module StagingExposureCheck
   module CloudflareAccess
+    DENIED_CODES = [401, 403].freeze
+
     module_function
 
+    # True when Cloudflare Access is blocking the request: a redirect to an
+    # Access sign-in page, or a 401/403 that carries Access markers. Markers on
+    # any other status (for example a 200) do not count, because the page was served.
     def present?(response)
-      redirect?(response) || response_marker?(response)
+      redirect?(response) || (denied?(response) && response_marker?(response))
+    end
+
+    def denied?(response)
+      DENIED_CODES.include?(response.code.to_i)
     end
 
     def redirect?(response)

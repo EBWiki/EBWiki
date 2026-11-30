@@ -130,6 +130,36 @@ RSpec.describe StagingExposureCheck do
         )
       end
 
+      it 'fails when the root returns 200 with a Cloudflare Access header' do
+        http = http_stub do |url, **_kwargs|
+          case url
+          when railway_url then response(code: '404')
+          when "#{staging_url}/" then response(code: 200, headers: { 'cf-access-domain' => 'staging.ebwiki.org' })
+          else response(code: 200)
+          end
+        end
+
+        expect { run_check(http) }.to raise_error(
+          described_class::CheckFailed,
+          /not gated by Cloudflare Access \(HTTP 200\)/
+        )
+      end
+
+      it 'fails when the root returns 200 with a Cloudflare Access cookie' do
+        http = http_stub do |url, **_kwargs|
+          case url
+          when railway_url then response(code: '404')
+          when "#{staging_url}/" then response(code: 200, headers: { 'set-cookie' => 'CF_Authorization=abc; Path=/' })
+          else response(code: 200)
+          end
+        end
+
+        expect { run_check(http) }.to raise_error(
+          described_class::CheckFailed,
+          /not gated by Cloudflare Access \(HTTP 200\)/
+        )
+      end
+
       it 'fails when redirect is not to cloudflareaccess.com' do
         http = http_stub do |url, **_kwargs|
           case url
