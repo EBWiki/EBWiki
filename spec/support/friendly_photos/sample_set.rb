@@ -148,6 +148,25 @@ module FriendlyPhotosSampleSet
     cases.find { |row| haystack.include?(row.fetch('subject_name')) }&.fetch('subject_name')
   end
 
+  # Subject names that reached a stubbed Commons or Openverse search, read from
+  # WebMock's request log, so a spec can prove each case was really searched.
+  def searched_subject_names
+    WebMock::RequestRegistry.instance.requested_signatures.hash.keys.filter_map do |signature|
+      uri = signature.uri.to_s
+      if uri.start_with?('https://commons.wikimedia.org')
+        token_from_commons_request(uri)
+      elsif uri.start_with?('https://api.openverse.org')
+        token_from_query_param(uri, 'q')
+      end
+    end.uniq
+  end
+
+  # True when the manifest gives this case a non-portrait (booking or ID) photo,
+  # so the batch search should store at least one likely-mugshot candidate.
+  def mugshot_expected?(row)
+    Array(row['hits']).any? { |hit| hit['portrait'] == false }
+  end
+
   def commons_page(hit, token, index)
     image_path = image_path_for(hit, token, index)
     description = description_for(hit)

@@ -47,7 +47,13 @@ RSpec.describe 'Friendly photos batch search sample set (GKT-1101)' do
                                                                                       manifest_row, candidates
                                                                                     )
 
-      candidates.select(&:likely_mugshot?).each do |mugshot|
+      mugshots = candidates.select(&:likely_mugshot?)
+      if FriendlyPhotosSampleSet.mugshot_expected?(manifest_row)
+        expect(mugshots).not_to be_empty,
+                                "#{manifest_row.fetch('slug')} stored no likely-mugshot candidate"
+      end
+
+      mugshots.each do |mugshot|
         result = FriendlyPhotos::ApplyCandidate.call(this_case: this_case, candidate: mugshot)
         expect(result.success).to be(false)
         expect(result.error).to include('healthy profile picture')
@@ -57,6 +63,22 @@ RSpec.describe 'Friendly photos batch search sample set (GKT-1101)' do
 
     expect(a_request(:get, /commons\.wikimedia\.org/)).to have_been_made.at_least_once
     expect(a_request(:get, /api\.openverse\.org/)).to have_been_made.at_least_once
+  end
+
+  it 'searches every seeded case, including the ones that end in none found' do
+    batch_rows
+
+    expect(FriendlyPhotosSampleSet.searched_subject_names)
+      .to match_array(FriendlyPhotosSampleSet.cases.map { |row| row.fetch('subject_name') })
+  end
+
+  it 'keeps booking photos in the manifest so the mugshot refusal check always runs' do
+    with_booking_photo = FriendlyPhotosSampleSet.cases.select do |row|
+      FriendlyPhotosSampleSet.mugshot_expected?(row)
+    end
+
+    expect(with_booking_photo.map { |row| row.fetch('slug') })
+      .to contain_exactly('gkt1101-sample-beta', 'gkt1101-sample-gamma', 'gkt1101-sample-theta')
   end
 
   describe 'photos:search_friendly' do
