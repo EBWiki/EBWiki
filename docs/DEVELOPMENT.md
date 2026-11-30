@@ -49,8 +49,8 @@ There are a number of guides available for running EBWiki in your local environm
 The EBWiki repo has a `db/seeds.rb` file that you can use to add some basic data to your local database for development purposes.  However, there may be times when you want your local database to have data similar to what you'd see in production (e.g, when working on analytics or search).  In that case, please leave a comment stating your need on your ticket and mention Rachel Green or Mark Nyon.
 
 ## Third-Party Services
-* Elasticsearch for searching cases. Elasticsearch < 7 due to licensing issues.
-* Postgres 12 or higher
+* Postgres full-text search (`pg_search`) for searching cases, backed by the `cases.tsv` column.
+* PostgreSQL 17+ (CI and Docker run 17; `db/structure.sql` requires 17+). `pg_trgm` is trusted on PostgreSQL 13+, so a database owner with `CREATE` can run `CREATE EXTENSION pg_trgm`; some managed hosts require preinstalling it.
 * Redis
 * Sumologic
 
