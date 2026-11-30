@@ -116,7 +116,7 @@ GEM
       sassc (>= 2.0.0)
     bootstrap3-datetimepicker-rails (4.17.47)
       momentjs-rails (>= 2.8.1)
-    brakeman (8.1.0)
+    brakeman (8.1.1)
       racc
     buftok (0.2.0)
     builder (3.3.0)
@@ -465,7 +465,7 @@ GEM
     prism (2.1.0-x86_64-linux-musl)
     psych (4.0.6)
       stringio
-    public_suffix (7.0.5)
+    public_suffix (7.1.0)
     puma (7.2.4)
       nio4r (~> 2.0)
     pundit (2.5.2)
@@ -612,7 +612,7 @@ GEM
       activemodel (>= 8)
     securerandom (0.4.1)
     select2-rails (4.0.13)
-    selenium-webdriver (4.53.0)
+    selenium-webdriver (4.54.0)
       base64 (~> 0.2)
       logger (~> 1.4)
       rubyzip (>= 1.2.2, < 4.0)
@@ -688,7 +688,7 @@ GEM
       activemodel (>= 5.0)
       bindex (>= 0.4.0)
       railties (>= 5.0)
-    webmock (3.35.0)
+    webmock (3.42.0)
       addressable (>= 2.8.0)
       crack (>= 0.3.2)
       hashdiff (>= 0.4.0, < 2.0.0)
@@ -790,7 +790,7 @@ DEPENDENCIES
   sassc-rails (~> 2.1)
   searchkick (~> 6.2)
   select2-rails (~> 4.0)
-  selenium-webdriver (~> 4.53)
+  selenium-webdriver (~> 4.54)
   shoulda-matchers (~> 4.4, >= 4.4.1)
   simple_form (= 5.4.1)
   simplecov (~> 0.22.0)
@@ -802,7 +802,7 @@ DEPENDENCIES
   twitter (~> 7.0)
   vcr (~> 6.4)
   web-console (~> 3.7)
-  webmock (~> 3.35)
+  webmock (~> 3.42)
 
 RUBY VERSION
    ruby 3.4.2p28
