@@ -11,3 +11,8 @@ development:
 test:
   <<: *default
   database: app_test
+
+# CI staging boot smoke uses the same Postgres service as test (no secrets).
+staging:
+  <<: *default
+  database: app_test
