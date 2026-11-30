@@ -38,6 +38,19 @@ RSpec.describe MpvPhotoImport::Importer do
     expect(report.to_h).to include(:skipped, :error_count)
   end
 
+  it 'changes nothing when the same file is imported twice' do
+    first = described_class.new(csv_path: csv_path).call
+    photos = Case.order(:id).pluck(:photo_url, :photo_status)
+    review_count = CaseMpvPhotoReview.count
+
+    second = described_class.new(csv_path: csv_path).call
+
+    expect(Case.order(:id).pluck(:photo_url, :photo_status)).to eq(photos)
+    expect(CaseMpvPhotoReview.count).to eq(review_count)
+    expect(second.to_h).to include(auto_matched: 0, review_queue: 0, error_count: 0,
+                                   kept: first.auto_matched + first.review_queue)
+  end
+
   it 'does not auto-accept when only the name is slightly off' do
     described_class.new(csv_path: csv_path).call
 
