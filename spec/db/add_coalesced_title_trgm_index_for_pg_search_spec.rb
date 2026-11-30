@@ -236,5 +236,19 @@ RSpec.describe AddCoalescedTitleTrgmIndexForPgSearch, :postgresql do
       assert_single_valid_live_plain
     end
   end
+
+  describe 'SHAPES' do
+    it 'describes exactly the two directions, each with its own temporary index' do
+      expect(described_class::SHAPES.keys).to contain_exactly(:coalesced, :plain)
+      expect(described_class::SHAPES.values.map { |s| s[:temp_index] })
+        .to contain_exactly(coalesced_temp, plain_temp)
+    end
+
+    it 'names a predicate PgSearchMigrationSupport provides for each shape' do
+      described_class::SHAPES.each_value do |shape|
+        expect(PgSearchMigrationSupport).to respond_to(shape.fetch(:matcher))
+      end
+    end
+  end
 end
 # rubocop:enable Metrics/BlockLength
