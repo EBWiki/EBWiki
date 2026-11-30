@@ -25,13 +25,9 @@ class CaseSearch
   end
 
   def ordered_scope(scope)
-    return rank_ordered_scope(scope) if query
+    return scope.search_text(query) if query
 
     scope.reorder(date: :desc, id: :desc)
-  end
-
-  def rank_ordered_scope(scope)
-    scope.search_text(query)
   end
 
   def paginate(scope)

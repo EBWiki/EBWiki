@@ -2,7 +2,10 @@
 
 # rubocop:disable Metrics/BlockLength
 require 'rails_helper'
+require Rails.root.join('lib/pg_search_migration_support')
 require Rails.root.join('db/migrate/20261130030000_add_coalesced_title_trgm_index_for_pg_search.rb')
+
+MIGRATION_SWAP_OTHER_SCHEMA = 'migration_swap_other'
 
 RSpec.describe AddCoalescedTitleTrgmIndexForPgSearch, :postgresql do
   let(:connection) { ActiveRecord::Base.connection }
@@ -15,6 +18,7 @@ RSpec.describe AddCoalescedTitleTrgmIndexForPgSearch, :postgresql do
   around do |example|
     example.run
   ensure
+    drop_foreign_same_named_index
     suppress_migration_messages { migration.up }
   end
 
@@ -31,16 +35,10 @@ RSpec.describe AddCoalescedTitleTrgmIndexForPgSearch, :postgresql do
   end
 
   def index_catalog(name)
-    connection.select_one(<<~SQL.squish)
-      SELECT i.indisvalid,
-             pg_get_indexdef(c.oid) AS indexdef
-      FROM pg_class c
-      JOIN pg_index i ON i.indexrelid = c.oid
-      JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public'
-        AND c.relname = #{connection.quote(name)}
-        AND c.relkind = 'i'
-    SQL
+    entry = PgSearchMigrationSupport.index_entry_on_cases_table(connection, name)
+    return unless entry
+
+    { 'indisvalid' => entry.valid?, 'indexdef' => entry.definition }
   end
 
   def drop_index_concurrently(name)
@@ -79,19 +77,39 @@ RSpec.describe AddCoalescedTitleTrgmIndexForPgSearch, :postgresql do
     SQL
   end
 
-  def invalidate_index(name)
+  # rubocop:disable Metrics/MethodLength
+  def simulate_invalid_index(name)
+    entry = PgSearchMigrationSupport.index_entry_on_cases_table(connection, name)
+    invalid = IndexCatalogEntry.new(valid: false, definition: entry.definition)
+    seen_invalid = false
+    allow(migration).to receive(:index_entry) do |index_name|
+      if index_name == name && !seen_invalid
+        seen_invalid = true
+        invalid
+      else
+        PgSearchMigrationSupport.index_entry_on_cases_table(connection, index_name)
+      end
+    end
+  end
+  # rubocop:enable Metrics/MethodLength
+
+  def create_foreign_same_named_index
+    connection.execute("CREATE SCHEMA IF NOT EXISTS #{MIGRATION_SWAP_OTHER_SCHEMA}")
     connection.execute(<<~SQL.squish)
-      UPDATE pg_index
-      SET indisvalid = false
-      WHERE indexrelid = (
-        SELECT c.oid
-        FROM pg_class c
-        JOIN pg_namespace n ON n.oid = c.relnamespace
-        WHERE n.nspname = 'public'
-          AND c.relname = #{connection.quote(name)}
-          AND c.relkind = 'i'
-      )
+      CREATE TABLE IF NOT EXISTS #{MIGRATION_SWAP_OTHER_SCHEMA}.cases_stub (title text)
     SQL
+    connection.execute(<<~SQL.squish)
+      CREATE INDEX IF NOT EXISTS #{live_index}
+      ON #{MIGRATION_SWAP_OTHER_SCHEMA}.cases_stub USING gin (title gin_trgm_ops)
+    SQL
+  end
+
+  def drop_foreign_same_named_index
+    connection.execute(
+      "DROP INDEX CONCURRENTLY IF EXISTS #{MIGRATION_SWAP_OTHER_SCHEMA}.#{live_index}"
+    )
+    connection.execute("DROP TABLE IF EXISTS #{MIGRATION_SWAP_OTHER_SCHEMA}.cases_stub")
+    connection.execute("DROP SCHEMA IF EXISTS #{MIGRATION_SWAP_OTHER_SCHEMA}")
   end
 
   # rubocop:disable Metrics/AbcSize
@@ -119,7 +137,7 @@ RSpec.describe AddCoalescedTitleTrgmIndexForPgSearch, :postgresql do
     it 'rebuilds an invalid coalesced temp index and reaches the coalesced live index' do
       create_plain_live_index
       create_coalesced_temp_index
-      invalidate_index(coalesced_temp)
+      simulate_invalid_index(coalesced_temp)
 
       run_up
 
@@ -144,6 +162,26 @@ RSpec.describe AddCoalescedTitleTrgmIndexForPgSearch, :postgresql do
       assert_single_valid_live_coalesced
     end
 
+    it 'does not disturb a same-named index on another schema during the swap' do
+      create_foreign_same_named_index
+      create_plain_live_index
+      create_coalesced_temp_index
+
+      run_up
+
+      assert_single_valid_live_coalesced
+      expect(
+        connection.select_value(<<~SQL.squish).present?
+          SELECT 1
+          FROM pg_class c
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = #{connection.quote(MIGRATION_SWAP_OTHER_SCHEMA)}
+            AND c.relname = #{connection.quote(live_index)}
+            AND c.relkind = 'i'
+        SQL
+      ).to be(true)
+    end
+
     it 'no-ops when the live index is already a valid coalesced index' do
       create_coalesced_live_index
 
@@ -162,7 +200,7 @@ RSpec.describe AddCoalescedTitleTrgmIndexForPgSearch, :postgresql do
       create_coalesced_temp_index # stray name collision avoided: start from coalesced live
       drop_index_concurrently(coalesced_temp)
       create_plain_temp_index
-      invalidate_index(plain_temp)
+      simulate_invalid_index(plain_temp)
 
       run_down
 
