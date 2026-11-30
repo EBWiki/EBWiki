@@ -14,9 +14,16 @@ class CaseSearch
 
   def call
     scope = Case.all
-    scope = scope.search_text(query) if query
     scope = scope.where(state_id: options[:state_id]) if options[:state_id].present?
-    scope = scope.reorder(date: :desc, id: :desc)
+
+    scope =
+      if query
+        scope.search_text(query).with_pg_search_rank
+             .reorder(pg_search_rank: :desc, date: :desc, id: :desc)
+      else
+        scope.reorder(date: :desc, id: :desc)
+      end
+
     scope.includes(:state).page(options[:page]).per(PER_PAGE)
   end
 

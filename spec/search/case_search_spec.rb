@@ -96,8 +96,31 @@ RSpec.describe CaseSearch do
     expect(results.to_a).to eq([baton_rouge_case, houston_case, older_shooting_case])
   end
 
-  it 'orders nonblank search results by date descending, not pg_search rank' do
-    results = described_class.new(query: 'shooting').call.to_a
-    expect(results).to eq([houston_case, older_shooting_case])
+  it 'orders nonblank search results by pg_search rank, then date and id' do
+    title_match = FactoryBot.create(
+      :case,
+      title: 'Alphawolf custody case',
+      blurb: 'Short blurb',
+      overview: 'Unrelated overview text',
+      city: 'Houston',
+      state: texas,
+      date: 6.months.ago,
+      summary: 'title match summary'
+    )
+    body_only = FactoryBot.create(
+      :case,
+      title: 'Traffic stop incident',
+      blurb: 'No special term in the blurb field',
+      overview: 'Witnesses described an Alphawolf detail in the report',
+      city: 'Baton Rouge',
+      state: louisiana,
+      date: 1.day.ago,
+      summary: 'body match summary'
+    )
+
+    results = described_class.new(query: 'Alphawolf').call.to_a
+    expect(results.first).to eq(title_match)
+    expect(results).to include(body_only)
+    expect(results.index(title_match)).to be < results.index(body_only)
   end
 end

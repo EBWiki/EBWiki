@@ -10,11 +10,16 @@ module CaseSearchable
     include PgSearch::Model
 
     pg_search_scope :search_text,
-                    against: %i[title blurb overview city summary],
+                    against: {
+                      title: 'A',
+                      city: 'B',
+                      blurb: 'C',
+                      overview: 'C',
+                      summary: 'D'
+                    },
                     using: {
                       tsearch: {
                         dictionary: 'english',
-                        tsvector_column: 'tsv',
                         prefix: true
                       },
                       trigram: {
