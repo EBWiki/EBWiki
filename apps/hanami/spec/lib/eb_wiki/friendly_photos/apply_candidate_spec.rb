@@ -44,13 +44,17 @@ RSpec.describe EbWiki::FriendlyPhotos::ApplyCandidate do
   end
 
   it "refuses a photo hosted outside Wikimedia or Flickr" do
-    result = described_class.new.call(hit: hit(
-      image_url: "https://example.com/portrait.jpg",
-      page_url: "https://example.com/portrait"
-    ))
+    result = described_class.new.call(hit: hit(image_url: "https://example.com/portrait.jpg"))
 
     expect(result.success).to be(false)
     expect(result.error).to include("not from an allowed Wikimedia or Openverse host")
+  end
+
+  it "refuses a Wikimedia image whose source page is a blocked booking site" do
+    result = described_class.new.call(hit: hit(page_url: "https://arrests.org/profile/12345"))
+
+    expect(result.success).to be(false)
+    expect(result.error).to include("not a healthy profile picture")
   end
 
   it "refuses a plain http image address" do
