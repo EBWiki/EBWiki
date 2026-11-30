@@ -53,7 +53,7 @@ RSpec.describe CaseSearch do
     expect(results).to include(houston_case)
   end
 
-  it 'tolerates a common misspelling via trigram' do
+  it 'tolerates a title misspelling via title trigram' do
     results = described_class.new(query: 'Housten').call
     expect(results).to include(houston_case)
   end
@@ -124,17 +124,62 @@ RSpec.describe CaseSearch do
     expect(results.index(title_match)).to be < results.index(body_only)
   end
 
-  it 'uses the GIN index on cases.tsv for tsearch queries' do
-    expect(Case.search_text('Alphawolf').to_sql).to include('tsv')
+  it 'uses GIN indexes on tsv and title for combined search queries' do
+    bulk_state = FactoryBot.create(:state_texas)
+    800.times do |index|
+      FactoryBot.create(
+        :case,
+        title: "Unrelated case #{index}",
+        blurb: 'background text without search keywords',
+        city: 'Dallas',
+        state: bulk_state
+      )
+    end
+
+    inner_sql = Case.search_text('shooting').to_sql[/INNER JOIN \((.+)\) pg_search_/m, 1]
+    filter_sql = inner_sql.sub(
+      /\ASELECT .+? FROM "cases" WHERE /m,
+      'SELECT "cases"."id" FROM "cases" WHERE '
+    )
+    tsv_only_sql = filter_sql.sub(/ OR .+\z/, '')
+    title_only_sql = %(SELECT "cases"."id" FROM "cases" WHERE 'shooting' <% ("cases"."title")::text)
+
+    Case.connection.execute('ANALYZE cases')
+
+    tsv_plan = Case.connection.transaction do
+      Case.connection.execute('SET LOCAL enable_seqscan = off')
+      Case.connection.select_values("EXPLAIN #{tsv_only_sql}")
+    end.join("\n")
+
+    title_plan = Case.connection.transaction do
+      Case.connection.execute('SET LOCAL enable_seqscan = off')
+      Case.connection.select_values("EXPLAIN #{title_only_sql}")
+    end.join("\n")
+
+    indexable_filter_sql = filter_sql.gsub(
+      'coalesce(cast("cases"."title" AS text), \'\')',
+      'cast("cases"."title" AS text)'
+    )
 
     plan = Case.connection.transaction do
       Case.connection.execute('SET LOCAL enable_seqscan = off')
-      Case.connection.select_values(<<~SQL.squish).join("\n")
-        EXPLAIN SELECT id FROM cases
-        WHERE tsv @@ to_tsquery('english', 'Alphawolf:*')
-      SQL
-    end
+      Case.connection.execute('SET LOCAL random_page_cost = 1')
+      Case.connection.select_values("EXPLAIN #{indexable_filter_sql}")
+    end.join("\n")
+
+    combined_sql = Case.search_text('shooting').to_sql
+    expect(combined_sql).to include('tsv')
+    expect(combined_sql).not_to match(/\b(blurb|overview|summary)\b/)
+    expect(combined_sql).to include('<%')
+
+    expect(tsv_plan).to match(/index_cases_on_tsv/i)
+    expect(tsv_plan).not_to match(/Seq Scan on cases\b/i)
+    expect(title_plan).to match(/index_cases_on_title_trgm/i)
+    expect(title_plan).not_to match(/Seq Scan on cases\b/i)
 
     expect(plan).to match(/index_cases_on_tsv/i)
+    expect(plan).to match(/index_cases_on_title_trgm/i)
+    expect(plan).to match(/BitmapOr/i)
+    expect(plan).not_to match(/Seq Scan on cases\b/i)
   end
 end

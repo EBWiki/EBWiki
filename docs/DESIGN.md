@@ -107,7 +107,9 @@ quality checks:
 - Rails 8 on `main`. Semver-major gems are explicit migrations, not
   weekly Dependabot.
 - Case search uses Postgres full-text search (`pg_search` on the generated
-  weighted `cases.tsv` column). `CaseSearch` scopes via `search_text`,
+  weighted `cases.tsv` GIN index for blurb, city, overview, summary, and title
+  tokens) plus title-only `pg_trgm` for common title typos (`index_cases_on_title_trgm`).
+  `CaseSearch` scopes via `search_text`,
   paginates with Kaminari, and orders non-blank queries by `pg_search_rank`
   descending, then `date`, then `id`. Blank or `*` queries match all cases and
   order by `date` then `id`; an optional `state_id` filter narrows results.

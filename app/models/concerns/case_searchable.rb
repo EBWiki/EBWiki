@@ -10,7 +10,7 @@ module CaseSearchable
     include PgSearch::Model
 
     pg_search_scope :search_text,
-                    against: %i[title blurb overview city summary],
+                    against: :title,
                     using: {
                       tsearch: {
                         dictionary: 'english',
@@ -19,7 +19,7 @@ module CaseSearchable
                       },
                       trigram: {
                         word_similarity: true,
-                        threshold: 0.3
+                        only: :title
                       }
                     }
   end
