@@ -28,7 +28,7 @@ class ReweightCasesTsvForSearch < ActiveRecord::Migration[8.1]
   def up
     drop_owned_title_trgm_indexes_concurrently
 
-    rewrite_tsv_column(WEIGHTED_TSV_SQL)
+    rewrite_tsv_column(WEIGHTED_TSV_SQL) unless tsv_shape?(:weighted)
 
     ensure_cases_tsv_gin_index
     ensure_plain_title_trgm_index
@@ -37,12 +37,18 @@ class ReweightCasesTsvForSearch < ActiveRecord::Migration[8.1]
   def down
     drop_owned_title_trgm_indexes_concurrently
 
-    rewrite_tsv_column(UNWEIGHTED_TSV_SQL)
+    rewrite_tsv_column(UNWEIGHTED_TSV_SQL) unless tsv_shape?(:unweighted)
 
     ensure_cases_tsv_gin_index
   end
 
   private
+
+  # A retry after a canceled concurrent index build must not rewrite cases.tsv
+  # (an ACCESS EXCLUSIVE heap rewrite) when the column already has the target shape.
+  def tsv_shape?(shape)
+    PgSearchMigrationSupport.cases_tsv_shape(connection) == shape
+  end
 
   def drop_owned_title_trgm_indexes_concurrently
     PgSearchMigrationSupport.drop_owned_cases_gin_trgm_indexes!(self)
