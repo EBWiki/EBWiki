@@ -1,5 +1,28 @@
 # frozen_string_literal: true
 
+require 'capybara/selenium/driver'
+
+# Capybara 3.40 resets a Chrome session with the CDP call
+# Storage.clearDataForOrigin(origin: '*'). Chrome 158 rejects '*' with
+# "invalid argument: * is not a valid URL", which fails every system example
+# in teardown. Clear cookies browser-wide and storage for the app server's
+# origin instead.
+module ChromeStorageResetFix
+  WILDCARD_CLEAR = 'Storage.clearDataForOrigin'
+
+  private
+
+  def execute_cdp(cmd, params = {})
+    return super unless cmd == WILDCARD_CLEAR && params[:origin] == '*'
+
+    super('Network.clearBrowserCookies')
+    origin = Capybara.current_session.server&.base_url
+    super(cmd, params.merge(origin: origin)) if origin
+  end
+end
+
+Capybara::Selenium::ChromeDriver.prepend(ChromeStorageResetFix)
+
 Capybara.register_driver :headless_chrome do |app|
   options = Selenium::WebDriver::Chrome::Options.new
   options.add_argument('headless=new')
