@@ -15,9 +15,18 @@ module Ebwiki
         'Gemfile.lock'
       ].freeze
 
-      def initialize(body:, changed_files:)
+      DEPENDENCY_PATHS = %w[Gemfile Gemfile.lock].freeze
+
+      # A changed Gemfile or Gemfile.lock line that adds, removes or re-versions a rule tool:
+      # RuboCop and its plugins, Brakeman, or the pre-commit gem. Diff headers never match.
+      RULE_TOOL_DIFF_LINE = /^[+-](?![+-]{2})\s*(?:gem\s+['"])?(?:rubocop|brakeman|pre-commit)\b/
+
+      # dependency_diff is the unified diff of Gemfile and Gemfile.lock for this pull request.
+      # When it is nil, any change to those files counts as a rule change.
+      def initialize(body:, changed_files:, dependency_diff: nil)
         @body = body.to_s
         @changed_files = changed_files
+        @dependency_diff = dependency_diff
       end
 
       def required?
@@ -45,11 +54,19 @@ module Ebwiki
 
       def rule_related_changes
         @rule_related_changes ||= @changed_files.select do |path|
+          next rule_tool_dependency_change? if DEPENDENCY_PATHS.include?(path)
+
           RULE_PATH_PATTERNS.include?(path) || path.start_with?('.rubocop')
         end
       end
 
       private
+
+      def rule_tool_dependency_change?
+        return true if @dependency_diff.nil?
+
+        @dependency_diff.each_line.any? { |line| RULE_TOOL_DIFF_LINE.match?(line) }
+      end
 
       def section_content
         return nil unless @body.include?(SECTION_HEADING)

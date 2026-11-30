@@ -19,7 +19,17 @@ unless status.success?
 end
 
 files = changed.split("\n").map(&:strip).reject(&:empty?)
-checker = Ebwiki::PullRequest::StyleSecurityDisclosure.new(body: body, changed_files: files)
+
+dependency_paths = Ebwiki::PullRequest::StyleSecurityDisclosure::DEPENDENCY_PATHS
+dependency_diff, diff_status = Open3.capture2('git', 'diff', "#{base_ref}...HEAD", '--',
+                                              *dependency_paths, chdir: repo_root)
+unless diff_status.success?
+  warn "Could not diff Gemfile and Gemfile.lock against #{base_ref}"
+  exit 1
+end
+
+checker = Ebwiki::PullRequest::StyleSecurityDisclosure.new(body: body, changed_files: files,
+                                                           dependency_diff: dependency_diff)
 
 if checker.required? && !checker.satisfied?
   warn checker.failure_message

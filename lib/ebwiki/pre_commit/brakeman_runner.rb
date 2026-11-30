@@ -6,11 +6,10 @@ module Ebwiki
       def initialize(repo_root:, git: GitCommand.new(repo_root: repo_root))
         @repo_root = repo_root
         @git = git
-        @baseline = BrakemanBaseline.new(repo_root: repo_root)
       end
 
       def run_full_repo!(logger: ->(*) {})
-        with_brakeman { |tracker| finish_scan!(tracker, logger, 'repository tree') }
+        with_brakeman { |tracker| finish_scan!(tracker, logger, 'repository tree', @repo_root) }
       end
 
       def run(staged:, logger: ->(*) {})
@@ -24,7 +23,9 @@ module Ebwiki
         end
 
         Snapshot.new(repo_root: @repo_root, git: @git).with_staged_app do |app_root|
-          with_brakeman(app_root) { |tracker| finish_scan!(tracker, logger, 'staged app snapshot') }
+          with_brakeman(app_root) do |tracker|
+            finish_scan!(tracker, logger, 'staged app snapshot', app_root)
+          end
         end
       end
 
@@ -40,9 +41,12 @@ module Ebwiki
         )
       end
 
-      def finish_scan!(tracker, logger, label)
+      # The baseline and ignore file come from the tree that was scanned, so in hook mode
+      # an unstaged edit to either file cannot approve a warning.
+      def finish_scan!(tracker, logger, label, scanned_root)
         ensure_scanner_clean!(tracker, logger)
-        @baseline.reject_unapproved!(tracker.filtered_warnings, logger: logger)
+        baseline = BrakemanBaseline.new(repo_root: scanned_root)
+        baseline.reject_unapproved!(tracker.filtered_warnings, logger: logger)
         logger.call(:info, "Brakeman passed for #{label}.")
         :passed
       end

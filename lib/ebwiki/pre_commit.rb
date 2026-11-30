@@ -23,6 +23,7 @@ module Ebwiki
     # Files whose staged changes require a Brakeman scan of a full app snapshot.
     BRAKEMAN_TRIGGER_GLOBS = [
       'app/**/*.rb',
+      'app/views/**/*.{erb,haml,slim}',
       'config/**/*.rb',
       'config/routes.rb',
       'lib/**/*.rb',

@@ -16,7 +16,11 @@ module Ebwiki
           ignored_fingerprints(ignore_path).include?(fingerprint)
       end
 
+      # Loads both files before looking at warnings, so a missing or malformed baseline or
+      # ignore file blocks even when the scan found nothing.
       def reject_unapproved!(warnings, logger:)
+        approved_fingerprints
+        ignored_fingerprints(File.join(@repo_root, 'config/brakeman.ignore'))
         unapproved = warnings.reject { |warning| approved?(warning.fingerprint) }
         return if unapproved.empty?
 
@@ -55,8 +59,8 @@ module Ebwiki
 
         data = JSON.parse(File.read(ignore_path))
         Array(data['ignored_warnings']).filter_map { |entry| entry['fingerprint'] }
-      rescue JSON::ParserError
-        []
+      rescue JSON::ParserError => e
+        raise UserFacingError.new('Invalid config/brakeman.ignore.', instructions: e.message)
       end
     end
   end
