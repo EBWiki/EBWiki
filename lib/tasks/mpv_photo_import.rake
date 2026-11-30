@@ -8,5 +8,6 @@ namespace :mpv_photo_import do
 
     report = MpvPhotoImport::Importer.new(csv_path: csv_path).call
     puts report.to_h.to_json
+    abort report.errors.join("\n") if report.errors?
   end
 end

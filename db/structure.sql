@@ -1,6 +1,7 @@
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -8,6 +9,20 @@ SET check_function_bodies = false;
 SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
+
+--
+-- Name: pg_stat_statements; Type: EXTENSION; Schema: -; Owner: -
+--
+
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;
+
+
+--
+-- Name: EXTENSION pg_stat_statements; Type: COMMENT; Schema: -; Owner: -
+--
+
+COMMENT ON EXTENSION pg_stat_statements IS 'track execution statistics of all SQL statements executed';
+
 
 --
 -- Name: cause_of_death; Type: TYPE; Schema: public; Owner: -
@@ -52,7 +67,7 @@ SET default_table_access_method = heap;
 --
 
 CREATE TABLE public.agencies (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     name character varying NOT NULL,
     street_address character varying,
     city character varying,
@@ -110,9 +125,41 @@ CREATE TABLE public.ahoy_events (
 CREATE TABLE public.ar_internal_metadata (
     key character varying NOT NULL,
     value character varying,
-    created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    created_at timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone NOT NULL
 );
+
+
+--
+-- Name: article_documents; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.article_documents (
+    id integer NOT NULL,
+    article_id integer,
+    document_id integer,
+    created_at timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: article_documents_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.article_documents_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: article_documents_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.article_documents_id_seq OWNED BY public.article_documents.id;
 
 
 --
@@ -157,7 +204,7 @@ ALTER SEQUENCE public.calendar_events_id_seq OWNED BY public.calendar_events.id;
 --
 
 CREATE TABLE public.case_agencies (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     case_id integer,
     agency_id integer,
     created_at timestamp without time zone NOT NULL,
@@ -228,7 +275,7 @@ ALTER SEQUENCE public.case_mpv_photo_reviews_id_seq OWNED BY public.case_mpv_pho
 --
 
 CREATE TABLE public.case_officers (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     case_id integer,
     officer_id integer,
     created_at timestamp without time zone NOT NULL,
@@ -260,7 +307,7 @@ ALTER SEQUENCE public.case_officers_id_seq OWNED BY public.case_officers.id;
 --
 
 CREATE TABLE public.cases (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     title character varying NOT NULL,
     created_at timestamp without time zone NOT NULL,
     updated_at timestamp without time zone NOT NULL,
@@ -319,7 +366,7 @@ ALTER SEQUENCE public.cases_id_seq OWNED BY public.cases.id;
 --
 
 CREATE TABLE public.comments (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     content text,
     commentable_id integer,
     commentable_type character varying,
@@ -349,11 +396,43 @@ ALTER SEQUENCE public.comments_id_seq OWNED BY public.comments.id;
 
 
 --
+-- Name: documents; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.documents (
+    id integer NOT NULL,
+    title character varying,
+    attachment character varying,
+    created_at timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: documents_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.documents_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: documents_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.documents_id_seq OWNED BY public.documents.id;
+
+
+--
 -- Name: ethnicities; Type: TABLE; Schema: public; Owner: -
 --
 
 CREATE TABLE public.ethnicities (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     title character varying,
     created_at timestamp without time zone NOT NULL,
     updated_at timestamp without time zone NOT NULL,
@@ -385,7 +464,7 @@ ALTER SEQUENCE public.ethnicities_id_seq OWNED BY public.ethnicities.id;
 --
 
 CREATE TABLE public.follows (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     followable_id integer NOT NULL,
     followable_type character varying NOT NULL,
     follower_id integer NOT NULL,
@@ -420,7 +499,7 @@ ALTER SEQUENCE public.follows_id_seq OWNED BY public.follows.id;
 --
 
 CREATE TABLE public.friendly_id_slugs (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     slug character varying NOT NULL,
     sluggable_id integer NOT NULL,
     sluggable_type character varying(50),
@@ -453,7 +532,7 @@ ALTER SEQUENCE public.friendly_id_slugs_id_seq OWNED BY public.friendly_id_slugs
 --
 
 CREATE TABLE public.genders (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     sex character varying,
     created_at timestamp without time zone NOT NULL,
     updated_at timestamp without time zone NOT NULL,
@@ -485,7 +564,7 @@ ALTER SEQUENCE public.genders_id_seq OWNED BY public.genders.id;
 --
 
 CREATE TABLE public.links (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     url character varying,
     linkable_id integer,
     created_at timestamp without time zone NOT NULL,
@@ -519,7 +598,7 @@ ALTER SEQUENCE public.links_id_seq OWNED BY public.links.id;
 --
 
 CREATE TABLE public.mailboxer_conversation_opt_outs (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     unsubscriber_id integer,
     unsubscriber_type character varying,
     conversation_id integer
@@ -550,7 +629,7 @@ ALTER SEQUENCE public.mailboxer_conversation_opt_outs_id_seq OWNED BY public.mai
 --
 
 CREATE TABLE public.mailboxer_conversations (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     subject character varying DEFAULT ''::character varying,
     created_at timestamp without time zone NOT NULL,
     updated_at timestamp without time zone NOT NULL
@@ -581,7 +660,7 @@ ALTER SEQUENCE public.mailboxer_conversations_id_seq OWNED BY public.mailboxer_c
 --
 
 CREATE TABLE public.mailboxer_notifications (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     type character varying,
     body text,
     subject character varying DEFAULT ''::character varying,
@@ -624,7 +703,7 @@ ALTER SEQUENCE public.mailboxer_notifications_id_seq OWNED BY public.mailboxer_n
 --
 
 CREATE TABLE public.mailboxer_receipts (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     receiver_id integer,
     receiver_type character varying,
     notification_id integer NOT NULL,
@@ -661,7 +740,7 @@ ALTER SEQUENCE public.mailboxer_receipts_id_seq OWNED BY public.mailboxer_receip
 --
 
 CREATE TABLE public.organizations (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     name character varying,
     description text,
     website character varying,
@@ -739,11 +818,11 @@ CREATE TABLE public.schema_migrations (
 --
 
 CREATE TABLE public.sessions (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     session_id character varying NOT NULL,
     data text,
-    created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL
+    created_at timestamp without time zone,
+    updated_at timestamp without time zone
 );
 
 
@@ -771,7 +850,7 @@ ALTER SEQUENCE public.sessions_id_seq OWNED BY public.sessions.id;
 --
 
 CREATE TABLE public.states (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     name character varying,
     iso character varying,
     created_at timestamp without time zone NOT NULL,
@@ -805,7 +884,7 @@ ALTER SEQUENCE public.states_id_seq OWNED BY public.states.id;
 --
 
 CREATE TABLE public.subjects (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     name character varying NOT NULL,
     age integer,
     gender_id integer,
@@ -844,7 +923,7 @@ ALTER SEQUENCE public.subjects_id_seq OWNED BY public.subjects.id;
 --
 
 CREATE TABLE public.users (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     email character varying DEFAULT ''::character varying NOT NULL,
     encrypted_password character varying DEFAULT ''::character varying NOT NULL,
     reset_password_token character varying,
@@ -860,6 +939,7 @@ CREATE TABLE public.users (
     admin boolean DEFAULT false,
     latitude double precision,
     longitude double precision,
+    storytime_name character varying,
     name character varying NOT NULL,
     description text,
     state_id integer,
@@ -901,7 +981,7 @@ ALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;
 --
 
 CREATE TABLE public.version_associations (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     version_id integer,
     foreign_key_name character varying NOT NULL,
     foreign_key_id integer
@@ -932,7 +1012,7 @@ ALTER SEQUENCE public.version_associations_id_seq OWNED BY public.version_associ
 --
 
 CREATE TABLE public.versions (
-    id bigint NOT NULL,
+    id integer NOT NULL,
     item_type character varying NOT NULL,
     item_id integer NOT NULL,
     event character varying NOT NULL,
@@ -1005,6 +1085,13 @@ ALTER TABLE ONLY public.agencies ALTER COLUMN id SET DEFAULT nextval('public.age
 
 
 --
+-- Name: article_documents id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.article_documents ALTER COLUMN id SET DEFAULT nextval('public.article_documents_id_seq'::regclass);
+
+
+--
 -- Name: calendar_events id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1044,6 +1131,13 @@ ALTER TABLE ONLY public.cases ALTER COLUMN id SET DEFAULT nextval('public.cases_
 --
 
 ALTER TABLE ONLY public.comments ALTER COLUMN id SET DEFAULT nextval('public.comments_id_seq'::regclass);
+
+
+--
+-- Name: documents id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.documents ALTER COLUMN id SET DEFAULT nextval('public.documents_id_seq'::regclass);
 
 
 --
@@ -1190,6 +1284,14 @@ ALTER TABLE ONLY public.ar_internal_metadata
 
 
 --
+-- Name: article_documents article_documents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.article_documents
+    ADD CONSTRAINT article_documents_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: calendar_events calendar_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1235,6 +1337,14 @@ ALTER TABLE ONLY public.cases
 
 ALTER TABLE ONLY public.comments
     ADD CONSTRAINT comments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: documents documents_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.documents
+    ADD CONSTRAINT documents_pkey PRIMARY KEY (id);
 
 
 --
@@ -1323,14 +1433,6 @@ ALTER TABLE ONLY public.organizations
 
 ALTER TABLE ONLY public.rollout_histories
     ADD CONSTRAINT rollout_histories_pkey PRIMARY KEY (id);
-
-
---
--- Name: schema_migrations schema_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.schema_migrations
-    ADD CONSTRAINT schema_migrations_pkey PRIMARY KEY (version);
 
 
 --
@@ -1698,6 +1800,13 @@ CREATE INDEX index_visits_on_user_id ON public.visits USING btree (user_id);
 
 
 --
+-- Name: unique_schema_migrations; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX unique_schema_migrations ON public.schema_migrations USING btree (version);
+
+
+--
 -- Name: subjects fk_rails_94f26cc552; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1801,5 +1910,137 @@ INSERT INTO "schema_migrations" (version) VALUES
 ('20180508095145'),
 ('20180227022027'),
 ('20170919051847'),
-('20170520020651');
+('20170520020651'),
+('20170519002221'),
+('20160802145517'),
+('20160802133753'),
+('20160708194753'),
+('20160630162855'),
+('20160629195510'),
+('20160629194154'),
+('20160627185018'),
+('20160613161246'),
+('20160517095316'),
+('20160517083501'),
+('20160515184220'),
+('20160323064052'),
+('20160316010947'),
+('20160316005234'),
+('20160316002607'),
+('20160130200139'),
+('20160130193631'),
+('20160130190718'),
+('20150906203304'),
+('20150905173353'),
+('20150806203403'),
+('20150806203252'),
+('20150731024304'),
+('20150730023101'),
+('20150728161406'),
+('20150728160732'),
+('20150728160532'),
+('20150728144741'),
+('20150728144434'),
+('20150724221034'),
+('20150721210914'),
+('20150716081959'),
+('20150711223508'),
+('20150711220852'),
+('20150711171226'),
+('20150711165418'),
+('20150704214350'),
+('20150703173803'),
+('20150628111851'),
+('20150627214622'),
+('20150627214621'),
+('20150627214620'),
+('20150627182101'),
+('20150621123958'),
+('20150620052647'),
+('20150616145710'),
+('20150616144746'),
+('20150613024617'),
+('20150613024616'),
+('20150610155451'),
+('20150610153742'),
+('20150610152921'),
+('20150610145558'),
+('20150610134530'),
+('20150516015804'),
+('20150516015803'),
+('20150516015802'),
+('20150516015801'),
+('20150516015800'),
+('20150516015799'),
+('20150516015798'),
+('20150516015797'),
+('20150516015796'),
+('20150516015795'),
+('20150516015794'),
+('20150516015793'),
+('20150516015792'),
+('20150516015791'),
+('20150516015790'),
+('20150516015789'),
+('20150516015788'),
+('20150516015787'),
+('20150516015786'),
+('20150516015785'),
+('20150516015784'),
+('20150516015783'),
+('20150516015782'),
+('20150516015781'),
+('20150516015780'),
+('20150516015779'),
+('20150516015778'),
+('20150516015777'),
+('20150516015776'),
+('20150516015775'),
+('20150516015774'),
+('20150516015773'),
+('20150516015772'),
+('20150516015771'),
+('20150516015770'),
+('20150516015769'),
+('20150516015768'),
+('20150516015767'),
+('20150516015766'),
+('20150516015765'),
+('20150516015764'),
+('20150516015763'),
+('20150516015762'),
+('20150516015761'),
+('20150516015760'),
+('20150516015759'),
+('20150516015758'),
+('20150516015757'),
+('20150501015011'),
+('20150430115608'),
+('20150430115058'),
+('20150430114813'),
+('20150427111411'),
+('20150420183623'),
+('20150419221553'),
+('20150416173320'),
+('20150415183753'),
+('20150415182911'),
+('20150415173749'),
+('20150415171903'),
+('20150415144255'),
+('20150415044451'),
+('20150415044450'),
+('20150415032541'),
+('20150413164945'),
+('20150413164803'),
+('20150412014130'),
+('20150412011843'),
+('20150412010636'),
+('20150411130113'),
+('20150411124715'),
+('20150411122751'),
+('20150411060938'),
+('20150411060853'),
+('20150411054517'),
+('20150411054020'),
+('20150411045119');
 
