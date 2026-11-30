@@ -95,5 +95,4 @@ Rails.application.configure do
   end
 
   require Rails.root.join('lib/staging_basic_auth')
-  config.middleware.insert_before 0, StagingBasicAuth
 end
