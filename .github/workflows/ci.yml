@@ -56,7 +56,7 @@ jobs:
           bundle exec bin/rails db:prepare
 
       - name: Build Dart Sass assets
-        run: bin/rails dartsass:build
+        run: bundle exec bin/rails dartsass:build
 
       - name: Run RSpec
         run: |

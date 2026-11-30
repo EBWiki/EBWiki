@@ -6,8 +6,8 @@
 @import "brand/forms";
 
 // Vendor/gem stylesheets
-$bootstrap-sass-asset-helper: true;
-@import "bootstrap-sprockets";
+$bootstrap-sass-asset-helper: false;
+$icon-font-path: "bootstrap/";
 @import "bootstrap";
 @import "bootstrap-datetimepicker";
 @import "social_share_button";

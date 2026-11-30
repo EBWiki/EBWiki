@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
-# bootstrap-sass checks Sprockets::Rails::VERSION at boot; Propshaft does not ship Sprockets.
+# Temporary boot shim: bootstrap-sass checks Sprockets::Rails::VERSION at load time.
+# Remove this file once bootstrap-sass is replaced with a Propshaft-friendly stylesheet.
 module Sprockets
   module Rails
     VERSION = '3.7.0'
