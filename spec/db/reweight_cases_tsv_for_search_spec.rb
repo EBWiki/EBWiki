@@ -2,6 +2,7 @@
 
 require 'rails_helper'
 require Rails.root.join('db/migrate/20261130020000_reweight_cases_tsv_for_search.rb')
+require Rails.root.join('db/migrate/20261130030000_add_coalesced_title_trgm_index_for_pg_search.rb')
 
 RSpec.describe ReweightCasesTsvForSearch do
   let(:connection) { ActiveRecord::Base.connection }
@@ -21,7 +22,10 @@ RSpec.describe ReweightCasesTsvForSearch do
   around do |example|
     example.run
   ensure
-    ActiveRecord::Migration.suppress_messages { migration.up }
+    ActiveRecord::Migration.suppress_messages do
+      migration.up
+      AddCoalescedTitleTrgmIndexForPgSearch.new.up
+    end
   end
 
   it 'does not drop the tsv GIN index before the column rewrite' do
