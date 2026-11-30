@@ -1,0 +1,41 @@
+<h1><%= this_case.title %></h1>
+<p><%= this_case.when_and_where %></p>
+<% if this_case.cause %>
+  <p>Cause of death: <%= this_case.cause %></p>
+<% end %>
+<% if this_case.blurb && !this_case.blurb.empty? %>
+  <p><%= this_case.blurb %></p>
+<% end %>
+<% if this_case.subjects.any? %>
+  <h2>People</h2>
+  <p><%= this_case.people %></p>
+<% end %>
+<h2>Overview</h2>
+<p><%= this_case.overview %></p>
+<% if this_case.agencies.any? %>
+  <h2>Agencies</h2>
+  <ul>
+    <% this_case.agencies.each do |agency| %>
+      <li><%= agency.name %></li>
+    <% end %>
+  </ul>
+<% end %>
+<% if this_case.links.any? %>
+  <h2>Sources</h2>
+  <ul>
+    <% this_case.links.each do |link| %>
+      <li><a href="<%= link[:url] %>"><%= link[:title].empty? ? link[:url] : link[:title] %></a></li>
+    <% end %>
+  </ul>
+<% end %>
+<% if this_case.comments.any? %>
+  <h2>Comments</h2>
+  <ul class="cards">
+    <% this_case.comments.each do |comment| %>
+      <li>
+        <p><%= comment.author_name %></p>
+        <p><%= comment.content %></p>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>EBWiki preview</title>
+    <style>
+      body { font-family: Georgia, serif; margin: 0; color: #1c1c1c; background: #f7f4ef; }
+      a { color: #0b3d5c; }
+      header, main, footer { max-width: 52rem; margin: 0 auto; padding: 1rem 1.25rem; }
+      header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+      nav a { margin-right: 1rem; }
+      .banner { background: #fff4d6; border-bottom: 1px solid #e2d3a2; padding: 0.6rem 1.25rem; }
+      .cards { list-style: none; padding: 0; }
+      .cards li { background: #fff; margin: 0 0 0.75rem; padding: 0.75rem 1rem; }
+      .cards h2 { margin: 0 0 0.25rem; font-size: 1.2rem; }
+      form.search { display: flex; gap: 0.5rem; margin: 1rem 0; }
+      input[type="search"] { flex: 1; padding: 0.4rem; }
+      #case-map { height: 24rem; background: #d9e2ea; margin: 1rem 0; }
+      footer { color: #555; font-size: 0.9rem; }
+    </style>
+  </head>
+  <body>
+    <p class="banner">This is a preview. The public EBWiki site is still the current application.</p>
+    <header>
+      <a href="/"><strong>EBWiki preview</strong></a>
+      <nav>
+        <a href="/">Cases</a>
+        <a href="/maps">Map</a>
+        <a href="/search">Search</a>
+      </nav>
+    </header>
+    <main>
+      <%= yield %>
+    </main>
+    <footer>
+      <p>Preview only. Nothing here changes the public site.</p>
+    </footer>
+  </body>
+</html>
