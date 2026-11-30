@@ -6,9 +6,8 @@ This document describes how the **Rails** EBWiki archive deploys to Railway from
 
 The Hanami photo-search preview is not on `main`. The same files are on the
 [`feature/hanami`](https://github.com/EBWiki/EBWiki/tree/feature/hanami) branch.
-The larger Hanami rewrite stays on the existing cutover drafts
-[#4413](https://github.com/EBWiki/EBWiki/pull/4413) and
-[#4419](https://github.com/EBWiki/EBWiki/pull/4419).
+The side-by-side case preview lives in `apps/hanami` and is described in
+[`HANAMI_CUTOVER.md`](HANAMI_CUTOVER.md). It does not replace this Rails service.
 
 Linear: [GKT-460](https://linear.app/gkt/issue/GKT-460).
 
@@ -50,25 +49,25 @@ boots from **`DATABASE_URL`** only. The image installs **PostgreSQL client 17**
 (PGDG) so `pg_dump` matches Postgres 17 features in `db/structure.sql` (for
 example `SET transaction_timeout`).
 
-## Hanami preview is not on main
+## Hanami preview is a separate service
 
 This Railway service is the Rails archive. It builds `Dockerfile.railway` from
-`main` and serves staging.ebwiki.org. `apps/hanami` is not on `main`.
+`main` and serves staging.ebwiki.org.
 
-The photo-search preview, including `apps/hanami`, the plan, screenshots, and
-spike scripts, is on
-[`feature/hanami`](https://github.com/EBWiki/EBWiki/tree/feature/hanami). If the
-separate `ebwiki-hanami-staging` service (hanami.ebwiki.org) builds
-`apps/hanami/Dockerfile`, point that service at `feature/hanami`.
+`apps/hanami` is a read-only case preview (list, case page, search, and map).
+Its image is `apps/hanami/Dockerfile`. Give it a separate Railway service with
+root directory `apps/hanami`. Do not point the Rails service at that Dockerfile.
+Details and the older pull requests it replaces are in
+[`HANAMI_CUTOVER.md`](HANAMI_CUTOVER.md).
 
-The larger Hanami rewrite is still the open draft pull requests
-[#4413](https://github.com/EBWiki/EBWiki/pull/4413) and
-[#4419](https://github.com/EBWiki/EBWiki/pull/4419). Those drafts are not on
-`main`.
+The photo-search preview, including its plan, screenshots, and spike scripts,
+stays on [`feature/hanami`](https://github.com/EBWiki/EBWiki/tree/feature/hanami).
+If `ebwiki-hanami-staging` (hanami.ebwiki.org) is still the photo finder, keep
+that service on `feature/hanami`. The case preview in `apps/hanami` is not that
+photo finder.
 
-The Rails service and any Hanami service stay separate. They can use the same
-style of `DATABASE_URL`, but they are not the same codebase and not the same
-Railway service.
+The Rails service and any Hanami service stay separate. Give the preview its
+own database. Do not set its `DATABASE_URL` to the Rails production database.
 
 ## Database on a new Postgres instance
 
