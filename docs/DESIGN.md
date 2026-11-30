@@ -108,9 +108,10 @@ quality checks:
 - Rails 8 on `main`. Semver-major gems are explicit migrations, not
   weekly Dependabot.
 - Case search uses Postgres full-text search (`pg_search` on the generated
-  `cases.tsv` column). `CaseSearch` scopes via `search_text`, orders by date,
-  and paginates with Kaminari. Blank or `*` queries match all cases; an
-  optional `state_id` filter narrows results.
+  weighted `cases.tsv` column). `CaseSearch` scopes via `search_text`,
+  paginates with Kaminari, and orders non-blank queries by `pg_search_rank`
+  descending, then `date`, then `id`. Blank or `*` queries match all cases and
+  order by `date` then `id`; an optional `state_id` filter narrows results.
 - Mailboxer / in-app messaging removal is draft #4411. Do not add new
   mailbox features.
 - Polymorphic `linkable_type` / `linkable_id`: new `has_many :links`

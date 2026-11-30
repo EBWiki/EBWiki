@@ -3,6 +3,8 @@
 # Rewrites cases.tsv as a weighted tsvector so tsearch can use the GIN index
 # while preserving title/city/body rank weights used by pg_search.
 class ReweightCasesTsvForSearch < ActiveRecord::Migration[8.1]
+  disable_ddl_transaction!
+
   WEIGHTED_TSV_SQL = <<~SQL.squish
     setweight(to_tsvector('english', coalesce(title::text, '')), 'A') ||
     setweight(to_tsvector('english', coalesce(city::text, '')), 'B') ||
@@ -22,39 +24,53 @@ class ReweightCasesTsvForSearch < ActiveRecord::Migration[8.1]
   SQL
 
   def up
-    remove_index :cases, name: 'index_cases_on_tsv', if_exists: true
+    drop_search_indexes_concurrently
+
+    rewrite_tsv_column(WEIGHTED_TSV_SQL)
+
+    add_index :cases, :tsv,
+              using: :gin,
+              name: 'index_cases_on_tsv',
+              algorithm: :concurrently,
+              if_not_exists: true
 
     execute <<~SQL.squish
-      ALTER TABLE cases DROP COLUMN tsv
-    SQL
-
-    execute <<~SQL.squish
-      ALTER TABLE cases
-      ADD COLUMN tsv tsvector
-      GENERATED ALWAYS AS (#{WEIGHTED_TSV_SQL}) STORED
-    SQL
-
-    add_index :cases, :tsv, using: :gin, name: 'index_cases_on_tsv'
-
-    execute <<~SQL.squish
-      CREATE INDEX index_cases_on_title_trgm ON cases USING gin (title gin_trgm_ops)
+      CREATE INDEX CONCURRENTLY IF NOT EXISTS index_cases_on_title_trgm
+      ON cases USING gin (title gin_trgm_ops)
     SQL
   end
 
   def down
-    execute 'DROP INDEX IF EXISTS index_cases_on_title_trgm'
-    remove_index :cases, name: 'index_cases_on_tsv', if_exists: true
+    drop_search_indexes_concurrently
 
-    execute <<~SQL.squish
-      ALTER TABLE cases DROP COLUMN tsv
-    SQL
+    rewrite_tsv_column(UNWEIGHTED_TSV_SQL)
 
-    execute <<~SQL.squish
-      ALTER TABLE cases
-      ADD COLUMN tsv tsvector
-      GENERATED ALWAYS AS (#{UNWEIGHTED_TSV_SQL}) STORED
-    SQL
+    add_index :cases, :tsv,
+              using: :gin,
+              name: 'index_cases_on_tsv',
+              algorithm: :concurrently,
+              if_not_exists: true
+  end
 
-    add_index :cases, :tsv, using: :gin, name: 'index_cases_on_tsv'
+  private
+
+  def drop_search_indexes_concurrently
+    execute 'DROP INDEX CONCURRENTLY IF EXISTS index_cases_on_title_trgm'
+    execute 'DROP INDEX CONCURRENTLY IF EXISTS index_cases_on_tsv'
+  end
+
+  def rewrite_tsv_column(generation_sql)
+    say_with_time 'Rewrite cases.tsv (ACCESS EXCLUSIVE during ALTER TABLE only)' do
+      connection.transaction do
+        execute "SET LOCAL lock_timeout = '30s'"
+        execute "SET LOCAL statement_timeout = '1h'"
+        execute 'ALTER TABLE cases DROP COLUMN IF EXISTS tsv'
+        execute <<~SQL.squish
+          ALTER TABLE cases
+          ADD COLUMN tsv tsvector
+          GENERATED ALWAYS AS (#{generation_sql}) STORED
+        SQL
+      end
+    end
   end
 end
