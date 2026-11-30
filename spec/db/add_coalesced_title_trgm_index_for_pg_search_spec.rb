@@ -80,8 +80,18 @@ RSpec.describe AddCoalescedTitleTrgmIndexForPgSearch, :postgresql do
   end
 
   def invalidate_index(name)
-    oid = connection.select_value("SELECT to_regclass(#{connection.quote("public.#{name}")})")
-    connection.execute("UPDATE pg_index SET indisvalid = false WHERE indexrelid = #{oid.to_i}")
+    connection.execute(<<~SQL.squish)
+      UPDATE pg_index
+      SET indisvalid = false
+      WHERE indexrelid = (
+        SELECT c.oid
+        FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relname = #{connection.quote(name)}
+          AND c.relkind = 'i'
+      )
+    SQL
   end
 
   # rubocop:disable Metrics/AbcSize
