@@ -1,9 +1,10 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-# CodeRabbit is retired as a review bot. Keep auto_review off.
-# A maintainer should uninstall the GitHub App. GitHub Copilot is the
-# remaining first-pass review bot (comments only; not an Approve).
+# CodeRabbit reviews ready pull requests automatically on this public
+# repository. It is free for open source. Comments are first-pass notes
+# only. They are not an Approve. A reviewer can type `@coderabbitai review`
+# to request a one-off review, including on drafts.
 reviews:
   request_changes_workflow: false
   auto_review:
-    enabled: false
+    enabled: true
     drafts: false
