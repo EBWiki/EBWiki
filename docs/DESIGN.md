@@ -108,7 +108,9 @@ quality checks:
   weekly Dependabot.
 - Case search uses Postgres full-text search (`pg_search` on the generated
   weighted `cases.tsv` GIN index for blurb, city, overview, summary, and title
-  tokens) plus title-only `pg_trgm` for common title typos (`index_cases_on_title_trgm`).
+  tokens) plus title-only `pg_trgm` for common title typos. The trigram GIN index
+  `index_cases_on_title_trgm` matches pg_search’s `coalesce(cast(title AS text), '')`
+  expression so BitmapOr plans can use `index_cases_on_tsv` and the title index together.
   `CaseSearch` scopes via `search_text`,
   paginates with Kaminari, and orders non-blank queries by `pg_search_rank`
   descending, then `date`, then `id`. Blank or `*` queries match all cases and

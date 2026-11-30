@@ -124,7 +124,7 @@ RSpec.describe CaseSearch do
     expect(results.index(title_match)).to be < results.index(body_only)
   end
 
-  it 'uses GIN indexes on tsv and title for combined search queries' do
+  it 'uses GIN indexes for pg_search subqueries without seq scans' do
     bulk_state = FactoryBot.create(:state_texas)
     800.times do |index|
       FactoryBot.create(
@@ -136,50 +136,24 @@ RSpec.describe CaseSearch do
       )
     end
 
-    inner_sql = Case.search_text('shooting').to_sql[/INNER JOIN \((.+)\) pg_search_/m, 1]
-    filter_sql = inner_sql.sub(
-      /\ASELECT .+? FROM "cases" WHERE /m,
-      'SELECT "cases"."id" FROM "cases" WHERE '
-    )
-    tsv_only_sql = filter_sql.sub(/ OR .+\z/, '')
-    title_only_sql = %(SELECT "cases"."id" FROM "cases" WHERE 'shooting' <% ("cases"."title")::text)
-
     Case.connection.execute('ANALYZE cases')
 
-    tsv_plan = Case.connection.transaction do
-      Case.connection.execute('SET LOCAL enable_seqscan = off')
-      Case.connection.select_values("EXPLAIN #{tsv_only_sql}")
-    end.join("\n")
+    %w[shooting Housten].each do |query|
+      search_sql = Case.search_text(query).to_sql
+      inner_sql = search_sql[/INNER JOIN \((.+)\) pg_search_/m, 1]
 
-    title_plan = Case.connection.transaction do
-      Case.connection.execute('SET LOCAL enable_seqscan = off')
-      Case.connection.select_values("EXPLAIN #{title_only_sql}")
-    end.join("\n")
+      plan = Case.connection.transaction do
+        Case.connection.execute('SET LOCAL enable_seqscan = off')
+        Case.connection.select_values("EXPLAIN #{inner_sql}")
+      end.join("\n")
 
-    indexable_filter_sql = filter_sql.gsub(
-      'coalesce(cast("cases"."title" AS text), \'\')',
-      'cast("cases"."title" AS text)'
-    )
+      expect(search_sql).to include('tsv')
+      expect(search_sql).not_to match(/\b(blurb|overview|summary)\b/)
+      expect(inner_sql).to include('coalesce(cast("cases"."title" AS text)')
 
-    plan = Case.connection.transaction do
-      Case.connection.execute('SET LOCAL enable_seqscan = off')
-      Case.connection.execute('SET LOCAL random_page_cost = 1')
-      Case.connection.select_values("EXPLAIN #{indexable_filter_sql}")
-    end.join("\n")
-
-    combined_sql = Case.search_text('shooting').to_sql
-    expect(combined_sql).to include('tsv')
-    expect(combined_sql).not_to match(/\b(blurb|overview|summary)\b/)
-    expect(combined_sql).to include('<%')
-
-    expect(tsv_plan).to match(/index_cases_on_tsv/i)
-    expect(tsv_plan).not_to match(/Seq Scan on cases\b/i)
-    expect(title_plan).to match(/index_cases_on_title_trgm/i)
-    expect(title_plan).not_to match(/Seq Scan on cases\b/i)
-
-    expect(plan).to match(/index_cases_on_tsv/i)
-    expect(plan).to match(/index_cases_on_title_trgm/i)
-    expect(plan).to match(/BitmapOr/i)
-    expect(plan).not_to match(/Seq Scan on cases\b/i)
+      expect(plan).to match(/Bitmap Index Scan on index_cases_on_tsv/i)
+      expect(plan).to match(/Bitmap Index Scan on index_cases_on_title_trgm/i)
+      expect(plan).not_to match(/Seq Scan on cases\b/i)
+    end
   end
 end

@@ -1513,7 +1513,7 @@ CREATE INDEX index_cases_on_title ON public.cases USING btree (title);
 -- Name: index_cases_on_title_trgm; Type: INDEX; Schema: public; Owner: -
 --
 
-CREATE INDEX index_cases_on_title_trgm ON public.cases USING gin (title public.gin_trgm_ops);
+CREATE INDEX index_cases_on_title_trgm ON public.cases USING gin (COALESCE((title)::text, ''::text) public.gin_trgm_ops);
 
 
 --
@@ -1793,6 +1793,7 @@ ALTER TABLE ONLY public.mailboxer_receipts
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261130030000'),
 ('20261130020000'),
 ('20261130013000'),
 ('20260428201731'),
