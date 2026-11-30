@@ -52,6 +52,20 @@ module MemorialPhotos
       [name, state_id, city, year_from, year_to, agency_id, query].any?(&:present?)
     end
 
+    # Safe to log: says which free-text filters were used, never what was typed.
+    def to_log_hash
+      {
+        name_given: name.present?,
+        city_given: city.present?,
+        query_given: query.present?,
+        state_id: state_id,
+        year_from: year_from,
+        year_to: year_to,
+        agency_id: agency_id,
+        page: page
+      }.compact
+    end
+
     def to_query_hash
       {
         name: name,

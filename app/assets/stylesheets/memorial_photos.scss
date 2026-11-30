@@ -6,6 +6,8 @@
   --memorial-border: #c8c8c8;
   --memorial-focus: #005fcc;
   --memorial-name-card-bg: #ececea;
+  background: var(--memorial-bg);
+  color: var(--memorial-text);
   padding-bottom: 3rem;
 }
 

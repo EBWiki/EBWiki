@@ -13,7 +13,7 @@ module MemorialPhotosAxeHelpers
     run = Axe::API::Run.new.within(context_selector)
     audit = Axe::Core.new(page).call(run)
     serious_violations = audit.results.violations.select do |violation|
-      SERIOUS_IMPACTS.include?(violation.impact)
+      SERIOUS_IMPACTS.include?(violation.impact.to_s.to_sym)
     end
 
     return if serious_violations.empty?

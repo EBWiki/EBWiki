@@ -24,9 +24,5 @@ module CaseMemorialSearchable
                     using: {
                       trigram: { threshold: 0.2 }
                     }
-
-    scope :memorial_photo_indexable, lambda {
-      where('cases.photo_status IS NOT NULL OR cases.photo_url IS NOT NULL')
-    }
   end
 end

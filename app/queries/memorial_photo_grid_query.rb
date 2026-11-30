@@ -15,7 +15,7 @@ class MemorialPhotoGridQuery
     paginated
   rescue StandardError => e
     log_failure(e)
-    ErrorReporter.report(e, memorial_photo_grid: filters.to_query_hash)
+    ErrorReporter.report(e, memorial_photo_grid: filters.to_log_hash)
     raise MemorialPhotos::QueryError, e.message
   end
 
@@ -24,7 +24,7 @@ class MemorialPhotoGridQuery
   attr_reader :filters, :logger
 
   def build_relation
-    relation = Case.memorial_photo_indexable.includes(:state, :agencies)
+    relation = Case.includes(:state, :agencies)
     relation = apply_structured_filters(relation)
     relation = apply_name_search(relation)
     apply_text_search(relation).order(date: :desc, title: :asc)
@@ -33,7 +33,7 @@ class MemorialPhotoGridQuery
   def log_success(paginated)
     logger.info(
       event: 'memorial_photo_grid.query',
-      filters: filters.to_query_hash,
+      filters: filters.to_log_hash,
       result_count: paginated.total_count
     )
   end
@@ -41,7 +41,7 @@ class MemorialPhotoGridQuery
   def log_failure(error)
     logger.error(
       event: 'memorial_photo_grid.query_failed',
-      filters: filters.to_query_hash,
+      filters: filters.to_log_hash,
       error_class: error.class.name,
       error_message: error.message
     )

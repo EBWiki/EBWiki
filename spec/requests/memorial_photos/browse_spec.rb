@@ -50,6 +50,54 @@ RSpec.describe 'Memorial photos browse', type: :request do
     expect(response.body).to include('Clear filters')
   end
 
+  it 'renders a neutral name card for a case with no photo' do
+    create(:case, title: 'No Photo Person', city: 'Houston', state: state)
+
+    get memorial_photos_path, params: { name: 'No Photo' }
+
+    expect(response).to have_http_status(:ok)
+    card = Nokogiri::HTML(response.body).at_css('article', text: /No Photo Person/)
+    expect(card).to be_present
+    expect(card.at_css('.memorial-photos__name-card')).to be_present
+    expect(card.at_css('img')).to be_nil
+  end
+
+  it 'renders a neutral name card and no credit when the photo is hidden' do
+    create(:case, :memorial_photo_shown, title: 'Hidden Photo Person', photo_status: 'hidden',
+                                         photo_url: 'https://example.com/hidden-photo.jpg', state: state)
+
+    get memorial_photos_path, params: { name: 'Hidden Photo' }
+
+    expect(response.body).to include('Hidden Photo Person')
+    expect(response.body).not_to include('hidden-photo.jpg')
+    expect(response.body).not_to include('Example Archive')
+  end
+
+  it 'points every card label at a title that is on the page' do
+    create(:case, title: 'Name Card Person', state: state)
+
+    get memorial_photos_path
+
+    page = Nokogiri::HTML(response.body)
+    labels = page.css('article[aria-labelledby]').map { |article| article['aria-labelledby'] }
+    expect(labels.size).to be >= 3
+    expect(labels).to all(satisfy { |id| page.at_css("##{id}").present? })
+  end
+
+  it 'does not log what was typed into the free-text filters' do
+    allow(Rails.logger).to receive(:info).and_call_original
+
+    get memorial_photos_path, params: { q: 'secret-search-text', name: 'Jordan', city: 'Houston' }
+
+    expect(Rails.logger).to have_received(:info).with(
+      hash_including(event: 'memorial_photo_grid.query',
+                     filters: hash_including(query_given: true, name_given: true, city_given: true))
+    )
+    expect(Rails.logger).not_to have_received(:info).with(
+      hash_including(filters: hash_including(q: anything))
+    )
+  end
+
   it 'renders a neutral name card when the photo is removed' do
     create(:case, :memorial_photo_removed,
            title: 'Removed Case Name',
