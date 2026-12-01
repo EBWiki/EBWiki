@@ -17,10 +17,12 @@ Linear: [GKT-460](https://linear.app/gkt/issue/GKT-460).
 1. Merge-ready changes land on GitHub `main`.
 2. Railway watches `main` on `EBWiki/EBWiki` and builds with
    **`Dockerfile.railway`** (see `railway.toml`).
-3. **Pre-deploy:** `bash release-tasks.sh`, which runs **`rails db:migrate` only**
-   (same as the ebwiki-web review service). This does **not** load
-   `db/seeds.rb` (seeds are limited to development and test) and does **not**
-   create tables on an empty database.
+3. **Pre-deploy:** `bash release-tasks.sh` (with `set -euo pipefail`), which runs
+   **`bundle exec rails db:migrate` only**. It does **not** run `db:seed`,
+   `db:reset`, `db:setup`, `db:schema:load`, or `staging:sample_content`. It
+   does **not** load `db/seeds.rb` (seeds are limited to development and test) and
+   does **not** create tables on an empty database. Failed migrations exit
+   nonzero before the new image is considered healthy (platform-dependent).
 4. **Start:** `bundle exec puma -C config/puma.rb`.
 
 **Static assets:** Staging serves precompiled files from `/assets` on the same
@@ -84,6 +86,22 @@ shell or a local `DATABASE_URL` pointing at that database):
 After that, normal deploys only need `db:migrate`. Do not run `db:seed` or
 `db:setup` on staging: `db/seeds.rb` uses FactoryBot and demo users and is
 restricted to development and test.
+
+## Staging sample cases (optional, manual)
+
+Ordinary deploys do **not** add the three "Staging sample" demo cases. To load or
+refresh them on purpose (for example after a fresh empty database), run from a
+one-off Railway shell or a local session with `DATABASE_URL` pointing at staging
+and `RAILS_ENV=staging`:
+
+```bash
+CONFIRM_STAGING_SAMPLE_CONTENT=add-sample-cases bundle exec rails staging:sample_content
+```
+
+Without `CONFIRM_STAGING_SAMPLE_CONTENT=add-sample-cases`, the task aborts. Never
+wire this task into `release-tasks.sh`, `Procfile`, or `railway.toml`. CI and
+specs guard deploy configs against destructive database commands and
+`staging:sample_content`.
 
 ## Rollback
 

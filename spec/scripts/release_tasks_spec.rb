@@ -29,14 +29,13 @@ RSpec.describe 'release-tasks.sh' do
       expect(result[:invocations]).to eq(['rails db:migrate'])
     end
 
-    it 'runs staging:sample_content in staging and exits zero' do
+    it 'exits zero in staging without running staging:sample_content' do
       result = run_release_tasks(rails_env: 'staging', migrate_exit: 0, sample_exit: 0)
 
       expect(result[:success?]).to be(true)
       expect(result[:exitstatus]).to eq(0)
-      expect(result[:invocations]).to eq(
-        ['rails db:migrate', 'rails staging:sample_content']
-      )
+      expect(result[:invocations]).to eq(['rails db:migrate'])
+      expect(result[:invocations]).not_to include('rails staging:sample_content')
     end
   end
 end
