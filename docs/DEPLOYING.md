@@ -65,8 +65,6 @@ Railway staging runs `release-tasks.sh` as the pre-deploy command
 in `Procfile`. The script runs `bundle exec rails db:migrate` only. It uses
 `set -euo pipefail`, so a failed migration exits nonzero. Whether that failure
 blocks the new image depends on the platform's treatment of the script's exit
-status. Staging sample cases are not inserted on deploy; run
-`staging:sample_content` manually with `CONFIRM_STAGING_SAMPLE_CONTENT=add-sample-cases`
-when you intend to add them (see `docs/STAGING_RAILWAY.md`).
+status.
 
 And with that, we're done!
