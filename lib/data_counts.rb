@@ -81,13 +81,16 @@ module DataCounts
 
     def report
       lines = rows.map do |row|
-        format('%<status>-8s %<metric>-16s %<left>10s %<right>10s',
-               status: row.match? ? 'ok' : 'MISMATCH', metric: row.metric,
-               left: row.left.inspect, right: row.right.inspect)
+        line(row.match? ? 'ok' : 'MISMATCH', row.metric, row.left.inspect, row.right.inspect)
       end
-      header = format('%<s>-8s %<m>-16s %<l>10s %<r>10s', s: 'status', m: 'metric', l: 'left',
-                                                           r: 'right')
-      ([header] + lines).join("\n")
+      ([line('status', 'metric', 'left', 'right')] + lines).join("\n")
+    end
+
+    private
+
+    def line(status, metric, left, right)
+      format('%<status>-8s %<metric>-16s %<left>10s %<right>10s',
+             status:, metric:, left:, right:)
     end
   end
 end

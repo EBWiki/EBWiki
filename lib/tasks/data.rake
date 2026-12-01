@@ -11,7 +11,7 @@ namespace :data do
   end
 
   desc 'Compare two count files: LEFT=rails.json RIGHT=copy.json (exits 1 on a mismatch)'
-  task :compare do
+  task compare: :environment do
     left = ENV.fetch('LEFT') { abort 'LEFT=<path to counts JSON> is required' }
     right = ENV.fetch('RIGHT') { abort 'RIGHT=<path to counts JSON> is required' }
     comparison = DataCounts::Comparison.from_files(left, right)
