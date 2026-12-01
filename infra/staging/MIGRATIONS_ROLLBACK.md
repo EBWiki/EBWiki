@@ -1,6 +1,6 @@
 # Staging cutover: migrations vs image `ebwiki/ebwiki:184`
 
-**PR Manager** runs cutover from the PR Manager machine. Before OpenTofu apply, **`scripts/staging-apply.sh`** invokes **`scripts/staging-db-snapshot.sh`**, which streams **`pg_dump -Fc`** from **inside the Railway Postgres service** (`railway ssh` on **`Postgres`**, `postgres:17` with **`POSTGRES_*`** env). This works while the app still runs image **`ebwiki/ebwiki:184`** (no client tools there). The dump uploads to **`staging/db-snapshots/<timestamp>.dump`** on the bootstrap R2 bucket (credentials from **`doppler run --project ebwiki --config infra`**). Nothing is written under **`/tmp`** on the PR Manager machine.
+**PR Manager** runs cutover from the PR Manager machine. Before OpenTofu apply, **`scripts/staging-apply.sh`** invokes **`scripts/staging-db-snapshot.sh`**, which streams **`pg_dump -Fc`** from **inside the Railway Postgres service** (`railway ssh` on **`Postgres`**, `postgres:17` with **`POSTGRES_*`** env). This works while the app still runs image **`ebwiki/ebwiki:184`** (no client tools there). The dump uploads to **`staging/db-snapshots/<timestamp>.dump`** on the bootstrap R2 bucket (credentials from **`doppler run --project ebwiki --config infra`**). The dump is never written to disk on the PR Manager machine; only the small measurement files for the backup receipt go to a temporary folder, which the script deletes.
 
 After snapshot, confirm the stream is a valid archive (lists tables):
 
@@ -30,7 +30,28 @@ Image **`ebwiki/ebwiki:184`** and **`main`** both ship the same **56** files und
 
 `infra_backup_receipt_verify_archive RECEIPT_FILE ARCHIVE_FILE` checks a downloaded archive against the receipt's size and checksum. If any `BACKUP_EXPECTED_*` variable is unset, the gate refuses.
 
-Not wired in yet: `staging-db-snapshot.sh` doesn't write a receipt, and `release-tasks.sh` doesn't call the gate before `db:migrate`. A `pg_restore --list` pass is not proof that a restore works; the restore rehearsal is still to come. Offline tests with made-up receipts: `./scripts/test/infra-backup-receipt-test.sh`.
+### Writing the receipt
+
+`scripts/staging-db-snapshot.sh` writes the receipt. While the dump streams to R2 it measures the size and SHA-256 and runs `pg_restore --list` on the same bytes; the dump is still never written to disk. After the upload it reads the stored object's size and ETag back from R2 and stops if the size differs. It then writes the receipt, runs the gate on it, and uploads it next to the dump as `staging/db-snapshots/<timestamp>.receipt.json`. A local copy goes to `BACKUP_RECEIPT_OUT` (default `tmp/backup-receipts/<timestamp>.json`).
+
+The operator sets four values the script can't find out by itself. It refuses to start without them:
+
+| Variable | What to put |
+| --- | --- |
+| `BACKUP_CANDIDATE_REVISION` | The commit about to be deployed. |
+| `BACKUP_PREVIOUS_IMAGE` | The image running now, for an app-only rollback. |
+| `BACKUP_PREVIOUS_SCHEMA_VERSION` | The newest `schema_migrations` version now. |
+| `BACKUP_RETENTION_DAYS` | How long the bucket keeps `staging/db-snapshots/`. |
+
+`BACKUP_ENCRYPTION` and `BACKUP_ACCESS` override the default wording for those two receipt fields.
+
+The `pg_restore` on the operator's machine has to be the server's major version or newer (the Postgres service runs `postgres:17`). An older one can't list the archive, so the snapshot fails and its receipt says `failed`. If the dump, the upload or the size check fails, or the run is stopped, the local receipt says `failed` or `interrupted`, no receipt is uploaded, and the script exits non-zero. The remote dump script also refuses any database other than `STAGING_EXPECTED_POSTGRES_DB`, so the receipt's `database` is the one that was dumped.
+
+`staging-apply.sh` calls the snapshot script, so it now needs the four variables too.
+
+Still to do: `release-tasks.sh` doesn't call the gate before `db:migrate` yet, and the restore rehearsal on staging hasn't been run. A `pg_restore --list` pass is not proof that a restore works.
+
+Tests: `./scripts/test/infra-backup-receipt-test.sh` (the gate, the stream capture and the receipt writer, with made-up data) and `./scripts/test/infra-backup-snapshot-test.sh` (the real snapshot script with mock Railway and R2, then a throwaway local Postgres with made-up rows: real `pg_dump`, real `pg_restore --list`, and a restore into a second database with matching row counts). Run the second one as a user other than root, because Postgres refuses to start as root.
 
 ## Restore from R2 (inside Railway)
 

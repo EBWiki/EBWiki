@@ -17,6 +17,7 @@ on:
       - 'scripts/test/fixtures/**'
       - 'scripts/test/infra-doppler-names-test.sh'
       - 'scripts/test/infra-backup-receipt-test.sh'
+      - 'scripts/test/infra-backup-snapshot-test.sh'
       - 'Dockerfile.railway'
       - 'railway.toml'
       - '.github/workflows/infra-staging.yml'
@@ -51,6 +52,12 @@ jobs:
       - name: Backup receipt gate tests
         working-directory: .
         run: ./scripts/test/infra-backup-receipt-test.sh
+
+      - name: Snapshot and receipt tests (mocks, then a local Postgres)
+        working-directory: .
+        env:
+          BACKUP_E2E_REQUIRED: '1'
+        run: ./scripts/test/infra-backup-snapshot-test.sh
 
       - name: Doppler secret name lint
         working-directory: .
