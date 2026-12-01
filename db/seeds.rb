@@ -3,12 +3,7 @@
 # Seeds create demo users and records with FactoryBot. They must never run
 # against staging or production data by accident.
 unless Rails.env.local?
-  unless ENV['CONFIRM_SEED_ENVIRONMENT'] == Rails.env
-    abort("db:seed refuses to run in #{Rails.env}. " \
-          "Set CONFIRM_SEED_ENVIRONMENT=#{Rails.env} " \
-          'only if you really mean to seed this database.')
-  end
-  return
+  abort("db:seed is disabled outside development and test (refusing to run in #{Rails.env}).")
 end
 
 #
