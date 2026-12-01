@@ -116,7 +116,7 @@ run_snapshot ok BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" \
   INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'"
 [ "$run_status" -eq 0 ] || fail "snapshot should succeed: $(cat "$tmpdir/ok/out.log")"
 dump_file="$(find "$store" -name '*.dump')"
-receipt_file="$(find "$store" -name '*.receipt.json')"
+receipt_file="$(find "$store" -name '*Z.receipt.json')"
 [ -n "$dump_file" ] && [ -n "$receipt_file" ] || fail "expected a dump and a receipt in R2"
 [ "${receipt_file%.receipt.json}" = "${dump_file%.dump}" ] || fail "receipt is not stored next to its dump"
 pass "uploads the dump and a receipt next to it"
@@ -131,6 +131,10 @@ jq -e '.service_id == "db1" and .database == "railway" and .storage.object_versi
   and .archive_check.table_count == 2' "$receipt_file" >/dev/null \
   || fail "receipt fields are wrong: $(cat "$receipt_file")"
 pass "receipt names the Postgres service, database, object version, retention and previous image"
+grep -q "s3://test-bucket/staging/db-snapshots/by-revision/${BACKUP_CANDIDATE_REVISION}.receipt.json" "$store/calls.log" \
+  || fail "expected the receipt to be uploaded under by-revision/<commit>"
+cmp -s "$receipt_out" "$store/${BACKUP_CANDIDATE_REVISION}.receipt.json" || fail "by-revision receipt differs"
+pass "also uploads the receipt under by-revision/<commit>, where the pre-deploy step looks for it"
 if grep -q -- "--key .*\.receipt\.json" "$store/calls.log" || ! grep -q "head-object" "$store/calls.log"; then
   fail "expected one head-object call, on the dump"
 fi
@@ -252,7 +256,7 @@ run_snapshot e2e \
   INFRA_SNAPSHOT_PIPE_CMD="pg_dump -Fc --no-owner --no-acl -h '$pg_sock' -p $pg_port -U postgres -d railway"
 [ "$run_status" -eq 0 ] || fail "end-to-end snapshot should succeed: $(cat "$tmpdir/e2e/out.log")"
 dump_file="$(find "$store" -name '*.dump')"
-receipt_file="$(find "$store" -name '*.receipt.json')"
+receipt_file="$(find "$store" -name '*Z.receipt.json')"
 infra_backup_receipt_assert "$receipt_file" 2>/dev/null || fail "gate should accept the end-to-end receipt"
 infra_backup_receipt_verify_archive "$receipt_file" "$dump_file" || fail "end-to-end dump should match the receipt"
 [ "$(jq -r '.archive_check.table_count' "$receipt_file")" = "2" ] || fail "real pg_restore --list should find 2 tables"

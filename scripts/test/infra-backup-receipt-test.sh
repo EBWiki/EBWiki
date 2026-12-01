@@ -259,4 +259,61 @@ pass "a receipt for an interrupted backup is readable and records no size"
 expect_refusal "refuses the receipt of an interrupted backup" "status is interrupted" \
   infra_backup_receipt_assert "$tmpdir/partial.json"
 
+# --- Pre-deploy helpers: receipt key, database name, signed fetch -----------
+
+[ "$(infra_backup_receipt_revision_key 0123456789abcdef0123456789abcdef01234567)" \
+  = "staging/db-snapshots/by-revision/0123456789abcdef0123456789abcdef01234567.receipt.json" ] \
+  || fail "wrong by-revision key"
+pass "the by-revision key is built from the full commit SHA"
+expect_refusal "refuses a short or odd revision as a key" "not a full 40-character commit SHA" \
+  infra_backup_receipt_revision_key "0123abc"
+expect_refusal "refuses a revision that could escape the key prefix" "not a full 40-character commit SHA" \
+  infra_backup_receipt_revision_key "../../etc/passwd"
+
+[ "$(infra_backup_receipt_database_from_url 'postgresql://u:p@db.internal:5432/railway?sslmode=disable')" = "railway" ] \
+  || fail "database name from URL with query"
+[ "$(infra_backup_receipt_database_from_url 'postgres://u:p@db.internal/ebwiki')" = "ebwiki" ] \
+  || fail "database name from URL"
+[ -z "$(infra_backup_receipt_database_from_url '')" ] || fail "empty URL should give no database"
+[ -z "$(infra_backup_receipt_database_from_url 'postgres://db.internal')" ] || fail "URL without a path"
+pass "reads the database name from DATABASE_URL"
+
+fetchbin="$tmpdir/fetchbin"
+mkdir -p "$fetchbin"
+cat >"$fetchbin/curl" <<'CURL'
+#!/usr/bin/env bash
+# Mock curl: records argv and the config read from stdin, serves $FETCH_BODY.
+printf '%s\n' "$*" >"$FETCH_LOG.argv"
+cat >"$FETCH_LOG.stdin"
+out=""
+while [ $# -gt 0 ]; do
+  [ "$1" = "--output" ] && out="$2"
+  shift
+done
+[ -n "${FETCH_BODY:-}" ] || { echo "curl: (22) The requested URL returned error: 404" >&2; exit 22; }
+printf '%s' "$FETCH_BODY" >"$out"
+CURL
+chmod +x "$fetchbin/curl"
+(
+  export PATH="$fetchbin:$PATH" FETCH_LOG="$tmpdir/fetch" FETCH_BODY='{"ok":true}'
+  export BACKUP_RECEIPT_R2_ENDPOINT="https://r2.example/" BACKUP_RECEIPT_R2_BUCKET="made-up-bucket"
+  export BACKUP_RECEIPT_R2_ACCESS_KEY_ID="made-up-key-id" BACKUP_RECEIPT_R2_SECRET_ACCESS_KEY="made-up-secret"
+  infra_backup_receipt_fetch "staging/db-snapshots/by-revision/x.receipt.json" "$tmpdir/fetched.json" \
+    || fail "fetch should succeed"
+  [ "$(cat "$tmpdir/fetched.json")" = '{"ok":true}' ] || fail "fetched body differs"
+  grep -q -- "--aws-sigv4 aws:amz:auto:s3" "$tmpdir/fetch.argv" || fail "fetch is not SigV4-signed"
+  grep -q -- "https://r2.example/made-up-bucket/staging/db-snapshots/by-revision/x.receipt.json" "$tmpdir/fetch.argv" \
+    || fail "fetch URL is wrong: $(cat "$tmpdir/fetch.argv")"
+  ! grep -q "made-up-secret" "$tmpdir/fetch.argv" || fail "the secret key is on curl's command line"
+  grep -q 'user = "made-up-key-id:made-up-secret"' "$tmpdir/fetch.stdin" || fail "credentials not passed on stdin"
+  pass "fetch signs a GET for the exact key and passes the key pair on stdin, not the command line"
+  FETCH_BODY=""
+  if infra_backup_receipt_fetch "staging/db-snapshots/by-revision/x.receipt.json" "$tmpdir/missing.json" \
+    2>"$tmpdir/fetch.err"; then
+    fail "fetch should fail on a 404"
+  fi
+  grep -q "could not fetch backup receipt" "$tmpdir/fetch.err" || fail "missing fetch refusal message"
+  pass "fetch refuses when the receipt is not there (404)"
+)
+
 echo "All infra-backup-receipt tests passed."

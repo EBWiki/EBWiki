@@ -89,6 +89,39 @@ infra_backup_receipt_assert() {
   echo "Backup gate passed: $(jq -r '.storage.object_key' "$receipt") (${age}s old)." >&2
 }
 
+# Key under which staging-db-snapshot.sh also stores the receipt for one
+# commit, so the pre-deploy step can fetch it without listing the bucket.
+infra_backup_receipt_revision_key() {
+  local revision="$1"
+  [[ "$revision" =~ ^[0-9a-f]{40}$ ]] \
+    || infra_backup_receipt_reject "revision '${revision}' is not a full 40-character commit SHA" || return 1
+  echo "staging/db-snapshots/by-revision/${revision}.receipt.json"
+}
+
+# Prints the database name from a postgres:// URL, or nothing.
+infra_backup_receipt_database_from_url() {
+  local url="${1:-}" path
+  [ -n "$url" ] || return 0
+  path="${url#*://}"
+  path="${path#*/}"
+  [ "$path" != "${url#*://}" ] || return 0
+  path="${path%%\?*}"
+  echo "$path"
+}
+
+# infra_backup_receipt_fetch KEY OUT_FILE
+# Downloads one object from R2 with a SigV4-signed GET (curl --aws-sigv4), using
+# BACKUP_RECEIPT_R2_* (a read-only token). The key pair goes to curl on stdin,
+# never on the command line. Any HTTP error, including 404, refuses.
+infra_backup_receipt_fetch() {
+  local key="$1" out="$2" url
+  url="${BACKUP_RECEIPT_R2_ENDPOINT%/}/${BACKUP_RECEIPT_R2_BUCKET}/${key}"
+  printf 'user = "%s:%s"\n' "$BACKUP_RECEIPT_R2_ACCESS_KEY_ID" "$BACKUP_RECEIPT_R2_SECRET_ACCESS_KEY" \
+    | curl --config - --silent --show-error --fail --max-time 30 \
+      --aws-sigv4 "aws:amz:auto:s3" --output "$out" "$url" \
+    || infra_backup_receipt_reject "could not fetch backup receipt ${key}" || return 1
+}
+
 # infra_backup_receipt_verify_archive RECEIPT_FILE ARCHIVE_FILE
 # Checks that a downloaded archive matches the receipt's size and checksum.
 infra_backup_receipt_verify_archive() {

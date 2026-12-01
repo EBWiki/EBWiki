@@ -36,6 +36,7 @@ db_service_id="$(infra_railway_find_postgres_service_id)" || exit 1
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 object_key="staging/db-snapshots/${timestamp}.dump"
 receipt_key="${object_key%.dump}.receipt.json"
+revision_receipt_key="$(infra_backup_receipt_revision_key "$BACKUP_CANDIDATE_REVISION")" || exit 1
 receipt_out="${BACKUP_RECEIPT_OUT:-$ROOT/tmp/backup-receipts/${timestamp}.json}"
 mkdir -p "$(dirname "$receipt_out")"
 export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
@@ -119,11 +120,13 @@ BACKUP_EXPECTED_PROVIDER="$BACKUP_RECEIPT_PROVIDER" \
   BACKUP_EXPECTED_REVISION="$BACKUP_CANDIDATE_REVISION" \
   infra_backup_receipt_assert "$receipt_out"
 
-aws s3 cp "$receipt_out" "s3://${R2_BUCKET_NAME}/${receipt_key}" \
-  --endpoint-url "$R2_S3_ENDPOINT" \
-  --content-type application/json \
-  --only-show-errors
+for key in "$receipt_key" "$revision_receipt_key"; do
+  aws s3 cp "$receipt_out" "s3://${R2_BUCKET_NAME}/${key}" \
+    --endpoint-url "$R2_S3_ENDPOINT" \
+    --content-type application/json \
+    --only-show-errors
+done
 
 snapshot_state="complete"
 echo "Uploaded staging Postgres snapshot to s3://${R2_BUCKET_NAME}/${object_key}"
-echo "Uploaded backup receipt to s3://${R2_BUCKET_NAME}/${receipt_key} (local copy: ${receipt_out})"
+echo "Uploaded backup receipt to s3://${R2_BUCKET_NAME}/${receipt_key} and ${revision_receipt_key} (local copy: ${receipt_out})"

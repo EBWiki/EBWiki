@@ -21,6 +21,9 @@ Linear: [GKT-460](https://linear.app/gkt/issue/GKT-460).
    (same as the ebwiki-web review service). This does **not** load
    `db/seeds.rb` (seeds are limited to development and test) and does **not**
    create tables on an empty database.
+   When migrations are pending, it first checks the backup receipt for the
+   commit and stops the deploy if there isn't a fresh one (see
+   `infra/staging/MIGRATIONS_ROLLBACK.md`).
 4. **Start:** `bundle exec puma -C config/puma.rb`.
 
 **Static assets:** Staging serves precompiled files from `/assets` on the same

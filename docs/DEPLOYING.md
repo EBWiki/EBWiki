@@ -68,4 +68,9 @@ succeeds. It uses `set -euo pipefail`, so a failed migration exits nonzero befor
 any later task runs. Whether that failure blocks the new image depends on the
 platform's treatment of the script's exit status.
 
+In staging, when migrations are pending, the script first runs
+`scripts/release-backup-gate.sh`, which refuses the migration unless a fresh
+backup receipt for the commit being deployed is in R2. See the backup receipt
+sections in `infra/staging/MIGRATIONS_ROLLBACK.md`.
+
 And with that, we're done!
