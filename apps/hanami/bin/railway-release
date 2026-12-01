@@ -2,9 +2,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# A restore replaces tables, so it also needs CONFIRM_RESTORE_DATABASE set to the
+# target database's name (checked in db:restore_dump). Seeding outside
+# development, test and CI needs CONFIRM_SEED_DATABASE; without it this step is
+# skipped, so a normal deploy never adds demo accounts.
 if [ "${RESTORE_DUMP:-}" = "1" ]; then
   bundle exec rake db:restore_dump
 fi
 bundle exec rake db:load_schema_if_needed
 bundle exec rake db:adapt_prod_dump
-bundle exec hanami db seed
+if [ -n "${CONFIRM_SEED_DATABASE:-}" ]; then
+  bundle exec hanami db seed
+else
+  echo "Skipping demo seed: CONFIRM_SEED_DATABASE is not set"
+fi

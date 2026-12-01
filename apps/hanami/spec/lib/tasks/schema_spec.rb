@@ -24,6 +24,30 @@ RSpec.describe "db dump restore tasks", :db do
     ENV["RESTORE_DUMP"] = previous if previous
   end
 
+  it "refuses to restore when RESTORE_DUMP=1 is left set without CONFIRM_RESTORE_DATABASE" do
+    previous = ENV.to_h.slice("RESTORE_DUMP", "CONFIRM_RESTORE_DATABASE")
+    ENV["RESTORE_DUMP"] = "1"
+    ENV.delete("CONFIRM_RESTORE_DATABASE")
+    cases_before = db[:cases].count
+
+    expect { invoke("db:restore_dump") }.to raise_error(SystemExit, /CONFIRM_RESTORE_DATABASE=/)
+    expect(db[:cases].count).to eq(cases_before)
+  ensure
+    %w[RESTORE_DUMP CONFIRM_RESTORE_DATABASE].each { |key| ENV.delete(key) }
+    ENV.update(previous)
+  end
+
+  it "refuses to restore when the confirmation names another database" do
+    previous = ENV.to_h.slice("RESTORE_DUMP", "CONFIRM_RESTORE_DATABASE")
+    ENV["RESTORE_DUMP"] = "1"
+    ENV["CONFIRM_RESTORE_DATABASE"] = "some_other_database"
+
+    expect { invoke("db:restore_dump") }.to raise_error(SystemExit, /CONFIRM_RESTORE_DATABASE=/)
+  ensure
+    %w[RESTORE_DUMP CONFIRM_RESTORE_DATABASE].each { |key| ENV.delete(key) }
+    ENV.update(previous)
+  end
+
   it "renames cause_of_death_name and adds tsv" do
     db.run("ALTER TABLE cases DROP COLUMN IF EXISTS tsv")
     db.run("ALTER TABLE cases RENAME COLUMN cause_of_death TO cause_of_death_name")

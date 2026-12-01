@@ -4,7 +4,7 @@ on: [pull_request, workflow_dispatch]
 
 jobs:
   rspec:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: apps/hanami
@@ -61,7 +61,7 @@ jobs:
         run: bundle exec rspec
 
   rubocop:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: apps/hanami
@@ -84,7 +84,7 @@ jobs:
         run: bundle exec standardrb
 
   dawnscanner:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: apps/hanami

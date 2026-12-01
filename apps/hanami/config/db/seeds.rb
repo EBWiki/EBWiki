@@ -2,13 +2,22 @@
 
 # Idempotent demo rows for an empty throwaway database (CI, local LOAD_SCHEMA=1,
 # Railway staging). Never point this at the Rails production database.
+# Outside development, test and CI it runs only when CONFIRM_SEED_DATABASE names
+# the target database and STAGING_SEED_PASSWORD is set (EbWiki::DataGuard).
 
 require "bcrypt"
 require "date"
 
+guard = EbWiki::DataGuard.new
+begin
+  guard.confirm_seed!
+  password = guard.seed_password
+rescue EbWiki::DataGuard::Refusal => e
+  abort e.message
+end
+
 users = Hanami.app["relations.users"]
 now = Time.now.utc
-password = ENV.fetch("STAGING_SEED_PASSWORD", "password123")
 encrypted_password = BCrypt::Password.create(password)
 
 [

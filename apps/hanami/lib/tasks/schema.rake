@@ -3,6 +3,7 @@
 require "open3"
 require "sequel"
 require "tmpdir"
+require_relative "../eb_wiki/data_guard" unless defined?(EbWiki::DataGuard)
 
 namespace :db do
   desc "Load the Rails-shaped table subset into the current DATABASE_URL"
@@ -38,8 +39,10 @@ namespace :db do
 
   desc "Restore latest.dump into the current DATABASE_URL (throwaway DB only)"
   task :restore_dump do
-    unless ENV["RESTORE_DUMP"] == "1"
-      abort "Refusing to restore: set RESTORE_DUMP=1 (throwaway DB only)"
+    begin
+      EbWiki::DataGuard.new.confirm_restore!
+    rescue EbWiki::DataGuard::Refusal => e
+      abort e.message
     end
 
     path = dump_path
