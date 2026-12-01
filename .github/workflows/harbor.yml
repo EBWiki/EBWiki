@@ -1,0 +1,132 @@
+name: Harbor tasks
+
+on:
+  pull_request:
+    paths:
+      - "harbor/**"
+      - ".github/workflows/harbor.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-tasks:
+    name: Check Harbor task layout (oracle-only, no paid models)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3.7.0
+
+      - name: Validate task directories and registry.json
+        run: python3 harbor/bin/check-tasks
+
+      - name: Unit-test the run result gate
+        run: python3 -m unittest discover -s harbor/test -v
+
+  oracle-ebwiki-dev:
+    name: Oracle all ebwiki-dev tasks (every trial runs, mean must be 1.0)
+    needs: [check-tasks]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3.7.0
+
+      # Built in this job: an image built in another job stays on that runner.
+      - name: Build ebwiki/ebwiki:dev for the tasks that use it
+        run: |
+          set -euo pipefail
+          if [ -f compose.yaml ]; then
+            docker compose build web
+          else
+            docker build -t ebwiki/ebwiki:app .
+            docker build -t ebwiki/ebwiki:dev -f harbor/environments/ebwiki-dev/dev-image.Dockerfile harbor/environments/ebwiki-dev
+          fi
+
+      - name: Install Harbor CLI
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          # Pin CLI so CI does not drift on PyPI releases (GKT-673).
+          uv tool install "harbor==0.24.0"
+
+      - name: Run oracle for each registry task
+        run: |
+          set -euo pipefail
+          TASKS=(smoke-rails-version)
+          FAIL=0
+          for t in "${TASKS[@]}"; do
+            OUTPUT="$(harbor run --path harbor/tasks --include-task-name "$t" --agent oracle --env docker --yes 2>&1)"
+            printf '%s\n' "$OUTPUT"
+            if ! printf '%s\n' "$OUTPUT" | python3 harbor/bin/check-run-result --gate oracle --task "$t"; then
+              FAIL=1
+            fi
+          done
+          exit "$FAIL"
+
+      - name: Print Harbor verifier and agent logs on failure
+        if: failure()
+        run: |
+          find jobs -type f \( -name '*.txt' -o -name '*.log' \) -print0 2>/dev/null |
+            while IFS= read -r -d '' f; do echo "===== $f"; tail -n 60 "$f"; done
+
+      - name: Upload Harbor job results (verifier logs) on failure
+        if: failure()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: harbor-jobs-oracle
+          path: jobs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  nop-ebwiki-dev:
+    name: Nop all ebwiki-dev tasks (every trial runs, mean must be 0.0)
+    needs: [check-tasks]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3.7.0
+
+      # Built in this job: an image built in another job stays on that runner.
+      - name: Build ebwiki/ebwiki:dev for the tasks that use it
+        run: |
+          set -euo pipefail
+          if [ -f compose.yaml ]; then
+            docker compose build web
+          else
+            docker build -t ebwiki/ebwiki:app .
+            docker build -t ebwiki/ebwiki:dev -f harbor/environments/ebwiki-dev/dev-image.Dockerfile harbor/environments/ebwiki-dev
+          fi
+
+      - name: Install Harbor CLI
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          uv tool install "harbor==0.24.0"
+
+      - name: Run nop for each registry task
+        run: |
+          set -euo pipefail
+          TASKS=(smoke-rails-version)
+          FAIL=0
+          for t in "${TASKS[@]}"; do
+            OUTPUT="$(harbor run --path harbor/tasks --include-task-name "$t" --agent nop --env docker --yes 2>&1)"
+            printf '%s\n' "$OUTPUT"
+            if ! printf '%s\n' "$OUTPUT" | python3 harbor/bin/check-run-result --gate nop --task "$t"; then
+              FAIL=1
+            fi
+          done
+          exit "$FAIL"
+
+      - name: Print Harbor verifier and agent logs on failure
+        if: failure()
+        run: |
+          find jobs -type f \( -name '*.txt' -o -name '*.log' \) -print0 2>/dev/null |
+            while IFS= read -r -d '' f; do echo "===== $f"; tail -n 60 "$f"; done
+
+      - name: Upload Harbor job results (verifier logs) on failure
+        if: failure()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: harbor-jobs-nop
+          path: jobs/
+          if-no-files-found: ignore
+          retention-days: 7
