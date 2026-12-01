@@ -21,6 +21,7 @@ RSpec.describe 'deploy commands' do
   end
 
   it 'protects staging and production from destructive database tasks' do
-    expect(Rails.application.config.active_record.protected_environments).to include('production', 'staging')
+    expect(Rails.application.config.active_record.protected_environments).to include('production',
+                                                                                     'staging')
   end
 end
