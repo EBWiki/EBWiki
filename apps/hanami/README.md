@@ -79,8 +79,10 @@ database.
 | `HANAMI_ENV` | `production` |
 | `PORT` | Injected by Railway |
 | `HTTP_BASIC_AUTH_USER` / `HTTP_BASIC_AUTH_PASSWORD` | Optional browser gate for staging |
-| `STAGING_SEED_PASSWORD` | Demo account password when seeds run |
+| `STAGING_SEED_PASSWORD` | Demo account password when seeds run. Required outside development, test and CI |
+| `CONFIRM_SEED_DATABASE` | Name of the target database. Deploys seed demo accounts only when this is set and matches |
 | `RESTORE_DUMP` | Set to `1` once on a throwaway DB to load historic data; unset after |
+| `CONFIRM_RESTORE_DATABASE` | Name of the target database. A restore refuses to run unless this matches, even with `RESTORE_DUMP=1` |
 | `S3_BUCKET` / `S3_REGION` | Avatar reads and new writes. Same keys as CarrierWave. |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_KEY_ID` | S3 writes (Rails uses `AWS_SECRET_KEY_ID`, not `AWS_SECRET_ACCESS_KEY`) |
 | `HANAMI_SEND_MAIL` | Set to `1` to deliver via SMTP. Leave unset on the 2020 dump. |
@@ -94,7 +96,7 @@ Do not copy production Heroku `DATABASE_URL` into this service.
 
 ```bash
 # After Railway injects PORT, DATABASE_URL, SESSION_SECRET, HANAMI_ENV=production
-bin/railway-release   # optional dump restore, then schema if empty, then seed
+bin/railway-release   # confirmed dump restore, then schema if empty, then confirmed seed
 bundle exec puma -C config/puma.rb
 ```
 
@@ -120,16 +122,19 @@ committed as `latest.dump` and later deleted from `main`; the blob is still at
 commit `592560514b263c8956d039bdd25c9c8b7fb2a81f`. Set `RESTORE_DUMP=1` on a
 **throwaway** database (Railway Postgres16) to download that file, `pg_restore`
 it, rename `cases.cause_of_death_name` → `cause_of_death`, and add `cases.tsv`.
-Unset `RESTORE_DUMP` after the first successful restore so later deploys do not
-wipe writes.
+The restore also needs `CONFIRM_RESTORE_DATABASE` set to the database name in
+`DATABASE_URL`; without it the task refuses and the deploy stops before anything
+is dropped. Unset both after the first successful restore so later deploys do
+not wipe writes.
 
 ```bash
 # Local throwaway DB only — never the Rails/shared database
-RESTORE_DUMP=1 DUMP_PATH=/tmp/latest.dump bin/restore-dump
+RESTORE_DUMP=1 CONFIRM_RESTORE_DATABASE=ebwiki_hanami_dev DUMP_PATH=/tmp/latest.dump bin/restore-dump
 ```
 
-Demo accounts (confirmed; password from `STAGING_SEED_PASSWORD`, default
-`password123` only if that variable is unset):
+Demo accounts (confirmed; password from `STAGING_SEED_PASSWORD`). The fixed
+password `password123` is used only in development, test and CI when that
+variable is unset; anywhere else the seed refuses to run without it:
 
 - `admin@example.com` — staff
 - `analyst@example.com` — analyst
