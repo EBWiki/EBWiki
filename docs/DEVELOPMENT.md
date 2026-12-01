@@ -27,7 +27,7 @@ Once you've selected an issue, assign it to yourself and get started!  Be sure t
 3. **You: Submit a pull request**
 Once you're finished with your work, push it up and open a pull request (PR).  Note that in each PR, there's a checklist of things you need to do before submitting.  Not all of them will be applicable every time, but you should be able to check off at least the first two each time. (Hint: put an "X" in the brackets to check off an item).
 4. **You: Pass automated testing and linting**
-Once you submit your PR for review, GitHub Actions runs our `CI` workflow: RuboCop, RSpec, Brakeman, and markdown-link checks. CodeQL runs as a separate required security scan. GitHub Copilot is the one review bot and may leave first-pass comments; those comments are not an Approve. Required Approve is a human reviewer from `.github/CODEOWNERS` (currently `@gktreviewer`). Do not request CodeRabbit or Factory Droid. Do not request Copilot as an Approver. Public titles and descriptions should read as project copy, not chat. If everything passes, you will see a green check. If something fails, use the Details link, fix what you broke, and note leftover failures that are unrelated to your change.
+Once you submit your PR for review, GitHub Actions runs our `CI` workflow: RuboCop, RSpec, Brakeman, and markdown-link checks. CodeQL runs as a separate required security scan. CodeRabbit and Factory Droid review ready pull requests automatically and leave first-pass comments. GitHub Copilot may also leave comments. Those comments are not an Approve. Required Approve is a human reviewer from `.github/CODEOWNERS` (currently `@gktreviewer`). You may type `@coderabbitai review` or `@droid` for a one-off review, including on a draft. Do not request Copilot as an Approver. Public titles and descriptions should read as project copy, not chat. If everything passes, you will see a green check. If something fails, use the Details link, fix what you broke, and note leftover failures that are unrelated to your change.
 5.  **We: Review the pull request**
 Within two weeks, one of the maintainers of repo will review your PR themselves.  We'll provide some general suggestions on improving the code, ask what your motivations are behind certain changes, that type of thing.  At that point, there will be some back and forth as we put the finishing touches on your PR.
 6.  **We: Merge the pull request**
@@ -49,8 +49,8 @@ There are a number of guides available for running EBWiki in your local environm
 The EBWiki repo has a `db/seeds.rb` file that you can use to add some basic data to your local database for development purposes.  However, there may be times when you want your local database to have data similar to what you'd see in production (e.g, when working on analytics or search).  In that case, please leave a comment stating your need on your ticket and mention Rachel Green or Mark Nyon.
 
 ## Third-Party Services
-* Elasticsearch for searching cases. Elasticsearch < 7 due to licensing issues.
-* Postgres 12 or higher
+* Postgres full-text search (`pg_search`) for searching cases, backed by the `cases.tsv` column.
+* PostgreSQL 17+ (CI and Docker run 17; `db/structure.sql` requires 17+). `pg_trgm` is trusted on PostgreSQL 13+, so a database owner with `CREATE` can run `CREATE EXTENSION pg_trgm`; some managed hosts require preinstalling it.
 * Redis
 * Sumologic
 
