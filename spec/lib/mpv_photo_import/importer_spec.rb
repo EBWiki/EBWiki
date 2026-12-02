@@ -32,10 +32,8 @@ RSpec.describe MpvPhotoImport::Importer do
 
     expect(CaseMpvPhotoReview.find_by(mpv_name: 'Jon Smith')).to be_present
 
-    expect(report.auto_matched).to be >= 3
-    expect(report.review_queue).to be >= 1
-    expect(report.rejected).to be >= 2
-    expect(report.to_h).to include(:skipped, :error_count)
+    expect(report.to_h).to eq(auto_matched: 5, review_queue: 2, rejected: 3,
+                              skipped: 12, kept: 0, error_count: 0)
   end
 
   it 'changes nothing when the same file is imported twice' do

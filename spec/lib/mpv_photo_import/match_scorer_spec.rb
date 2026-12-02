@@ -56,4 +56,18 @@ RSpec.describe MpvPhotoImport::MatchScorer do
     expect(scorer.auto_accept?).to be(false)
     expect(scorer.review?).to be(true)
   end
+
+  it 'does not auto-accept when the state differs' do
+    scorer = build_scorer(
+      mpv_name: 'Carol Same',
+      mpv_date: Date.new(2020, 10, 1),
+      mpv_state: 'CA',
+      case_title: 'Carol Same',
+      case_date: Date.new(2020, 10, 1),
+      case_state: 'NV'
+    )
+
+    expect(scorer.auto_accept?).to be(false)
+    expect(scorer.review?).to be(true)
+  end
 end
