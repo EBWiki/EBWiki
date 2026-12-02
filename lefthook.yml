@@ -1,0 +1,9 @@
+# Optional pre-commit hook that fixes Ruby style in the files you are committing.
+# Opt in with `lefthook install`; see "Pre-commit Hooks" in docs/DEVELOPMENT.md.
+# CI's rubocop job stays the check that counts: it only checks and never fixes.
+pre-commit:
+  commands:
+    rubocop-autofix:
+      glob: "*.{rb,rake,ru}"
+      run: bundle exec rubocop --autocorrect --force-exclusion {staged_files}
+      stage_fixed: true

@@ -84,3 +84,17 @@ The hook runs `rubocop` directly and `rake pre_commit:ci`, which executes:
 - **RSpec** – Full test suite
 
 To bypass the hook in exceptional cases (e.g., WIP commits), use `git commit -n`.
+
+### Optional: fix Ruby style automatically with lefthook
+
+If you'd rather have style problems fixed than reported, use the [lefthook](https://github.com/evilmartians/lefthook) hook in `lefthook.yml` instead. Before each commit it runs `rubocop --autocorrect` (the same as `rubocop -a`) on the staged `.rb`, `.rake` and `.ru` files, then stages the fixes. Files RuboCop is set to skip, such as `spec/`, stay untouched. It doesn't run Brakeman or RSpec.
+
+Install it once (either command works):
+
+```bash
+gem install lefthook && lefthook install
+# or
+npx lefthook install
+```
+
+`lefthook install` replaces the hook installed by `bundle exec pre-commit install`, so you use one or the other. To switch back, run `lefthook uninstall` and then `bundle exec pre-commit install`. `git commit -n` skips either hook. Hooks run only on your own machine. CI's `rubocop` job only checks and never fixes, so it stays the check that counts.
