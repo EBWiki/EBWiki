@@ -1,18 +1,8 @@
 // EBWiki cases globe — Cesium viewer with keyless imagery (Esri, then OSM).
 // Map stack patterns adapted from God's Eye View (MIT License, Copyright (c) 2026 Bilawal Sidhu)
 // https://github.com/bilawalsidhu/gods-eye-view
+import { loadCases } from './casesApi.js';
 import { applyKeylessImageryStack } from './mapStack.js';
-
-async function loadCases(url) {
-  const response = await fetch(url, {
-    headers: { Accept: 'application/json' },
-    credentials: 'same-origin',
-  });
-  if (!response.ok) {
-    throw new Error(`Cases request failed (${response.status})`);
-  }
-  return response.json();
-}
 
 function readConfig() {
   const node = document.getElementById('globe-config');
