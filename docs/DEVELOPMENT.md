@@ -14,6 +14,7 @@ you'll find links, notes, HOWTOs and other useful information about developing f
 * [Third-Party Services](#third-party-services)
 * [Recaptcha](#recaptcha)
 * [Annotate](#annotate)
+* [Favicons](#favicons)
 
 ## General Timeline for Contributing to EBWiki
 
@@ -84,3 +85,9 @@ The hook runs `rubocop` directly and `rake pre_commit:ci`, which executes:
 - **RSpec** – Full test suite
 
 To bypass the hook in exceptional cases (e.g., WIP commits), use `git commit -n`.
+
+## Favicons
+
+The favicon files are committed: the images in `app/assets/images/favicon/`, the `app/views/application/_favicon.html.erb` partial, and `config/initializers/web_app_manifest.rb`. The site needs no gem to serve them.
+
+They were made with [RealFaviconGenerator](https://realfavicongenerator.net/) from the settings in `config/favicon.json`. To change them, upload a new image on that site, or add `gem 'rails_real_favicon'` to the development group for one run of `bin/rails generate favicon`, then remove it again. That gem pins rubyzip 2, which has known security problems, so it isn't kept in the Gemfile.
