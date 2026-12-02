@@ -38,7 +38,7 @@ RSpec.describe FriendlyPhotos::ReviewList do
   end
 
   it 'lists each candidate with its source page and rights link' do
-    list, = list_for('Jane Roe' => [hit])
+    list, = list_for({ 'Jane Roe' => [hit] })
     text = list.call([entry])
 
     expect(text).to include('Case: /cases/jane-roe/friendly_photo · Searched for: Jane Roe, Albany')
@@ -56,7 +56,7 @@ RSpec.describe FriendlyPhotos::ReviewList do
   end
 
   it 'flags a likely booking photo and does not count it as found' do
-    list, = list_for('Jane Roe' => [hit(likely_mugshot: true)])
+    list, = list_for({ 'Jane Roe' => [hit(likely_mugshot: true)] })
     text = list.call([entry])
 
     expect(text).to include('FLAGGED: likely booking photo, do not use')
@@ -64,7 +64,7 @@ RSpec.describe FriendlyPhotos::ReviewList do
   end
 
   it 'counts cases with a usable candidate in the heading' do
-    list, = list_for('Jane Roe' => [hit])
+    list, = list_for({ 'Jane Roe' => [hit] })
     text = list.call([entry, entry(title: 'John Doe', name: 'John Doe')])
 
     expect(text).to start_with("# Photo candidates for cases with no photo\n")
@@ -81,13 +81,13 @@ RSpec.describe FriendlyPhotos::ReviewList do
   end
 
   it 'does not link a source page outside the allowed hosts' do
-    list, = list_for('Jane Roe' => [hit(page_url: 'https://example.com/jane')])
+    list, = list_for({ 'Jane Roe' => [hit(page_url: 'https://example.com/jane')] })
 
     expect(list.call([entry])).to include('1. Jane Roe family portrait (no source page)')
   end
 
   it 'says when no rights were recorded' do
-    list, = list_for('Jane Roe' => [hit(license: '', license_url: 'javascript:alert(1)')])
+    list, = list_for({ 'Jane Roe' => [hit(license: '', license_url: 'javascript:alert(1)')] })
     text = list.call([entry])
 
     expect(text).to include('rights: not recorded')
@@ -96,7 +96,7 @@ RSpec.describe FriendlyPhotos::ReviewList do
 
   it 'strips markup, brackets and table pipes from outside text' do
     title = '<b>Jane</b> [portrait] | 2019'
-    list, = list_for('Jane Roe' => [hit(title: title)])
+    list, = list_for({ 'Jane Roe' => [hit(title: title)] })
 
     expect(list.call([entry(title: 'Jane | Roe')])).to include('## Jane Roe', '[Jane (portrait) 2019]')
   end

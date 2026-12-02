@@ -12,6 +12,8 @@ module FriendlyPhotos
   #   list.call([ReviewList::Entry.new(title:, path:, name:, city:)])
   class ReviewList
     Entry = Struct.new(:title, :path, :name, :city, keyword_init: true)
+    Section = Struct.new(:text, :found, keyword_init: true)
+    private_constant :Section
     DEFAULT_PER_CASE = 3
     NONE_FOUND = 'None found.'
 
@@ -26,8 +28,6 @@ module FriendlyPhotos
     end
 
     private
-
-    Section = Struct.new(:text, :found, keyword_init: true)
 
     def candidates_for(entry)
       @search.call(name: entry.name, city: entry.city).first(@per_case)
@@ -47,13 +47,17 @@ module FriendlyPhotos
 
     def section(entry, hits)
       lines = ["## #{clean(entry.title)}", '', case_line(entry), '']
-      lines.concat(hits.empty? ? [NONE_FOUND] : hits.each_with_index.map { |hit, i| hit_line(hit, i + 1) })
+      lines.concat(hits.empty? ? [NONE_FOUND] : hit_lines(hits))
       Section.new(text: lines.join("\n"), found: hits.any? { |hit| !hit.likely_mugshot })
     end
 
     def case_line(entry)
       searched = [entry.name, entry.city].map { |part| clean(part) }.reject(&:empty?).join(', ')
       "Case: #{entry.path} · Searched for: #{searched}"
+    end
+
+    def hit_lines(hits)
+      hits.each_with_index.map { |hit, index| hit_line(hit, index + 1) }
     end
 
     def hit_line(hit, number)

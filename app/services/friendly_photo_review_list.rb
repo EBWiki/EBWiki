@@ -22,7 +22,9 @@ class FriendlyPhotoReviewList
   end
 
   def initialize(limit:, finder:)
-    raise ArgumentError, "limit must be between 1 and #{MAX_LIMIT}" unless limit.between?(1, MAX_LIMIT)
+    unless limit.between?(1, MAX_LIMIT)
+      raise ArgumentError, "limit must be between 1 and #{MAX_LIMIT}"
+    end
 
     @limit = limit
     @finder = finder
