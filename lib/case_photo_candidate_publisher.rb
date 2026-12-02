@@ -3,6 +3,7 @@
 require 'tempfile'
 
 require_relative 'photo_finder/allowed_image_fetcher'
+require_relative 'photo_finder/image_signature'
 
 # Attaches an approved remote photo to a case after human review.
 class CasePhotoCandidatePublisher
@@ -79,6 +80,18 @@ class CasePhotoCandidatePublisher
     end
     raise Error, 'Downloaded image is empty.' if body.blank?
     raise Error, 'Downloaded image is too large.' if body.bytesize > MAX_BYTES
+
+    validate_signature!(body, content_type)
+  end
+
+  # The server's Content-Type header is only a claim. The file's first bytes
+  # must show the same image type before anything is attached to a case.
+  def validate_signature!(body, content_type)
+    detected = PhotoFinder::ImageSignature.content_type(body)
+    raise Error, 'Downloaded file is not an image.' if detected.nil?
+    return if detected == content_type
+
+    raise Error, 'Downloaded image does not match its stated type.'
   end
 
   def write_avatar_file(body, extension)
