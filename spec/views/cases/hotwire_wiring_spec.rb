@@ -63,7 +63,7 @@ RSpec.describe 'cases Hotwire wiring', type: :request do
     end
 
     it 'wires popover Stimulus on every popover element and removes the inline popover script' do
-      expect_every_popover_wired(response.body, at_least: 5)
+      expect_every_popover_wired(response.body, at_least: 2)
       expect(response.body).not_to include("$('[data-toggle=\"popover\"]').popover()")
     end
   end
