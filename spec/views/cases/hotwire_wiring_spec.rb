@@ -7,6 +7,15 @@ RSpec.describe 'cases Hotwire wiring', type: :request do
 
   before { sign_in user }
 
+  # Every element that asks for a Bootstrap popover must also carry the
+  # popover Stimulus controller, because nothing else initialises popovers now.
+  def expect_every_popover_wired(html, at_least:)
+    popovers = Nokogiri::HTML(html).css('[data-toggle="popover"]')
+    expect(popovers.size).to be >= at_least
+    unwired = popovers.reject { |node| node['data-controller'].to_s.split.include?('popover') }
+    expect(unwired.map(&:to_html)).to be_empty
+  end
+
   describe 'GET /cases/new' do
     before { get '/cases/new' }
 
@@ -27,6 +36,16 @@ RSpec.describe 'cases Hotwire wiring', type: :request do
       expect(response.body).not_to include('data-controller="nested-form"')
       expect(response.body).to include('add_fields')
     end
+
+    it 'wires popover Stimulus on every popover element' do
+      expect_every_popover_wired(response.body, at_least: 8)
+    end
+
+    it 'wires select2 Stimulus on the agencies select and removes the inline form script' do
+      expect(response.body).to match(/<select[^>]*data-controller="select2"[^>]*id="case_agency_ids"|<select[^>]*id="case_agency_ids"[^>]*data-controller="select2"/)
+      expect(response.body).not_to include("$('#case_agency_ids').select2()")
+      expect(response.body).not_to include("$('.datetimepicker').datetimepicker()")
+    end
   end
 
   describe 'GET /cases/:slug' do
@@ -41,6 +60,30 @@ RSpec.describe 'cases Hotwire wiring', type: :request do
       expect(response.body).to include('data-controller="show-more"')
       expect(response.body).to include('data-show-more-target="item"')
       expect(response.body).not_to include('li:gt(10)')
+    end
+
+    it 'wires popover Stimulus on every popover element and removes the inline popover script' do
+      expect_every_popover_wired(response.body, at_least: 5)
+      expect(response.body).not_to include("$('[data-toggle=\"popover\"]').popover()")
+    end
+  end
+
+  describe 'GET /cases/:slug/followers' do
+    let(:this_case) { create(:case) }
+
+    before { get "/cases/#{this_case.slug}/followers" }
+
+    it 'renders without the inline popover script' do
+      expect(response).to have_http_status(200)
+      expect(response.body).not_to include("$('[data-toggle=\"popover\"]').popover()")
+    end
+  end
+
+  describe 'GET /conversations/new' do
+    before { get '/conversations/new' }
+
+    it 'wires select2 Stimulus on the recipients select' do
+      expect(response.body).to match(/<select[^>]*data-controller="select2"/)
     end
   end
 
