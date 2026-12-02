@@ -3,10 +3,12 @@
 require 'httparty'
 
 require_relative 'allowed_image_download'
+require_relative 'search_failure'
 
 module PhotoFinder
   class WikimediaCommonsClient
     API_ENDPOINT = 'https://commons.wikimedia.org/w/api.php'
+    SOURCE = 'wikimedia_commons'
     USER_AGENT = 'EBWikiPhotoFinder/1.0 (https://ebwiki.org; contact@ebwiki.org)'
     SEARCH_DEFAULTS = {
       action: 'query',
@@ -23,7 +25,8 @@ module PhotoFinder
       return [] if query.blank?
 
       parse_pages(fetch_pages(query))
-    rescue StandardError
+    rescue *SearchFailure::EXPECTED_ERRORS => e
+      SearchFailure.error(SOURCE, e)
       []
     end
 
@@ -36,9 +39,10 @@ module PhotoFinder
         headers: { 'User-Agent' => USER_AGENT },
         timeout: 15
       )
-      return {} unless response.success?
+      return response.parsed_response if response.success?
 
-      response.parsed_response
+      SearchFailure.http_status(SOURCE, response.code)
+      {}
     end
 
     def search_params(query)
@@ -67,7 +71,7 @@ module PhotoFinder
       {
         image_url: image_url,
         source_page_url: wiki_page_url(title),
-        source_name: 'wikimedia_commons',
+        source_name: SOURCE,
         license_label: metadata.dig('LicenseShortName', 'value'),
         license_url: metadata.dig('LicenseUrl', 'value'),
         title: title,

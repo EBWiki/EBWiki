@@ -3,27 +3,35 @@
 require 'httparty'
 
 require_relative 'allowed_image_download'
+require_relative 'search_failure'
 
 module PhotoFinder
   class OpenverseClient
     API_ENDPOINT = 'https://api.openverse.org/v1/images/'
+    SOURCE = 'openverse'
 
     def search(query, case_record: nil) # rubocop:disable Lint/UnusedMethodArgument
       return [] if query.blank?
 
+      parse_results(fetch_payload(query))
+    rescue *SearchFailure::EXPECTED_ERRORS => e
+      SearchFailure.error(SOURCE, e)
+      []
+    end
+
+    private
+
+    def fetch_payload(query)
       response = HTTParty.get(
         API_ENDPOINT,
         query: { q: query, page_size: 15, license: 'cc0,pdm,by,by-sa' },
         timeout: 15
       )
-      return [] unless response.success?
+      return response.parsed_response if response.success?
 
-      parse_results(response.parsed_response)
-    rescue StandardError
-      []
+      SearchFailure.http_status(SOURCE, response.code)
+      {}
     end
-
-    private
 
     def parse_results(payload)
       (payload['results'] || []).filter_map { |row| candidate_from_row(row) }
@@ -41,7 +49,7 @@ module PhotoFinder
       {
         image_url: image_url,
         source_page_url: row['foreign_landing_url'] || row['detail_url'],
-        source_name: 'openverse',
+        source_name: SOURCE,
         license_label: row['license']&.upcase,
         license_url: row['license_url'],
         title: row['title'],
