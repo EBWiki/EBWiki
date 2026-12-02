@@ -127,6 +127,16 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(booking.likely_mugshot).to be(true)
   end
 
+  it 'lists a flagged booking photo after every portrait that is not flagged' do
+    wikipedia = fixture('wikipedia_pageimages.json')
+    wikipedia['query']['pages']['42']['title'] = 'Jane Doe booking photo'
+    commons = fixture('commons_search_public_domain.json')
+    hits = search(base_responses.merge(wikipedia: wikipedia, commons: commons))
+
+    expect(hits.map(&:likely_mugshot)).to eq([false, true])
+    expect(hits.first.title).to eq('File:County_archive.jpg')
+  end
+
   it 'does not borrow Commons rights for a file that Wikipedia hosts itself' do
     wikipedia = fixture('wikipedia_pageimages.json')
     wikipedia['query']['pages']['42']['original']['source'] =
