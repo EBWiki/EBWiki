@@ -84,3 +84,15 @@ The hook runs `rubocop` directly and `rake pre_commit:ci`, which executes:
 - **RSpec** – Full test suite
 
 To bypass the hook in exceptional cases (e.g., WIP commits), use `git commit -n`.
+
+### Secret scanning
+
+Secrets go to Doppler (`doppler secrets set NAME`), never into files. Every pull request runs [gitleaks](https://github.com/gitleaks/gitleaks) over its own commits (`.github/workflows/secret-scan.yml`), using the rules in `.gitleaks.toml`. It fails on API keys and tokens (including Doppler, Stripe and Cloudflare) and on committed `.tfvars`, `.tfstate`, `.env` and `.dev.vars` files. Only `*.example` files and the existing `.env.test` are exempt.
+
+To catch a secret before it leaves your machine, install gitleaks and add the scan to your pre-commit hook:
+
+```bash
+echo 'bin/git-hooks/pre-commit-secrets' >> .git/hooks/pre-commit
+```
+
+Run `bundle exec pre-commit install` first if `.git/hooks/pre-commit` doesn't exist yet. Don't skip this check with `git commit -n`, because CI runs the same scan anyway. If it flags a real secret, unstage it, move the value to Doppler, and rotate the secret if it was ever pushed.

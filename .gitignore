@@ -27,6 +27,16 @@ config/secrets.yml
 /vendor/bundle
 /.env
 
+# Secrets stay in Doppler: never commit env, Terraform variable or state files
+.env.*
+!.env.example
+!.env.test
+.dev.vars
+*.tfvars
+!*.tfvars.example
+*.tfstate
+*.tfstate.*
+
 # these should all be checked in to normalise the environment:
 # Gemfile.lock, .ruby-version, .ruby-gemset
 

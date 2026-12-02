@@ -47,3 +47,4 @@ Before writing any PR title, PR description, commit message, or doc, follow `.cu
 - Vendor plugin caches or copy TypeScript-only rules (`no-inline-imports`, exhaustive-switch) unless this change actually edits TypeScript.
 - Restyle UI or sweep archive views unless that is the named change.
 - Mark unrelated cleanup goals complete from a standards or docs PR.
+- Commit a secret. Secrets go to Doppler, never into files, and don't skip the secret scan (`bin/git-hooks/pre-commit-secrets` locally, `secret-scan.yml` in CI).
