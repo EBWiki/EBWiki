@@ -27,7 +27,7 @@ class FriendlyPhotosController < ApplicationController
   end
 
   def search_name
-    @this_case.subjects.order(:id).pick(:name).presence || @this_case.title.to_s
+    FriendlyPhotoReviewList.search_name(@this_case)
   end
 
   def submission_params
