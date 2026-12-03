@@ -55,7 +55,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
     @this_case = Case.friendly.find(params[:case_slug])
   end
 
-  # rubocop:todo Metrics/MethodLength
+  # rubocop:todo-next Metrics/MethodLength
   def update
     @this_case = Case.find(params[:id])
     @this_case.slug = nil
@@ -71,7 +71,6 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
   rescue StandardError => e
     Rollbar.error(e)
   end
-  # rubocop:enable Metrics/MethodLength
 
   def destroy
     begin
