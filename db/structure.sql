@@ -682,7 +682,10 @@ CREATE TABLE public.mailboxer_receipts (
     deleted boolean DEFAULT false,
     mailbox_type character varying(25),
     created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL
+    updated_at timestamp without time zone NOT NULL,
+    is_delivered boolean DEFAULT false,
+    delivery_method character varying,
+    message_id character varying
 );
 
 
@@ -1793,6 +1796,7 @@ ALTER TABLE ONLY public.mailboxer_receipts
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261203050000'),
 ('20261130030000'),
 ('20261130020000'),
 ('20261130013000'),
