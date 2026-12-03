@@ -37,6 +37,13 @@ function showFlatMapFallback(config) {
   }
 }
 
+function showGlobeBootError() {
+  const notice = document.getElementById('globe-boot-error');
+  const viewport = document.getElementById('globe-viewport');
+  if (notice) notice.hidden = false;
+  if (viewport) viewport.hidden = true;
+}
+
 function escapeHtml(value) {
   return String(value)
     .replace(/&/g, '&amp;')
@@ -47,7 +54,10 @@ function escapeHtml(value) {
 
 function formatDate(isoDate) {
   if (!isoDate) return '';
-  const parsed = new Date(isoDate);
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  const parsed = dateOnly
+    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+    : new Date(isoDate);
   if (Number.isNaN(parsed.getTime())) return isoDate;
   return parsed.toLocaleDateString(undefined, {
     year: 'numeric',
@@ -176,5 +186,5 @@ bootGlobe().catch((error) => {
   console.error('[EBWiki globe] boot failed', error);
   window.__ebwikiGlobeReady = false;
   window.__ebwikiGlobeError = String(error);
-  showFlatMapFallback(readConfig());
+  showGlobeBootError();
 });

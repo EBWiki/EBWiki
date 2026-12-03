@@ -15,6 +15,11 @@
         Use the <%= link_to 'flat map', maps_path, id: 'globe-flat-map-link' %> or try another browser.
       </p>
     </div>
+    <div id="globe-boot-error" class="globe-fallback alert alert-danger" hidden>
+      <p>
+        The 3D globe could not load. Try refreshing the page, or use the <%= link_to 'flat map', maps_path %>.
+      </p>
+    </div>
     <div id="globe-viewport" class="globe-viewport" aria-label="3D globe of EBWiki cases"></div>
     <p class="globe-attribution text-muted small">
       Globe code adapted from

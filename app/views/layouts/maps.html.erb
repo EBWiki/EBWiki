@@ -18,21 +18,19 @@
     <%= render 'application/favicon' %>
     <%= yield :head %>
   </head>
-  <body class="maps-body">
-    <div class="container">
-      <% flash.to_hash.except(:undo, :redo).each do |key, value| %>
+  <body class="ebwiki-body">
+    <% flash.to_hash.except(:undo, :redo).each do |key, value| %>
+      <div class="ebwiki-main">
         <div class="alert alert-<%= key %>">
           <button type="button" class="close" data-dismiss="alert">&times;</button>
-          <%= (value.is_a?(Array)) ? ""  : value %>
+          <%= value.is_a?(Array) ? "" : value %>
         </div>
-      <% end %>
-    </div>
-    <div class="container fixed">
-      <%= render 'layouts/header' %>
-    </div>
-    <div class="container maps-page-content">
+      </div>
+    <% end %>
+    <%= render 'layouts/header' %>
+    <main class="ebwiki-main maps-page-content">
       <%= yield %>
-    </div>
+    </main>
     <%= render 'layouts/footer' %>
   </body>
 </html>
