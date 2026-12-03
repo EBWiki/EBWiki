@@ -24,7 +24,8 @@ test.describe('admin agency create', () => {
   test('happy path: admin creates an agency', async ({ page }) => {
     test.fail(true, 'App bug GKT-2024 item 1: /admin/agencies/new returns 500 (no PaperTrail::VersionDashboard)')
     await login(page, ADMIN)
-    await page.goto('/admin/agencies/new')
+    const response = await page.goto('/admin/agencies/new')
+    expect(response.status()).toBe(200)
     const name = unique('Admin Agency')
     await page.getByLabel('Name').fill(name)
     const state = page.getByLabel('State')
@@ -47,7 +48,8 @@ test.describe('admin agency create', () => {
   test('error: blank name is rejected', async ({ page }) => {
     test.fail(true, 'App bug GKT-2024 item 1: /admin/agencies/new returns 500 (no PaperTrail::VersionDashboard)')
     await login(page, ADMIN)
-    await page.goto('/admin/agencies/new')
+    const response = await page.goto('/admin/agencies/new')
+    expect(response.status()).toBe(200)
     const form = page.locator('form').filter({ has: page.getByRole('button', { name: /Create Agency/i }) })
     await form.evaluate((el) => {
       el.noValidate = true

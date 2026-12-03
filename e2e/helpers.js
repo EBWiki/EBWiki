@@ -16,7 +16,7 @@ const test = base.extend({
       await use()
       if (testInfo.status === testInfo.expectedStatus) return
       const text = await page
-        .locator('body')
+        .locator('main')
         .innerText({ timeout: 1000 })
         .catch(() => '(no body)')
       const heading = await page
