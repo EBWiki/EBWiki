@@ -27,7 +27,10 @@ describe 'staging:scrub_users_check' do
   let!(:user) { create(:user, email: 'family@example.com') }
 
   it 'exits non-zero when personal data remains and changes nothing' do
-    expect { subject.invoke }.to raise_error(SystemExit).and output(/real emails: 1/).to_stdout
+    expect { subject.invoke }
+      .to raise_error(SystemExit)
+      .and output(/real emails: 1/).to_stdout
+      .and output(/Personal data found/).to_stderr
     expect(user.reload.email).to eq('family@example.com')
   end
 
