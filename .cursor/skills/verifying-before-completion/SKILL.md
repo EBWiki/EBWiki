@@ -42,3 +42,15 @@ Skip a step = do not claim done.
 | "Just this once" | No exceptions. |
 | "The agent said success" | Read the output yourself. |
 | "A screenshot is enough" | For UI, exercise the flow. |
+
+## Before you open a pull request
+
+Open it ready for review, not as a draft. Open a draft only when a maintainer asks for one. Fresh evidence required before you open:
+
+- RuboCop on the files you touched
+- The relevant RSpec examples, or an exercised UI flow
+- A secret scan if the repo has one
+- A security self-check (no secrets in the diff)
+- A plain-language pass on the title and body (complete sentences, no em dashes)
+
+Put the commands and results in the pull request body.
