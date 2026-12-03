@@ -12,9 +12,7 @@ leak_status=3
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 check_names="$script_dir/../../bin/git-hooks/check-secret-filenames"
 
-if [ "$range" = "-1" ]; then
-  names_cmd=(git diff-tree --no-commit-id --name-only -z -r --root --diff-filter=ACMR HEAD)
-else
+if [ "$range" != "-1" ]; then
   base="${range%%..*}"
   head="${range##*..}"
   for rev in "$base" "$head"; do
@@ -23,13 +21,14 @@ else
       exit 2
     fi
   done
-  names_cmd=(git diff --name-only -z --diff-filter=ACMR "$base...$head")
 fi
 
 echo "Checking new file names in $range"
 names="$(mktemp)"
 trap 'rm -f "$names"' EXIT
-"${names_cmd[@]}" >"$names" || exit 2
+# Every commit's new names, not just the end result, so a secret file added and
+# later removed is still caught. remerge lists what a merge itself added.
+git log -z --format= --name-only --diff-filter=ACMR --diff-merges=remerge "$range" >"$names" || exit 2
 "$check_names" <"$names" || exit "$leak_status"
 
 echo "Scanning $range"

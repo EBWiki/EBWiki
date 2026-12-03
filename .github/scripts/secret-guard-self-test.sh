@@ -131,6 +131,24 @@ printf 'RAILS_ENV=test\nMAIN=1\nSIDE=1\n' >"$scratch/.env.test"
 git -C "$scratch" add .env.test && git -C "$scratch" commit -q --no-verify -m "merge env side"
 check "CI range scan passes a conflict resolution in root .env.test" 0 range_scan "${env_start}..HEAD"
 
+# A secret file added and removed again within the range still counts.
+gone_start="$(git -C "$scratch" rev-parse HEAD)"
+: >"$scratch/terraform.tfstate"
+git -C "$scratch" add -A && git -C "$scratch" commit -q --no-verify -m "add state"
+git -C "$scratch" rm -q terraform.tfstate && git -C "$scratch" commit -q --no-verify -m "remove state"
+check "CI range scan reports a secret file added and later removed" "$leak_status" \
+  range_scan "${gone_start}..HEAD"
+
+# The last-commit scan (manual runs) sees an empty secret file a merge adds.
+git -C "$scratch" checkout -q -b dev-side
+printf 'side\n' >"$scratch/side.txt"
+git -C "$scratch" add side.txt && git -C "$scratch" commit -q -m "dev side"
+git -C "$scratch" checkout -q -
+git -C "$scratch" merge -q --no-ff --no-commit dev-side >/dev/null 2>&1
+: >"$scratch/.dev.vars"
+git -C "$scratch" add -A && git -C "$scratch" commit -q --no-verify -m "merge dev side"
+check "Last-commit scan reports an empty secret file added in a merge" "$leak_status" range_scan -1
+
 if ((failures > 0)); then
   echo "$failures secret guard check(s) failed"
   exit 1
