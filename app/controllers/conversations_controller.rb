@@ -15,15 +15,12 @@ class ConversationsController < ApplicationController
   end
 
   def create
-    recipients = User.where(id: conversation_params[:recipients])
-    receipt = current_user.send_message(recipients,
-                                        conversation_params[:body],
-                                        conversation_params[:subject])
+    receipt = send_new_message
     if receipt.persisted?
       flash[:success] = 'Your message was successfully sent!'
       redirect_to conversation_path(receipt.conversation)
     else
-      render_unsent(receipt.message)
+      render_unsent(receipt.notification) # receipt.message stays nil until saved
     end
   end
 
@@ -55,6 +52,11 @@ class ConversationsController < ApplicationController
 
   def other_users
     User.where.not(id: current_user.id).pluck(:name, :id)
+  end
+
+  def send_new_message
+    recipients = User.where(id: conversation_params[:recipients])
+    current_user.send_message(recipients, conversation_params[:body], conversation_params[:subject])
   end
 
   # Mailboxer puts the subject error on the conversation and reports only
