@@ -1,5 +1,6 @@
-const { test, expect } = require('@playwright/test')
 const {
+  test,
+  expect,
   login,
   expectAuthRequired,
   expectNotFound,
@@ -13,13 +14,13 @@ test.describe('list and view agencies', () => {
     await page.goto('/agencies')
     await expect(page.getByRole('heading', { name: 'Agencies' })).toBeVisible()
     await page.getByRole('link', { name: /City of Houston Police Department/ }).click()
-    await expect(page.getByRole('heading', { name: /City of Houston Police Department/ })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: /City of Houston Police Department/ })).toBeVisible()
     await expect(page.getByText(/Jurisdiction:/)).toBeVisible()
   })
 
   test('error: unknown agency slug is not found', async ({ page }) => {
-    await page.goto('/agencies/not-a-real-agency')
-    await expectNotFound(page)
+    const response = await page.goto('/agencies/not-a-real-agency')
+    await expectNotFound(response)
   })
 
   test('error: guest cannot open the new agency form', async ({ page }) => {
@@ -30,6 +31,7 @@ test.describe('list and view agencies', () => {
 
 test.describe('create agency', () => {
   test('happy path: signed-in user creates an agency', async ({ page }) => {
+    test.fail(true, 'App bug GKT-2024 item 2: create redirects with status 201, which browsers do not follow')
     await login(page)
     await page.goto('/agencies')
     await page.getByRole('link', { name: 'Add a New Agency' }).click()

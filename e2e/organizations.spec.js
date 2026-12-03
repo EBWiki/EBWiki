@@ -1,5 +1,4 @@
-const { test, expect } = require('@playwright/test')
-const { login, MEMBER, expectNotFound, expectFlash, unique } = require('./helpers')
+const { test, expect, login, MEMBER, expectNotFound, expectFlash, unique } = require('./helpers')
 
 test.describe('organizations', () => {
   test('happy path: create and view an organization', async ({ page }) => {
@@ -27,7 +26,7 @@ test.describe('organizations', () => {
   })
 
   test('error: unknown organization is not found', async ({ page }) => {
-    await page.goto('/organizations/999999')
-    await expectNotFound(page)
+    const response = await page.goto('/organizations/999999')
+    await expectNotFound(response)
   })
 })
