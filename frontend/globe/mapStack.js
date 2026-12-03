@@ -34,18 +34,4 @@ export async function applyKeylessImageryStack(viewer) {
   viewer.creditDisplay.addStaticCredit(
     new Cesium.Credit('© OpenStreetMap contributors', true),
   );
-
-  stripDefaultIonCredits(viewer);
-}
-
-function stripDefaultIonCredits(viewer) {
-  const container = viewer.cesiumWidget.creditContainer;
-  const removeIonNodes = () => {
-    container.querySelectorAll('a[href*="cesium.com"], .cesium-credit-logoContainer').forEach((node) => {
-      node.remove();
-    });
-  };
-
-  removeIonNodes();
-  viewer.scene.postRender.addEventListener(removeIonNodes);
 }
