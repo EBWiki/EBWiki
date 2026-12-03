@@ -2,11 +2,19 @@
   {
     "name": "ebwiki-dev",
     "version": "0.1.0",
-    "description": "Oracle-solvable EBWiki Harbor tasks. Starts with the smoke task; boot, spec-fix and the two stub tasks are added in follow-up pull requests. No paid models.",
+    "description": "Oracle-solvable EBWiki Harbor tasks: smoke, boot and spec-fix. The two stub tasks are added in a follow-up pull request. No paid models.",
     "tasks": [
       {
         "name": "smoke-rails-version",
         "path": "harbor/tasks/smoke-rails-version"
+      },
+      {
+        "name": "boot-rails",
+        "path": "harbor/tasks/boot-rails"
+      },
+      {
+        "name": "fix-failing-spec",
+        "path": "harbor/tasks/fix-failing-spec"
       }
     ],
     "metrics": [
