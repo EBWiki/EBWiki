@@ -1,0 +1,43 @@
+# Secret scanning rules for gitleaks (https://github.com/gitleaks/gitleaks).
+# Used by the pre-commit hook in bin/git-hooks/pre-commit-secrets and by
+# .github/workflows/secret-scan.yml. Secrets belong in Doppler, never in files.
+title = "EBWiki secret guard"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "doppler-service-token"
+description = "Doppler service, service account or CLI token"
+regex = '''\bdp\.(?:st|sa|ct|pt|scim|audit)\.[A-Za-z0-9_.\-]{20,}'''
+keywords = ["dp.st.", "dp.sa.", "dp.ct.", "dp.pt.", "dp.scim.", "dp.audit."]
+
+[[rules]]
+id = "stripe-secret-key"
+description = "Stripe secret or restricted key, live or test"
+regex = '''\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}'''
+keywords = ["sk_live_", "sk_test_", "rk_live_", "rk_test_"]
+
+[[rules]]
+id = "stripe-webhook-secret"
+description = "Stripe webhook signing secret"
+regex = '''\bwhsec_[A-Za-z0-9]{24,}'''
+keywords = ["whsec_"]
+
+[[rules]]
+id = "cloudflare-api-token-assignment"
+description = "Cloudflare API token assigned to a named variable"
+regex = '''(?i)\b(?:cloudflare|cf)[a-z0-9_]*token[a-z0-9_]*\s*[:=]\s*["']?((?:cf(?:ut|at)_)?[A-Za-z0-9_\-]{40,})'''
+secretGroup = 1
+keywords = ["cloudflare", "cf_", "cfut_", "cfat_"]
+
+# Secret file names (.tfvars, .tfstate, .env, .dev.vars) are checked by
+# bin/git-hooks/check-secret-filenames, not here: gitleaks only sees paths that
+# come with added text, and its merge-diff parsing can misread a path.
+
+[allowlist]
+description = "Example files hold placeholders only; the root .env.test holds test-only values"
+paths = [
+  '''\.example$''',
+  '''^\.env\.test$''',
+]
