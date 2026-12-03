@@ -2,9 +2,12 @@
 # CodeRabbit reviews ready pull requests automatically on this public
 # repository. It is free for open source. Comments are first-pass notes
 # only. They are not an Approve. A reviewer can type `@coderabbitai review`
-# to request a one-off review, including on drafts.
+# to request a one-off review, including on drafts. Pull requests into
+# any branch get reviewed, not only pull requests into main.
 reviews:
   request_changes_workflow: false
   auto_review:
     enabled: true
     drafts: false
+    base_branches:
+      - ".*"
