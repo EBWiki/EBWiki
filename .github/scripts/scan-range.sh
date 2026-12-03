@@ -26,9 +26,14 @@ fi
 echo "Checking new file names in $range"
 names="$(mktemp)"
 trap 'rm -f "$names"' EXIT
-# Every commit's new names, not just the end result, so a secret file added and
-# later removed is still caught. remerge lists what a merge itself added.
-git log -z --format= --name-only --diff-filter=ACMR --diff-merges=remerge "$range" >"$names" || exit 2
+if [ "$range" = "-1" ]; then
+  # diff-tree -m lists paths for merge commits; git log -1 does not.
+  git diff-tree --no-commit-id --name-only -z -r -m --root --diff-filter=ACMR HEAD >"$names" || exit 2
+else
+  # Every commit's new names, not just the end result, so a secret file added and
+  # later removed is still caught. remerge lists what a merge itself added.
+  git log -z --format= --name-only --diff-filter=ACMR --diff-merges=remerge "$range" >"$names" || exit 2
+fi
 "$check_names" <"$names" || exit "$leak_status"
 
 echo "Scanning $range"
