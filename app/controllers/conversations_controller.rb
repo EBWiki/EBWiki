@@ -23,10 +23,7 @@ class ConversationsController < ApplicationController
       flash[:success] = 'Your message was successfully sent!'
       redirect_to conversation_path(receipt.conversation)
     else
-      @other_users = other_users
-      @draft = conversation_params
-      flash.now[:alert] = send_errors(receipt.message).to_sentence
-      render :new, status: :unprocessable_content
+      render_unsent(receipt.message)
     end
   end
 
@@ -62,9 +59,12 @@ class ConversationsController < ApplicationController
 
   # Mailboxer puts the subject error on the conversation and reports only
   # "Conversation is invalid" on the message itself.
-  def send_errors(message)
-    (message.conversation.errors.full_messages + message.errors.full_messages)
-      .excluding('Conversation is invalid')
+  def render_unsent(message)
+    errors = message.conversation.errors.full_messages + message.errors.full_messages
+    @other_users = other_users
+    @draft = conversation_params
+    flash.now[:alert] = errors.excluding('Conversation is invalid').to_sentence
+    render :new, status: :unprocessable_content
   end
 
   def mailbox
