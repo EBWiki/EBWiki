@@ -13,7 +13,7 @@ class StagingUserScrub
     "email = 'user-' || id || '@#{EMAIL_DOMAIN}', encrypted_password = '', " \
     'reset_password_token = NULL, reset_password_sent_at = NULL, ' \
     'remember_created_at = NULL, confirmation_token = NULL, ' \
-    'current_sign_in_ip = NULL, last_sign_in_ip = NULL'
+    'current_sign_in_ip = NULL, last_sign_in_ip = NULL'.freeze
 
   class RefusedError < StandardError; end
 
@@ -41,9 +41,8 @@ class StagingUserScrub
                           "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
     end
 
-    # rubocop:disable Rails/SkipsModelValidations -- callbacks would send mail or rebuild slugs
+    # rubocop:disable-next Rails/SkipsModelValidations -- callbacks would send mail or rebuild slugs
     @users.in_batches { |batch| batch.update_all(SCRUBBED_COLUMNS) }
-    # rubocop:enable Rails/SkipsModelValidations
     report
   end
 
