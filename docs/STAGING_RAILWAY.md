@@ -17,10 +17,12 @@ Linear: [GKT-460](https://linear.app/gkt/issue/GKT-460).
 1. Merge-ready changes land on GitHub `main`.
 2. Railway watches `main` on `EBWiki/EBWiki` and builds with
    **`Dockerfile.railway`** (see `railway.toml`).
-3. **Pre-deploy:** `bash release-tasks.sh`, which runs **`rails db:migrate` only**
-   (same as the ebwiki-web review service). This does **not** load
+3. **Pre-deploy:** `bash release-tasks.sh` (with `set -euo pipefail`), which runs
+   **`bundle exec rails db:migrate` only**. It does **not** run `db:seed`,
+   `db:reset`, `db:setup`, or `db:schema:load`. It does **not** load
    `db/seeds.rb` (seeds are limited to development and test) and does **not**
-   create tables on an empty database.
+   create tables on an empty database. Failed migrations exit nonzero before the
+   new image is considered healthy (platform-dependent).
 4. **Start:** `bundle exec puma -C config/puma.rb`.
 
 **Static assets:** Staging serves precompiled files from `/assets` on the same
@@ -30,10 +32,9 @@ serves the same digests as the current container build.
 5. **Liveness (Railway deploy health check):** HTTP `GET /up` — fast “app booted”
    probe only (`railway.toml` `healthcheckPath`). Returns **200** when Rails is
    up; **503** if the liveness handler errors. JSON may include `deploy_rev`.
-6. **Readiness (operators):** HTTP `GET /health` — checks Postgres (`SELECT 1`),
-   Redis (`PING` via `REDIS_URL`), and Elasticsearch (cluster ping via
-   `ELASTICSEARCH_URL` or legacy `SEARCHBOX_URL`). Each check uses a ~2s timeout.
-   JSON shape: `{ "status", "checks": { "postgres"|"redis"|"elasticsearch":
+6. **Readiness (operators):** HTTP `GET /health` — checks Postgres (`SELECT 1`)
+   and Redis (`PING` via `REDIS_URL`). Each check uses a ~2s timeout.
+   JSON shape: `{ "status", "checks": { "postgres"|"redis":
    { "status", "latency_ms" } }, "deploy_rev" }`. Returns **200** when all pass,
    **503** when any fail. Responses never include error messages or secrets.
 7. **Revision in HTML:** Every page includes `<!-- deploy_rev: … -->` in the
@@ -139,13 +140,6 @@ required vs optional) are grouped in `.env.example`.
 | `AWS_SECRET_KEY_ID` | S3 secret (note `_KEY_ID` suffix in this app) |
 | `S3_BUCKET` | Upload bucket |
 | `FOG_DIRECTORY` | Sitemap / Fog directory name |
-
-### Search
-
-| Variable | Purpose |
-| --- | --- |
-| `ELASTICSEARCH_URL` | Preferred Elasticsearch URL |
-| `SEARCHBOX_URL` | Legacy fallback (`config/initializers/searchbox.rb`) |
 
 ### Mail / marketing
 

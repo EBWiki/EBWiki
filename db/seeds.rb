@@ -1,6 +1,10 @@
 # frozen_string_literal: true
 
-return unless Rails.env.local?
+# Seeds create demo users and records with FactoryBot. They must never run
+# against staging or production data by accident.
+unless Rails.env.local?
+  abort("db:seed is disabled outside development and test (refusing to run in #{Rails.env}).")
+end
 
 #
 # This file should contain all the record creation needed to seed the database
