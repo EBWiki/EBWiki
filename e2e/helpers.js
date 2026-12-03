@@ -93,15 +93,14 @@ async function disableHtml5(form) {
   })
 }
 
-async function fillTrix(page, inputId, text) {
-  const editor = page.locator(`trix-editor[input="${inputId}"]`)
-  await editor.waitFor()
-  await page.evaluate(
-    ({ id, value }) => {
-      document.querySelector(`trix-editor[input="${id}"]`).editor.loadHTML(value)
-    },
-    { id: inputId, value: text }
-  )
+// The case form's rich text fields are CKEditor 4 instances (loaded from
+// its CDN). Set the text through CKEditor so it is what the form submits.
+async function fillRichText(page, textareaId, text) {
+  await page.waitForFunction((id) => window.CKEDITOR && window.CKEDITOR.instances[id], textareaId)
+  await page.evaluate(({ id, value }) => window.CKEDITOR.instances[id].setData(value), {
+    id: textareaId,
+    value: text
+  })
 }
 
 async function fillNewCase(page, overrides = {}) {
@@ -113,7 +112,7 @@ async function fillNewCase(page, overrides = {}) {
   await page.locator('.nested-fields input[name*="[name]"]').first().fill(overrides.subject || 'E2E Victim')
   await page.getByLabel('City').fill(overrides.city || 'Houston')
   await page.locator('#case_state_id').selectOption({ label: overrides.state || 'Texas' })
-  await fillTrix(page, 'case_overview', overrides.overview || 'Overview of the incident for e2e.')
+  await fillRichText(page, 'case_overview', overrides.overview || 'Overview of the incident for e2e.')
   await page.getByLabel('Blurb').fill(overrides.blurb || 'A short blurb about the case.')
   await page.getByLabel('Summary').fill(overrides.summary || 'Created via Playwright e2e.')
   return title
@@ -136,7 +135,7 @@ module.exports = {
   expectFlash,
   expectSignedOut,
   disableHtml5,
-  fillTrix,
+  fillRichText,
   fillNewCase,
   searchFor,
   unique
