@@ -1,5 +1,6 @@
-const { test, expect } = require('@playwright/test')
 const {
+  test,
+  expect,
   ADMIN,
   MEMBER,
   login,
@@ -95,7 +96,7 @@ test.describe('reply and trash', () => {
 
   test('error: unknown conversation is not found', async ({ page }) => {
     await login(page, ADMIN)
-    await page.goto('/conversations/999999')
-    await expectNotFound(page)
+    const response = await page.goto('/conversations/999999')
+    await expectNotFound(response)
   })
 })

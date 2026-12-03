@@ -1,5 +1,4 @@
-const { test, expect } = require('@playwright/test')
-const { ADMIN, MEMBER, login, expectFlash, unique } = require('./helpers')
+const { test, expect, ADMIN, MEMBER, login, expectFlash, unique } = require('./helpers')
 
 test.describe('admin dashboard', () => {
   test('happy path: admin can open the agencies dashboard', async ({ page }) => {

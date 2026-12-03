@@ -1,5 +1,4 @@
-const { test, expect } = require('@playwright/test')
-const { expectNotFound } = require('./helpers')
+const { test, expect, expectNotFound } = require('./helpers')
 
 test.describe('static pages', () => {
   test('happy path: about, guidelines, instructions, get involved, how to help', async ({ page }) => {
@@ -12,7 +11,7 @@ test.describe('static pages', () => {
 
     await page.goto('/instructions')
     await expect(page.getByRole('heading', { name: 'Instructions:' })).toBeVisible()
-    await page.getByRole('button', { name: 'Editing a case' }).click()
+    await page.getByRole('link', { name: 'Editing a case' }).click()
     await expect(page.getByText(/Click on the Edit button beneath the image/)).toBeVisible()
 
     await page.goto('/get-involved')
@@ -23,13 +22,13 @@ test.describe('static pages', () => {
   })
 
   test('error: unknown path is not found', async ({ page }) => {
-    await page.goto('/this-page-is-not-a-real-route')
-    await expectNotFound(page)
+    const response = await page.goto('/this-page-is-not-a-real-route')
+    await expectNotFound(response)
   })
 
   test('error: guidelines is not the accordion instructions page', async ({ page }) => {
     await page.goto('/guidelines')
-    await expect(page.getByRole('button', { name: 'Editing a case' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Editing a case' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Instructions:' })).toHaveCount(0)
   })
 })
