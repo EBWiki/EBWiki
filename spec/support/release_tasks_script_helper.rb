@@ -9,17 +9,16 @@ require 'fileutils'
 module ReleaseTasksScriptHelper
   module_function
 
-  def run_release_tasks(rails_env:, migrate_exit: 0, sample_exit: 0)
-    Dir.mktmpdir { |tmpdir| run_release_tasks_in(tmpdir, rails_env, migrate_exit, sample_exit) }
+  def run_release_tasks(rails_env:, migrate_exit: 0)
+    Dir.mktmpdir { |tmpdir| run_release_tasks_in(tmpdir, rails_env, migrate_exit) }
   end
 
-  def run_release_tasks_in(tmpdir, rails_env, migrate_exit, sample_exit)
+  def run_release_tasks_in(tmpdir, rails_env, migrate_exit)
     bin_dir = install_bundle_stub(tmpdir)
     log_path = File.join(tmpdir, 'invocations.log')
     child_env = stub_child_env(
       rails_env: rails_env,
       migrate_exit: migrate_exit,
-      sample_exit: sample_exit,
       log_path: log_path,
       bin_dir: bin_dir
     )
@@ -35,12 +34,11 @@ module ReleaseTasksScriptHelper
     bin_dir
   end
 
-  def stub_child_env(rails_env:, migrate_exit:, sample_exit:, log_path:, bin_dir:)
+  def stub_child_env(rails_env:, migrate_exit:, log_path:, bin_dir:)
     ENV.to_h.merge(
       'RAILS_ENV' => rails_env,
       'RELEASE_TASKS_STUB_LOG' => log_path,
       'RELEASE_TASKS_STUB_MIGRATE_EXIT' => migrate_exit.to_s,
-      'RELEASE_TASKS_STUB_SAMPLE_EXIT' => sample_exit.to_s,
       'PATH' => [bin_dir, ENV.fetch('PATH', '/usr/bin:/bin')].join(File::PATH_SEPARATOR)
     )
   end
@@ -73,7 +71,6 @@ module ReleaseTasksScriptHelper
         echo "rails ${3:-}" >>"${RELEASE_TASKS_STUB_LOG:?}"
         case "${3:-}" in
           db:migrate) exit "${RELEASE_TASKS_STUB_MIGRATE_EXIT:-0}" ;;
-          staging:sample_content) exit "${RELEASE_TASKS_STUB_SAMPLE_EXIT:-0}" ;;
         esac
       fi
       echo "unexpected bundle invocation: $*" >&2
