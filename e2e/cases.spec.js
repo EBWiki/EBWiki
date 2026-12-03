@@ -106,7 +106,7 @@ test.describe('case history', () => {
   test('happy path: history lists versions', async ({ page }) => {
     await page.goto('/cases/sven-svensson/history')
     await expect(page.getByRole('heading', { name: 'History', exact: true })).toBeVisible()
-    await expect(page.getByText('Description of changes:')).toBeVisible()
+    await expect(page.getByText('Description of changes:').first()).toBeVisible()
   })
 
   test('error: unknown slug has no history', async ({ page }) => {

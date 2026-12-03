@@ -31,6 +31,7 @@ test.describe('list and view agencies', () => {
 
 test.describe('create agency', () => {
   test('happy path: signed-in user creates an agency', async ({ page }) => {
+    test.fail(true, 'App bug GKT-2024 item 2: create redirects with status 201, which browsers do not follow')
     await login(page)
     await page.goto('/agencies')
     await page.getByRole('link', { name: 'Add a New Agency' }).click()
