@@ -47,8 +47,8 @@ description = "Local environment file (commit only .env.example, and the existin
 path = '''(?:^|/)(?:\.env|\.env\.[^/]+|\.dev\.vars)$'''
 
 [allowlist]
-description = "Example files hold placeholders only; .env.test holds test-only values"
+description = "Example files hold placeholders only; the root .env.test holds test-only values"
 paths = [
   '''\.example$''',
-  '''(?:^|/)\.env\.test$''',
+  '''^\.env\.test$''',
 ]

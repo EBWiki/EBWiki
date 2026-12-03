@@ -62,7 +62,25 @@ printf 'STRIPE_SECRET_KEY=%s\n' "$fake_key" >"$scratch/config.rb"
 git -C "$scratch" add -A && git -C "$scratch" commit -q --no-verify -m "key slipped past the hook"
 check "CI range scan fails on the fake key" blocked \
   gitleaks git --redact --no-banner --config "$scratch/.gitleaks.toml" \
-  --log-opts="${start}..HEAD" "$scratch"
+  --log-opts="--diff-merges=remerge ${start}..HEAD" "$scratch"
+
+# A secret added only while resolving a merge conflict sits in neither parent.
+merge_start="$(git -C "$scratch" rev-parse HEAD)"
+git -C "$scratch" checkout -q -b side
+printf 'side\n' >"$scratch/notes.txt"
+git -C "$scratch" add notes.txt && git -C "$scratch" commit -q -m "side"
+git -C "$scratch" checkout -q -
+printf 'main\n' >"$scratch/notes.txt"
+git -C "$scratch" add notes.txt && git -C "$scratch" commit -q -m "main"
+git -C "$scratch" merge -q side >/dev/null 2>&1 || true
+printf 'STRIPE_SECRET_KEY=%s\n' "$fake_key" >"$scratch/notes.txt"
+git -C "$scratch" add notes.txt && git -C "$scratch" commit -q --no-verify -m "merge side"
+check "CI range scan fails on a key added in a merge resolution" blocked \
+  gitleaks git --redact --no-banner --config "$scratch/.gitleaks.toml" \
+  --log-opts="--diff-merges=remerge ${merge_start}..HEAD" "$scratch"
+check "Range scan without the key passes" pass \
+  gitleaks git --redact --no-banner --config "$scratch/.gitleaks.toml" \
+  --log-opts="--diff-merges=remerge ${merge_start}..HEAD~1" "$scratch"
 
 if ((failures > 0)); then
   echo "$failures secret guard check(s) failed"
