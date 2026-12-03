@@ -31,23 +31,9 @@ regex = '''(?i)\b(?:cloudflare|cf)[a-z0-9_]*token[a-z0-9_]*\s*[:=]\s*["']?((?:cf
 secretGroup = 1
 keywords = ["cloudflare", "cf_", "cfut_", "cfat_"]
 
-# The three path rules below only see files that come with added text.
-# bin/git-hooks/check-secret-filenames applies the same patterns to every new
-# file name (empty, binary or renamed); keep the two in step.
-[[rules]]
-id = "terraform-variables-file"
-description = "Terraform variables file (holds real values; commit only *.tfvars.example)"
-path = '''(?:^|/)[^/]+\.tfvars$'''
-
-[[rules]]
-id = "terraform-state-file"
-description = "Terraform state file (can hold every secret Terraform touched)"
-path = '''(?:^|/)[^/]+\.tfstate(?:\.[^/]*)?$'''
-
-[[rules]]
-id = "dotenv-file"
-description = "Local environment file (commit only .env.example, and the existing .env.test)"
-path = '''(?:^|/)(?:\.env|\.env\.[^/]+|\.dev\.vars)$'''
+# Secret file names (.tfvars, .tfstate, .env, .dev.vars) are checked by
+# bin/git-hooks/check-secret-filenames, not here: gitleaks only sees paths that
+# come with added text, and its merge-diff parsing can misread a path.
 
 [allowlist]
 description = "Example files hold placeholders only; the root .env.test holds test-only values"

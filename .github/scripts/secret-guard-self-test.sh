@@ -118,6 +118,19 @@ check "CI range scan reports a key added in a merge resolution" "$leak_status" \
   range_scan "${merge_start}..HEAD"
 check "CI range scan without the merge passes" 0 range_scan "${merge_start}..HEAD~1"
 
+# A merge that resolves a conflict inside the exempt root .env.test is clean.
+env_start="$(git -C "$scratch" rev-parse HEAD)"
+git -C "$scratch" checkout -q -b env-side
+printf 'RAILS_ENV=test\nSIDE=1\n' >"$scratch/.env.test"
+git -C "$scratch" add .env.test && git -C "$scratch" commit -q -m "env side"
+git -C "$scratch" checkout -q -
+printf 'RAILS_ENV=test\nMAIN=1\n' >"$scratch/.env.test"
+git -C "$scratch" add .env.test && git -C "$scratch" commit -q -m "env main"
+git -C "$scratch" merge -q env-side >/dev/null 2>&1 || true
+printf 'RAILS_ENV=test\nMAIN=1\nSIDE=1\n' >"$scratch/.env.test"
+git -C "$scratch" add .env.test && git -C "$scratch" commit -q --no-verify -m "merge env side"
+check "CI range scan passes a conflict resolution in root .env.test" 0 range_scan "${env_start}..HEAD"
+
 if ((failures > 0)); then
   echo "$failures secret guard check(s) failed"
   exit 1
