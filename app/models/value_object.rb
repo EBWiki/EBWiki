@@ -6,9 +6,8 @@ class ValueObject
     raise NotImplementedError
   end
 
-  # rubocop:disable Style/RedundantSelf
+  # rubocop:disable-next Style/RedundantSelf
   def ==(other)
     self.class == other.class && self.to_s == other.to_s
   end
-  # rubocop:enable Style/RedundantSelf
 end
