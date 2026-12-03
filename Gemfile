@@ -88,7 +88,7 @@ group :development do
   gem 'derailed_benchmarks', '~> 1.8'
   gem 'listen', '~> 3.10'
   gem 'rails_real_favicon', '~> 0.1.1'
-  gem 'web-console', '~> 3.7'
+  gem 'web-console', '~> 4.3'
 end
 
 group :test do
