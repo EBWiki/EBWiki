@@ -20,7 +20,8 @@ RSpec.describe UserMailerHelper, type: :helper do
       allow(ENV).to receive(:fetch).with('MAILCHIMP_LINK', nil).and_return(nil)
 
       expect(subscriber_call_to_action).to eq(
-        'Subscribe to our newsletter as well for periodic general updates and commentaries on this issue.'
+        'Subscribe to our newsletter as well for periodic general updates ' \
+        'and commentaries on this issue.'
       )
     end
   end
