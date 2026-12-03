@@ -73,6 +73,9 @@ Rails.application.configure do
   # config.action_mailer.raise_delivery_errors = false
 
   config.action_mailer.delivery_method = :test
+  # Staging holds a copy of live data: mail only ever reaches STAGING_MAIL_ALLOWLIST.
+  require Rails.root.join('lib/staging_mail_allowlist')
+  config.action_mailer.interceptors = [StagingMailAllowlist.from_env]
   # Enable locale fallbacks for I18n (makes lookups for any locale fall back to
   # the I18n.default_locale when a translation cannot be found).
   config.i18n.fallbacks = [I18n.default_locale]
