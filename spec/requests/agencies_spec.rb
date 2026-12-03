@@ -82,21 +82,32 @@ RSpec.describe 'Agencies', type: :request do
 
   describe 'POST /agencies' do
     let(:user) { create(:user) }
-    let(:params) { { agency: attributes_for(:agency) } }
+    let(:state) { create(:state) }
+    let(:params) { { agency: attributes_for(:agency).merge(state_id: state.id) } }
     let(:bad_params) { { agency: { city: 'Beaumont' } } }
 
     context 'when the agency is successfully saved' do
-      before do
-        sign_in user
+      before { sign_in user }
+
+      it 'will redirect to the new agency page' do
         post '/agencies', params: params, headers: {}
+
+        expect(response).to redirect_to agency_path(Agency.last)
       end
 
-      it 'will return status code 200' do
+      it 'will show the new agency after the redirect' do
+        post '/agencies', params: params, headers: {}
+        follow_redirect!
+
         expect(response).to have_http_status(200)
+        expect(response.body).to include(params[:agency][:name])
       end
 
-      it 'will navigate to the agency show page' do
-        expect(response.body).to include(params[:agency][:name])
+      it 'will redirect back to the page the user came from' do
+        get '/agencies/new', headers: { 'HTTP_REFERER' => 'http://www.example.com/cases/new' }
+        post '/agencies', params: params, headers: {}
+
+        expect(response).to redirect_to '/cases/new'
       end
     end
 

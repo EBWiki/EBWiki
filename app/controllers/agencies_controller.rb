@@ -36,7 +36,7 @@ class AgenciesController < ApplicationController
     @agency = Agency.new(agency_params)
     if @agency.save
       flash[:success] = 'Agency was successfully created.'
-      redirect_to @back_url, status: :created
+      redirect_to @back_url.presence || @agency
     else
       render 'new'
     end
