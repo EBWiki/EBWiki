@@ -1,0 +1,76 @@
+# frozen_string_literal: true
+
+# Removes personal data from every user row after a copy of real data has been
+# restored onto staging. Case data is not touched.
+#
+# Each email becomes user-<id>@example.invalid, so it stays unique and can never
+# receive mail. The password hash is blanked, which Devise treats as a password
+# that never matches. Reset and confirmation tokens and sign-in IPs are cleared.
+class StagingUserScrub
+  EMAIL_DOMAIN = 'example.invalid'
+  ALLOWED_ENVIRONMENTS = %w[staging test].freeze
+  SCRUBBED_COLUMNS =
+    "email = 'user-' || id || '@#{EMAIL_DOMAIN}', encrypted_password = '', " \
+    'reset_password_token = NULL, reset_password_sent_at = NULL, ' \
+    'remember_created_at = NULL, confirmation_token = NULL, ' \
+    'current_sign_in_ip = NULL, last_sign_in_ip = NULL'
+
+  class RefusedError < StandardError; end
+
+  Report = Struct.new(:users, :real_emails, :usable_passwords, :open_tokens, :sign_in_ips,
+                      keyword_init: true) do
+    def clean?
+      [real_emails, usable_passwords, open_tokens, sign_in_ips].all?(&:zero?)
+    end
+
+    def summary
+      "users: #{users}, real emails: #{real_emails}, " \
+        "usable password hashes: #{usable_passwords}, " \
+        "open reset or confirmation tokens: #{open_tokens}, stored sign-in IPs: #{sign_in_ips}"
+    end
+  end
+
+  def initialize(environment: Rails.env, users: User.all)
+    @environment = environment.to_s
+    @users = users
+  end
+
+  def call
+    unless ALLOWED_ENVIRONMENTS.include?(@environment)
+      raise RefusedError, "Refusing to scrub users in #{@environment}; " \
+                          "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
+    end
+
+    # rubocop:disable Rails/SkipsModelValidations -- callbacks would send mail or rebuild slugs
+    @users.in_batches { |batch| batch.update_all(SCRUBBED_COLUMNS) }
+    # rubocop:enable Rails/SkipsModelValidations
+    report
+  end
+
+  def report
+    Report.new(users: @users.count, real_emails: real_emails, usable_passwords: usable_passwords,
+               open_tokens: open_tokens, sign_in_ips: sign_in_ips)
+  end
+
+  private
+
+  def real_emails
+    @users.where.not('email LIKE ?', "%@#{EMAIL_DOMAIN}").count
+  end
+
+  def usable_passwords
+    @users.where.not(encrypted_password: '').count
+  end
+
+  def open_tokens
+    any_present(:reset_password_token, :confirmation_token)
+  end
+
+  def sign_in_ips
+    any_present(:current_sign_in_ip, :last_sign_in_ip)
+  end
+
+  def any_present(first, second)
+    @users.where.not(first => nil).or(@users.where.not(second => nil)).count
+  end
+end
