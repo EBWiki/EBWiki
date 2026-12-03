@@ -31,6 +31,9 @@ regex = '''(?i)\b(?:cloudflare|cf)[a-z0-9_]*token[a-z0-9_]*\s*[:=]\s*["']?((?:cf
 secretGroup = 1
 keywords = ["cloudflare", "cf_", "cfut_", "cfat_"]
 
+# The three path rules below only see files that come with added text.
+# bin/git-hooks/check-secret-filenames applies the same patterns to every new
+# file name (empty, binary or renamed); keep the two in step.
 [[rules]]
 id = "terraform-variables-file"
 description = "Terraform variables file (holds real values; commit only *.tfvars.example)"

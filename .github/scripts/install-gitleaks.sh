@@ -8,6 +8,7 @@ dest="${1:-$PWD/bin-gitleaks}"
 base="https://github.com/gitleaks/gitleaks/releases/download/v${version}"
 archive="gitleaks_${version}_linux_x64.tar.gz"
 work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
 
 curl -fsSL -o "$work/$archive" "$base/$archive"
 curl -fsSL -o "$work/checksums.txt" "$base/gitleaks_${version}_checksums.txt"

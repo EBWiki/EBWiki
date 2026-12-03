@@ -28,6 +28,7 @@ config/secrets.yml
 /.env
 
 # Secrets stay in Doppler: never commit env, Terraform variable or state files
+.env
 .env.*
 !.env.example
 !/.env.test

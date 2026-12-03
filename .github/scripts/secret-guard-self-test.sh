@@ -1,38 +1,58 @@
 #!/usr/bin/env bash
 # Proves the secret guard works: in a throwaway repo with this repo's
-# .gitleaks.toml and pre-commit hook, a commit holding a fake Stripe test key
-# or a .tfvars file must be blocked, example files must pass, and the CI-style
-# scan of a range holding the fake key must fail. Needs gitleaks on PATH.
+# .gitleaks.toml and pre-commit hook, commits holding a fake Stripe test key or
+# a secret file must be blocked, example files must pass, and the CI-style
+# scan of a range holding the fake key must report a finding. Each check
+# expects an exact exit status, so a scanner that fails to run can't pass as a
+# detection. Needs gitleaks on PATH.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 scratch="$(mktemp -d)"
+leak_status=3
 failures=0
 
+# check LABEL EXPECTED COMMAND...: EXPECTED is an exit status, or "error" for
+# any status that is neither success nor a finding.
 check() {
-  local label="$1" expected="$2"
+  local label="$1" expected="$2" status=0
   shift 2
-  if "$@" >/dev/null 2>&1; then actual=pass; else actual=blocked; fi
-  if [[ "$actual" == "$expected" ]]; then
-    echo "ok: $label ($actual)"
+  "$@" >/dev/null 2>&1 || status=$?
+  if [[ "$expected" == error ]]; then
+    [[ "$status" -ne 0 && "$status" -ne "$leak_status" ]] && expected="$status"
+  fi
+  if [[ "$status" == "$expected" ]]; then
+    echo "ok: $label (exit $status)"
   else
-    echo "FAIL: $label (expected $expected, got $actual)"
+    echo "FAIL: $label (expected exit $expected, got $status)"
     failures=$((failures + 1))
   fi
 }
 
 stage_and_commit() {
   git -C "$scratch" add -A
-  (cd "$scratch" && ./hook) && git -C "$scratch" commit -q --no-verify -m "$1"
+  (cd "$scratch" && bin/git-hooks/pre-commit-secrets) &&
+    git -C "$scratch" commit -q --no-verify -m "$1"
+}
+
+range_scan() {
+  (cd "$scratch" && "$repo_root/.github/scripts/scan-range.sh" "$1")
+}
+
+discard() {
+  git -C "$scratch" reset -q --hard
+  git -C "$scratch" clean -qfd
 }
 
 git -C "$scratch" init -q
 git -C "$scratch" config user.email ci@example.test
 git -C "$scratch" config user.name "Secret guard self-test"
+mkdir -p "$scratch/bin/git-hooks"
 cp "$repo_root/.gitleaks.toml" "$scratch/.gitleaks.toml"
-cp "$repo_root/bin/git-hooks/pre-commit-secrets" "$scratch/hook"
-echo hook >"$scratch/.git/info/exclude"
-git -C "$scratch" add .gitleaks.toml
+cp "$repo_root/bin/git-hooks/pre-commit-secrets" "$repo_root/bin/git-hooks/check-secret-filenames" \
+  "$scratch/bin/git-hooks/"
+printf 'Scratch repo\n' >"$scratch/README.md"
+git -C "$scratch" add -A
 git -C "$scratch" commit -q -m "config"
 start="$(git -C "$scratch" rev-parse HEAD)"
 
@@ -40,29 +60,48 @@ start="$(git -C "$scratch" rev-parse HEAD)"
 fake_key="sk_""test_$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)"
 
 printf 'STRIPE_SECRET_KEY=%s\n' "$fake_key" >"$scratch/config.rb"
-check "fake Stripe test key is blocked" blocked stage_and_commit "key"
-git -C "$scratch" reset -q --hard
+check "fake Stripe test key is blocked" 1 stage_and_commit "key"
+discard
 
 printf 'cloudflare_api_token = "placeholder"\n' >"$scratch/prod.tfvars"
-check ".tfvars file is blocked" blocked stage_and_commit "tfvars"
-git -C "$scratch" reset -q && rm -f "$scratch/prod.tfvars"
+check ".tfvars file is blocked" 1 stage_and_commit "tfvars"
+discard
+
+: >"$scratch/local.tfvars"
+check "empty .tfvars file is blocked" 1 stage_and_commit "empty tfvars"
+discard
+
+head -c 64 /dev/urandom >"$scratch/terraform.tfstate"
+check "binary .tfstate file is blocked" 1 stage_and_commit "binary state"
+discard
+
+git -C "$scratch" mv README.md production.tfvars
+check "rename to a .tfvars name is blocked" 1 stage_and_commit "rename"
+discard
+
+mkdir -p "$scratch/infra"
+printf 'RAILS_ENV=test\n' >"$scratch/infra/.env.test"
+check "nested .env.test is blocked" 1 stage_and_commit "nested env test"
+discard
 
 printf 'cloudflare_api_token = "replace-me"\n' >"$scratch/terraform.tfvars.example"
-check ".tfvars.example file passes" pass stage_and_commit "example"
+check ".tfvars.example file passes" 0 stage_and_commit "example"
 
 printf 'RAILS_ENV=test\n' >"$scratch/.env.test"
-check ".env.test passes" pass stage_and_commit "env test"
+check "root .env.test passes" 0 stage_and_commit "env test"
 
 printf 'SECRET=value\n' >"$scratch/.env.production"
-check ".env.production is blocked" blocked stage_and_commit "env prod"
-git -C "$scratch" reset -q && rm -f "$scratch/.env.production"
+check ".env.production is blocked" 1 stage_and_commit "env prod"
+discard
 
 # CI mode: scan a commit range, as secret-scan.yml does on a pull request.
+key_start="$(git -C "$scratch" rev-parse HEAD)"
 printf 'STRIPE_SECRET_KEY=%s\n' "$fake_key" >"$scratch/config.rb"
 git -C "$scratch" add -A && git -C "$scratch" commit -q --no-verify -m "key slipped past the hook"
-check "CI range scan fails on the fake key" blocked \
-  gitleaks git --redact --no-banner --config "$scratch/.gitleaks.toml" \
-  --log-opts="--diff-merges=remerge ${start}..HEAD" "$scratch"
+check "CI range scan reports the fake key" "$leak_status" range_scan "${key_start}..HEAD"
+check "CI range scan before the key passes" 0 range_scan "${start}..${key_start}"
+check "CI range scan with a missing commit is an error, not a finding" error \
+  range_scan "0123456789abcdef0123456789abcdef01234567..HEAD"
 
 # A secret added only while resolving a merge conflict sits in neither parent.
 merge_start="$(git -C "$scratch" rev-parse HEAD)"
@@ -75,12 +114,9 @@ git -C "$scratch" add notes.txt && git -C "$scratch" commit -q -m "main"
 git -C "$scratch" merge -q side >/dev/null 2>&1 || true
 printf 'STRIPE_SECRET_KEY=%s\n' "$fake_key" >"$scratch/notes.txt"
 git -C "$scratch" add notes.txt && git -C "$scratch" commit -q --no-verify -m "merge side"
-check "CI range scan fails on a key added in a merge resolution" blocked \
-  gitleaks git --redact --no-banner --config "$scratch/.gitleaks.toml" \
-  --log-opts="--diff-merges=remerge ${merge_start}..HEAD" "$scratch"
-check "Range scan without the key passes" pass \
-  gitleaks git --redact --no-banner --config "$scratch/.gitleaks.toml" \
-  --log-opts="--diff-merges=remerge ${merge_start}..HEAD~1" "$scratch"
+check "CI range scan reports a key added in a merge resolution" "$leak_status" \
+  range_scan "${merge_start}..HEAD"
+check "CI range scan without the merge passes" 0 range_scan "${merge_start}..HEAD~1"
 
 if ((failures > 0)); then
   echo "$failures secret guard check(s) failed"
