@@ -29,25 +29,26 @@ module Ebwiki
       def run(staged:, logger: ->(*) {})
         return [] if staged.skip_reason_for('RuboCop') || staged.rubocop_full_tree?
 
-        staged.rubocop_ruby_paths.select { |path| correct(path, logger) }
+        staged.rubocop_ruby_paths.filter_map { |path| correct(path, logger) }
       end
 
       private
 
+      # Returns the path when it was corrected and re-staged, otherwise nil.
       def correct(path, logger)
         if unstaged_changes?(path)
           logger.call(:info, "Autocorrect skipped #{path}: it has unstaged changes.")
-          return false
+          return
         end
 
         original = @git.blob_at_index(path)
         corrected = original && autocorrected_source(path, original)
-        return false if corrected.nil? || corrected == original
+        return if corrected.nil? || corrected == original
 
         File.write(File.join(@repo_root, path), corrected)
         @git.run!('add', '--', path)
         logger.call(:info, "Autocorrected and staged #{path}.")
-        true
+        path
       end
 
       def unstaged_changes?(path)
