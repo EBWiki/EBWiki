@@ -186,3 +186,8 @@ ul {
         display:block !important;
     }
 }
+
+// Case form rich-text editors have no file storage, so hide the attach button.
+trix-toolbar .trix-button-group--file-tools {
+    display: none;
+}

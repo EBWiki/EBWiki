@@ -49,6 +49,13 @@ RSpec.describe 'Cases', type: :request do
     it 'will return the agency form' do
       expect(response.body).to include('New Case')
     end
+
+    it 'renders a Trix editor for each main content field instead of CKEditor' do
+      %w[case_overview case_litigation case_community_action].each do |input_id|
+        expect(response.body).to include(%(<trix-editor input="#{input_id}"))
+      end
+      expect(response.body).not_to include('ckeditor')
+    end
   end
 
   describe 'GET /cases/:slug/edit' do
@@ -66,6 +73,11 @@ RSpec.describe 'Cases', type: :request do
 
     it 'will return the case form' do
       expect(response.body).to include 'Summary'
+    end
+
+    it 'loads the stored overview into the editor input' do
+      input = Nokogiri::HTML(response.body).at_css('input[type=hidden]#case_overview')
+      expect(input['value']).to eq _case.overview
     end
   end
 
