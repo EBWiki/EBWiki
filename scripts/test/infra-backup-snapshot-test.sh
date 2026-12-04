@@ -48,7 +48,15 @@ if [ "$1 $2" = "s3 cp" ] && [ "$3" = "-" ]; then
   exit 0
 fi
 if [ "$1 $2" = "s3 cp" ]; then
+  if [[ "$3" == s3://* ]]; then
+    cp "$AWS_STORE/$(basename "$3")" "$4"
+    exit 0
+  fi
   cp "$3" "$AWS_STORE/$(basename "$4")"
+  exit 0
+fi
+if [ "$1 $2" = "s3 rm" ]; then
+  rm -f "$AWS_STORE/$(basename "$3")"
   exit 0
 fi
 if [ "$1 $2" = "s3api head-object" ]; then

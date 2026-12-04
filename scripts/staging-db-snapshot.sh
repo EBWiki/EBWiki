@@ -62,10 +62,31 @@ export BACKUP_RECEIPT_ACCESS="${BACKUP_ACCESS:-R2 credentials in Doppler ebwiki/
 
 workdir="$(mktemp -d)"
 snapshot_state="failed"
+uploaded_receipt_keys=()
+
+infra_snapshot_remove_uploaded_receipts() {
+  local key
+  for key in "${uploaded_receipt_keys[@]}"; do
+    aws s3 rm "s3://${R2_BUCKET_NAME}/${key}" \
+      --endpoint-url "$R2_S3_ENDPOINT" \
+      --only-show-errors 2>/dev/null || true
+  done
+  uploaded_receipt_keys=()
+}
+
+infra_snapshot_upload_receipt() {
+  local key="$1"
+  infra_snapshot_step aws s3 cp "$receipt_out" "s3://${R2_BUCKET_NAME}/${key}" \
+    --endpoint-url "$R2_S3_ENDPOINT" \
+    --content-type application/json \
+    --only-show-errors
+  uploaded_receipt_keys+=("$key")
+}
 
 infra_snapshot_finish() {
   local rc=$?
   if [ "$snapshot_state" != "complete" ]; then
+    infra_snapshot_remove_uploaded_receipts
     infra_backup_receipt_write "$workdir" "$snapshot_state" "$receipt_out" || true
     echo "Snapshot ${snapshot_state}. Receipt with status ${snapshot_state}: ${receipt_out}" >&2
     [ "$rc" -ne 0 ] || rc=1
@@ -160,13 +181,18 @@ BACKUP_NOW="$(jq -r '.created_at | fromdateiso8601' "$receipt_out")" \
   BACKUP_EXPECTED_REVISION="$BACKUP_CANDIDATE_REVISION" \
   infra_backup_receipt_assert "$receipt_out"
 
-for key in "$receipt_key" "$revision_receipt_key"; do
-  infra_snapshot_step aws s3 cp "$receipt_out" "s3://${R2_BUCKET_NAME}/${key}" \
-    --endpoint-url "$R2_S3_ENDPOINT" \
-    --content-type application/json \
-    --only-show-errors
-done
+infra_snapshot_upload_receipt "$receipt_key"
+
+revision_publish_out="$(infra_snapshot_step infra_backup_receipt_publish_revision \
+  "$receipt_out" "$revision_receipt_key" "$R2_BUCKET_NAME" "$R2_S3_ENDPOINT")"
+if [ "$revision_publish_out" = "uploaded" ]; then
+  uploaded_receipt_keys+=("$revision_receipt_key")
+fi
 
 snapshot_state="complete"
 echo "Uploaded staging Postgres snapshot to s3://${R2_BUCKET_NAME}/${object_key}"
-echo "Uploaded backup receipt to s3://${R2_BUCKET_NAME}/${receipt_key} and ${revision_receipt_key} (local copy: ${receipt_out})"
+if [ "$revision_publish_out" = "uploaded" ]; then
+  echo "Uploaded backup receipt to s3://${R2_BUCKET_NAME}/${receipt_key} and ${revision_receipt_key} (local copy: ${receipt_out})"
+else
+  echo "Uploaded backup receipt to s3://${R2_BUCKET_NAME}/${receipt_key} (by-revision unchanged; local copy: ${receipt_out})"
+fi

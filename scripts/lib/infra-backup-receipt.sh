@@ -101,6 +101,46 @@ infra_backup_receipt_revision_key() {
   echo "staging/db-snapshots/by-revision/${revision}.receipt.json"
 }
 
+# Returns 0 when NEW_RECEIPT should replace EXISTING_RECEIPT at the by-revision pointer.
+infra_backup_receipt_should_publish_revision() {
+  local new="$1" existing="$2"
+  local new_ts existing_ts new_key existing_key
+
+  new_ts="$(jq -r '.created_at | fromdateiso8601' "$new" 2>/dev/null)" || return 0
+  existing_ts="$(jq -r '.created_at | fromdateiso8601' "$existing" 2>/dev/null)" || return 0
+  [ "$new_ts" -gt "$existing_ts" ] && return 0
+  [ "$new_ts" -lt "$existing_ts" ] && return 1
+  new_key="$(jq -r '.storage.object_key' "$new")"
+  existing_key="$(jq -r '.storage.object_key' "$existing")"
+  [[ "$new_key" > "$existing_key" ]]
+}
+
+# infra_backup_receipt_publish_revision RECEIPT_FILE KEY BUCKET ENDPOINT
+# Uploads to the by-revision pointer only when the key is missing or this receipt is
+# newer (same created_at: lexicographically larger storage.object_key wins).
+# Prints "uploaded" when it wrote the object, "skipped" when a newer receipt stays.
+infra_backup_receipt_publish_revision() {
+  local receipt="$1" key="$2" bucket="$3" endpoint="$4" tmp existing
+
+  tmp="$(mktemp)"
+  if aws s3 cp "s3://${bucket}/${key}" "$tmp" \
+    --endpoint-url "$endpoint" --only-show-errors 2>/dev/null && [ -s "$tmp" ]; then
+    if jq -e 'type == "object"' "$tmp" >/dev/null 2>&1 \
+      && ! infra_backup_receipt_should_publish_revision "$receipt" "$tmp"; then
+      rm -f "$tmp"
+      echo "Left the existing by-revision receipt (it is newer than this run)." >&2
+      printf '%s\n' skipped
+      return 0
+    fi
+  fi
+  rm -f "$tmp"
+  aws s3 cp "$receipt" "s3://${bucket}/${key}" \
+    --endpoint-url "$endpoint" \
+    --content-type application/json \
+    --only-show-errors
+  printf '%s\n' uploaded
+}
+
 # SHA-256 of an empty request body. R2 requires x-amz-content-sha256 on every
 # SigV4 request, and older curl releases don't add it on their own.
 BACKUP_RECEIPT_EMPTY_BODY_SHA256="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
