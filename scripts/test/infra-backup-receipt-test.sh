@@ -222,6 +222,21 @@ pass "capture measures the size and checksum of the bytes it streamed"
   || fail "expected 2 tables from the listing fixture, got $(cat "$tmpdir/capture-full/table_count")"
 pass "capture counts TABLE entries, not TABLE DATA, in the pg_restore --list output"
 
+count_tables_in() {
+  local dir="$tmpdir/count-$1"
+  mkdir "$dir"
+  BACKUP_PG_RESTORE_LIST_CMD="cat >/dev/null; $2" \
+    infra_backup_capture_stream "$dir" upload_to "$dir/uploaded.dump" <"$tmpdir/stream.dump"
+  cat "$dir/table_count"
+}
+data_fixture="$ROOT/scripts/test/fixtures/backup-pg-restore-list-data-schema.txt"
+[ "$(count_tables_in partitioned "cat '$data_fixture'")" = "3" ] \
+  || fail "expected 3 tables (a partitioned table, its partition and DATA.flags), not TABLE ATTACH"
+pass "capture counts a partition once and does not count its TABLE ATTACH entry"
+[ "$(count_tables_in data-schema "grep -v public '$data_fixture'")" = "1" ] \
+  || fail "a table in a schema named DATA should count"
+pass "capture counts a table in a schema named DATA"
+
 mkdir "$tmpdir/capture-early"
 BACKUP_PG_RESTORE_LIST_CMD="head -c 5 >/dev/null; cat '$toc_fixture'" \
   infra_backup_capture_stream "$tmpdir/capture-early" upload_to "$tmpdir/uploaded-early.dump" \

@@ -86,10 +86,13 @@ restore.
    backup. **Don't use it when migrations since the backup added tables,
    sequences or other objects**: those survive the restore, and if one has a
    foreign key to a table in the backup, the restore aborts. For that case,
-   restore into an empty database instead (drop and recreate the staging
-   database, or restore into a new one and point `DATABASE_URL` at it). That
-   is a separate destructive step: it needs Mark's approval naming it, the same
-   target checks, and isn't scripted yet.
+   restore into an empty database instead: drop and recreate the staging
+   database **under its configured name** (`STAGING_EXPECTED_POSTGRES_DB`),
+   then restore into it. Don't restore into a differently named database and
+   repoint `DATABASE_URL`: the snapshot and restore scripts and the receipt
+   gate would all keep pointing at the old name. That is a separate
+   destructive step: it needs Mark's approval naming it, the same target
+   checks, and isn't scripted yet.
 5. **Deploy the matching app.** Deploy the image named in the restored
    receipt's `previous_image`, which matches the schema in that backup
    (`previous_schema_version`).
@@ -102,8 +105,11 @@ Before restoring, compare the backup you'll restore with the fresh backup from
 step 2, table by table (cases, subjects, links, agencies, users, follows,
 comments):
 
-- **Added or edited:** rows in the fresh backup whose `created_at` or
-  `updated_at` is after the old receipt's `created_at`. The restore loses them.
+- **Added or edited:** ids present only in the fresh backup, and ids present
+  in both backups whose stored values differ. The restore undoes these
+  changes. Compare the values, not only `updated_at`: some tasks change a row
+  without touching it (for example `users:confirm_all` sets `confirmed_at`
+  through `update_all`).
 - **Deleted:** ids in the old backup that are missing from the fresh one. The
   restore brings them back, including rows that were deleted along with a case
   (its subjects, links, comments and follows). Timestamps can't show these;
@@ -120,12 +126,15 @@ exactly as they were just before the rollback, including any added-only
 migrations and any writes made after the deploy. The verifier, not the
 executor, runs these and pastes the results in the ticket:
 
-1. `/up` returns 200.
-2. Signed in through the staging login: the home page, one case page, search
+1. The live Railway deployment of the `ebwiki` service is the rollback target
+   (same image or commit as the deployment chosen in step 1 of "App
+   rollback"). Healthy pages alone don't prove the image switched.
+2. `/up` returns 200.
+3. Signed in through the staging login: the home page, one case page, search
    for a known name, and the map page each load without an error.
-3. `rails db:migrate:status` shows the same `up` migrations as before the
+4. `rails db:migrate:status` shows the same `up` migrations as before the
    rollback (none were rolled back).
-4. Row counts for cases, users, subjects, agencies and links are the same as
+5. Row counts for cases, users, subjects, agencies and links are the same as
    just before the rollback, give or take edits made since.
 
 ## Verifying a data recovery
