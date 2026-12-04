@@ -77,22 +77,27 @@ module ActiveStorageBackfill
     end
 
     def attach_photo(case_record, source, counts)
-      case_record.photo.attach(
+      blob = ActiveStorage::Blob.create_and_upload!(
         io: StringIO.new(source[:bytes]),
         filename: source[:filename],
         content_type: source[:content_type]
       )
+      ActiveStorage::Attachment.create!(record: case_record, name: 'photo', blob: blob)
       counts[:attached] += 1
     end
 
     def source_file(case_record)
-      path = case_record.avatar.path
-      return nil unless path && File.file?(path)
+      uploader = case_record.avatar
+      return nil unless uploader.file&.exists?
 
+      bytes = uploader.read
+      return nil if bytes.nil?
+
+      filename = File.basename(case_record.read_attribute(:avatar))
       {
-        bytes: File.binread(path),
-        filename: File.basename(case_record.read_attribute(:avatar)),
-        content_type: Marcel::MimeType.for(Pathname.new(path), name: File.basename(path))
+        bytes: bytes,
+        filename: filename,
+        content_type: Marcel::MimeType.for(name: filename)
       }
     end
 
