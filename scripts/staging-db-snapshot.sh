@@ -170,17 +170,41 @@ infra_snapshot_upload_receipt() {
 infra_snapshot_upload_receipt "$receipt_key"
 
 # The pre-deploy gate reads only the by-revision copy. When two snapshots of the
-# same commit overlap, keep whichever receipt is newer, so a slow run doesn't
-# replace a fresher receipt with its older one.
+# same commit overlap, keep the receipt already there only if the gate would
+# accept it now and it is newer than this run's, so a slow run doesn't replace a
+# fresher receipt. Only a missing object counts as "nothing there": any other
+# read error stops the snapshot rather than overwriting what may be there.
 existing_revision_receipt="$workdir/existing-revision-receipt.json"
+revision_receipt_outcome="uploaded"
 if aws s3 cp "s3://${R2_BUCKET_NAME}/${revision_receipt_key}" "$existing_revision_receipt" \
-  --endpoint-url "$R2_S3_ENDPOINT" --only-show-errors 2>/dev/null \
-  && [[ "$(jq -r '.created_at // ""' "$existing_revision_receipt" 2>/dev/null)" > "$BACKUP_RECEIPT_CREATED_AT" ]]; then
-  echo "A newer receipt for this commit is already at ${revision_receipt_key}; leaving it in place." >&2
+  --endpoint-url "$R2_S3_ENDPOINT" --only-show-errors 2>"$workdir/existing-revision-receipt.err"; then
+  if [[ "$(jq -r '.created_at // ""' "$existing_revision_receipt" 2>/dev/null)" > "$BACKUP_RECEIPT_CREATED_AT" ]] \
+    && BACKUP_EXPECTED_PROVIDER="$BACKUP_RECEIPT_PROVIDER" \
+      BACKUP_EXPECTED_PROJECT_ID="$project_id" \
+      BACKUP_EXPECTED_ENVIRONMENT_ID="$environment_id" \
+      BACKUP_EXPECTED_SERVICE_ID="$db_service_id" \
+      BACKUP_EXPECTED_DATABASE="$STAGING_EXPECTED_POSTGRES_DB" \
+      BACKUP_EXPECTED_REVISION="$BACKUP_CANDIDATE_REVISION" \
+      infra_backup_receipt_assert "$existing_revision_receipt" 2>/dev/null; then
+    revision_receipt_outcome="kept"
+  fi
+elif ! grep -qiE '404|Not Found|NoSuchKey' "$workdir/existing-revision-receipt.err"; then
+  echo "Could not read ${revision_receipt_key} to compare receipts:" >&2
+  cat "$workdir/existing-revision-receipt.err" >&2
+  exit 1
+fi
+
+if [ "$revision_receipt_outcome" = "kept" ]; then
+  echo "A newer valid receipt for this commit is already at ${revision_receipt_key}; left it in place." >&2
 else
   infra_snapshot_upload_receipt "$revision_receipt_key"
 fi
 
 snapshot_state="complete"
 echo "Uploaded staging Postgres snapshot to s3://${R2_BUCKET_NAME}/${object_key}"
-echo "Uploaded backup receipt to s3://${R2_BUCKET_NAME}/${receipt_key} and ${revision_receipt_key} (local copy: ${receipt_out})"
+echo "Uploaded backup receipt to s3://${R2_BUCKET_NAME}/${receipt_key} (local copy: ${receipt_out})"
+if [ "$revision_receipt_outcome" = "uploaded" ]; then
+  echo "Uploaded the same receipt to s3://${R2_BUCKET_NAME}/${revision_receipt_key}"
+else
+  echo "Kept the newer receipt already at s3://${R2_BUCKET_NAME}/${revision_receipt_key}"
+fi

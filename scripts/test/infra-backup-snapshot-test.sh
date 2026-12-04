@@ -48,7 +48,9 @@ if [ "$1 $2" = "s3 cp" ] && [ "$3" = "-" ]; then
   exit 0
 fi
 if [ "$1 $2" = "s3 cp" ] && [[ "$3" == s3://* ]]; then
-  [ -f "$AWS_STORE/$(basename "$3")" ] || { echo "mock: no such key" >&2; exit 1; }
+  [ -z "${AWS_FAIL_GET:-}" ] || { echo "fatal error: An error occurred (500) when calling the GetObject operation (mock)" >&2; exit 1; }
+  [ -f "$AWS_STORE/$(basename "$3")" ] \
+    || { echo "fatal error: An error occurred (404) when calling the HeadObject operation: Not Found" >&2; exit 1; }
   cp "$AWS_STORE/$(basename "$3")" "$4"
   exit 0
 fi
@@ -141,22 +143,40 @@ grep -q "s3://test-bucket/staging/db-snapshots/by-revision/${BACKUP_CANDIDATE_RE
 cmp -s "$receipt_out" "$store/${BACKUP_CANDIDATE_REVISION}.receipt.json" || fail "by-revision receipt differs"
 pass "also uploads the receipt under by-revision/<commit>, where the pre-deploy step looks for it"
 
-for case in newer older; do
-  mkdir -p "$tmpdir/by-revision-$case/r2"
-  stamp="2000-01-01T00:00:00Z"
-  [ "$case" = newer ] && stamp="2099-01-01T00:00:00Z"
-  jq -n --arg t "$stamp" '{created_at: $t, marker: "already there"}' \
-    >"$tmpdir/by-revision-$case/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json"
-  run_snapshot "by-revision-$case" BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" \
-    INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'"
-  [ "$run_status" -eq 0 ] || fail "snapshot should succeed ($case receipt present)"
-done
-jq -e '.marker == "already there"' "$tmpdir/by-revision-newer/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json" \
-  >/dev/null || fail "a newer by-revision receipt was replaced by an older run"
-cmp -s "$tmpdir/by-revision-older/receipt.json" \
-  "$tmpdir/by-revision-older/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json" \
-  || fail "an older by-revision receipt should be replaced"
-pass "keeps a newer by-revision receipt and replaces an older one"
+# by-revision NAME CREATED_AT [VAR=value...]: seeds the store with a copy of the
+# ok run's receipt dated CREATED_AT, then runs a snapshot of the same commit.
+by_revision() {
+  local name="$1" created_at="$2"
+  shift 2
+  mkdir -p "$tmpdir/$name/r2"
+  jq --arg t "$created_at" '.created_at = $t | .marker = "already there"' "$tmpdir/ok/receipt.json" \
+    >"$tmpdir/$name/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json"
+  run_snapshot "$name" BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" \
+    INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'" "$@"
+}
+seeded() {
+  jq -e '.marker == "already there"' "$tmpdir/$1/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json" >/dev/null
+}
+
+by_revision by-revision-newer "$(date -u -d '+60 seconds' +%Y-%m-%dT%H:%M:%SZ)"
+[ "$run_status" -eq 0 ] || fail "snapshot should succeed when a newer receipt is there"
+seeded by-revision-newer || fail "a newer valid by-revision receipt was replaced"
+grep -q "Kept the newer receipt" "$tmpdir/by-revision-newer/out.log" || fail "log should say the receipt was kept"
+pass "keeps a newer by-revision receipt the gate accepts, and says so"
+
+by_revision by-revision-older "2000-01-01T00:00:00Z"
+[ "$run_status" -eq 0 ] || fail "snapshot should succeed when an older receipt is there"
+! seeded by-revision-older || fail "an older by-revision receipt should be replaced"
+by_revision by-revision-future "2099-01-01T00:00:00Z"
+[ "$run_status" -eq 0 ] || fail "snapshot should succeed when a future-dated receipt is there"
+! seeded by-revision-future || fail "a future-dated receipt the gate rejects should be replaced"
+pass "replaces an older receipt, and a future-dated one the gate would reject"
+
+by_revision by-revision-read-error "2000-01-01T00:00:00Z" AWS_FAIL_GET=1
+[ "$run_status" -ne 0 ] || fail "a read error on the by-revision receipt should fail the snapshot"
+seeded by-revision-read-error || fail "a read error must not overwrite the by-revision receipt"
+grep -q "Could not read" "$tmpdir/by-revision-read-error/out.log" || fail "missing read-error message"
+pass "a read error other than not-found stops the snapshot and leaves the receipt alone"
 if grep -q -- "--key .*\.receipt\.json" "$store/calls.log" || ! grep -q "head-object" "$store/calls.log"; then
   fail "expected one head-object call, on the dump"
 fi
