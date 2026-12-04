@@ -13,7 +13,7 @@ require 'fileutils'
 module ReleaseTasksScriptHelper
   module_function
 
-  STUB_DEFAULTS = { migrate_exit: 0, sample_exit: 0, pending: false, receipt_json: nil, gate_env: {} }.freeze
+  STUB_DEFAULTS = { migrate_exit: 0, pending: false, receipt_json: nil, gate_env: {} }.freeze
 
   def run_release_tasks(rails_env:, **stubs)
     stubs = STUB_DEFAULTS.merge(stubs)
@@ -47,7 +47,6 @@ module ReleaseTasksScriptHelper
       'RAILS_ENV' => rails_env,
       'RELEASE_TASKS_STUB_LOG' => log_path,
       'RELEASE_TASKS_STUB_MIGRATE_EXIT' => stubs[:migrate_exit].to_s,
-      'RELEASE_TASKS_STUB_SAMPLE_EXIT' => stubs[:sample_exit].to_s,
       'RELEASE_TASKS_STUB_PENDING_EXIT' => stubs[:pending] ? '1' : '0',
       'PATH' => [bin_dir, ENV.fetch('PATH', '/usr/bin:/bin')].join(File::PATH_SEPARATOR)
     )
@@ -82,7 +81,6 @@ module ReleaseTasksScriptHelper
         case "${3:-}" in
           db:abort_if_pending_migrations) exit "${RELEASE_TASKS_STUB_PENDING_EXIT:-0}" ;;
           db:migrate) exit "${RELEASE_TASKS_STUB_MIGRATE_EXIT:-0}" ;;
-          staging:sample_content) exit "${RELEASE_TASKS_STUB_SAMPLE_EXIT:-0}" ;;
         esac
       fi
       echo "unexpected bundle invocation: $*" >&2

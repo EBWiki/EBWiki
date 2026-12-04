@@ -17,10 +17,12 @@ Linear: [GKT-460](https://linear.app/gkt/issue/GKT-460).
 1. Merge-ready changes land on GitHub `main`.
 2. Railway watches `main` on `EBWiki/EBWiki` and builds with
    **`Dockerfile.railway`** (see `railway.toml`).
-3. **Pre-deploy:** `bash release-tasks.sh`, which runs **`rails db:migrate` only**
-   (same as the ebwiki-web review service). This does **not** load
+3. **Pre-deploy:** `bash release-tasks.sh` (with `set -euo pipefail`), which runs
+   **`bundle exec rails db:migrate` only**. It does **not** run `db:seed`,
+   `db:reset`, `db:setup`, or `db:schema:load`. It does **not** load
    `db/seeds.rb` (seeds are limited to development and test) and does **not**
-   create tables on an empty database.
+   create tables on an empty database. Failed migrations exit nonzero before the
+   new image is considered healthy (platform-dependent).
    When migrations are pending, it first checks the backup receipt for the
    commit and stops the deploy if there isn't a fresh one (see
    `infra/staging/MIGRATIONS_ROLLBACK.md`).
