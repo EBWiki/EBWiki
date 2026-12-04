@@ -14,7 +14,7 @@ gem 'acts_as_follower', github: 'EBWiki/acts_as_follower', branch: 'main'
 gem 'bootsnap', '~> 1.26', require: false
 gem 'bootstrap3-datetimepicker-rails', '~> 4.17'
 gem 'bootstrap-sass', '>= 3.4.1'
-gem 'bullet', '~> 8.2'
+gem 'bullet', '~> 8.3'
 gem 'carrierwave', '~> 2.2.7'
 gem 'carrierwave-imageoptimizer', '~> 1.6'
 gem 'chartkick', '~> 3.4'
@@ -23,8 +23,6 @@ gem 'cocoon', '~> 1.2'
 gem 'connection_pool'
 gem 'devise', '~> 5.0'
 gem 'dotenv-rails', '~> 2.7', groups: %i[development test production], require: 'dotenv/rails-now'
-gem 'elasticsearch'
-gem 'elasticsearch-transport'
 gem 'fog-aws', '~> 3.33'
 gem 'friendly_id', '~> 5.7'
 gem 'galerts', '~> 1.1'
@@ -32,12 +30,12 @@ gem 'geocoder', '~> 1.6'
 gem 'gibbon', '~> 3.4'
 gem 'groupdate', '~> 5.0'
 gem 'hightop', '~> 0.2'
-gem 'httparty', '~> 0.24'
+gem 'httparty', '~> 0.25'
 gem 'image_processing', '~> 1.2'
-gem 'jb', '~> 0.8.2'
+gem 'jb', '~> 0.9.1'
 gem 'jquery-rails', '~> 4.4'
 gem 'kaminari', '~> 1.2', '>= 1.2.1'
-gem 'lograge', '~> 0.15'
+gem 'lograge', '~> 0.16'
 gem 'mailboxer', '~> 0.15'
 gem 'momentjs-rails', '~> 2.20'
 gem 'montrose', '~> 0.12'
@@ -60,7 +58,6 @@ gem 'redis-namespace', '~> 1.8'
 gem 'rollbar', '~> 3.8'
 gem 'rollout', '~> 2.5'
 gem 'sassc-rails', '~> 2.1'
-gem 'searchkick', '~> 6.1'
 gem 'select2-rails', '~> 4.0'
 gem 'simplecov', '~> 0.22.0'
 gem 'simple_form', '5.4.1'
@@ -75,18 +72,18 @@ group :development, :test do
   gem 'debug', '>= 1.0.0'
   gem 'factory_bot_rails', '~> 6.2'
   gem 'faker'
-  gem 'mock_redis', '~> 0.55'
+  gem 'mock_redis', '~> 0.56'
   gem 'pre-commit', '~> 0.39'
   gem 'rake', require: false
   gem 'rspec-rails'
-  gem 'rubocop', '~> 1.88', require: false
-  gem 'rubocop-performance', '~> 1.23', require: false
-  gem 'rubocop-rails', '~> 2.36', require: false
-  gem 'standard', '>= 1.35.1', require: false
+  gem 'rubocop', '~> 1.91.0', require: false
+  gem 'rubocop-performance', '~> 1.26.0', require: false
+  gem 'rubocop-rails', '~> 2.38.0', require: false
+  gem 'standard', '~> 1.57.0', require: false
 end
 
 group :development do
-  gem 'annotaterb', '~> 4.25'
+  gem 'annotaterb', '~> 4.26'
   gem 'brakeman', '~> 8.1', require: false
   gem 'derailed_benchmarks', '~> 1.8'
   gem 'listen', '~> 3.10'
@@ -98,10 +95,10 @@ group :test do
   gem 'capybara', '~> 3.40'
   gem 'database_cleaner-active_record', '~> 2.0'
   gem 'launchy', '~> 2.5'
-  gem 'selenium-webdriver', '~> 4.50'
+  gem 'selenium-webdriver', '~> 4.54'
   gem 'shoulda-matchers', '~> 4.4', '>= 4.4.1'
-  gem 'vcr', '~> 6.0'
-  gem 'webmock', '~>3.26'
+  gem 'vcr', '~> 6.4'
+  gem 'webmock', '~>3.42'
 end
 
 group :production do
