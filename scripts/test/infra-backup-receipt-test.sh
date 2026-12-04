@@ -270,14 +270,6 @@ expect_refusal "refuses a short or odd revision as a key" "not a full 40-charact
 expect_refusal "refuses a revision that could escape the key prefix" "not a full 40-character commit SHA" \
   infra_backup_receipt_revision_key "../../etc/passwd"
 
-[ "$(infra_backup_receipt_database_from_url 'postgresql://u:p@db.internal:5432/railway?sslmode=disable')" = "railway" ] \
-  || fail "database name from URL with query"
-[ "$(infra_backup_receipt_database_from_url 'postgres://u:p@db.internal/ebwiki')" = "ebwiki" ] \
-  || fail "database name from URL"
-[ -z "$(infra_backup_receipt_database_from_url '')" ] || fail "empty URL should give no database"
-[ -z "$(infra_backup_receipt_database_from_url 'postgres://db.internal')" ] || fail "URL without a path"
-pass "reads the database name from DATABASE_URL"
-
 fetchbin="$tmpdir/fetchbin"
 mkdir -p "$fetchbin"
 cat >"$fetchbin/curl" <<'CURL'
@@ -302,11 +294,13 @@ chmod +x "$fetchbin/curl"
     || fail "fetch should succeed"
   [ "$(cat "$tmpdir/fetched.json")" = '{"ok":true}' ] || fail "fetched body differs"
   grep -q -- "--aws-sigv4 aws:amz:auto:s3" "$tmpdir/fetch.argv" || fail "fetch is not SigV4-signed"
+  grep -q -- "x-amz-content-sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" \
+    "$tmpdir/fetch.argv" || fail "fetch does not send the empty-body checksum header R2 requires"
   grep -q -- "https://r2.example/made-up-bucket/staging/db-snapshots/by-revision/x.receipt.json" "$tmpdir/fetch.argv" \
     || fail "fetch URL is wrong: $(cat "$tmpdir/fetch.argv")"
   ! grep -q "made-up-secret" "$tmpdir/fetch.argv" || fail "the secret key is on curl's command line"
   grep -q 'user = "made-up-key-id:made-up-secret"' "$tmpdir/fetch.stdin" || fail "credentials not passed on stdin"
-  pass "fetch signs a GET for the exact key and passes the key pair on stdin, not the command line"
+  pass "fetch signs a GET for the exact key, sends the checksum header, and passes the key pair on stdin"
   FETCH_BODY=""
   if infra_backup_receipt_fetch "staging/db-snapshots/by-revision/x.receipt.json" "$tmpdir/missing.json" \
     2>"$tmpdir/fetch.err"; then

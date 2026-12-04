@@ -4,73 +4,59 @@ require 'open3'
 require 'tmpdir'
 require 'fileutils'
 
-# Runs release-tasks.sh with PATH stubs (no real Rails, database or R2):
-# - `bundle` records each rails task and exits with the configured status;
-#   `rails db:abort_if_pending_migrations` fails when `pending: true`.
-# - `curl` serves `receipt_json` as the downloaded backup receipt, or fails
-#   like a 404 when it is nil.
-# `gate_env` adds environment variables for scripts/release-backup-gate.sh.
+# Runs the deploy scripts with PATH stubs (no real Rails, database or R2).
+#
+# run_release_tasks: release-tasks.sh with a `bundle` stub that records each
+# rails task and exits with `task_exit`.
+#
+# run_backup_gate: scripts/release-backup-gate.sh with a `curl` stub that serves
+# `receipt_json` as the downloaded receipt, or fails like a 404 when it is nil.
 module ReleaseTasksScriptHelper
   module_function
 
-  STUB_DEFAULTS = { migrate_exit: 0, pending: false, receipt_json: nil, gate_env: {} }.freeze
-
-  def run_release_tasks(rails_env:, **stubs)
-    stubs = STUB_DEFAULTS.merge(stubs)
-    Dir.mktmpdir { |tmpdir| run_release_tasks_in(tmpdir, rails_env, stubs) }
+  def run_release_tasks(rails_env:, task_exit: 0)
+    Dir.mktmpdir do |tmpdir|
+      bin_dir = install_stub(tmpdir, 'bundle', stub_bundle_body)
+      log_path = File.join(tmpdir, 'invocations.log')
+      result = run_script('release-tasks.sh', stub_env(bin_dir).merge(
+                                                'RAILS_ENV' => rails_env,
+                                                'RELEASE_TASKS_STUB_LOG' => log_path,
+                                                'RELEASE_TASKS_STUB_EXIT' => task_exit.to_s
+                                              ))
+      result.merge(invocations: File.exist?(log_path) ? File.read(log_path).lines.map(&:chomp) : [])
+    end
   end
 
-  def run_release_tasks_in(tmpdir, rails_env, stubs)
-    bin_dir = install_stubs(tmpdir)
-    log_path = File.join(tmpdir, 'invocations.log')
-    receipt_path = File.join(tmpdir, 'receipt.json')
-    File.write(receipt_path, stubs[:receipt_json]) if stubs[:receipt_json]
-    child_env = stub_child_env(rails_env, stubs, log_path, bin_dir).merge(
-      'RELEASE_TASKS_STUB_RECEIPT' => stubs[:receipt_json] ? receipt_path : ''
-    )
-    run_release_tasks_script(child_env, log_path)
+  def run_backup_gate(env:, receipt_json: nil)
+    Dir.mktmpdir do |tmpdir|
+      bin_dir = install_stub(tmpdir, 'curl', stub_curl_body)
+      receipt_path = File.join(tmpdir, 'receipt.json')
+      File.write(receipt_path, receipt_json) if receipt_json
+      run_script('scripts/release-backup-gate.sh', stub_env(bin_dir).merge(env).merge(
+                                                     'RELEASE_TASKS_STUB_RECEIPT' => receipt_json ? receipt_path : ''
+                                                   ))
+    end
   end
 
-  def install_stubs(tmpdir)
+  def install_stub(tmpdir, name, body)
     bin_dir = File.join(tmpdir, 'bin')
     FileUtils.mkdir_p(bin_dir)
-    { 'bundle' => stub_bundle_body, 'curl' => stub_curl_body }.each do |name, body|
-      path = File.join(bin_dir, name)
-      File.write(path, body)
-      File.chmod(0o755, path)
-    end
+    path = File.join(bin_dir, name)
+    File.write(path, body)
+    File.chmod(0o755, path)
     bin_dir
   end
 
-  def stub_child_env(rails_env, stubs, log_path, bin_dir)
-    ENV.to_h.merge(stubs[:gate_env]).merge(
-      'RAILS_ENV' => rails_env,
-      'RELEASE_TASKS_STUB_LOG' => log_path,
-      'RELEASE_TASKS_STUB_MIGRATE_EXIT' => stubs[:migrate_exit].to_s,
-      'RELEASE_TASKS_STUB_PENDING_EXIT' => stubs[:pending] ? '1' : '0',
+  def stub_env(bin_dir)
+    ENV.to_h.merge(
       'PATH' => [bin_dir, ENV.fetch('PATH', '/usr/bin:/bin')].join(File::PATH_SEPARATOR)
     )
   end
 
-  def run_release_tasks_script(child_env, log_path)
-    stdout, stderr, status = Open3.capture3(
-      child_env,
-      'bash',
-      Rails.root.join('release-tasks.sh').to_s,
-      chdir: Rails.root.to_s
-    )
-    invocations = File.exist?(log_path) ? File.read(log_path).lines.map(&:chomp) : []
-    build_result(status, stdout, stderr, invocations)
-  end
-
-  def build_result(status, stdout, stderr, invocations)
-    {
-      exitstatus: status.exitstatus,
-      success?: status.success?,
-      stdout: stdout,
-      stderr: stderr,
-      invocations: invocations
-    }
+  def run_script(path, child_env)
+    stdout, stderr, status = Open3.capture3(child_env, 'bash', Rails.root.join(path).to_s,
+                                            chdir: Rails.root.to_s)
+    { exitstatus: status.exitstatus, success?: status.success?, stdout: stdout, stderr: stderr }
   end
 
   def stub_bundle_body
@@ -78,10 +64,7 @@ module ReleaseTasksScriptHelper
       #!/usr/bin/env bash
       if [[ "${1:-}" == "exec" && "${2:-}" == "rails" ]]; then
         echo "rails ${3:-}" >>"${RELEASE_TASKS_STUB_LOG:?}"
-        case "${3:-}" in
-          db:abort_if_pending_migrations) exit "${RELEASE_TASKS_STUB_PENDING_EXIT:-0}" ;;
-          db:migrate) exit "${RELEASE_TASKS_STUB_MIGRATE_EXIT:-0}" ;;
-        esac
+        exit "${RELEASE_TASKS_STUB_EXIT:-0}"
       fi
       echo "unexpected bundle invocation: $*" >&2
       exit 127
@@ -101,9 +84,7 @@ module ReleaseTasksScriptHelper
       cp "$RELEASE_TASKS_STUB_RECEIPT" "$out"
     BASH
   end
-  private_class_method :run_release_tasks_in, :install_stubs, :stub_child_env,
-                       :run_release_tasks_script, :build_result, :stub_bundle_body,
-                       :stub_curl_body
+  private_class_method :install_stub, :stub_env, :run_script, :stub_bundle_body, :stub_curl_body
 end
 
 RSpec.configure do |config|
