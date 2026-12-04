@@ -47,6 +47,11 @@ if [ "$1 $2" = "s3 cp" ] && [ "$3" = "-" ]; then
   cat >"$AWS_STORE/$(basename "$4")"
   exit 0
 fi
+if [ "$1 $2" = "s3 cp" ] && [[ "$3" == s3://* ]]; then
+  [ -f "$AWS_STORE/$(basename "$3")" ] || { echo "mock: no such key" >&2; exit 1; }
+  cp "$AWS_STORE/$(basename "$3")" "$4"
+  exit 0
+fi
 if [ "$1 $2" = "s3 cp" ]; then
   cp "$3" "$AWS_STORE/$(basename "$4")"
   exit 0
@@ -135,6 +140,23 @@ grep -q "s3://test-bucket/staging/db-snapshots/by-revision/${BACKUP_CANDIDATE_RE
   || fail "expected the receipt to be uploaded under by-revision/<commit>"
 cmp -s "$receipt_out" "$store/${BACKUP_CANDIDATE_REVISION}.receipt.json" || fail "by-revision receipt differs"
 pass "also uploads the receipt under by-revision/<commit>, where the pre-deploy step looks for it"
+
+for case in newer older; do
+  mkdir -p "$tmpdir/by-revision-$case/r2"
+  stamp="2000-01-01T00:00:00Z"
+  [ "$case" = newer ] && stamp="2099-01-01T00:00:00Z"
+  jq -n --arg t "$stamp" '{created_at: $t, marker: "already there"}' \
+    >"$tmpdir/by-revision-$case/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json"
+  run_snapshot "by-revision-$case" BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" \
+    INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'"
+  [ "$run_status" -eq 0 ] || fail "snapshot should succeed ($case receipt present)"
+done
+jq -e '.marker == "already there"' "$tmpdir/by-revision-newer/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json" \
+  >/dev/null || fail "a newer by-revision receipt was replaced by an older run"
+cmp -s "$tmpdir/by-revision-older/receipt.json" \
+  "$tmpdir/by-revision-older/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json" \
+  || fail "an older by-revision receipt should be replaced"
+pass "keeps a newer by-revision receipt and replaces an older one"
 if grep -q -- "--key .*\.receipt\.json" "$store/calls.log" || ! grep -q "head-object" "$store/calls.log"; then
   fail "expected one head-object call, on the dump"
 fi
