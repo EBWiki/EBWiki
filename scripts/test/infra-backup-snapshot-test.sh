@@ -180,6 +180,8 @@ run_snapshot list-fails INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'" \
 grep -q "archive check" "$tmpdir/list-fails/out.log" || fail "missing archive check message"
 jq -e '.status == "failed" and .archive_check.ok == false' "$receipt_out" >/dev/null \
   || fail "local receipt should say failed with a failed archive check"
+grep -q "unsupported version (1.16) in file header" "$tmpdir/list-fails/out.log" \
+  || fail "pg_restore's own error should reach the operator"
 pass "an archive that pg_restore cannot list fails the snapshot (for example an older pg_restore)"
 
 mkdir -p "$tmpdir/interrupted/r2"
@@ -199,6 +201,46 @@ jq -e '.status == "interrupted"' "$tmpdir/interrupted/receipt.json" >/dev/null \
   || fail "local receipt should say interrupted: $(cat "$tmpdir/interrupted/receipt.json" 2>&1)"
 pass "an interrupted snapshot leaves a receipt marked interrupted"
 
+# A TERM sent only to the script (not its process group) still stops the dump.
+mkdir -p "$tmpdir/parent-term/r2"
+env AWS_STORE="$tmpdir/parent-term/r2" BACKUP_RECEIPT_OUT="$tmpdir/parent-term/receipt.json" \
+  BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" INFRA_SNAPSHOT_PIPE_CMD="printf PGDMP; sleep 30" \
+  "$ROOT/scripts/staging-db-snapshot.sh" >"$tmpdir/parent-term/out.log" 2>&1 &
+snapshot_pid=$!
+for _ in $(seq 1 50); do
+  [ -s "$tmpdir/parent-term/r2/calls.log" ] && break
+  sleep 0.1
+done
+term_started="$(date +%s)"
+kill -TERM "$snapshot_pid"
+parent_term_status=0
+wait "$snapshot_pid" || parent_term_status=$?
+term_took=$(($(date +%s) - term_started))
+[ "$parent_term_status" -ne 0 ] || fail "a cancelled snapshot should not exit 0"
+[ "$term_took" -le 5 ] || fail "cancelling took ${term_took}s; the dump kept running"
+jq -e '.status == "interrupted"' "$tmpdir/parent-term/receipt.json" >/dev/null \
+  || fail "local receipt should say interrupted after a TERM to the script alone"
+[ -z "$(find "$tmpdir/parent-term/r2" -name '*.receipt.json')" ] || fail "no receipt should be uploaded after a cancel"
+pass "a TERM sent only to the script stops the dump at once and leaves an interrupted receipt"
+
+# Two runs at the same time keep their dumps and receipts apart.
+head -c 200000 /dev/urandom >"$tmpdir/made-up-2.dump"
+mkdir -p "$tmpdir/concurrent/r2"
+for n in 1 2; do
+  dump="$tmpdir/made-up.dump"
+  [ "$n" = 2 ] && dump="$tmpdir/made-up-2.dump"
+  env AWS_STORE="$tmpdir/concurrent/r2" BACKUP_RECEIPT_OUT="$tmpdir/concurrent/receipt-$n.json" \
+    BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" INFRA_SNAPSHOT_PIPE_CMD="cat '$dump'" \
+    "$ROOT/scripts/staging-db-snapshot.sh" >"$tmpdir/concurrent/out-$n.log" 2>&1 &
+done
+wait || fail "both concurrent snapshots should succeed"
+[ "$(find "$tmpdir/concurrent/r2" -name '*.dump' | wc -l)" -eq 2 ] || fail "expected two separate dumps"
+for receipt in "$tmpdir"/concurrent/r2/*.receipt.json; do
+  infra_backup_receipt_verify_archive "$receipt" "${receipt%.receipt.json}.dump" \
+    || fail "a receipt was paired with the wrong dump"
+done
+pass "two snapshots started together each store their own dump and matching receipt"
+
 # The remote dump script refuses a database other than the expected one.
 (
   # shellcheck source=../lib/infra-railway.sh
@@ -215,6 +257,15 @@ if POSTGRES_USER=u POSTGRES_PASSWORD=p POSTGRES_DB=other bash "$tmpdir/remote-du
 fi
 POSTGRES_USER=u POSTGRES_PASSWORD=p POSTGRES_DB=railway bash "$tmpdir/remote-dump.sh" | grep -q -- "-d railway" \
   || fail "remote dump should dump the expected database"
+# shellcheck disable=SC2016 # the dollar sign is part of the database name
+odd_name='staging$qa "x"'
+(
+  # shellcheck source=../lib/infra-railway.sh
+  source "$ROOT/scripts/lib/infra-railway.sh"
+  infra_railway_remote_postgres_pg_dump_shell "$odd_name" >"$tmpdir/remote-dump-odd.sh"
+)
+POSTGRES_USER=u POSTGRES_PASSWORD=p POSTGRES_DB="$odd_name" bash "$tmpdir/remote-dump-odd.sh" \
+  | grep -qF -- "-d $odd_name" || fail "a database name with \$ and quotes should stay literal"
 rm "$mockbin/pg_dump"
 pass "the remote dump script refuses any database but the expected one"
 

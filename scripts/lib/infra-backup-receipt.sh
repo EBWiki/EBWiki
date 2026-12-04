@@ -128,7 +128,7 @@ infra_backup_capture_stream() {
   hash_pid=$!
   {
     rc=0
-    bash -c "$list_cmd" >"$workdir/toc" 2>"$workdir/toc.err" || rc=$?
+    bash -c "$list_cmd" >"$workdir/toc" || rc=$?
     echo "$rc" >"$workdir/list_status"
     # The listing may stop after the table of contents; keep reading so the
     # other readers still get every byte.
@@ -142,7 +142,10 @@ infra_backup_capture_stream() {
   wait "$hash_pid" || status=1
   wait "$list_pid" || status=1
 
-  awk '$4 == "TABLE" && $5 != "DATA" { n++ } END { print n + 0 }' "$workdir/toc" >"$workdir/table_count"
+  # A table's entry has catalog 1259 (pg_class) and the description TABLE.
+  # TABLE DATA and TABLE ATTACH entries have catalog 0, so they don't count,
+  # and a schema named DATA can't hide a table.
+  awk '$2 == "1259" && $4 == "TABLE" { n++ } END { print n + 0 }' "$workdir/toc" >"$workdir/table_count"
   return "$status"
 }
 

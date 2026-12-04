@@ -34,9 +34,11 @@ read -r project_id _service_id environment_id <<<"$ids"
 db_service_id="$(infra_railway_find_postgres_service_id)" || exit 1
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
-object_key="staging/db-snapshots/${timestamp}.dump"
+# A random suffix keeps two runs in the same second from sharing keys.
+run_id="${timestamp}-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')"
+object_key="staging/db-snapshots/${run_id}.dump"
 receipt_key="${object_key%.dump}.receipt.json"
-receipt_out="${BACKUP_RECEIPT_OUT:-$ROOT/tmp/backup-receipts/${timestamp}.json}"
+receipt_out="${BACKUP_RECEIPT_OUT:-$ROOT/tmp/backup-receipts/${run_id}.json}"
 mkdir -p "$(dirname "$receipt_out")"
 export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-auto}"
 export INFRA_SNAPSHOT_OBJECT_KEY="$object_key"
@@ -70,8 +72,39 @@ infra_snapshot_finish() {
   rm -rf "$workdir"
   exit "$rc"
 }
+active_pid=""
+
+# Stops a process and everything it started, children first.
+infra_snapshot_kill_tree() {
+  local child
+  for child in $(pgrep -P "$1" 2>/dev/null); do
+    infra_snapshot_kill_tree "$child"
+  done
+  kill -TERM "$1" 2>/dev/null || true
+}
+
+infra_snapshot_interrupt() {
+  snapshot_state="interrupted"
+  if [ -n "$active_pid" ]; then
+    infra_snapshot_kill_tree "$active_pid"
+    wait "$active_pid" 2>/dev/null || true
+  fi
+  exit 130
+}
+
+# Runs a step in the background and waits for it, so a signal sent only to
+# this script is handled at once and the step is stopped with it.
+infra_snapshot_step() {
+  local rc=0
+  "$@" &
+  active_pid=$!
+  wait "$active_pid" || rc=$?
+  active_pid=""
+  return "$rc"
+}
+
 trap infra_snapshot_finish EXIT
-trap 'snapshot_state="interrupted"; exit 130' INT TERM
+trap infra_snapshot_interrupt INT TERM
 
 infra_snapshot_stream() {
   if [ -n "${INFRA_SNAPSHOT_PIPE_CMD:-}" ]; then
@@ -91,10 +124,14 @@ infra_snapshot_stream() {
     -- bash -s
 }
 
-infra_snapshot_stream | infra_backup_capture_stream "$workdir" \
-  aws s3 cp - "s3://${R2_BUCKET_NAME}/${object_key}" \
-  --endpoint-url "$R2_S3_ENDPOINT" \
-  --only-show-errors
+infra_snapshot_dump_and_upload() {
+  infra_snapshot_stream | infra_backup_capture_stream "$workdir" \
+    aws s3 cp - "s3://${R2_BUCKET_NAME}/${object_key}" \
+    --endpoint-url "$R2_S3_ENDPOINT" \
+    --only-show-errors
+}
+
+infra_snapshot_step infra_snapshot_dump_and_upload
 
 # The stored object must be the bytes that were measured.
 head_json="$(aws s3api head-object --bucket "$R2_BUCKET_NAME" --key "$object_key" \
@@ -122,7 +159,7 @@ BACKUP_NOW="$(jq -r '.created_at | fromdateiso8601' "$receipt_out")" \
   BACKUP_EXPECTED_REVISION="$BACKUP_CANDIDATE_REVISION" \
   infra_backup_receipt_assert "$receipt_out"
 
-aws s3 cp "$receipt_out" "s3://${R2_BUCKET_NAME}/${receipt_key}" \
+infra_snapshot_step aws s3 cp "$receipt_out" "s3://${R2_BUCKET_NAME}/${receipt_key}" \
   --endpoint-url "$R2_S3_ENDPOINT" \
   --content-type application/json \
   --only-show-errors
