@@ -106,9 +106,15 @@ quality checks:
 
 - Rails 8 on `main`. Semver-major gems are explicit migrations, not
   weekly Dependabot.
-- Search today is Elasticsearch (< 7) plus the existing case UI.
-  `pg_search` and “drop Elasticsearch” stay on draft #4410 until that
-  PR is a focused landing change, not a 100-file rewrite.
+- Case search uses Postgres full-text search (`pg_search` on the generated
+  weighted `cases.tsv` GIN index for blurb, city, overview, summary, and title
+  tokens) plus title-only `pg_trgm` for common title typos. The trigram GIN index
+  `index_cases_on_title_trgm` matches pg_search’s `coalesce(cast(title AS text), '')`
+  expression so BitmapOr plans can use `index_cases_on_tsv` and the title index together.
+  `CaseSearch` scopes via `search_text`,
+  paginates with Kaminari, and orders non-blank queries by `pg_search_rank`
+  descending, then `date`, then `id`. Blank or `*` queries match all cases and
+  order by `date` then `id`; an optional `state_id` filter narrows results.
 - Mailboxer / in-app messaging removal is draft #4411. Do not add new
   mailbox features.
 - Polymorphic `linkable_type` / `linkable_id`: new `has_many :links`
