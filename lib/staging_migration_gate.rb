@@ -19,7 +19,7 @@ class StagingMigrationGate
 
   # Returns false when nothing is pending (db:migrate should not run), true
   # when the backup gate accepted the receipt. Raises Refused otherwise.
-  def authorize!
+  def run_migrations?
     # needs_migration? only reads schema_migrations; it never creates it.
     return false unless @pool.migration_context.needs_migration?
 
