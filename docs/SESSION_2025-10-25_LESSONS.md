@@ -471,7 +471,7 @@ bundle exec rspec spec/requests/versions_spec.rb -v
 2. Re-enable temporarily disabled gems when compatible
 3. Continue monitoring application performance
 4. Plan for future Rails 8.x patch updates
-5. Consider Elasticsearch to PostgreSQL migration (EB-21 epic)
+5. Postgres full-text search migration for case search (EB-21 epic)
 
 ---
 
