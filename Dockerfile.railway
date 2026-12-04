@@ -31,6 +31,10 @@ RUN apt-get update -qq && apt-get install -y \
       > /etc/apt/sources.list.d/doppler-cli.list \
     && apt-get update -qq \
     && apt-get install -y doppler \
+    && echo "deb http://deb.debian.org/debian bookworm-backports main" \
+      > /etc/apt/sources.list.d/bookworm-backports.list \
+    && apt-get update -qq \
+    && apt-get install -y -t bookworm-backports curl \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /usr/src/ebwiki
