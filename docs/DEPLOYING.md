@@ -67,9 +67,9 @@ in `Procfile`. The script runs `bundle exec rails db:migrate` only. It uses
 blocks the new image depends on the platform's treatment of the script's exit
 status.
 
-In staging, when migrations are pending, the script first runs
-`scripts/release-backup-gate.sh`, which refuses the migration unless a fresh
-backup receipt for the commit being deployed is in R2. See the backup receipt
-sections in `infra/staging/MIGRATIONS_ROLLBACK.md`.
+In staging, the script runs `rails staging:migrate_with_backup_gate` instead.
+When migrations are pending, that task runs them only if a fresh backup receipt
+for the commit being deployed is in R2. See the backup receipt sections in
+`infra/staging/MIGRATIONS_ROLLBACK.md`.
 
 And with that, we're done!

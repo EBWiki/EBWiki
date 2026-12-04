@@ -3,6 +3,9 @@
 # of the exact target is on record. See infra/staging/MIGRATIONS_ROLLBACK.md.
 set -euo pipefail
 
+# shellcheck source=infra-curl.sh
+source "$(dirname "${BASH_SOURCE[0]}")/infra-curl.sh"
+
 BACKUP_RECEIPT_SCHEMA="ebwiki-backup-receipt/v1"
 BACKUP_RECEIPT_CLOCK_SKEW_SECONDS=300
 
@@ -98,27 +101,22 @@ infra_backup_receipt_revision_key() {
   echo "staging/db-snapshots/by-revision/${revision}.receipt.json"
 }
 
-# Prints the database name from a postgres:// URL, or nothing.
-infra_backup_receipt_database_from_url() {
-  local url="${1:-}" path
-  [ -n "$url" ] || return 0
-  path="${url#*://}"
-  path="${path#*/}"
-  [ "$path" != "${url#*://}" ] || return 0
-  path="${path%%\?*}"
-  echo "$path"
-}
+# SHA-256 of an empty request body. R2 requires x-amz-content-sha256 on every
+# SigV4 request, and older curl releases don't add it on their own.
+BACKUP_RECEIPT_EMPTY_BODY_SHA256="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 # infra_backup_receipt_fetch KEY OUT_FILE
 # Downloads one object from R2 with a SigV4-signed GET (curl --aws-sigv4), using
-# BACKUP_RECEIPT_R2_* (a read-only token). The key pair goes to curl on stdin,
-# never on the command line. Any HTTP error, including 404, refuses.
+# BACKUP_RECEIPT_R2_* (a read-only token). The key pair goes to curl on stdin
+# through infra_curl_k, never on the command line. Any HTTP error, including
+# 404, refuses.
 infra_backup_receipt_fetch() {
   local key="$1" out="$2" url
   url="${BACKUP_RECEIPT_R2_ENDPOINT%/}/${BACKUP_RECEIPT_R2_BUCKET}/${key}"
   printf 'user = "%s:%s"\n' "$BACKUP_RECEIPT_R2_ACCESS_KEY_ID" "$BACKUP_RECEIPT_R2_SECRET_ACCESS_KEY" \
-    | curl --config - --silent --show-error --fail --max-time 30 \
-      --aws-sigv4 "aws:amz:auto:s3" --output "$out" "$url" \
+    | infra_curl_k --max-time 30 --aws-sigv4 "aws:amz:auto:s3" \
+      --header "x-amz-content-sha256: ${BACKUP_RECEIPT_EMPTY_BODY_SHA256}" \
+      --output "$out" "$url" \
     || infra_backup_receipt_reject "could not fetch backup receipt ${key}" || return 1
 }
 

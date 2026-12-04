@@ -53,9 +53,13 @@ The `pg_restore` on the operator's machine has to be the server's major version 
 
 Railway deploys staging on every push to `main`, and the pre-deploy step (`release-tasks.sh`, run through `doppler run --project ebwiki --config stg`) is what runs `db:migrate`. So the gate runs there, not in `staging-apply.sh`, which isn't on that path.
 
-In staging, `release-tasks.sh` first runs `rails db:abort_if_pending_migrations`. When nothing is pending, it carries on as before and needs no receipt. When migrations are pending (or that check can't reach the database), it runs `scripts/release-backup-gate.sh` before `db:migrate`. That script fetches `staging/db-snapshots/by-revision/$RAILWAY_GIT_COMMIT_SHA.receipt.json` from R2 with a SigV4-signed `curl` GET and runs `infra_backup_receipt_assert` on it. It expects provider `railway`, `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID`, the Postgres service in `BACKUP_EXPECTED_SERVICE_ID`, the database named in `DATABASE_URL` (or `BACKUP_EXPECTED_DATABASE`), and the commit being deployed. A refusal stops the deploy before any migration runs, and Railway keeps the running deployment.
+In staging, `release-tasks.sh` runs `rails staging:migrate_with_backup_gate` instead of `db:migrate` (`lib/staging_migration_gate.rb`). The task first asks Rails whether any migration is pending, with a read-only check (`migration_context.needs_migration?`, which doesn't create `schema_migrations` or `ar_internal_metadata`). When nothing is pending, it stops there and doesn't run `db:migrate` at all, so a migration rolled back by hand during the deploy isn't silently reapplied. When migrations are pending, it runs `scripts/release-backup-gate.sh` and runs `db:migrate` only if the gate passes.
 
-It needs these variables in Doppler `ebwiki/stg`. Without them the gate refuses, so a deploy with pending migrations fails closed:
+The task passes the gate the database Rails is about to migrate, as Rails resolves it from `DATABASE_URL` (a `?database=` query parameter wins over the path, and the name is unescaped). If `BACKUP_EXPECTED_DATABASE` is set and names a different database, the task refuses before calling the gate.
+
+The script fetches `staging/db-snapshots/by-revision/$RAILWAY_GIT_COMMIT_SHA.receipt.json` from R2 with a SigV4-signed `curl` GET and runs `infra_backup_receipt_assert` on it. It expects provider `railway`, `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID`, the Postgres service in `BACKUP_EXPECTED_SERVICE_ID`, that database, and the commit being deployed. A refusal stops the deploy before any migration runs, and Railway keeps the running deployment.
+
+It needs these variables in Doppler `ebwiki/stg`. If any are missing, the gate stops the deploy before it runs pending migrations:
 
 | Variable | What it is |
 | --- | --- |
@@ -64,9 +68,17 @@ It needs these variables in Doppler `ebwiki/stg`. Without them the gate refuses,
 | `BACKUP_RECEIPT_R2_BUCKET` | The bucket the snapshots go to, as in `R2_BUCKET_NAME`. |
 | `BACKUP_RECEIPT_R2_ACCESS_KEY_ID`, `BACKUP_RECEIPT_R2_SECRET_ACCESS_KEY` | A read-only R2 token for that bucket. Don't reuse the `ebwiki/infra` write token. |
 
-The key pair goes to `curl` on standard input, never on its command line. `Dockerfile.railway` installs `jq` for the gate. Outside staging, `release-tasks.sh` is unchanged.
+Open question for Mark before these are created: as written, the read token can read every object in the bucket, including the database dumps, and both the pre-deploy step and the web process load `stg`. Publishing receipts to a separate receipts-only bucket would let the token read receipts and nothing else. That is a storage and credentials decision, so it isn't built here.
 
-Operator order for a deploy that migrates: run `staging-db-snapshot.sh` with `BACKUP_CANDIDATE_REVISION` set to the commit's full SHA, then merge or redeploy that commit within `BACKUP_MAX_AGE_SECONDS` (default one hour). A new commit needs a new snapshot.
+The key pair goes to `curl` on standard input (`infra_curl_k`), never on its command line, and the request sends the empty-body `x-amz-content-sha256` header that R2 requires. `Dockerfile.railway` installs `jq` for the gate. Outside staging, `release-tasks.sh` runs `db:migrate` as before.
+
+Operator order for a deploy that migrates. The receipt has to name the exact commit Railway deploys, and a squash or merge commit on `main` has a different SHA from the PR's head:
+
+1. Merge the PR. Railway's first deploy of the new `main` commit finds no receipt for it and stops before migrating; the old deployment keeps serving.
+2. Run `staging-db-snapshot.sh` with `BACKUP_CANDIDATE_REVISION` set to the full SHA of that `main` commit.
+3. Redeploy that commit in Railway within `BACKUP_MAX_AGE_SECONDS` (default one hour). The gate now finds the receipt and the migration runs.
+
+Snapshotting before the merge only works for a merge that keeps the PR's head SHA (a fast-forward). Any new commit needs a new snapshot.
 
 Still to do: the restore rehearsal on staging hasn't been run, and no scrub task exists yet to gate. A `pg_restore --list` pass is not proof that a restore works.
 
