@@ -99,8 +99,11 @@ bundle exec rails staging:scrub_users
 
 It rewrites every user email to `user-<id>@example.invalid`, blanks every
 password hash (no existing password signs in), and clears reset and
-confirmation tokens, remember-me times and sign-in IPs. Case data and public
-profile fields stay as they are. The task refuses to run unless `RAILS_ENV` is
+confirmation tokens, remember-me times and sign-in IPs. Outside the users
+table it clears visitor IPs, browsers and towns (`visits`) and edit-history IPs
+(`versions`), and replaces private message subjects and text
+(`mailboxer_notifications`, `mailboxer_conversations`) with placeholder text.
+No rows are deleted. Case data and public profile fields stay as they are. The task refuses to run unless `RAILS_ENV` is
 `staging` or `test`, prints one line of counts, and exits non-zero if any
 personal data is left.
 

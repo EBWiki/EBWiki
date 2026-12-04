@@ -1,11 +1,15 @@
 # frozen_string_literal: true
 
+require_relative 'staging_user_scrub/table_scrub'
+
 # Removes personal data from every user row after a copy of real data has been
 # restored onto staging. Case data is not touched.
 #
 # Each email becomes user-<id>@example.invalid, so it stays unique and can never
 # receive mail. The password hash is blanked, which Devise treats as a password
 # that never matches. Reset and confirmation tokens and sign-in IPs are cleared.
+# Visitor and edit-history IPs and private message text in other tables are
+# overwritten too (see OTHER_TABLES).
 class StagingUserScrub
   EMAIL_DOMAIN = 'example.invalid'
   ALLOWED_ENVIRONMENTS = %w[staging test].freeze
@@ -15,24 +19,40 @@ class StagingUserScrub
     'remember_created_at = NULL, confirmation_token = NULL, ' \
     'current_sign_in_ip = NULL, last_sign_in_ip = NULL'.freeze
 
+  MESSAGE_SUBJECT = 'Message'
+  MESSAGE_BODY = 'Message text removed on staging.'
+  CONVERSATION_SUBJECT = 'Conversation'
+  OTHER_TABLES = [
+    TableScrub.new(table: 'visits', label: 'visitor IPs and browsers',
+                   values: { ip: nil, user_agent: nil, city: nil, region: nil }),
+    TableScrub.new(table: 'versions', label: 'edit-history IPs', values: { ip: nil }),
+    TableScrub.new(table: 'mailboxer_notifications', label: 'message texts',
+                   values: { subject: MESSAGE_SUBJECT, body: MESSAGE_BODY }),
+    TableScrub.new(table: 'mailboxer_conversations', label: 'conversation subjects',
+                   values: { subject: CONVERSATION_SUBJECT })
+  ].freeze
+
   class RefusedError < StandardError; end
 
   Report = Struct.new(:users, :real_emails, :usable_passwords, :open_tokens, :sign_in_ips,
-                      keyword_init: true) do
+                      :other_records, keyword_init: true) do
     def clean?
-      [real_emails, usable_passwords, open_tokens, sign_in_ips].all?(&:zero?)
+      [real_emails, usable_passwords, open_tokens, sign_in_ips, *other_records.values].all?(&:zero?)
     end
 
     def summary
-      "users: #{users}, real emails: #{real_emails}, " \
-        "usable password hashes: #{usable_passwords}, " \
-        "open reset or confirmation tokens: #{open_tokens}, stored sign-in IPs: #{sign_in_ips}"
+      ["users: #{users}, real emails: #{real_emails}",
+       "usable password hashes: #{usable_passwords}",
+       "open reset or confirmation tokens: #{open_tokens}",
+       "stored sign-in IPs: #{sign_in_ips}",
+       *other_records.map { |label, count| "#{label}: #{count}" }].join(', ')
     end
   end
 
-  def initialize(environment: Rails.env, users: User.all)
+  def initialize(environment: Rails.env, users: User.all, other_tables: OTHER_TABLES)
     @environment = environment.to_s
     @users = users
+    @other_tables = other_tables
   end
 
   def call
@@ -43,12 +63,14 @@ class StagingUserScrub
 
     # rubocop:disable-next Rails/SkipsModelValidations -- callbacks would send mail or rebuild slugs
     @users.in_batches { |batch| batch.update_all(SCRUBBED_COLUMNS) }
+    @other_tables.each(&:call)
     report
   end
 
   def report
     Report.new(users: @users.count, real_emails: real_emails, usable_passwords: usable_passwords,
-               open_tokens: open_tokens, sign_in_ips: sign_in_ips)
+               open_tokens: open_tokens, sign_in_ips: sign_in_ips,
+               other_records: @other_tables.to_h { |table| [table.label, table.leftover] })
   end
 
   private
