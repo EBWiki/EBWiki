@@ -60,7 +60,7 @@ recovery**, unless the cause is a display bug that an app rollback fixes.
    service and redeploy it.
 4. Don't run `rails db:rollback`. A down migration may lose data and may not
    match what the old code expects.
-5. Run the checks in "Verifying a recovery".
+5. Run the checks in "Verifying an app rollback".
 
 ## Data recovery
 
@@ -81,7 +81,15 @@ restore.
    `environment_id`, `service_id` and `database` are the staging ones.
 4. **Restore** with `scripts/staging-db-restore.sh <object key>`, which asks for
    `CONFIRM_RESTORE=<project id>` and refuses any database other than
-   `STAGING_EXPECTED_POSTGRES_DB`.
+   `STAGING_EXPECTED_POSTGRES_DB`. It restores in place with `pg_restore
+   --clean`, which drops and recreates only the objects that are in the
+   backup. **Don't use it when migrations since the backup added tables,
+   sequences or other objects**: those survive the restore, and if one has a
+   foreign key to a table in the backup, the restore aborts. For that case,
+   restore into an empty database instead (drop and recreate the staging
+   database, or restore into a new one and point `DATABASE_URL` at it). That
+   is a separate destructive step: it needs Mark's approval naming it, the same
+   target checks, and isn't scripted yet.
 5. **Deploy the matching app.** Deploy the image named in the restored
    receipt's `previous_image`, which matches the schema in that backup
    (`previous_schema_version`).
@@ -89,15 +97,38 @@ restore.
 
 ### Data written after the backup
 
-A restore loses every change made between the backup and the restore. Before
-restoring, list what changed in that window from the fresh backup in step 2:
-new or edited cases, new users, new follows and comments. Compare `updated_at` and
-`created_at` against the old receipt's `created_at`. Put the list in the
-ticket. Re-entering those changes is a manual step, and someone has to decide
+A restore undoes every change made between the backup and the restore.
+Before restoring, compare the backup you'll restore with the fresh backup from
+step 2, table by table (cases, subjects, links, agencies, users, follows,
+comments):
+
+- **Added or edited:** rows in the fresh backup whose `created_at` or
+  `updated_at` is after the old receipt's `created_at`. The restore loses them.
+- **Deleted:** ids in the old backup that are missing from the fresh one. The
+  restore brings them back, including rows that were deleted along with a case
+  (its subjects, links, comments and follows). Timestamps can't show these;
+  only comparing ids between the two backups does.
+
+Put both lists in the ticket. Re-entering those changes is a manual step, and someone has to decide
 whether each one is worth redoing. Keep the window short: the gate already
 refuses backups older than an hour before a migration.
 
-## Verifying a recovery
+## Verifying an app rollback
+
+An app rollback leaves the database alone, so the schema and data should be
+exactly as they were just before the rollback, including any added-only
+migrations and any writes made after the deploy. The verifier, not the
+executor, runs these and pastes the results in the ticket:
+
+1. `/up` returns 200.
+2. Signed in through the staging login: the home page, one case page, search
+   for a known name, and the map page each load without an error.
+3. `rails db:migrate:status` shows the same `up` migrations as before the
+   rollback (none were rolled back).
+4. Row counts for cases, users, subjects, agencies and links are the same as
+   just before the rollback, give or take edits made since.
+
+## Verifying a data recovery
 
 The verifier, not the executor, runs these and pastes the results in the
 ticket:
