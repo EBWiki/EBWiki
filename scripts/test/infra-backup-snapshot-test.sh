@@ -141,24 +141,59 @@ grep -q "s3://test-bucket/staging/db-snapshots/by-revision/${BACKUP_CANDIDATE_RE
 cmp -s "$receipt_out" "$store/${BACKUP_CANDIDATE_REVISION}.receipt.json" || fail "by-revision receipt differs"
 pass "also uploads the receipt under by-revision/<commit>, where the pre-deploy step looks for it"
 
-for case in newer older; do
+for case in newer-invalid older newer-valid; do
   mkdir -p "$tmpdir/by-revision-$case/r2"
-  stamp="2000-01-01T00:00:00Z"
-  [ "$case" = newer ] && stamp="2099-01-01T00:00:00Z"
-  jq -n --arg t "$stamp" '{created_at: $t, marker: "already there"}' \
-    >"$tmpdir/by-revision-$case/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json"
+  dest="$tmpdir/by-revision-$case/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json"
+  if [ "$case" = newer-invalid ]; then
+    jq -n --arg t "2099-01-01T00:00:00Z" '{created_at: $t, marker: "already there"}' >"$dest"
+  elif [ "$case" = older ]; then
+    jq -n --arg t "2000-01-01T00:00:00Z" '{created_at: $t, marker: "already there"}' >"$dest"
+  else
+    ahead_created_at="$(date -u -d '+120 seconds' +%Y-%m-%dT%H:%M:%SZ)"
+    jq -n \
+      --arg revision "$BACKUP_CANDIDATE_REVISION" \
+      --arg created_at "$ahead_created_at" \
+      '{
+        schema: "ebwiki-backup-receipt/v1",
+        status: "complete",
+        provider: "railway",
+        project_id: "p1",
+        environment_id: "e1",
+        service_id: "db1",
+        database: "railway",
+        candidate_revision: $revision,
+        previous_image: "ebwiki/ebwiki:184",
+        previous_schema_version: "20260428201731",
+        created_at: $created_at,
+        storage: {
+          bucket: "test-bucket",
+          object_key: "staging/db-snapshots/older-run.dump",
+          object_version: "v1",
+          size_bytes: 1,
+          sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          encryption: "R2 default encryption at rest",
+          retention_days: 30,
+          access: "R2 credentials in Doppler ebwiki/infra only"
+        },
+        archive_check: { tool: "pg_restore --list", ok: true, table_count: 1 },
+        marker: "valid-newer"
+      }' >"$dest"
+  fi
   run_snapshot "by-revision-$case" BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" \
     INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'"
   [ "$run_status" -eq 0 ] || fail "snapshot should succeed ($case receipt present)"
 done
-jq -e '.marker == "already there"' "$tmpdir/by-revision-newer/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json" \
-  >/dev/null || fail "a newer by-revision receipt was replaced by an older run"
+jq -e '.status == "complete" and (.marker // null) != "already there"' \
+  "$tmpdir/by-revision-newer-invalid/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json" \
+  >/dev/null || fail "a gate-invalid newer by-revision receipt should be replaced"
+jq -e '.marker == "valid-newer"' "$tmpdir/by-revision-newer-valid/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json" \
+  >/dev/null || fail "a newer gate-valid by-revision receipt was replaced by an older run"
 cmp -s "$tmpdir/by-revision-older/receipt.json" \
   "$tmpdir/by-revision-older/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json" \
   || fail "an older by-revision receipt should be replaced"
-pass "keeps a newer by-revision receipt and replaces an older one"
-if grep -q -- "--key .*\.receipt\.json" "$store/calls.log" || ! grep -q "head-object" "$store/calls.log"; then
-  fail "expected one head-object call, on the dump"
+pass "keeps a newer gate-valid by-revision receipt and replaces older or invalid ones"
+if ! grep -q "head-object" "$tmpdir/ok/r2/calls.log"; then
+  fail "expected head-object on the stored dump"
 fi
 pass "checks the stored object's size before writing the receipt"
 
