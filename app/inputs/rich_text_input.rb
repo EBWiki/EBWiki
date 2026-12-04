@@ -7,11 +7,14 @@ class RichTextInput < SimpleForm::Inputs::Base
     options = merge_wrapper_options(input_html_options, wrapper_options)
     input_id = options[:id] || @builder.field_id(attribute_name)
 
-    @builder.hidden_field(attribute_name, options.merge(id: input_id)) +
-      template.content_tag('trix-editor', '', input: input_id, class: 'trix-content', 'aria-label': editor_label)
+    @builder.hidden_field(attribute_name, options.merge(id: input_id)) + editor_tag(input_id)
   end
 
   private
+
+  def editor_tag(input_id)
+    template.content_tag('trix-editor', '', input: input_id, class: 'trix-content', 'aria-label': editor_label)
+  end
 
   def editor_label
     object.class.human_attribute_name(attribute_name)
