@@ -4,7 +4,7 @@ require_relative 'source_policy'
 
 module FriendlyPhotos
   module Mugshot
-    TEXT = /mugshot|booking.?photo|jail|inmate|arrest|sheriff/i
+    TEXT = /mugshot|booking.?photo/i
 
     def self.likely?(hit)
       hit.likely_mugshot || marked?(hit) || SourcePolicy.excluded_hit?(hit)

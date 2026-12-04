@@ -24,7 +24,7 @@ module FriendlyPhotos
     /ix
 
     def self.excluded_hit?(hit)
-      blocked_target?(hit.image_url) || blocked_target?(hit.page_url) ||
+      blocked_target?(hit.image_url) || blocked_page_url?(hit.page_url) ||
         blocked_text?([hit.title, hit.description, hit.source].join(' '))
     end
 
@@ -67,6 +67,16 @@ module FriendlyPhotos
       https_uri(url)&.host.to_s.downcase
     end
 
+    def self.http_host_name(url)
+      uri = URI.parse(url.to_s.strip)
+      return '' unless uri.is_a?(URI::HTTP)
+      return '' if uri.userinfo
+
+      uri.host.to_s.downcase
+    rescue URI::InvalidURIError
+      ''
+    end
+
     def self.https_uri(url)
       uri = URI.parse(url.to_s.strip)
       return unless uri.is_a?(URI::HTTPS)
@@ -81,6 +91,16 @@ module FriendlyPhotos
       usable_host(url).nil?
     end
 
+    def self.blocked_page_url?(url)
+      cleaned = url.to_s.strip
+      return false if cleaned.empty?
+
+      host = http_host_name(cleaned)
+      return false if host.empty?
+
+      blocked_text?(cleaned) || host.match?(BLOCKED_HOST_PATTERN)
+    end
+
     def self.wikimedia_image_host?(host)
       WIKIMEDIA_IMAGE_HOSTS.include?(host)
     end
@@ -93,7 +113,8 @@ module FriendlyPhotos
       PAGE_HOSTS.include?(host) || host.end_with?('.flickr.com')
     end
 
-    private_class_method :usable_host, :https_host_name, :https_uri, :blocked_target?,
+    private_class_method :usable_host, :https_host_name, :http_host_name, :https_uri,
+                         :blocked_target?, :blocked_page_url?,
                          :wikimedia_image_host?, :flickr_image_host?, :page_host?
   end
 end
