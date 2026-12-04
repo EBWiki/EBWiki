@@ -21,7 +21,7 @@ itself is wrong.
 | Role | Who | Does |
 | --- | --- | --- |
 | Executor | The agent or person who ran the deploy, or whoever is on the Linear ticket for it | Decides which rollback, runs it, writes the record below |
-| Verifier | Someone other than the executor | Reruns the checks in "Verifying a recovery" and signs off in the ticket |
+| Verifier | Someone other than the executor | Reruns the matching "Verifying …" checks below and signs off in the ticket |
 | Approver | Mark | Approves every data recovery before it runs (it is destructive) |
 
 An app rollback on staging needs no approval: it's quick to undo by
