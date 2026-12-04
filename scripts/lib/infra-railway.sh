@@ -87,14 +87,17 @@ infra_railway_public_domain() {
 # Stdout is the dump. Refuses any database other than the expected one, so the
 # backup receipt names the database it dumped.
 infra_railway_remote_postgres_pg_dump_shell() {
-  local expected_db="$1"
+  local expected_db
+  # Quoted for the remote shell, so the name stays literal there.
+  expected_db="$(printf '%q' "$1")"
   cat <<REMOTE
 set -euo pipefail
 : "\${POSTGRES_USER:?POSTGRES_USER must be set in the Postgres service}"
 : "\${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in the Postgres service}"
 : "\${POSTGRES_DB:?POSTGRES_DB must be set in the Postgres service}"
-if [ "\$POSTGRES_DB" != "${expected_db}" ]; then
-  echo "Refusing snapshot: POSTGRES_DB=\$POSTGRES_DB (expected ${expected_db})." >&2
+expected_db=${expected_db}
+if [ "\$POSTGRES_DB" != "\$expected_db" ]; then
+  echo "Refusing snapshot: POSTGRES_DB=\$POSTGRES_DB (expected \$expected_db)." >&2
   exit 1
 fi
 export PGPASSWORD="\$POSTGRES_PASSWORD"

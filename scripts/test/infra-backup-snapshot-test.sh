@@ -116,7 +116,7 @@ run_snapshot ok BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" \
   INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'"
 [ "$run_status" -eq 0 ] || fail "snapshot should succeed: $(cat "$tmpdir/ok/out.log")"
 dump_file="$(find "$store" -name '*.dump')"
-receipt_file="$(find "$store" -name '*Z.receipt.json')"
+receipt_file="$(find "$store" -name '*Z-*.receipt.json')"
 [ -n "$dump_file" ] && [ -n "$receipt_file" ] || fail "expected a dump and a receipt in R2"
 [ "${receipt_file%.receipt.json}" = "${dump_file%.dump}" ] || fail "receipt is not stored next to its dump"
 pass "uploads the dump and a receipt next to it"
@@ -139,6 +139,12 @@ if grep -q -- "--key .*\.receipt\.json" "$store/calls.log" || ! grep -q "head-ob
   fail "expected one head-object call, on the dump"
 fi
 pass "checks the stored object's size before writing the receipt"
+
+run_snapshot slow BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" BACKUP_MAX_AGE_SECONDS=0 \
+  INFRA_SNAPSHOT_PIPE_CMD="sleep 2; cat '$tmpdir/made-up.dump'"
+[ "$run_status" -eq 0 ] || fail "a dump that outlasts BACKUP_MAX_AGE_SECONDS should still finish: $(cat "$tmpdir/slow/out.log")"
+jq -e '.status == "complete"' "$receipt_out" >/dev/null || fail "slow snapshot receipt should be complete"
+pass "a dump that takes longer than the freshness window still gets a complete receipt"
 
 run_snapshot no-revision BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" \
   INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'" BACKUP_CANDIDATE_REVISION=
@@ -178,6 +184,8 @@ run_snapshot list-fails INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'" \
 grep -q "archive check" "$tmpdir/list-fails/out.log" || fail "missing archive check message"
 jq -e '.status == "failed" and .archive_check.ok == false' "$receipt_out" >/dev/null \
   || fail "local receipt should say failed with a failed archive check"
+grep -q "unsupported version (1.16) in file header" "$tmpdir/list-fails/out.log" \
+  || fail "pg_restore's own error should reach the operator"
 pass "an archive that pg_restore cannot list fails the snapshot (for example an older pg_restore)"
 
 mkdir -p "$tmpdir/interrupted/r2"
@@ -197,6 +205,51 @@ jq -e '.status == "interrupted"' "$tmpdir/interrupted/receipt.json" >/dev/null \
   || fail "local receipt should say interrupted: $(cat "$tmpdir/interrupted/receipt.json" 2>&1)"
 pass "an interrupted snapshot leaves a receipt marked interrupted"
 
+# A TERM sent only to the script (not its process group) still stops the dump.
+mkdir -p "$tmpdir/parent-term/r2"
+env AWS_STORE="$tmpdir/parent-term/r2" BACKUP_RECEIPT_OUT="$tmpdir/parent-term/receipt.json" \
+  BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" INFRA_SNAPSHOT_PIPE_CMD="printf PGDMP; sleep 30" \
+  "$ROOT/scripts/staging-db-snapshot.sh" >"$tmpdir/parent-term/out.log" 2>&1 &
+snapshot_pid=$!
+for _ in $(seq 1 50); do
+  [ -s "$tmpdir/parent-term/r2/calls.log" ] && break
+  sleep 0.1
+done
+term_started="$(date +%s)"
+kill -TERM "$snapshot_pid"
+parent_term_status=0
+wait "$snapshot_pid" || parent_term_status=$?
+term_took=$(($(date +%s) - term_started))
+[ "$parent_term_status" -ne 0 ] || fail "a cancelled snapshot should not exit 0"
+[ "$term_took" -le 5 ] || fail "cancelling took ${term_took}s; the dump kept running"
+jq -e '.status == "interrupted"' "$tmpdir/parent-term/receipt.json" >/dev/null \
+  || fail "local receipt should say interrupted after a TERM to the script alone"
+[ -z "$(find "$tmpdir/parent-term/r2" -name '*.receipt.json')" ] || fail "no receipt should be uploaded after a cancel"
+pass "a TERM sent only to the script stops the dump at once and leaves an interrupted receipt"
+
+# Two runs at the same time keep their dumps and receipts apart.
+head -c 200000 /dev/urandom >"$tmpdir/made-up-2.dump"
+mkdir -p "$tmpdir/concurrent/r2"
+concurrent_pids=()
+for n in 1 2; do
+  dump="$tmpdir/made-up.dump"
+  [ "$n" = 2 ] && dump="$tmpdir/made-up-2.dump"
+  env AWS_STORE="$tmpdir/concurrent/r2" BACKUP_RECEIPT_OUT="$tmpdir/concurrent/receipt-$n.json" \
+    BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" INFRA_SNAPSHOT_PIPE_CMD="cat '$dump'" \
+    "$ROOT/scripts/staging-db-snapshot.sh" >"$tmpdir/concurrent/out-$n.log" 2>&1 &
+  concurrent_pids+=("$!")
+done
+for pid in "${concurrent_pids[@]}"; do
+  wait "$pid" || fail "both concurrent snapshots should succeed"
+done
+[ "$(find "$tmpdir/concurrent/r2" -name '*.dump' | wc -l)" -eq 2 ] || fail "expected two separate dumps"
+[ "$(find "$tmpdir/concurrent/r2" -name '*Z-*.receipt.json' | wc -l)" -eq 2 ] || fail "expected two receipts"
+for receipt in "$tmpdir"/concurrent/r2/*Z-*.receipt.json; do
+  infra_backup_receipt_verify_archive "$receipt" "${receipt%.receipt.json}.dump" \
+    || fail "a receipt was paired with the wrong dump"
+done
+pass "two snapshots started together each store their own dump and matching receipt"
+
 # The remote dump script refuses a database other than the expected one.
 (
   # shellcheck source=../lib/infra-railway.sh
@@ -213,6 +266,15 @@ if POSTGRES_USER=u POSTGRES_PASSWORD=p POSTGRES_DB=other bash "$tmpdir/remote-du
 fi
 POSTGRES_USER=u POSTGRES_PASSWORD=p POSTGRES_DB=railway bash "$tmpdir/remote-dump.sh" | grep -q -- "-d railway" \
   || fail "remote dump should dump the expected database"
+# shellcheck disable=SC2016 # the dollar sign is part of the database name
+odd_name='staging$qa "x"'
+(
+  # shellcheck source=../lib/infra-railway.sh
+  source "$ROOT/scripts/lib/infra-railway.sh"
+  infra_railway_remote_postgres_pg_dump_shell "$odd_name" >"$tmpdir/remote-dump-odd.sh"
+)
+POSTGRES_USER=u POSTGRES_PASSWORD=p POSTGRES_DB="$odd_name" bash "$tmpdir/remote-dump-odd.sh" \
+  | grep -qF -- "-d $odd_name" || fail "a database name with \$ and quotes should stay literal"
 rm "$mockbin/pg_dump"
 pass "the remote dump script refuses any database but the expected one"
 
@@ -256,7 +318,7 @@ run_snapshot e2e \
   INFRA_SNAPSHOT_PIPE_CMD="pg_dump -Fc --no-owner --no-acl -h '$pg_sock' -p $pg_port -U postgres -d railway"
 [ "$run_status" -eq 0 ] || fail "end-to-end snapshot should succeed: $(cat "$tmpdir/e2e/out.log")"
 dump_file="$(find "$store" -name '*.dump')"
-receipt_file="$(find "$store" -name '*Z.receipt.json')"
+receipt_file="$(find "$store" -name '*Z-*.receipt.json')"
 infra_backup_receipt_assert "$receipt_file" 2>/dev/null || fail "gate should accept the end-to-end receipt"
 infra_backup_receipt_verify_archive "$receipt_file" "$dump_file" || fail "end-to-end dump should match the receipt"
 [ "$(jq -r '.archive_check.table_count' "$receipt_file")" = "2" ] || fail "real pg_restore --list should find 2 tables"
