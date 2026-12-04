@@ -47,6 +47,13 @@ if [ "$1 $2" = "s3 cp" ] && [ "$3" = "-" ]; then
   cat >"$AWS_STORE/$(basename "$4")"
   exit 0
 fi
+if [ "$1 $2" = "s3 cp" ] && [[ "$3" == s3://* ]]; then
+  [ -z "${AWS_FAIL_GET:-}" ] || { echo "fatal error: An error occurred (500) when calling the GetObject operation (mock)" >&2; exit 1; }
+  [ -f "$AWS_STORE/$(basename "$3")" ] \
+    || { echo "fatal error: An error occurred (404) when calling the HeadObject operation: Not Found" >&2; exit 1; }
+  cp "$AWS_STORE/$(basename "$3")" "$4"
+  exit 0
+fi
 if [ "$1 $2" = "s3 cp" ]; then
   cp "$3" "$AWS_STORE/$(basename "$4")"
   exit 0
@@ -116,7 +123,7 @@ run_snapshot ok BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" \
   INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'"
 [ "$run_status" -eq 0 ] || fail "snapshot should succeed: $(cat "$tmpdir/ok/out.log")"
 dump_file="$(find "$store" -name '*.dump')"
-receipt_file="$(find "$store" -name '*.receipt.json')"
+receipt_file="$(find "$store" -name '*Z-*.receipt.json')"
 [ -n "$dump_file" ] && [ -n "$receipt_file" ] || fail "expected a dump and a receipt in R2"
 [ "${receipt_file%.receipt.json}" = "${dump_file%.dump}" ] || fail "receipt is not stored next to its dump"
 pass "uploads the dump and a receipt next to it"
@@ -131,6 +138,45 @@ jq -e '.service_id == "db1" and .database == "railway" and .storage.object_versi
   and .archive_check.table_count == 2' "$receipt_file" >/dev/null \
   || fail "receipt fields are wrong: $(cat "$receipt_file")"
 pass "receipt names the Postgres service, database, object version, retention and previous image"
+grep -q "s3://test-bucket/staging/db-snapshots/by-revision/${BACKUP_CANDIDATE_REVISION}.receipt.json" "$store/calls.log" \
+  || fail "expected the receipt to be uploaded under by-revision/<commit>"
+cmp -s "$receipt_out" "$store/${BACKUP_CANDIDATE_REVISION}.receipt.json" || fail "by-revision receipt differs"
+pass "also uploads the receipt under by-revision/<commit>, where the pre-deploy step looks for it"
+
+# by-revision NAME CREATED_AT [VAR=value...]: seeds the store with a copy of the
+# ok run's receipt dated CREATED_AT, then runs a snapshot of the same commit.
+by_revision() {
+  local name="$1" created_at="$2"
+  shift 2
+  mkdir -p "$tmpdir/$name/r2"
+  jq --arg t "$created_at" '.created_at = $t | .marker = "already there"' "$tmpdir/ok/receipt.json" \
+    >"$tmpdir/$name/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json"
+  run_snapshot "$name" BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" \
+    INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'" "$@"
+}
+seeded() {
+  jq -e '.marker == "already there"' "$tmpdir/$1/r2/${BACKUP_CANDIDATE_REVISION}.receipt.json" >/dev/null
+}
+
+by_revision by-revision-newer "$(date -u -d '+60 seconds' +%Y-%m-%dT%H:%M:%SZ)"
+[ "$run_status" -eq 0 ] || fail "snapshot should succeed when a newer receipt is there"
+seeded by-revision-newer || fail "a newer valid by-revision receipt was replaced"
+grep -q "Kept the newer receipt" "$tmpdir/by-revision-newer/out.log" || fail "log should say the receipt was kept"
+pass "keeps a newer by-revision receipt the gate accepts, and says so"
+
+by_revision by-revision-older "2000-01-01T00:00:00Z"
+[ "$run_status" -eq 0 ] || fail "snapshot should succeed when an older receipt is there"
+! seeded by-revision-older || fail "an older by-revision receipt should be replaced"
+by_revision by-revision-future "2099-01-01T00:00:00Z"
+[ "$run_status" -eq 0 ] || fail "snapshot should succeed when a future-dated receipt is there"
+! seeded by-revision-future || fail "a future-dated receipt the gate rejects should be replaced"
+pass "replaces an older receipt, and a future-dated one the gate would reject"
+
+by_revision by-revision-read-error "2000-01-01T00:00:00Z" AWS_FAIL_GET=1
+[ "$run_status" -ne 0 ] || fail "a read error on the by-revision receipt should fail the snapshot"
+seeded by-revision-read-error || fail "a read error must not overwrite the by-revision receipt"
+grep -q "Could not read" "$tmpdir/by-revision-read-error/out.log" || fail "missing read-error message"
+pass "a read error other than not-found stops the snapshot and leaves the receipt alone"
 if grep -q -- "--key .*\.receipt\.json" "$store/calls.log" || ! grep -q "head-object" "$store/calls.log"; then
   fail "expected one head-object call, on the dump"
 fi
@@ -239,8 +285,8 @@ for pid in "${concurrent_pids[@]}"; do
   wait "$pid" || fail "both concurrent snapshots should succeed"
 done
 [ "$(find "$tmpdir/concurrent/r2" -name '*.dump' | wc -l)" -eq 2 ] || fail "expected two separate dumps"
-[ "$(find "$tmpdir/concurrent/r2" -name '*.receipt.json' | wc -l)" -eq 2 ] || fail "expected two receipts"
-for receipt in "$tmpdir"/concurrent/r2/*.receipt.json; do
+[ "$(find "$tmpdir/concurrent/r2" -name '*Z-*.receipt.json' | wc -l)" -eq 2 ] || fail "expected two receipts"
+for receipt in "$tmpdir"/concurrent/r2/*Z-*.receipt.json; do
   infra_backup_receipt_verify_archive "$receipt" "${receipt%.receipt.json}.dump" \
     || fail "a receipt was paired with the wrong dump"
 done
@@ -314,7 +360,7 @@ run_snapshot e2e \
   INFRA_SNAPSHOT_PIPE_CMD="pg_dump -Fc --no-owner --no-acl -h '$pg_sock' -p $pg_port -U postgres -d railway"
 [ "$run_status" -eq 0 ] || fail "end-to-end snapshot should succeed: $(cat "$tmpdir/e2e/out.log")"
 dump_file="$(find "$store" -name '*.dump')"
-receipt_file="$(find "$store" -name '*.receipt.json')"
+receipt_file="$(find "$store" -name '*Z-*.receipt.json')"
 infra_backup_receipt_assert "$receipt_file" 2>/dev/null || fail "gate should accept the end-to-end receipt"
 infra_backup_receipt_verify_archive "$receipt_file" "$dump_file" || fail "end-to-end dump should match the receipt"
 [ "$(jq -r '.archive_check.table_count' "$receipt_file")" = "2" ] || fail "real pg_restore --list should find 2 tables"
