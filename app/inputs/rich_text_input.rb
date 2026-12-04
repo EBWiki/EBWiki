@@ -13,7 +13,8 @@ class RichTextInput < SimpleForm::Inputs::Base
   private
 
   def editor_tag(input_id)
-    template.content_tag('trix-editor', '', input: input_id, class: 'trix-content', 'aria-label': editor_label)
+    template.content_tag('trix-editor', '',
+                         input: input_id, class: 'trix-content', 'aria-label': editor_label)
   end
 
   def editor_label
