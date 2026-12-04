@@ -71,6 +71,23 @@ RSpec.describe Ebwiki::PreCommit::Autocorrector do
     end
   end
 
+  it 'restores the working tree when staging the fix fails' do
+    with_pre_commit_repo do |root|
+      opt_in(root)
+      stage_file(root, 'dirty.rb', spacing_offense)
+      git = Ebwiki::PreCommit::GitCommand.new(repo_root: root)
+      staged = Ebwiki::PreCommit::StagedChanges.new(repo_root: root, git: git)
+      allow(git).to receive(:run!).and_call_original
+      allow(git).to receive(:run!).with('add', '--', 'dirty.rb')
+                                  .and_raise(Ebwiki::PreCommit::ToolFailedError.new('git add failed'))
+
+      expect { described_class.new(repo_root: root, git: git).run(staged: staged) }
+        .to raise_error(Ebwiki::PreCommit::ToolFailedError)
+      expect(File.read(File.join(root, 'dirty.rb'))).to eq(spacing_offense)
+      expect(staged_blob(root, 'dirty.rb')).to eq(spacing_offense)
+    end
+  end
+
   describe '.enabled?' do
     it 'reads the git config key' do
       with_pre_commit_repo do |root|

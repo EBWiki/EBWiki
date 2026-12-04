@@ -45,10 +45,21 @@ module Ebwiki
         corrected = original && autocorrected_source(path, original)
         return if corrected.nil? || corrected == original
 
-        File.write(File.join(@repo_root, path), corrected)
-        @git.run!('add', '--', path)
+        stage(path, original, corrected)
         logger.call(:info, "Autocorrected and staged #{path}.")
         path
+      end
+
+      # Puts the original content back if staging fails, so the working tree
+      # still matches the index and a later run doesn't mistake the fix for an
+      # unstaged edit.
+      def stage(path, original, corrected)
+        file = File.join(@repo_root, path)
+        File.write(file, corrected)
+        @git.run!('add', '--', path)
+      rescue ToolFailedError
+        File.write(file, original)
+        raise
       end
 
       def unstaged_changes?(path)
