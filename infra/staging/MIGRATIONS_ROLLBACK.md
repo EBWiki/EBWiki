@@ -1,12 +1,12 @@
 # Staging cutover: migrations vs image `ebwiki/ebwiki:184`
 
-**PR Manager** runs cutover from the PR Manager machine. Before OpenTofu apply, **`scripts/staging-apply.sh`** invokes **`scripts/staging-db-snapshot.sh`**, which streams **`pg_dump -Fc`** from **inside the Railway Postgres service** (`railway ssh` on **`Postgres`**, `postgres:17` with **`POSTGRES_*`** env). This works while the app still runs image **`ebwiki/ebwiki:184`** (no client tools there). The dump uploads to **`staging/db-snapshots/<timestamp>.dump`** on the bootstrap R2 bucket (credentials from **`doppler run --project ebwiki --config infra`**). The dump is never written to disk on the PR Manager machine; only the small measurement files for the backup receipt go to a temporary folder, which the script deletes.
+**PR Manager** runs cutover from the PR Manager machine. Before OpenTofu apply, **`scripts/staging-apply.sh`** invokes **`scripts/staging-db-snapshot.sh`**, which streams **`pg_dump -Fc`** from **inside the Railway Postgres service** (`railway ssh` on **`Postgres`**, `postgres:17` with **`POSTGRES_*`** env). This works while the app still runs image **`ebwiki/ebwiki:184`** (no client tools there). The dump uploads to **`staging/db-snapshots/<timestamp>-<random>.dump`** on the bootstrap R2 bucket (the script prints the full key; older snapshots are named `<timestamp>.dump`) (credentials from **`doppler run --project ebwiki --config infra`**). The dump is never written to disk on the PR Manager machine; only the small measurement files for the backup receipt go to a temporary folder, which the script deletes.
 
-After snapshot, confirm the stream is a valid archive (lists tables):
+After snapshot, confirm the stream is a valid archive (lists tables). Use the full key the snapshot script printed, or one from the listing below:
 
 ```bash
 doppler run --project ebwiki --config infra -- sh -ec '
-  key="staging/db-snapshots/<timestamp>.dump"
+  key="staging/db-snapshots/<timestamp>-<random>.dump"
   aws s3 cp "s3://${R2_BUCKET_NAME}/${key}" - --endpoint-url "${R2_S3_ENDPOINT}" | pg_restore --list | head
 '
 ```
@@ -66,8 +66,10 @@ Restore (destructive; use only when rolling back a failed migrate). Set **`CONFI
 
 ```bash
 doppler run --project ebwiki --config infra -- \
-  env CONFIRM_RESTORE="<project-id>" ./scripts/staging-db-restore.sh staging/db-snapshots/<timestamp>.dump
+  env CONFIRM_RESTORE="<project-id>" ./scripts/staging-db-restore.sh staging/db-snapshots/<timestamp>-<random>.dump
 ```
+
+The restore script takes any full key, so older `<timestamp>.dump` snapshots still restore the same way.
 
 Restore runs **`pg_restore --single-transaction --exit-on-error`** on the Postgres service and refuses unless **`POSTGRES_DB`** matches **`STAGING_EXPECTED_POSTGRES_DB`** ( **`ebwiki`** in **`infra`**, set at bootstrap).
 

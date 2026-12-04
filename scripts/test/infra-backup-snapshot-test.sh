@@ -226,15 +226,20 @@ pass "a TERM sent only to the script stops the dump at once and leaves an interr
 # Two runs at the same time keep their dumps and receipts apart.
 head -c 200000 /dev/urandom >"$tmpdir/made-up-2.dump"
 mkdir -p "$tmpdir/concurrent/r2"
+concurrent_pids=()
 for n in 1 2; do
   dump="$tmpdir/made-up.dump"
   [ "$n" = 2 ] && dump="$tmpdir/made-up-2.dump"
   env AWS_STORE="$tmpdir/concurrent/r2" BACKUP_RECEIPT_OUT="$tmpdir/concurrent/receipt-$n.json" \
     BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" INFRA_SNAPSHOT_PIPE_CMD="cat '$dump'" \
     "$ROOT/scripts/staging-db-snapshot.sh" >"$tmpdir/concurrent/out-$n.log" 2>&1 &
+  concurrent_pids+=("$!")
 done
-wait || fail "both concurrent snapshots should succeed"
+for pid in "${concurrent_pids[@]}"; do
+  wait "$pid" || fail "both concurrent snapshots should succeed"
+done
 [ "$(find "$tmpdir/concurrent/r2" -name '*.dump' | wc -l)" -eq 2 ] || fail "expected two separate dumps"
+[ "$(find "$tmpdir/concurrent/r2" -name '*.receipt.json' | wc -l)" -eq 2 ] || fail "expected two receipts"
 for receipt in "$tmpdir"/concurrent/r2/*.receipt.json; do
   infra_backup_receipt_verify_archive "$receipt" "${receipt%.receipt.json}.dump" \
     || fail "a receipt was paired with the wrong dump"
