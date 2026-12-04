@@ -110,8 +110,11 @@ BACKUP_RECEIPT_OBJECT_VERSION="$(jq -r '.VersionId // ("etag:" + (.ETag | gsub("
 
 infra_backup_receipt_write "$workdir" "complete" "$receipt_out"
 
-# Refuse to call it a backup unless the gate would accept this receipt now.
-BACKUP_EXPECTED_PROVIDER="$BACKUP_RECEIPT_PROVIDER" \
+# Refuse to call it a backup unless the gate would accept this receipt. The
+# clock is pinned to created_at: freshness is checked when a database change
+# uses the receipt, so a slow dump is not marked failed here.
+BACKUP_NOW="$(jq -r '.created_at | fromdateiso8601' "$receipt_out")" \
+  BACKUP_EXPECTED_PROVIDER="$BACKUP_RECEIPT_PROVIDER" \
   BACKUP_EXPECTED_PROJECT_ID="$project_id" \
   BACKUP_EXPECTED_ENVIRONMENT_ID="$environment_id" \
   BACKUP_EXPECTED_SERVICE_ID="$db_service_id" \

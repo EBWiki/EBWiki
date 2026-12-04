@@ -136,6 +136,12 @@ if grep -q -- "--key .*\.receipt\.json" "$store/calls.log" || ! grep -q "head-ob
 fi
 pass "checks the stored object's size before writing the receipt"
 
+run_snapshot slow BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" BACKUP_MAX_AGE_SECONDS=0 \
+  INFRA_SNAPSHOT_PIPE_CMD="sleep 2; cat '$tmpdir/made-up.dump'"
+[ "$run_status" -eq 0 ] || fail "a dump that outlasts BACKUP_MAX_AGE_SECONDS should still finish: $(cat "$tmpdir/slow/out.log")"
+jq -e '.status == "complete"' "$receipt_out" >/dev/null || fail "slow snapshot receipt should be complete"
+pass "a dump that takes longer than the freshness window still gets a complete receipt"
+
 run_snapshot no-revision BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" \
   INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'" BACKUP_CANDIDATE_REVISION=
 [ "$run_status" -ne 0 ] || fail "snapshot should refuse to start without a candidate revision"

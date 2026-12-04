@@ -32,7 +32,7 @@ Image **`ebwiki/ebwiki:184`** and **`main`** both ship the same **56** files und
 
 ### Writing the receipt
 
-`scripts/staging-db-snapshot.sh` writes the receipt. While the dump streams to R2 it measures the size and SHA-256 and runs `pg_restore --list` on the same bytes; the dump is still never written to disk. After the upload it reads the stored object's size and ETag back from R2 and stops if the size differs. It then writes the receipt, runs the gate on it, and uploads it next to the dump as `staging/db-snapshots/<timestamp>.receipt.json`. A local copy goes to `BACKUP_RECEIPT_OUT` (default `tmp/backup-receipts/<timestamp>.json`).
+`scripts/staging-db-snapshot.sh` writes the receipt. While the dump streams to R2 it measures the size and SHA-256 and runs `pg_restore --list` on the same bytes; the dump is still never written to disk. After the upload it reads the stored object's size and ETag back from R2 and stops if the size differs. It then writes the receipt, runs the gate on it (with the clock set to `created_at`, so a slow dump isn't marked failed; freshness counts from the start of the dump and is checked when a database change uses the receipt), and uploads it next to the dump as `staging/db-snapshots/<timestamp>.receipt.json`. A local copy goes to `BACKUP_RECEIPT_OUT` (default `tmp/backup-receipts/<timestamp>.json`).
 
 The operator sets four values the script can't find out by itself. It refuses to start without them:
 
