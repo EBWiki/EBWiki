@@ -68,6 +68,7 @@ class Case < ApplicationRecord
   validates :blurb, presence: { message: 'A blurb about the case is required.' }
 
   before_validation :strip_html_from_blurb
+  clear_blank_rich_text :overview, :litigation, :community_action
 
   # Avatar uploader using carrierwave
   mount_uploader :avatar, AvatarUploader
