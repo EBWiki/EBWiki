@@ -1,10 +1,10 @@
 {
 	"ignorePatterns": [
 		{
-			"pattern": "*localhost*"
+			"pattern": "localhost"
 		},
 		{
-			"pattern": "*redis.io*"
+			"pattern": "redis\\.io"
 		}
-	],
+	]
 }
