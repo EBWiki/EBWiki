@@ -68,7 +68,7 @@ class Case < ApplicationRecord
   validates :blurb, presence: { message: 'A blurb about the case is required.' }
 
   before_validation :strip_html_from_blurb
-  before_validation :clear_blank_rich_text
+  clear_blank_rich_text :overview, :litigation, :community_action
 
   # Avatar uploader using carrierwave
   mount_uploader :avatar, AvatarUploader
@@ -123,18 +123,6 @@ class Case < ApplicationRecord
     return if blurb.blank?
 
     self.blurb = ActionController::Base.helpers.strip_tags(blurb)
-  end
-
-  # The case form's rich-text editor can save markup with no text in it, such
-  # as <div><br></div>. Store those as nil so presence checks still apply.
-  def clear_blank_rich_text
-    %i[overview litigation community_action].each do |field|
-      html = self[field]
-      next if html.nil?
-
-      text = ActionController::Base.helpers.strip_tags(html).gsub(/[[:space:]]|&nbsp;/, '')
-      self[field] = nil if text.empty?
-    end
   end
 
   def edit_summary
