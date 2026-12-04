@@ -24,7 +24,7 @@ RSpec.describe StagingMigrationGate do
     let(:pending) { false }
 
     it 'says db:migrate should not run and never calls the backup gate' do
-      expect(gate.authorize!).to be(false)
+      expect(gate.run_migrations?).to be(false)
       expect(calls).to be_empty
     end
   end
@@ -33,7 +33,7 @@ RSpec.describe StagingMigrationGate do
     let(:pending) { true }
 
     it 'runs the backup gate for the database Rails will migrate' do
-      expect(gate.authorize!).to be(true)
+      expect(gate.run_migrations?).to be(true)
       expect(calls).to eq([[{ 'BACKUP_GATE_DATABASE' => 'railway' }, ['bash', described_class::GATE_SCRIPT]]])
     end
 
@@ -41,7 +41,7 @@ RSpec.describe StagingMigrationGate do
       let(:runner_result) { false }
 
       it 'raises Refused' do
-        expect { gate.authorize! }.to raise_error(described_class::Refused, /pending migrations not run/)
+        expect { gate.run_migrations? }.to raise_error(described_class::Refused, /pending migrations not run/)
       end
     end
 
@@ -49,7 +49,7 @@ RSpec.describe StagingMigrationGate do
       let(:env) { { 'BACKUP_EXPECTED_DATABASE' => 'other' } }
 
       it 'refuses before calling the backup gate' do
-        expect { gate.authorize! }.to raise_error(described_class::Refused, /'other', but Rails will migrate 'railway'/)
+        expect { gate.run_migrations? }.to raise_error(described_class::Refused, /'other', but Rails will migrate 'railway'/)
         expect(calls).to be_empty
       end
     end
@@ -58,7 +58,7 @@ RSpec.describe StagingMigrationGate do
       let(:env) { { 'BACKUP_EXPECTED_DATABASE' => 'railway' } }
 
       it 'runs the backup gate' do
-        expect(gate.authorize!).to be(true)
+        expect(gate.run_migrations?).to be(true)
       end
     end
   end
@@ -72,7 +72,7 @@ RSpec.describe StagingMigrationGate do
       )
       real_pool = double('pool', migration_context: migration_context, db_config: config)
 
-      described_class.new(pool: real_pool, env: {}, runner: runner).authorize!
+      described_class.new(pool: real_pool, env: {}, runner: runner).run_migrations?
 
       expect(calls.first.first).to eq('BACKUP_GATE_DATABASE' => 'ebwiki')
     end
