@@ -1,0 +1,88 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe FriendlyPhotoReviewList do
+  # Stands in for FriendlyPhotoFinder: no network, records each search.
+  let(:finder) do
+    Class.new do
+      attr_reader :searches
+
+      def initialize
+        @searches = []
+      end
+
+      def call(name:, city:)
+        @searches << [name, city]
+        []
+      end
+    end.new
+  end
+
+  let!(:no_photo) { create(:case, title: 'No photo case', city: 'Albany') }
+  let!(:uploaded) { create(:case, title: 'Uploaded photo case').tap { |c| c.update_column(:avatar, 'face.jpg') } }
+  let!(:reviewed) do
+    create(:case, title: 'Reviewed photo case').tap do |c|
+      c.update_column(:default_avatar_url, 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Face.jpg')
+    end
+  end
+
+  it 'lists only cases with no uploaded and no reviewed photo' do
+    expect(described_class.missing_photo_cases(10)).to contain_exactly(no_photo)
+  end
+
+  it 'counts a case whose default_avatar_url is a leftover upload or placeholder as having no photo' do
+    leftover = create(:case, title: 'Leftover URL case').tap do |c|
+      c.update_column(:default_avatar_url, 'https://ebwiki.s3.amazonaws.com/uploads/case/avatar/1/face.jpg')
+    end
+    placeholder = create(:case, title: 'Placeholder case').tap do |c|
+      c.update_column(:default_avatar_url, '/assets/default_avatar.png')
+    end
+
+    expect(described_class.missing_photo_cases(10)).to eq([no_photo, leftover, placeholder])
+  end
+
+  it 'searches by the first subject name and the case city, and links the photo page' do
+    create(:subject, case: no_photo, name: 'Jane Roe')
+    text = described_class.call(limit: 10, finder: finder)
+
+    expect(finder.searches).to eq([['Jane Roe', 'Albany']])
+    expect(text).to include("## No photo case\n\nCase: /cases/#{no_photo.slug}/friendly_photo")
+  end
+
+  it 'falls back to the case title when the case has no subject' do
+    described_class.call(limit: 10, finder: finder)
+
+    expect(finder.searches).to eq([['No photo case', 'Albany']])
+  end
+
+  it 'stops at the limit, oldest case first' do
+    create(:case, title: 'Later case')
+    described_class.call(limit: 1, finder: finder)
+
+    expect(finder.searches.map(&:first)).to eq(['No photo case'])
+  end
+
+  it 'refuses a limit outside 1 to 50' do
+    expect { described_class.call(limit: 0, finder: finder) }.to raise_error(ArgumentError)
+    expect { described_class.call(limit: 51, finder: finder) }.to raise_error(ArgumentError)
+  end
+
+  it 'changes no case' do
+    snapshot = Case.order(:id).pluck(:id, :updated_at, :avatar, :default_avatar_url)
+    described_class.call(limit: 10, finder: finder)
+
+    expect(Case.order(:id).pluck(:id, :updated_at, :avatar, :default_avatar_url)).to eq(snapshot)
+  end
+
+  it 'blocks any database write made while the list is built' do
+    writer = Class.new do
+      def call(name:, city:)
+        Case.first.update!(summary: "#{name} #{city}")
+      end
+    end.new
+
+    expect { described_class.call(limit: 1, finder: writer) }.to raise_error(ActiveRecord::ReadOnlyError)
+    expect(no_photo.reload.summary).to eq('Added case')
+  end
+end

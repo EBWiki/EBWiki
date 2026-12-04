@@ -190,3 +190,19 @@ authorization so liveness probes succeed before a custom domain is attached.
 - [ ] Health check path `/up` returns **200**.
 - [ ] After deploy, `curl -sS -H 'Accept: application/json' https://<host>/up`
   shows `deploy_rev` matching the deployed `main` commit.
+
+## Photo candidates for cases with no photo
+
+To get a review list of web photo candidates for cases that have no photo, run
+this in the Railway service shell:
+
+```sh
+bin/rails "friendly_photos:review_list[10]"
+```
+
+It takes the oldest cases with no uploaded and no reviewed photo (1 to 50,
+default 10), searches Wikipedia, Wikimedia Commons and Openverse for each, and
+prints Markdown with each candidate's source page and rights link. Likely
+booking photos are marked "FLAGGED". It only reads: the database refuses
+writes while it runs, and nothing is attached. A person applies a photo from
+the case's photo page after checking it.
