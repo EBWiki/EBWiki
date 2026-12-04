@@ -28,7 +28,18 @@ RSpec.describe FriendlyPhotoReviewList do
   end
 
   it 'lists only cases with no uploaded and no reviewed photo' do
-    expect(described_class.missing_photo_cases).to contain_exactly(no_photo)
+    expect(described_class.missing_photo_cases(10)).to contain_exactly(no_photo)
+  end
+
+  it 'counts a case whose default_avatar_url is a leftover upload or placeholder as having no photo' do
+    leftover = create(:case, title: 'Leftover URL case').tap do |c|
+      c.update_column(:default_avatar_url, 'https://ebwiki.s3.amazonaws.com/uploads/case/avatar/1/face.jpg')
+    end
+    placeholder = create(:case, title: 'Placeholder case').tap do |c|
+      c.update_column(:default_avatar_url, '/assets/default_avatar.png')
+    end
+
+    expect(described_class.missing_photo_cases(10)).to eq([no_photo, leftover, placeholder])
   end
 
   it 'searches by the first subject name and the case city, and links the photo page' do

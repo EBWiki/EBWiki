@@ -17,9 +17,18 @@ class FriendlyPhotoReviewList
     this_case.subjects.order(:id).pick(:name).presence || this_case.title.to_s
   end
 
-  def self.missing_photo_cases
-    Case.where(avatar: [nil, ''], default_avatar_url: [nil, '']).order(:id)
+  # Oldest first, matching what a case page shows: no uploaded photo, and no
+  # reviewed portrait URL that CasesHelper#case_portrait_url would display.
+  # A leftover upload URL or placeholder in default_avatar_url doesn't count.
+  def self.missing_photo_cases(limit)
+    without_upload = Case.where(avatar: [nil, '']).find_each.lazy
+    without_upload.reject { |this_case| reviewed_portrait?(this_case) }.first(limit)
   end
+
+  def self.reviewed_portrait?(this_case)
+    FriendlyPhotos::SourcePolicy.allowed_image_url?(this_case.default_avatar_url.to_s)
+  end
+  private_class_method :reviewed_portrait?
 
   def initialize(limit:, finder:)
     unless limit.between?(1, MAX_LIMIT)
@@ -39,7 +48,7 @@ class FriendlyPhotoReviewList
   private
 
   def entries
-    self.class.missing_photo_cases.limit(@limit).map do |this_case|
+    self.class.missing_photo_cases(@limit).map do |this_case|
       FriendlyPhotos::ReviewList::Entry.new(
         title: this_case.title,
         path: Rails.application.routes.url_helpers.case_friendly_photo_path(this_case),
