@@ -45,8 +45,14 @@ module Ebwiki
         corrected = original && autocorrected_source(path, original)
         return if corrected.nil? || corrected == original
 
-        File.write(File.join(@repo_root, path), corrected)
-        @git.run!('add', '--', path)
+        file_path = File.join(@repo_root, path)
+        File.write(file_path, corrected)
+        begin
+          @git.run!('add', '--', path)
+        rescue ToolFailedError
+          File.write(file_path, original)
+          raise
+        end
         logger.call(:info, "Autocorrected and staged #{path}.")
         path
       end
