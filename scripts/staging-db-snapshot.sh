@@ -49,8 +49,6 @@ export BACKUP_RECEIPT_DATABASE="$STAGING_EXPECTED_POSTGRES_DB"
 export BACKUP_RECEIPT_CANDIDATE_REVISION="$BACKUP_CANDIDATE_REVISION"
 export BACKUP_RECEIPT_PREVIOUS_IMAGE="$BACKUP_PREVIOUS_IMAGE"
 export BACKUP_RECEIPT_PREVIOUS_SCHEMA_VERSION="$BACKUP_PREVIOUS_SCHEMA_VERSION"
-export BACKUP_RECEIPT_CREATED_AT
-BACKUP_RECEIPT_CREATED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 export BACKUP_RECEIPT_BUCKET="$R2_BUCKET_NAME"
 export BACKUP_RECEIPT_OBJECT_KEY="$object_key"
 export BACKUP_RECEIPT_ENCRYPTION="${BACKUP_ENCRYPTION:-R2 default encryption at rest}"
@@ -63,6 +61,7 @@ snapshot_state="failed"
 infra_snapshot_finish() {
   local rc=$?
   if [ "$snapshot_state" != "complete" ]; then
+    export BACKUP_RECEIPT_CREATED_AT="${BACKUP_RECEIPT_CREATED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
     infra_backup_receipt_write "$workdir" "$snapshot_state" "$receipt_out" || true
     echo "Snapshot ${snapshot_state}. Receipt with status ${snapshot_state}: ${receipt_out}" >&2
     [ "$rc" -ne 0 ] || rc=1
@@ -108,6 +107,8 @@ streamed_size="$(infra_backup_receipt_measurement "$workdir" size_bytes)"
 export BACKUP_RECEIPT_OBJECT_VERSION
 BACKUP_RECEIPT_OBJECT_VERSION="$(jq -r '.VersionId // ("etag:" + (.ETag | gsub("\""; "")))' <<<"$head_json")"
 
+export BACKUP_RECEIPT_CREATED_AT
+BACKUP_RECEIPT_CREATED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 infra_backup_receipt_write "$workdir" "complete" "$receipt_out"
 
 # Refuse to call it a backup unless the gate would accept this receipt now.
