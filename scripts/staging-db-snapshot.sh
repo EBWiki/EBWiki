@@ -160,12 +160,26 @@ BACKUP_NOW="$(jq -r '.created_at | fromdateiso8601' "$receipt_out")" \
   BACKUP_EXPECTED_REVISION="$BACKUP_CANDIDATE_REVISION" \
   infra_backup_receipt_assert "$receipt_out"
 
-for key in "$receipt_key" "$revision_receipt_key"; do
-  infra_snapshot_step aws s3 cp "$receipt_out" "s3://${R2_BUCKET_NAME}/${key}" \
+infra_snapshot_upload_receipt() {
+  infra_snapshot_step aws s3 cp "$receipt_out" "s3://${R2_BUCKET_NAME}/$1" \
     --endpoint-url "$R2_S3_ENDPOINT" \
     --content-type application/json \
     --only-show-errors
-done
+}
+
+infra_snapshot_upload_receipt "$receipt_key"
+
+# The pre-deploy gate reads only the by-revision copy. When two snapshots of the
+# same commit overlap, keep whichever receipt is newer, so a slow run doesn't
+# replace a fresher receipt with its older one.
+existing_revision_receipt="$workdir/existing-revision-receipt.json"
+if aws s3 cp "s3://${R2_BUCKET_NAME}/${revision_receipt_key}" "$existing_revision_receipt" \
+  --endpoint-url "$R2_S3_ENDPOINT" --only-show-errors 2>/dev/null \
+  && [[ "$(jq -r '.created_at // ""' "$existing_revision_receipt" 2>/dev/null)" > "$BACKUP_RECEIPT_CREATED_AT" ]]; then
+  echo "A newer receipt for this commit is already at ${revision_receipt_key}; leaving it in place." >&2
+else
+  infra_snapshot_upload_receipt "$revision_receipt_key"
+fi
 
 snapshot_state="complete"
 echo "Uploaded staging Postgres snapshot to s3://${R2_BUCKET_NAME}/${object_key}"
