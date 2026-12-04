@@ -57,6 +57,21 @@ RSpec.describe 'Friendly photos', type: :request do
       expect(response.body).to include('name="license_url"')
     end
 
+    it 'hides the image of a likely booking photo and lists it last' do
+      sign_in user
+      wikipedia = fixture('wikipedia_pageimages.json')
+      wikipedia['query']['pages']['42']['title'] = 'Jane Doe booking photo'
+      stub_sources(wikipedia: wikipedia, commons: fixture('commons_search_public_domain.json'))
+
+      get case_friendly_photo_path(this_case)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include(%(src="#{portrait}"))
+      expect(response.body).to include('Image hidden: this looks like a booking or arrest photo.')
+      expect(response.body.index('File:County_archive.jpg'))
+        .to be < response.body.index('Jane Doe booking photo')
+    end
+
     it 'still lists other portraits when Wikipedia fails' do
       sign_in user
       stub_sources(

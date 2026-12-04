@@ -54,7 +54,9 @@ module FriendlyPhotos
     end
 
     def prepare(hits)
-      hits.group_by(&:image_url).filter_map { |_, group| combine(group) }
+      combined = hits.group_by(&:image_url).filter_map { |_, group| combine(group) }
+      portraits, flagged = combined.partition { |hit| !hit.likely_mugshot }
+      portraits + flagged
     end
 
     def combine(group)
