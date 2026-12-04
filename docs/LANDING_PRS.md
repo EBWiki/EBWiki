@@ -31,3 +31,5 @@ A landing PR that crosses about 25 files, or that mixes bot/CODEOWNERS deletion 
 3. If not, split the branch. Open the smallest PR first.
 
 If a working tree is already mixed, agents should use `.cursor/skills/splitting-oversized-prs/SKILL.md`.
+
+[Throwaway broken link for GKT-2027](DOES_NOT_EXIST.md)
