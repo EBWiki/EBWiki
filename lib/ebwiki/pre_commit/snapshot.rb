@@ -6,8 +6,6 @@ require 'tmpdir'
 module Ebwiki
   module PreCommit
     class Snapshot
-      RENAME_OR_COPY_STATUSES = %w[R C].freeze
-
       def initialize(repo_root:, git: GitCommand.new(repo_root: repo_root))
         @repo_root = repo_root
         @git = git
@@ -62,7 +60,7 @@ module Ebwiki
       end
 
       def remove_renamed_source(root, entry)
-        return unless RENAME_OR_COPY_STATUSES.include?(entry[:status][0]) && entry[:old_path]
+        return unless entry[:status][0] == 'R' && entry[:old_path]
 
         FileUtils.rm_f(File.join(root, entry[:old_path]))
       end
