@@ -7,7 +7,7 @@ This guide will explain the process of deploying the latest version of EBWiki to
 1. [Prerequisites](#prerequisites)
 2. [Deploy to Heroku](#deploy-to-heroku)
 3. [Handling the Database](#handling-the-database)
-4. [Reindex for Search](#reindex-for-search)
+4. [Search indexes](#search-indexes)
 
 ## Prerequisites
 Before getting started, install a copy of the Heroku CLI on your computer.  You can find the installation instructions at the link below:
@@ -53,12 +53,18 @@ heroku pg:backups:download
 
 In another terminal, delete the old production backup and rename the latest one from `latest.dump` to `MM_YYYY.dump`, with the appropriate values filled in. 
 
-## Reindex for Search
+## Search indexes
 
-Finally, let's redo the indexes we use for searching in the app:
+Case search lives in Postgres (`cases.tsv` with a GIN index). After
+`db:migrate` on deploy, no separate search reindex step is required.
 
-```
-heroku run rake searchkick:reindex:all  --app ebwiki
-```
+### Release tasks and migrations
+
+Railway staging runs `release-tasks.sh` as the pre-deploy command
+(`railway.toml`); Heroku uses the same script via the `release:` process type
+in `Procfile`. The script runs `bundle exec rails db:migrate` only. It uses
+`set -euo pipefail`, so a failed migration exits nonzero. Whether that failure
+blocks the new image depends on the platform's treatment of the script's exit
+status.
 
 And with that, we're done!
