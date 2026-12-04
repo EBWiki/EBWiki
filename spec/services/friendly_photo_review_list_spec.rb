@@ -20,15 +20,24 @@ RSpec.describe FriendlyPhotoReviewList do
   end
 
   let!(:no_photo) { create(:case, title: 'No photo case', city: 'Albany') }
-  let!(:uploaded) { create(:case, title: 'Uploaded photo case').tap { |c| c.update_column(:avatar, 'face.jpg') } }
+  let!(:uploaded) do
+    create(:case, title: 'Uploaded photo case').tap do |c|
+      c.update_column(:avatar, 'face.jpg')
+    end
+  end
   let!(:reviewed) do
     create(:case, title: 'Reviewed photo case').tap do |c|
       c.update_column(:default_avatar_url, 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Face.jpg')
     end
   end
+  let!(:placeholder_url) do
+    create(:case, title: 'Placeholder portrait address').tap do |c|
+      c.update_column(:default_avatar_url, '/uploads/case/avatar/1/photo.jpg')
+    end
+  end
 
   it 'lists only cases with no uploaded and no reviewed photo' do
-    expect(described_class.missing_photo_cases).to contain_exactly(no_photo)
+    expect(described_class.missing_photo_cases).to contain_exactly(no_photo, placeholder_url)
   end
 
   it 'searches by the first subject name and the case city, and links the photo page' do

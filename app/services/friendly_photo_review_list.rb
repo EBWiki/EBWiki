@@ -18,7 +18,12 @@ class FriendlyPhotoReviewList
   end
 
   def self.missing_photo_cases
-    Case.where(avatar: [nil, ''], default_avatar_url: [nil, '']).order(:id)
+    ids = Case.where(avatar: [nil, '']).order(:id).filter_map do |this_case|
+      next if FriendlyPhotos::SourcePolicy.allowed_image_url?(this_case.default_avatar_url.to_s)
+
+      this_case.id
+    end
+    Case.where(id: ids).order(:id)
   end
 
   def initialize(limit:, finder:)
