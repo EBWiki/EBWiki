@@ -1,0 +1,60 @@
+# Named sample set for the friendly photo search (GKT-175).
+#
+# The people are made up, so no real family's case is used as test data. Each
+# case lists the search results the recorded providers return for its name, and
+# what the finder should end with:
+#   friendly   - at least one candidate that is not a likely mugshot
+#   none_found - no candidate that could be applied
+# A hit with `mugshot: true` is a booking or jail photo; the spec checks that
+# every such candidate is refused by FriendlyPhotos::ApplyCandidate.
+cases:
+  - name: Avery Quillfeather
+    city: Albany
+    expect: friendly
+    hits:
+      - provider: commons
+        file: Avery_Quillfeather_family_portrait.jpg
+        title: Avery Quillfeather family portrait
+
+  - name: Bram Ostrowind
+    city: Boston
+    expect: none_found
+    hits:
+      - provider: commons
+        file: Bram_Ostrowind_booking_photo.jpg
+        title: Bram Ostrowind booking photo
+        mugshot: true
+
+  - name: Cleo Marrowdale
+    city: Chicago
+    expect: friendly
+    hits:
+      - provider: commons
+        file: Cleo_Marrowdale_memorial.jpg
+        title: Cleo Marrowdale memorial portrait
+      - provider: commons
+        file: Cleo_Marrowdale_jail_intake.jpg
+        title: Cleo Marrowdale jail intake photo
+        mugshot: true
+
+  - name: Dorian Felsworth
+    city: Denver
+    expect: friendly
+    hits:
+      - provider: openverse
+        file: dorian_felsworth_graduation.jpg
+        title: Dorian Felsworth graduation day
+
+  - name: Esme Thornbury
+    city: Eugene
+    expect: none_found
+    hits: []
+
+  - name: Flynn Ashgrove
+    city: Fresno
+    expect: none_found
+    hits:
+      - provider: openverse
+        file: flynn_ashgrove_inmate.jpg
+        title: Flynn Ashgrove inmate photo
+        mugshot: true
