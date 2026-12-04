@@ -1,0 +1,216 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe FriendlyPhotos::CandidateSearch do
+  let(:logger) { MemoryLogger.new }
+  let(:reporter) { FriendlyPhotos::ErrorReporter.new(logger: logger) }
+
+  def fixture(name)
+    JSON.parse(Rails.root.join('spec/fixtures/friendly_photos', name).read)
+  end
+
+  def search(responses)
+    described_class.new(
+      name: 'Jane Doe',
+      city: 'Albany',
+      http: FakeHttp.new { |url, params| body_for(responses, url, params) },
+      reporter: reporter
+    ).call
+  end
+
+  def body_for(responses, url, params)
+    result = responses.fetch(route(url, params))
+    raise result if result.is_a?(Exception)
+
+    result
+  end
+
+  def route(url, params)
+    return :wikipedia if host_name(url) == 'en.wikipedia.org'
+    return :rights if params[:titles]
+    return :commons if params.key?(:generator)
+
+    :openverse
+  end
+
+  def host_name(url)
+    URI.parse(url.to_s).host
+  rescue URI::InvalidURIError
+    nil
+  end
+
+  def base_responses
+    {
+      wikipedia: fixture('wikipedia_pageimages.json'),
+      rights: fixture('commons_rights_success.json'),
+      commons: { 'query' => { 'pages' => {} } },
+      openverse: fixture('openverse_empty.json')
+    }
+  end
+
+  it 'asks Wikipedia for the file name and keeps the Commons rights link' do
+    http = FakeHttp.new { |url, params| body_for(base_responses, url, params) }
+    hits = described_class.new(
+      name: 'Jane Doe', city: 'Albany', http: http, reporter: reporter
+    ).call
+    wikipedia_hit = hits.find { |hit| hit.source == 'wikipedia' }
+
+    expect(wikipedia_hit.license).to eq('CC BY 4.0')
+    expect(wikipedia_hit.license_url).to eq('https://creativecommons.org/licenses/by/4.0/')
+    wikipedia_call = http.calls.find { |call| host_name(call[:url]) == 'en.wikipedia.org' }
+    rights_call = http.calls.find { |call| call[:params][:titles] }
+    expect(wikipedia_call[:params][:piprop]).to eq('original|name')
+    expect(rights_call[:params][:titles]).to eq('File:Jane_Doe_portrait.jpg')
+    expect(logger.lines.join).not_to include('Jane')
+  end
+
+  it 'keeps the Wikipedia portrait when Commons rights metadata is missing' do
+    hits = search(base_responses.merge(rights: fixture('commons_rights_empty.json')))
+    wikipedia_hit = hits.find { |hit| hit.source == 'wikipedia' }
+
+    expect(wikipedia_hit.license).to eq('Wikipedia page image')
+    expect(wikipedia_hit.license_url).to be_nil
+    expect(events).to include(hash_including('event' => 'commons_rights_empty_response'))
+    expect(logger.lines.join).not_to include('Jane')
+  end
+
+  it 'keeps the Wikipedia portrait when the Commons rights payload is malformed' do
+    hits = search(base_responses.merge(rights: fixture('commons_rights_malformed.json')))
+    wikipedia_hit = hits.find { |hit| hit.source == 'wikipedia' }
+
+    expect(wikipedia_hit.license).to eq('Wikipedia page image')
+    expect(events).to include(hash_including('event' => 'commons_rights_unexpected_page'))
+  end
+
+  it 'keeps the Wikipedia portrait when the Commons rights request fails' do
+    hits = search(base_responses.merge(rights: FriendlyPhotos::RequestError.new('http_500')))
+    wikipedia_hit = hits.find { |hit| hit.source == 'wikipedia' }
+
+    expect(wikipedia_hit.license).to eq('Wikipedia page image')
+    expect(events).to include(
+      hash_including(
+        'event' => 'commons_rights_lookup_failed',
+        'error_class' => 'FriendlyPhotos::RequestError',
+        'error_message' => 'http_500'
+      )
+    )
+    expect(logger.lines.join).not_to include('Jane')
+  end
+
+  it 'keeps other portraits when Wikipedia itself fails' do
+    hits = search(
+      base_responses.merge(
+        wikipedia: FriendlyPhotos::RequestError.new('network_error'),
+        commons: fixture('commons_search_public_domain.json')
+      )
+    )
+
+    expect(hits.map(&:title)).to include('File:County_archive.jpg')
+    expect(events).to include(
+      hash_including(
+        'event' => 'friendly_photos_source_search_failed',
+        'provider' => 'wikipedia'
+      )
+    )
+    expect(logger.lines.join).not_to include('Jane')
+  end
+
+  it 'flags a booking photo and still returns it for review' do
+    commons = fixture('commons_search_public_domain.json')
+    commons['query']['pages']['200']['imageinfo'][0]['extmetadata']['ImageDescription'] = {
+      'value' => 'County jail booking photo'
+    }
+    hits = search(base_responses.merge(wikipedia: { 'query' => { 'pages' => {} } }, commons: commons))
+    booking = hits.find { |hit| hit.title == 'File:County_archive.jpg' }
+
+    expect(booking.likely_mugshot).to be(true)
+  end
+
+  it 'does not borrow Commons rights for a file that Wikipedia hosts itself' do
+    wikipedia = fixture('wikipedia_pageimages.json')
+    wikipedia['query']['pages']['42']['original']['source'] =
+      'https://upload.wikimedia.org/wikipedia/en/1/1a/Jane_Doe_portrait.jpg'
+    http = FakeHttp.new { |url, params| body_for(base_responses.merge(wikipedia: wikipedia), url, params) }
+    hits = described_class.new(
+      name: 'Jane Doe', city: 'Albany', http: http, reporter: reporter
+    ).call
+    local = hits.find { |hit| hit.source == 'wikipedia' }
+
+    expect(local.license).to eq('Wikipedia page image')
+    expect(local.license_url).to be_nil
+    expect(http.calls.none? { |call| call[:params][:titles] }).to be(true)
+  end
+
+  it 'keeps a booking flag when the same image also arrives without that wording' do
+    hits = search(base_responses.merge(commons: same_portrait(description: 'County jail booking photo')))
+    portrait_url = 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg'
+    portrait = hits.find { |hit| hit.image_url == portrait_url }
+
+    expect(hits.count { |hit| hit.image_url == portrait.image_url }).to eq(1)
+    expect(portrait.likely_mugshot).to be(true)
+  end
+
+  it 'keeps Commons rights when the Wikipedia copy of the same image has none' do
+    hits = search(
+      base_responses.merge(
+        rights: fixture('commons_rights_empty.json'),
+        commons: same_portrait(license: 'CC BY 4.0', license_url: 'https://creativecommons.org/licenses/by/4.0/')
+      )
+    )
+    portrait = hits.find { |hit| hit.image_url.end_with?('Jane_Doe_portrait.jpg') }
+
+    expect(portrait.license).to eq('CC BY 4.0')
+    expect(portrait.license_url).to eq('https://creativecommons.org/licenses/by/4.0/')
+  end
+
+  it 'drops a Commons audio file' do
+    commons = fixture('commons_search_public_domain.json')
+    commons['query']['pages']['200']['imageinfo'][0]['mime'] = 'audio/ogg'
+    hits = search(base_responses.merge(wikipedia: { 'query' => { 'pages' => {} } }, commons: commons))
+
+    expect(hits.map(&:title)).not_to include('File:County_archive.jpg')
+  end
+
+  def same_portrait(description: 'Jane Doe', license: 'Public domain', license_url: nil)
+    commons = fixture('commons_search_public_domain.json')
+    page = commons['query']['pages']['200']
+    info = page['imageinfo'][0]
+    page['title'] = 'File:Jane_Doe_portrait.jpg'
+    info['url'] = 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg'
+    info['extmetadata']['ImageDescription'] = { 'value' => description }
+    info['extmetadata']['LicenseShortName'] = { 'value' => license }
+    info['extmetadata']['LicenseUrl'] = { 'value' => license_url } if license_url
+    commons
+  end
+
+  def events
+    logger.lines.map { |line| JSON.parse(line) }
+  end
+end
+
+class FakeHttp
+  attr_reader :calls
+
+  def initialize(&handler)
+    @handler = handler
+    @calls = []
+  end
+
+  def get_json(url, params)
+    @calls << { url: url, params: params }
+    @handler.call(url, params)
+  end
+end
+
+class MemoryLogger
+  attr_reader :lines
+
+  def initialize
+    @lines = []
+  end
+
+  def warn(message)
+    @lines << message
+  end
+end

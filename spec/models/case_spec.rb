@@ -175,6 +175,15 @@ describe '#default_avatar_url', versioning: true do
     allow(this_case).to receive(:default_avatar_url).and_return(avatar_mock.url)
     expect(this_case.default_avatar_url).to_not be_nil
   end
+
+  it 'keeps a reviewed portrait address when the case is saved again' do
+    portrait = 'https://upload.wikimedia.org/wikipedia/commons/a/ab/portrait.jpg'
+    this_case = FactoryBot.create(:case, default_avatar_url: portrait)
+
+    this_case.update!(summary: 'Noted a follow-up edit')
+
+    expect(this_case.reload.default_avatar_url).to eq(portrait)
+  end
 end
 
 describe '.search_text' do

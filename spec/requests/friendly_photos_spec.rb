@@ -1,0 +1,145 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'Friendly photos', type: :request do
+  let(:user) { create(:user) }
+  let(:this_case) { create(:case, title: 'Jane Doe case', city: 'Albany') }
+  let(:portrait) { 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg' }
+  let(:rights) { 'https://creativecommons.org/licenses/by/4.0/' }
+
+  def fixture(name)
+    JSON.parse(Rails.root.join('spec/fixtures/friendly_photos', name).read)
+  end
+
+  def stub_sources(
+    wikipedia: fixture('wikipedia_pageimages.json'),
+    rights_body: fixture('commons_rights_success.json'),
+    commons: { 'query' => { 'pages' => {} } },
+    openverse: fixture('openverse_empty.json'),
+    wikipedia_status: 200
+  )
+    stub_request(:get, %r{en\.wikipedia\.org/w/api\.php})
+      .to_return(status: wikipedia_status, body: wikipedia.to_json,
+                 headers: { 'Content-Type' => 'application/json' })
+    stub_request(:get, %r{commons\.wikimedia\.org/w/api\.php})
+      .with(query: hash_including('generator' => 'search'))
+      .to_return(status: 200, body: commons.to_json, headers: { 'Content-Type' => 'application/json' })
+    stub_request(:get, %r{commons\.wikimedia\.org/w/api\.php})
+      .with(query: hash_including('titles' => 'File:Jane_Doe_portrait.jpg'))
+      .to_return(status: 200, body: rights_body.to_json, headers: { 'Content-Type' => 'application/json' })
+    stub_request(:get, %r{api\.openverse\.org/v1/images})
+      .to_return(status: 200, body: openverse.to_json, headers: { 'Content-Type' => 'application/json' })
+  end
+
+  before do
+    create(:subject, name: 'Jane Doe', case_id: this_case.id)
+  end
+
+  describe 'GET /cases/:id/friendly_photo' do
+    it 'asks a signed-in editor to sign in before searching' do
+      get case_friendly_photo_path(this_case)
+
+      expect(response).to redirect_to(new_user_session_path)
+    end
+
+    it 'shows a rights link and says when a candidate has no safe link' do
+      sign_in user
+      stub_sources(commons: fixture('commons_search_public_domain.json'))
+
+      get case_friendly_photo_path(this_case)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('Rights path')
+      expect(response.body).to include(rights)
+      expect(response.body).to include('No rights link available')
+      expect(response.body).to include('Public domain')
+      expect(response.body).to include('name="license_url"')
+    end
+
+    it 'still lists other portraits when Wikipedia fails' do
+      sign_in user
+      stub_sources(
+        wikipedia_status: 500,
+        wikipedia: { 'error' => 'unavailable' },
+        commons: fixture('commons_search_public_domain.json')
+      )
+
+      get case_friendly_photo_path(this_case)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('File:County_archive.jpg')
+      expect(response.body).to include('No rights link available')
+    end
+  end
+
+  describe 'POST /cases/:id/friendly_photo', :versioning do
+    let(:commons_page) { 'https://commons.wikimedia.org/wiki/File:Jane_Doe_portrait.jpg' }
+
+    before { sign_in user }
+
+    def attach(license:, license_url:)
+      post case_friendly_photo_path(this_case), params: {
+        source: 'wikipedia',
+        title: 'Jane Doe',
+        image_url: portrait,
+        page_url: 'https://en.wikipedia.org/wiki/Jane_Doe',
+        license: license,
+        license_url: license_url,
+        author: '',
+        description: 'Jane Doe',
+        likely_mugshot: '0'
+      }
+    end
+
+    it 'saves the portrait and records the label and rights link in case history' do
+      attach(license: 'CC BY 4.0', license_url: rights)
+
+      expect(response).to redirect_to(case_path(this_case))
+      expect(this_case.reload.default_avatar_url).to eq(portrait)
+
+      follow_redirect!
+      expect(response.body).to include(portrait)
+
+      get cases_history_path(this_case)
+      expect(response.body).to include('CC BY 4.0')
+      expect(response.body).to include(rights)
+    end
+
+    it 'records the rights link when the label is blank' do
+      attach(license: '', license_url: rights)
+
+      expect(response).to redirect_to(case_path(this_case))
+      version = this_case.versions.reorder(id: :desc).first
+      expect(version.comment).to eq(
+        "Applied reviewed profile picture 'Jane Doe' (#{rights})."
+      )
+    end
+
+    it 'refuses an unsafe rights link and leaves the case photo unchanged' do
+      stub_sources
+      attach(license: '', license_url: 'javascript:alert(1)')
+
+      expect(response).to redirect_to(case_friendly_photo_path(this_case))
+      follow_redirect!
+      expect(response.body).to include('invalid rights path URL')
+      expect(this_case.reload.default_avatar_url).to be_nil
+    end
+  end
+
+  describe 'the case page' do
+    it 'offers the photo finder to a signed-in editor' do
+      sign_in user
+
+      get case_path(this_case)
+
+      expect(response.body).to include('Find a photo')
+    end
+
+    it 'does not offer the photo finder to a guest' do
+      get case_path(this_case)
+
+      expect(response.body).not_to include('Find a photo')
+    end
+  end
+end
