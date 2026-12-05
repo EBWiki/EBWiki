@@ -1,0 +1,80 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+require 'news_suggestions'
+
+RSpec.describe NewsSuggestions::Scorer do
+  let(:profile) do
+    NewsSuggestions::CaseProfile.new(
+      case_id: 1, names: ['Tamir Rice'], city: 'Cleveland', state_name: 'Ohio',
+      incident_date: Date.new(2014, 11, 22), agency_names: ['Cleveland Division of Police'],
+      linked_url_keys: []
+    )
+  end
+
+  def candidate(title:, snippet: '', published_on: nil)
+    NewsSuggestions::Candidate.from_h(
+      url: 'https://example.com/a', title: title, snippet: snippet, published_on: published_on
+    )
+  end
+
+  def score(**)
+    described_class.new.call(profile, candidate(**))
+  end
+
+  it 'scores a full match in the title with every reason listed' do
+    result = score(
+      title: 'Tamir Rice, 12, shot by Cleveland police',
+      snippet: 'The Cleveland Division of Police said ... in Ohio',
+      published_on: '2014-11-24'
+    )
+
+    expect(result.points).to eq(85)
+    expect(result.reasons).to eq(
+      ['full name in title: Tamir Rice', 'city: Cleveland', 'state: Ohio',
+       'agency: Cleveland Division of Police', 'published 2 days after the incident']
+    )
+    expect(result.name_match?).to be(true)
+  end
+
+  it 'scores a name found only in the text lower than one in the title' do
+    in_text = score(title: 'Boy shot in park', snippet: 'Tamir Rice was 12')
+    in_title = score(title: 'Tamir Rice shot in park')
+
+    expect(in_text.points).to be < in_title.points
+    expect(in_text.reasons).to include('full name in text: Tamir Rice')
+  end
+
+  it 'gives a surname alone only a few points and no name match' do
+    result = score(title: 'Condoleezza Rice speaks in Cleveland')
+
+    expect(result.reasons).to include('surname only: Rice')
+    expect(result.name_match?).to be(false)
+    expect(result.points).to eq(25)
+  end
+
+  it 'takes points away from an article dated before the incident' do
+    result = score(title: 'Tamir Rice wins school award', published_on: '2013-05-01')
+
+    expect(result.points).to eq(10)
+    expect(result.reasons).to include('published 570 days before the incident')
+  end
+
+  it 'neither rewards nor penalizes an article dated a day or two early' do
+    result = score(title: 'Tamir Rice shot in Cleveland', published_on: '2014-11-21')
+
+    expect(result.points).to eq(55)
+    expect(result.reasons.grep(/published/)).to be_empty
+  end
+
+  it 'adds nothing for an article more than a year after the incident' do
+    result = score(title: 'Tamir Rice', published_on: '2020-01-01')
+    expect(result.points).to eq(40)
+  end
+
+  it 'scores an unrelated article at zero' do
+    result = score(title: 'Weather in Miami')
+    expect(result.points).to eq(0)
+    expect(result.reasons).to be_empty
+  end
+end
