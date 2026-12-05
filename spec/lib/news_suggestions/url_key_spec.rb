@@ -1,0 +1,29 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+require 'news_suggestions'
+
+RSpec.describe NewsSuggestions::UrlKey do
+  it 'gives the same key for trivially different forms of one address' do
+    keys = [
+      'https://www.Example.com/news/story/',
+      'http://example.com/news/story',
+      'https://example.com/news/story#comments',
+      'https://example.com/news/story?utm_source=x&fbclid=y'
+    ].map { |url| described_class.call(url) }
+
+    expect(keys.uniq).to eq(['example.com/news/story'])
+  end
+
+  it 'keeps query parameters that identify the article, in a stable order' do
+    expect(described_class.call('https://example.com/a?b=2&id=7&utm_medium=z'))
+      .to eq('example.com/a?b=2&id=7')
+  end
+
+  it 'returns nil for addresses that are not web links' do
+    expect(described_class.call('javascript:alert(1)')).to be_nil
+    expect(described_class.call('mailto:a@example.com')).to be_nil
+    expect(described_class.call('not a url')).to be_nil
+    expect(described_class.call(nil)).to be_nil
+  end
+end
