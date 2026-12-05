@@ -60,6 +60,13 @@ RSpec.describe NewsSuggestions::Scorer do
     expect(result.reasons).to include('published 570 days before the incident')
   end
 
+  it 'neither rewards nor penalizes an article dated a day or two early' do
+    result = score(title: 'Tamir Rice shot in Cleveland', published_on: '2014-11-21')
+
+    expect(result.points).to eq(55)
+    expect(result.reasons.grep(/published/)).to be_empty
+  end
+
   it 'adds nothing for an article more than a year after the incident' do
     result = score(title: 'Tamir Rice', published_on: '2020-01-01')
     expect(result.points).to eq(40)

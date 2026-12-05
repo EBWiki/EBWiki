@@ -18,6 +18,9 @@ module NewsSuggestions
       state: 5, agency: 15, after_incident: 10, before_incident: -30
     }.freeze
     RECENT_DAYS = 365
+    # Dates a day or two early are usually time zones or data entry, not an
+    # older story, so they get neither the bonus nor the penalty.
+    DATE_GRACE_DAYS = 2
 
     def call(profile, candidate)
       reasons = []
@@ -76,7 +79,7 @@ module NewsSuggestions
       return 0 unless profile.incident_date && candidate.published_on
 
       days = (candidate.published_on - profile.incident_date).to_i
-      return 0 if days > RECENT_DAYS
+      return 0 if days > RECENT_DAYS || days.between?(-DATE_GRACE_DAYS, -1)
 
       if days.negative?
         reasons << "published #{-days} days before the incident"

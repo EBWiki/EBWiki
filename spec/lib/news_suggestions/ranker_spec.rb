@@ -52,6 +52,14 @@ RSpec.describe NewsSuggestions::Ranker do
     expect(suggestions).to be_empty
   end
 
+  it 'still suggests a full match dated one day before the incident' do
+    suggestions = described_class.new.call(profile, [
+      candidate('https://a.example/1', 'Tamir Rice shot in Cleveland, Ohio', '2014-11-21')
+    ])
+
+    expect(suggestions.map(&:points)).to eq([60])
+  end
+
   it 'leaves out low scores and invalid addresses' do
     suggestions = described_class.new.call(profile, [
       candidate('https://a.example/1', 'Tamir Rice', '2013-01-01'),

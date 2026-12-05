@@ -22,6 +22,14 @@ RSpec.describe NewsSuggestions::Candidate do
         .to be_nil
     end
 
+    it 'turns a DateTime into a plain date, so day counts are whole days' do
+      date_time = DateTime.new(2014, 11, 21, 23, 30)
+      published_on = described_class.from_h(url: 'https://example.com', published_on: date_time).published_on
+
+      expect(published_on).to eq(Date.new(2014, 11, 21))
+      expect(published_on).not_to be_a(DateTime)
+    end
+
     it 'accepts a time and keeps its date' do
       time = Time.utc(2015, 1, 2, 23, 0)
       expect(described_class.from_h(url: 'https://example.com', published_on: time).published_on)

@@ -12,7 +12,8 @@ module NewsSuggestions
     end
 
     def self.to_date(value)
-      return value if value.is_a?(Date)
+      # Date, DateTime and Time all answer to_date; a DateTime is a Date, so
+      # converting it here drops the time of day before any day count.
       return value.to_date if value.respond_to?(:to_date) && !value.is_a?(String)
 
       Date.parse(value.to_s)
