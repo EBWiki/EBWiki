@@ -17,14 +17,20 @@ module NewsSuggestions
     end
 
     def call(profile, candidates)
-      unique(candidates)
-        .reject { |candidate| profile.already_linked?(candidate.url) }
-        .filter_map { |candidate| suggestion(profile, candidate) }
-        .sort_by { |s| [-s.points, -(s.candidate.published_on&.jd || 0), s.candidate.url] }
-        .first(@limit)
+      suggestions = unique(candidates)
+                    .reject { |candidate| profile.already_linked?(candidate.url) }
+                    .filter_map { |candidate| suggestion(profile, candidate) }
+      rank(suggestions).first(@limit)
     end
 
     private
+
+    # Highest score first; on a tie, the newer article first.
+    def rank(suggestions)
+      suggestions.sort_by do |s|
+        [-s.points, -(s.candidate.published_on&.jd || 0), s.candidate.url]
+      end
+    end
 
     def unique(candidates)
       candidates.select(&:url_key).group_by(&:url_key).values.map(&:first)

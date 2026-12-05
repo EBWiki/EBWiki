@@ -13,8 +13,12 @@ module NewsSuggestions
         state_name: kase.state.try(:name).to_s.strip,
         incident_date: kase.date,
         agency_names: clean(kase.agencies.map(&:name)),
-        linked_url_keys: kase.links.filter_map { |link| UrlKey.call(link.url) }.uniq
+        linked_url_keys: link_keys(kase)
       )
+    end
+
+    def self.link_keys(kase)
+      kase.links.filter_map { |link| UrlKey.call(link.url) }.uniq
     end
 
     # The victims' names, or the case title when no subject is recorded.
