@@ -15,7 +15,7 @@ module NewsSuggestions
 
     WEIGHTS = {
       name_in_title: 40, name_in_snippet: 30, surname_only: 10, city: 15,
-      state: 5, agency: 15, after_incident: 10, before_incident: -30
+      state: 5, agency: 15, after_incident: 10, before_incident: -25
     }.freeze
     RECENT_DAYS = 365
     # Dates a day or two early are usually time zones or data entry, not an
@@ -78,7 +78,7 @@ module NewsSuggestions
     def date_points(profile, candidate, reasons)
       return 0 unless profile.incident_date && candidate.published_on
 
-      days = (candidate.published_on - profile.incident_date).to_i
+      days = (candidate.published_on.to_date - profile.incident_date.to_date).to_i
       return 0 if days > RECENT_DAYS || days.between?(-DATE_GRACE_DAYS, -1)
 
       if days.negative?
