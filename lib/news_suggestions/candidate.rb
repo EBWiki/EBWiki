@@ -7,7 +7,7 @@ module NewsSuggestions
   Candidate = Data.define(:url, :title, :snippet, :published_on, :source) do
     def self.from_h(attrs)
       attrs = attrs.to_h.transform_keys(&:to_sym)
-      text = %i[url title snippet source].to_h { |key| [key, attrs[key].to_s.strip] }
+      text = %i[url title snippet source].index_with { |key| attrs[key].to_s.strip }
       new(**text, published_on: to_date(attrs[:published_on]))
     end
 
