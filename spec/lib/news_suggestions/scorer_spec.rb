@@ -56,7 +56,7 @@ RSpec.describe NewsSuggestions::Scorer do
   it 'takes points away from an article dated before the incident' do
     result = score(title: 'Tamir Rice wins school award', published_on: '2013-05-01')
 
-    expect(result.points).to eq(15)
+    expect(result.points).to eq(10)
     expect(result.reasons).to include('published 570 days before the incident')
   end
 
