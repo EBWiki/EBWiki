@@ -26,7 +26,7 @@ gem 'dotenv-rails', '~> 2.7', groups: %i[development test production], require: 
 gem 'fog-aws', '~> 3.33'
 gem 'friendly_id', '~> 5.7'
 gem 'galerts', '~> 1.1'
-gem 'geocoder', '~> 1.6'
+gem 'geocoder', '~> 1.8'
 gem 'gibbon', '~> 3.4'
 gem 'groupdate', '~> 5.0'
 gem 'hightop', '~> 0.2'
