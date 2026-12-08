@@ -27,4 +27,4 @@ jobs:
           factory_api_key: ${{ secrets.FACTORY_API_KEY }}
           automatic_review: "true"
           automatic_security_review: "false"
-          allowed_bots: cursor
+          allowed_bots: cursor,grand-kru-factory
