@@ -46,7 +46,34 @@ RSpec.describe AdminPasswordReset do # rubocop:disable Metrics/BlockLength
 
       admin.reload
       expect(admin.encrypted_password).not_to eq(old_digest)
+    end
+
+    it 'authenticates with the new password and not the previous one' do
+      stub_request(:post, DopplerAccountsSecrets::API_URI.to_s).to_return(status: 200, body: '{}')
+
+      expect(admin.valid_password?('password')).to be(true)
+
+      described_class.new(email: admin.email, secrets_client: secrets_client).call
+
+      admin.reload
       expect(admin.valid_password?(known_password)).to be(true)
+      expect(admin.valid_password?('password')).to be(false)
+    end
+
+    it 'unlocks the account when Devise lockable is enabled' do
+      stub_request(:post, DopplerAccountsSecrets::API_URI.to_s).to_return(status: 200, body: '{}')
+
+      allow(User).to receive(:find_by).with(email: admin.email).and_return(admin)
+      allow(admin).to receive(:respond_to?).and_call_original
+      allow(admin).to receive(:respond_to?).with(:unlock_access!).and_return(true)
+      allow(admin).to receive(:access_locked?).and_return(true)
+      expect(admin).to receive(:unlock_access!) do
+        allow(admin).to receive(:access_locked?).and_return(false)
+      end
+
+      described_class.new(email: admin.email, secrets_client: secrets_client).call
+
+      expect(admin.access_locked?).to be(false)
     end
 
     it 'confirms an unconfirmed admin before saving the password' do

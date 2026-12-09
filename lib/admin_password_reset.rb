@@ -49,6 +49,7 @@ class AdminPasswordReset
     user.encrypted_password = Devise::Encryptor.digest(User, generated_secret)
     user.confirmed_at = Time.current if user.confirmed_at.nil?
     user.save!
+    user.unlock_access! if user.respond_to?(:unlock_access!)
   rescue ActiveRecord::RecordInvalid
     raise Error, "Could not update password for #{user.email.inspect}."
   end
