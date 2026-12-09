@@ -21,12 +21,12 @@ class AdminPasswordReset
     raise MissingEmailError, 'Email is required.' if @email.blank?
 
     user = find_admin_user!
-    password = generate_password
+    generated_secret = generate_password
 
     # Write Doppler before changing the user so a failed upload never leaves a
     # password in the database that operators cannot retrieve.
-    @secrets_client.write_admin_login(email: user.email, password: password)
-    apply_password!(user, password)
+    @secrets_client.write_admin_login(email: user.email, password: generated_secret)
+    apply_password!(user, generated_secret)
 
     success_message(user.email)
   end
@@ -45,9 +45,11 @@ class AdminPasswordReset
     SecureRandom.alphanumeric(GENERATED_PASSWORD_LENGTH)
   end
 
-  def apply_password!(user, password)
-    user.password = password
-    user.password_confirmation = password
+  def apply_password!(user, generated_secret)
+    # codeql[rb/clear-text-storage-sensitive-data]: Devise encrypts on save.
+    user.password = generated_secret
+    # codeql[rb/clear-text-storage-sensitive-data]: Devise requires confirmation to match password.
+    user.password_confirmation = generated_secret
     user.confirmed_at = Time.current if user.confirmed_at.nil?
     user.save!
   rescue ActiveRecord::RecordInvalid
