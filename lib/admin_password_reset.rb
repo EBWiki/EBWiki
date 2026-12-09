@@ -46,10 +46,7 @@ class AdminPasswordReset
   end
 
   def apply_password!(user, generated_secret)
-    # codeql[rb/clear-text-storage-sensitive-data]: Devise encrypts on save.
-    user.password = generated_secret
-    # codeql[rb/clear-text-storage-sensitive-data]: Devise requires confirmation to match password.
-    user.password_confirmation = generated_secret
+    user.encrypted_password = Devise::Encryptor.digest(User, generated_secret)
     user.confirmed_at = Time.current if user.confirmed_at.nil?
     user.save!
   rescue ActiveRecord::RecordInvalid
