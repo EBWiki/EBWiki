@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'admin_password_reset'
+
 namespace :users do
   desc 'Reset an admin password and store login in Doppler (pass email only)'
   task :reset_admin_password, [:email] => :environment do |_task, args|

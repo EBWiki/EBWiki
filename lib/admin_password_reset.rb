@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'doppler_accounts_secrets'
 require 'securerandom'
 
 # Resets an admin user's password and stores the login in Doppler (never printed).
