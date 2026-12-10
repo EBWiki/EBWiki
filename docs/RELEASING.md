@@ -48,14 +48,19 @@ Staging (staging.ebwiki.org) is deployed by Railway, which watches `main` and bu
 
 To make staging update once a day, pick one:
 
-- In Railway, point the staging service at a `staging` branch, and run a small workflow on `release: published` that moves `staging` to the release tag. Releases made with the default `GITHUB_TOKEN` do not start other workflows (see the next section), so this needs the token decision below first.
+- In Railway, point the staging service at a `staging` branch, and run a small workflow on `release: published` that moves `staging` to the release tag. Releases are made with a GitHub App token (see Tokens and checks), so a `release: published` workflow does fire.
 - Or keep Railway on `main` and treat the tag as the record of "what was reviewed and approved today".
 
-## Checks on the release pull request
+## Tokens and checks
 
-Pull requests and tags made with the built-in `GITHUB_TOKEN` do not start other workflows. That is a GitHub rule to prevent loops. Two effects:
+The release workflow does not use the built-in `GITHUB_TOKEN`, because pull requests and tags made with it do not start other workflows. Instead each run:
 
-- Required checks (`rspec`, `rubocop`, `brakeman`) do not run on the release pull request on their own. To run them, close and reopen the release pull request (a person doing that does start workflows).
-- A `release: published` workflow would not fire. Both are solved by a short-lived token from a GitHub App instead of `GITHUB_TOKEN`. That needs an App and a stored key, so it is not set up here. Decide before adding any long-lived personal access token.
+1. Fetches the Grand Kru Factory GitHub App id and private key from Doppler (project `gha-release-please`, config `prd`), using a read-only Doppler service token stored as the repository secret `DOPPLER_TOKEN_RELEASE`. The key itself is never stored in GitHub, and the values are masked in logs.
+2. Mints a one-hour installation token with [actions/create-github-app-token](https://github.com/actions/create-github-app-token), limited to this repository with `contents: write` and `pull-requests: write`, and revokes it when the job ends.
+3. Gives that token to release-please.
+
+So release pull requests and tags start the normal checks (`rspec`, `rubocop`, `brakeman`, `PR title`), and a `release: published` workflow will fire. There is no close and reopen step. No personal access token is used (Rule 73).
+
+Rotating: replace the service token in Doppler (`gha-release-please-ebwiki`) and update `DOPPLER_TOKEN_RELEASE`. The App key is rotated in the Factory App's Doppler entry (`grandkru/prd`), and this project reads it by reference.
 
 Release notes entries for `refactor`, `docs`, `test`, `ci` and `chore` are hidden on purpose. If a change matters to readers, use a type that shows.
