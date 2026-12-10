@@ -32,4 +32,5 @@ jobs:
             chore
             revert
           validateSingleCommit: true
-          validateSingleCommitMatchesPrTitle: true
+          # Dependabot shortens long commit subjects on its own, so its titles can differ.
+          validateSingleCommitMatchesPrTitle: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}

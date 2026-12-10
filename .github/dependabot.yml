@@ -95,7 +95,7 @@ updates:
       - "dependencies"
       - "github_actions"
     commit-message:
-      prefix: "build(deps)"
+      prefix: "ci(deps)"
     ignore:
       - dependency-name: "*"
         update-types:

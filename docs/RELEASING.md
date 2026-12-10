@@ -27,12 +27,12 @@ Format: `type(optional scope): summary`, for example `fix(admin): keep the worki
 | `fix` | a bug a user could hit | patch | Fixed |
 | `perf` | faster, same behavior | patch | Changed |
 | `revert` | undo an earlier change | per change | Fixed |
-| `build`, `deps` | dependencies and build tooling | none by itself | Behind the scenes |
-| `refactor`, `docs`, `test`, `ci`, `chore` | internal work | none | hidden |
+| `build`, `deps` | dependencies and build tooling | patch (a batch of only dependency updates still gets a release, so security updates ship) | Behind the scenes |
+| `refactor`, `docs`, `test`, `ci`, `chore` | internal work | none, and no release by themselves | hidden |
 
 A breaking change adds `!` after the type, for example `feat(api)!: require a key for case exports`, and a `BREAKING CHANGE:` line in the pull request body. That is a major bump.
 
-Write the summary so an editor can read it as a changelog line: imperative, plain English, no ticket numbers. Dependabot pull requests are prefixed `build(deps)` (or `ci(deps)` for GitHub Actions) by `.github/dependabot.yml`.
+Write the summary so an editor can read it as a changelog line: imperative, plain English, no ticket numbers. Dependabot pull requests are prefixed `build(deps)` (or `ci(deps)` for GitHub Actions, which stays hidden) by `.github/dependabot.yml`.
 
 A pull request with a single commit is checked twice: GitHub may offer that commit message instead of the title when squashing, so the commit message must also be a Conventional Commit and match the title.
 

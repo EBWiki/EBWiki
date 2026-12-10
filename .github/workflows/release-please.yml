@@ -38,6 +38,7 @@ jobs:
           doppler-token: ${{ secrets.DOPPLER_TOKEN_RELEASE }}
       # Mints a one-hour installation token for this repository only, so release
       # pull requests and tags start the normal checks. It is revoked when the job ends.
+      # issues: write is only for the "autorelease" labels release-please puts on its PRs.
       - name: Mint a short-lived GitHub App token
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -47,6 +48,7 @@ jobs:
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
+          permission-issues: write
           permission-pull-requests: write
       - name: Check the token can reach this repository (pull request runs only)
         if: github.event_name == 'pull_request'
