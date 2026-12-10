@@ -14,8 +14,8 @@ class AdminPasswordReset
 
   OPT_IN_ENV = 'ALLOW_ADMIN_PASSWORD_RESET'
   ENVIRONMENT_DENIED_MESSAGE =
-    'Refusing to reset admin password: run only on staging, ' \
-    'or set ALLOW_ADMIN_PASSWORD_RESET=1 on purpose.'
+    "Refusing to reset admin password: run only on staging, or set #{OPT_IN_ENV}=1 " \
+    'on purpose.'.freeze
 
   GENERATED_PASSWORD_LENGTH = 32
 
@@ -70,7 +70,7 @@ class AdminPasswordReset
 
   def persist_or_raise_after_doppler!(user)
     persist_password_change!(user)
-  rescue ActiveRecord::RecordInvalid
+  rescue ActiveRecord::ActiveRecordError
     raise_post_doppler_error!(user.email)
   end
 

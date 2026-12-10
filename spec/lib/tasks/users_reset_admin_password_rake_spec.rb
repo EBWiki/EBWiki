@@ -15,6 +15,8 @@ describe 'users:reset_admin_password' do # rubocop:disable Metrics/BlockLength
     old_project = ENV.fetch('DOPPLER_ACCOUNTS_PROJECT', nil)
     old_config = ENV.fetch('DOPPLER_ACCOUNTS_CONFIG', nil)
     old_opt_in = ENV.fetch('ALLOW_ADMIN_PASSWORD_RESET', nil)
+    ENV.delete('DOPPLER_ACCOUNTS_PROJECT')
+    ENV.delete('DOPPLER_ACCOUNTS_CONFIG')
     ENV['DOPPLER_STG_ACCOUNTS_TOKEN'] = doppler_token
     ENV['ALLOW_ADMIN_PASSWORD_RESET'] = '1'
     example.run

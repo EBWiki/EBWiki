@@ -129,7 +129,7 @@ RSpec.describe AdminPasswordReset do # rubocop:disable Metrics/BlockLength
 
       locked = User.lock.find(admin.id)
       allow(User).to receive(:find_by).with(email: admin.email).and_return(locked)
-      allow(locked).to receive(:save!).and_raise(ActiveRecord::RecordInvalid.new(locked))
+      allow(locked).to receive(:save!).and_raise(ActiveRecord::StatementInvalid, 'PG::Error')
 
       expect do
         described_class.new(email: admin.email, secrets_client: secrets_client).call
