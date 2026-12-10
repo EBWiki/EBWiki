@@ -11,8 +11,14 @@ module Admin
     # end
 
     # FriendlyId slugs appear in admin URLs after create and update redirects.
+    # Prefer a numeric primary key when the param is all digits and that id exists,
+    # so id-based admin URLs do not collide with another agency's numeric slug.
     def find_resource(param)
-      Agency.friendly.find(param)
+      if param.to_s.match?(/\A\d+\z/) && Agency.exists?(id: param)
+        Agency.find(param)
+      else
+        Agency.friendly.find(param)
+      end
     end
 
     # The result of this lookup will be available as `requested_resource`

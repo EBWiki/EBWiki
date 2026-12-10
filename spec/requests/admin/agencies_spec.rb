@@ -26,6 +26,24 @@ RSpec.describe 'Admin agencies', type: :request, versioning: true do
     end
   end
 
+  describe 'GET /admin/agencies/:id/edit' do
+    it 'renders the edit agency form when the URL uses the slug' do
+      get edit_admin_agency_path(agency)
+
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'renders the edit agency form when the URL uses the numeric id' do
+      get edit_admin_agency_path(agency.id)
+
+      expect(response).to have_http_status(:ok)
+    end
+  end
+end
+
+RSpec.describe 'Admin agencies show', type: :request, versioning: true do
+  include_context 'admin agencies as signed-in admin'
+
   describe 'GET /admin/agencies/:id' do
     it 'renders the agency page when the URL uses the slug' do
       expect(agency.slug).to be_present
@@ -42,19 +60,20 @@ RSpec.describe 'Admin agencies', type: :request, versioning: true do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(agency.name)
     end
-  end
 
-  describe 'GET /admin/agencies/:id/edit' do
-    it 'renders the edit agency form when the URL uses the slug' do
-      get edit_admin_agency_path(agency)
+    it 'renders the agency with that id when another agency has a numeric slug' do
+      target = create(:agency, name: 'Target Agency')
+      other = create(:agency, name: 'Other Agency')
+      slug = ActiveRecord::Base.connection.quote(target.id.to_s)
+      ActiveRecord::Base.connection.execute(
+        "UPDATE agencies SET slug = #{slug} WHERE id = #{other.id}"
+      )
+
+      get admin_agency_path(target.id)
 
       expect(response).to have_http_status(:ok)
-    end
-
-    it 'renders the edit agency form when the URL uses the numeric id' do
-      get edit_admin_agency_path(agency.id)
-
-      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(target.name)
+      expect(response.body).not_to include(other.name)
     end
   end
 end
