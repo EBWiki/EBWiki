@@ -14,13 +14,16 @@ class AdminPasswordReset
 
   OPT_IN_ENV = 'ALLOW_ADMIN_PASSWORD_RESET'
   ENVIRONMENT_DENIED_MESSAGE =
-    "Refusing to reset admin password: run only on staging, or set #{OPT_IN_ENV}=1 " \
-    'on purpose.'.freeze
+    "Refusing to reset admin password: run on staging only. #{OPT_IN_ENV}=1 is allowed " \
+    'in development and test, never in production.'.freeze
 
   GENERATED_PASSWORD_LENGTH = 32
 
   def self.allowed_environment?
-    Rails.env.staging? || ENV.fetch(OPT_IN_ENV, nil) == '1'
+    return false if Rails.env.production?
+    return true if Rails.env.staging?
+
+    ENV.fetch(OPT_IN_ENV, nil) == '1'
   end
 
   def self.ensure_allowed_environment!
@@ -58,19 +61,32 @@ class AdminPasswordReset
   end
 
   def reset_password_for_user!(user)
+    generated_secret = prepare_password_change!(user)
+    @secrets_client.write_admin_login(email: user.email, password: generated_secret)
+    commit_password_change!(user, generated_secret)
+  end
+
+  def prepare_password_change!(user)
+    generated_secret = nil
     user.with_lock do
       generated_secret = generate_password
       stage_password_change!(user, generated_secret)
       raise_validation_error!(user)
+    end
+    user.reload
+    generated_secret
+  end
 
-      @secrets_client.write_admin_login(email: user.email, password: generated_secret)
+  def commit_password_change!(user, generated_secret)
+    user.with_lock do
+      stage_password_change!(user, generated_secret)
       persist_or_raise_after_doppler!(user)
     end
   end
 
   def persist_or_raise_after_doppler!(user)
     persist_password_change!(user)
-  rescue ActiveRecord::ActiveRecordError
+  rescue StandardError
     raise_post_doppler_error!(user.email)
   end
 

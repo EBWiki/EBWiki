@@ -99,9 +99,9 @@ and stores the login in Doppler. The password is never printed in the shell.
 2. Ensure `DOPPLER_STG_ACCOUNTS_TOKEN` is set on the service. The task also
    reads optional `DOPPLER_ACCOUNTS_PROJECT` (default `ebwiki`) and
    `DOPPLER_ACCOUNTS_CONFIG` (default `stg_accounts`).
-3. The task refuses to run outside `RAILS_ENV=staging` unless
-   `ALLOW_ADMIN_PASSWORD_RESET=1` is set on purpose (for example in test or a
-   one-off operator shell). Do not set that variable on production services.
+3. The task runs only when `RAILS_ENV=staging`, or when `ALLOW_ADMIN_PASSWORD_RESET=1`
+   is set in development or test (for example specs or a local console). Production
+   always refuses, even if `ALLOW_ADMIN_PASSWORD_RESET=1` is set.
 4. Run:
 
    ```bash

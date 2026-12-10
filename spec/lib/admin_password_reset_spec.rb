@@ -19,18 +19,20 @@ RSpec.describe AdminPasswordReset do # rubocop:disable Metrics/BlockLength
       expect(described_class.allowed_environment?).to be(true)
     end
 
-    it 'allows opt-in outside staging' do
-      allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('production'))
+    it 'allows opt-in in development and test' do
+      allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('development'))
       ENV['ALLOW_ADMIN_PASSWORD_RESET'] = '1'
       expect(described_class.allowed_environment?).to be(true)
     ensure
       ENV.delete('ALLOW_ADMIN_PASSWORD_RESET')
     end
 
-    it 'refuses production without opt-in' do
+    it 'refuses production even when opt-in is set' do
       allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('production'))
-      ENV.delete('ALLOW_ADMIN_PASSWORD_RESET')
+      ENV['ALLOW_ADMIN_PASSWORD_RESET'] = '1'
       expect(described_class.allowed_environment?).to be(false)
+    ensure
+      ENV.delete('ALLOW_ADMIN_PASSWORD_RESET')
     end
   end
 
@@ -110,6 +112,32 @@ RSpec.describe AdminPasswordReset do # rubocop:disable Metrics/BlockLength
       described_class.new(email: admin.email, secrets_client: secrets_client).call
 
       expect(admin.reload.confirmed_at).to be_present
+    end
+
+    it 'calls Doppler only when no database transaction is open' do
+      stub_request(:post, DopplerAccountsSecrets::API_URI.to_s).to_return(status: 200, body: '{}')
+      transaction_open_during_doppler = nil
+      original_write = secrets_client.method(:write_admin_login)
+      allow(secrets_client).to receive(:write_admin_login) do |**kwargs|
+        transaction_open_during_doppler = ActiveRecord::Base.connection.transaction_open?
+        original_write.call(**kwargs)
+      end
+
+      described_class.new(email: admin.email, secrets_client: secrets_client).call
+
+      expect(transaction_open_during_doppler).to be(false)
+    end
+
+    it 'raises a post-doppler error when a non-database step fails after Doppler succeeds' do
+      stub_request(:post, DopplerAccountsSecrets::API_URI.to_s).to_return(status: 200, body: '{}')
+      allow_any_instance_of(User).to receive(:save!).and_raise(RuntimeError, 'unexpected persistence failure')
+
+      expect do
+        described_class.new(email: admin.email, secrets_client: secrets_client).call
+      end.to raise_error(AdminPasswordReset::PostDopplerPersistenceError,
+                         /Run users:reset_admin_password again/)
+
+      expect(admin.reload.valid_password?('password')).to be(true)
     end
 
     it 'does not upload to Doppler when staged user changes fail validation' do

@@ -57,9 +57,9 @@ describe 'users:reset_admin_password' do # rubocop:disable Metrics/BlockLength
     expect(output).not_to include(doppler_token)
   end
 
-  it 'refuses to run in production without opt-in' do
+  it 'refuses to run in production even when opt-in is set' do
     allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('production'))
-    ENV.delete('ALLOW_ADMIN_PASSWORD_RESET')
+    ENV['ALLOW_ADMIN_PASSWORD_RESET'] = '1'
 
     stderr = capture_stderr do
       expect { subject.invoke(admin.email) }.to raise_error(SystemExit) do |error|
@@ -68,6 +68,7 @@ describe 'users:reset_admin_password' do # rubocop:disable Metrics/BlockLength
     end
 
     expect(stderr).to include('Refusing to reset admin password')
+    expect(stderr).to include('never in production')
     expect(WebMock).not_to have_requested(:post, DopplerAccountsSecrets::API_URI.to_s)
   end
 
