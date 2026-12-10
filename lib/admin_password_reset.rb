@@ -58,19 +58,23 @@ class AdminPasswordReset
   end
 
   def reset_password_for_user!(user)
+    generated_secret = nil
     user.with_lock do
       generated_secret = generate_password
       stage_password_change!(user, generated_secret)
       raise_validation_error!(user)
+    end
 
-      @secrets_client.write_admin_login(email: user.email, password: generated_secret)
+    @secrets_client.write_admin_login(email: user.email, password: generated_secret)
+
+    user.with_lock do
       persist_or_raise_after_doppler!(user)
     end
   end
 
   def persist_or_raise_after_doppler!(user)
     persist_password_change!(user)
-  rescue ActiveRecord::RecordInvalid
+  rescue StandardError
     raise_post_doppler_error!(user.email)
   end
 
