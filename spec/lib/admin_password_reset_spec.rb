@@ -13,8 +13,33 @@ RSpec.describe AdminPasswordReset do # rubocop:disable Metrics/BlockLength
     allow(SecureRandom).to receive(:alphanumeric).with(32).and_return(known_password)
   end
 
+  describe '.allowed_environment?' do
+    it 'allows staging' do
+      allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('staging'))
+      expect(described_class.allowed_environment?).to be(true)
+    end
+
+    it 'allows opt-in outside staging' do
+      allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('production'))
+      ENV['ALLOW_ADMIN_PASSWORD_RESET'] = '1'
+      expect(described_class.allowed_environment?).to be(true)
+    ensure
+      ENV.delete('ALLOW_ADMIN_PASSWORD_RESET')
+    end
+
+    it 'refuses production without opt-in' do
+      allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('production'))
+      ENV.delete('ALLOW_ADMIN_PASSWORD_RESET')
+      expect(described_class.allowed_environment?).to be(false)
+    end
+  end
+
   describe '#call' do # rubocop:disable Metrics/BlockLength
     let!(:admin) { create(:admin, email: 'admin@example.org') }
+
+    before do
+      allow(AdminPasswordReset).to receive(:allowed_environment?).and_return(true)
+    end
 
     it 'writes to Doppler with the expected payload and updates the password' do
       request = nil
@@ -87,6 +112,41 @@ RSpec.describe AdminPasswordReset do # rubocop:disable Metrics/BlockLength
       expect(admin.reload.confirmed_at).to be_present
     end
 
+    it 'does not upload to Doppler when staged user changes fail validation' do
+      # rubocop:disable-next Rails/SkipsModelValidations -- invalid name without triggering other side effects
+      admin.update_column(:name, '')
+
+      expect do
+        described_class.new(email: admin.email, secrets_client: secrets_client).call
+      end.to raise_error(AdminPasswordReset::Error, /Cannot reset password/)
+
+      expect(WebMock).not_to have_requested(:post, DopplerAccountsSecrets::API_URI.to_s)
+      expect(admin.reload.valid_password?('password')).to be(true)
+    end
+
+    it 'raises a rerun message when the database save fails after Doppler succeeds' do
+      stub_request(:post, DopplerAccountsSecrets::API_URI.to_s).to_return(status: 200, body: '{}')
+
+      locked = User.lock.find(admin.id)
+      allow(User).to receive(:find_by).with(email: admin.email).and_return(locked)
+      allow(locked).to receive(:save!).and_raise(ActiveRecord::RecordInvalid.new(locked))
+
+      expect do
+        described_class.new(email: admin.email, secrets_client: secrets_client).call
+      end.to raise_error(AdminPasswordReset::PostDopplerPersistenceError,
+                         /Run users:reset_admin_password again/)
+
+      expect(locked.reload.valid_password?('password')).to be(true)
+    end
+
+    it 'refuses when the environment is not allowed' do
+      allow(AdminPasswordReset).to receive(:allowed_environment?).and_return(false)
+
+      expect do
+        described_class.new(email: admin.email, secrets_client: secrets_client).call
+      end.to raise_error(AdminPasswordReset::EnvironmentNotAllowedError, /Refusing to reset/)
+    end
+
     it 'refuses a unknown email' do
       expect do
         described_class.new(email: 'missing@example.org', secrets_client: secrets_client).call
@@ -99,6 +159,12 @@ RSpec.describe AdminPasswordReset do # rubocop:disable Metrics/BlockLength
       expect do
         described_class.new(email: user.email, secrets_client: secrets_client).call
       end.to raise_error(AdminPasswordReset::NotAdminError, /member@example.org/)
+    end
+
+    it 'refuses a blank email' do
+      expect do
+        described_class.new(email: '   ', secrets_client: secrets_client).call
+      end.to raise_error(AdminPasswordReset::MissingEmailError, /Email is required/)
     end
 
     it 'refuses when the Doppler token is missing' do

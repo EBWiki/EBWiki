@@ -99,7 +99,10 @@ and stores the login in Doppler. The password is never printed in the shell.
 2. Ensure `DOPPLER_STG_ACCOUNTS_TOKEN` is set on the service. The task also
    reads optional `DOPPLER_ACCOUNTS_PROJECT` (default `ebwiki`) and
    `DOPPLER_ACCOUNTS_CONFIG` (default `stg_accounts`).
-3. Run:
+3. The task refuses to run outside `RAILS_ENV=staging` unless
+   `ALLOW_ADMIN_PASSWORD_RESET=1` is set on purpose (for example in test or a
+   one-off operator shell). Do not set that variable on production services.
+4. Run:
 
    ```bash
    bin/rails "users:reset_admin_password[admin@example.org]"
@@ -107,7 +110,7 @@ and stores the login in Doppler. The password is never printed in the shell.
 
    Replace the email with an existing user whose `admin` flag is true.
 
-4. Retrieve the login from Doppler project `ebwiki`, config `stg_accounts`
+5. Retrieve the login from Doppler project `ebwiki`, config `stg_accounts`
    (unless overridden by the env vars above): secrets `STAGING_ADMIN_EMAIL`
    and `STAGING_ADMIN_PASSWORD`.
 
