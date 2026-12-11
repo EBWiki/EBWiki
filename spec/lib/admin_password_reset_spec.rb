@@ -238,6 +238,7 @@ RSpec.describe AdminPasswordReset do # rubocop:disable Metrics/BlockLength
           raise ActiveRecord::StatementInvalid,
                 'could not release advisory lock'
         end
+        return true if sql.include?('pg_advisory_lock')
 
         method.call(sql, *args)
       end
