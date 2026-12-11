@@ -4,8 +4,7 @@ require Rails.root.join('lib/friendly_photos')
 require Rails.root.join('lib/staging_railway_hosts')
 
 # Runs the web photo search for cases that have no photo and returns a
-# Markdown review list. Read only: the database refuses writes while it runs,
-# and no photo is attached.
+# Markdown review list. Active Record prevents writes while it runs.
 class FriendlyPhotoReviewList
   DEFAULT_LIMIT = 10
   MAX_LIMIT = 50

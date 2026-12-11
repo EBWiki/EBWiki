@@ -200,9 +200,12 @@ this in the Railway service shell:
 bin/rails "friendly_photos:review_list[10]"
 ```
 
+Set `HOST` or `RAILWAY_PUBLIC_DOMAIN` to the site hostname before running the
+task so the report can link to the photo finder.
+
 It takes the oldest cases with no uploaded and no reviewed photo (1 to 50,
 default 10), searches Wikipedia, Wikimedia Commons and Openverse for each, and
 prints Markdown with each candidate's source page and rights link. Likely
-booking photos are marked "FLAGGED". It only reads: the database refuses
-writes while it runs, and nothing is attached. A person applies a photo from
-the case's photo page after checking it.
+booking photos are marked "FLAGGED". Rails blocks writes through Active Record
+while building the list. The report leaves photos unattached. A person applies
+a photo from the case's photo page after checking it.
