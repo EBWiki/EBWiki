@@ -53,8 +53,10 @@ module StagingExposureCheck
     end
 
     def build_response(response)
-      normalized_headers = response.to_hash.transform_keys(&:downcase).transform_values do |value|
-        Array(value).first
+      normalized_headers = response.to_hash.each_with_object({}) do |(key, value), headers|
+        normalized_key = key.downcase
+        values = Array(value)
+        headers[normalized_key] = normalized_key == 'set-cookie' ? values : values.first
       end
 
       Response.new(code: response.code, headers: normalized_headers, error: nil)

@@ -44,6 +44,7 @@ module StagingExposureCheck
   end
 
   def check_railway_url!(url, http)
+    RailwayUrls.ensure_requestable!(url)
     response = http.call(url, headers: {}, method: :get, follow_redirects: false)
     return unless response.answered?
     return if response.code.to_i == 404
@@ -128,5 +129,6 @@ module StagingExposureCheck
           'Staging root returned app basic auth (401) but not Cloudflare Access ' \
           '(missing Access redirect or Cloudflare Access response markers)'
   end
+
   private_class_method :raise_app_basic_auth_failure!
 end

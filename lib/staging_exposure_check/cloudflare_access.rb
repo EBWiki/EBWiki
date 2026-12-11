@@ -38,8 +38,9 @@ module StagingExposureCheck
     end
 
     def access_set_cookie?(response)
-      cookie = response.headers['set-cookie'].to_s
-      cookie.match?(/CF_Authorization|CF_AppSession|cloudflareaccess/i)
+      Array(response.headers['set-cookie']).any? do |cookie|
+        cookie.to_s.match?(/CF_Authorization|CF_AppSession|cloudflareaccess/i)
+      end
     end
 
     def staging_app_basic_auth_only?(response)
