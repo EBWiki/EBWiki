@@ -53,6 +53,15 @@ RSpec.describe NewsSuggestions::Scorer do
     expect(result.points).to eq(25)
   end
 
+  it 'requires location evidence outside all overlapping full names' do
+    overlapping = profile.with(names: ['John Paul', 'Paul Washington'], city: 'Washington')
+    name_only = candidate(title: 'John Paul Washington wins a swimming medal')
+    separate_place = candidate(title: 'John Paul Washington spoke at an event in Washington')
+
+    expect(described_class.new.call(overlapping, name_only).context_match).to be(false)
+    expect(described_class.new.call(overlapping, separate_place).context_match).to be(true)
+  end
+
   it 'takes points away from an article dated before the incident' do
     result = score(title: 'Tamir Rice wins school award', published_on: '2013-05-01')
 

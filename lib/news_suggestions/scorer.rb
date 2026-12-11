@@ -48,7 +48,8 @@ module NewsSuggestions
     def surname_points(profile, candidate, reasons)
       surnames = profile.names.map { |n| n.split.last.to_s }
       surname = surnames.find do |name|
-        name.length > 2 && [candidate.title, candidate.snippet].any? { |field| Text.phrase?(field, name) }
+        name.length > 2 &&
+          [candidate.title, candidate.snippet].any? { |field| Text.phrase?(field, name) }
       end
       return 0 unless surname
 
@@ -67,13 +68,29 @@ module NewsSuggestions
     # A name occurrence is not also place evidence. Splitting each field
     # separately also keeps words apart across names and field boundaries.
     def separate_context(candidate, names, protected_phrases)
-      fields = [candidate.title, candidate.snippet].map { |value| Text.normalize(value) }
-      phrases = names.map { |name| Text.normalize(name) }.reject(&:empty?).sort_by { |name| -name.length }
-      return fields if phrases.empty?
-
-      protected = protected_phrases.map { |value| Text.normalize(value) }.reject(&:empty?).uniq
+      phrases = normalized_phrases(names).sort_by { |name| -name.length }
+      protected = normalized_phrases(protected_phrases)
       patterns = phrases.map { |phrase| name_removal_pattern(phrase, protected) }
-      fields.flat_map { |field| field.split(Regexp.union(patterns)) }
+      overlapping_names = /(?=(#{Regexp.union(patterns)}))/
+      [candidate.title, candidate.snippet].flat_map do |field|
+        context_outside_names(Text.normalize(field), overlapping_names)
+      end
+    end
+
+    def normalized_phrases(values)
+      values.map { |value| Text.normalize(value) }.reject(&:empty?).uniq
+    end
+
+    def context_outside_names(field, overlapping_names)
+      parts = []
+      cursor = 0
+      field.scan(overlapping_names) do
+        match = Regexp.last_match
+        start, finish = match.offset(1)
+        parts << field[cursor...start] if start > cursor
+        cursor = [cursor, finish].max
+      end
+      parts << field[cursor..]
     end
 
     def name_removal_pattern(phrase, protected_phrases)
