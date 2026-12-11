@@ -17,9 +17,6 @@ module CasesHelper
   private
 
   def reviewed_portrait_url(this_case)
-    url = this_case.default_avatar_url.to_s
-    return unless FriendlyPhotos::SourcePolicy.allowed_image_url?(url)
-
-    url
+    FriendlyPhotos::SourcePolicy.reviewed_portrait_url(this_case.default_avatar_url)
   end
 end
