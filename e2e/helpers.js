@@ -96,11 +96,24 @@ async function disableHtml5(form) {
 // The case form's rich text fields are CKEditor 4 instances (loaded from
 // its CDN). Set the text through CKEditor so it is what the form submits.
 async function fillRichText(page, textareaId, text) {
-  await page.waitForFunction((id) => window.CKEDITOR && window.CKEDITOR.instances[id], textareaId)
-  await page.evaluate(({ id, value }) => window.CKEDITOR.instances[id].setData(value), {
-    id: textareaId,
-    value: text
-  })
+  await page.waitForFunction(
+    (id) => {
+      const instance = window.CKEDITOR && window.CKEDITOR.instances[id]
+      return instance && instance.status === 'ready'
+    },
+    textareaId
+  )
+  await page.evaluate(
+    ({ id, value }) =>
+      new Promise((resolve, reject) => {
+        try {
+          window.CKEDITOR.instances[id].setData(value, resolve)
+        } catch (err) {
+          reject(err)
+        }
+      }),
+    { id: textareaId, value: text }
+  )
 }
 
 async function fillNewCase(page, overrides = {}) {
