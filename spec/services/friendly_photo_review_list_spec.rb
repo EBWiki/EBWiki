@@ -56,6 +56,13 @@ RSpec.describe FriendlyPhotoReviewList do
                             "(<https://staging.example.org/cases/#{no_photo.slug}/friendly_photo>)")
   end
 
+  it 'uses the Railway hostname when the custom host is malformed' do
+    allow(ENV).to receive(:fetch).with('HOST', nil).and_return('not a domain')
+    allow(ENV).to receive(:fetch).with('RAILWAY_PUBLIC_DOMAIN', nil).and_return('app.up.railway.app')
+
+    expect(described_class.call(finder: finder)).to include('https://app.up.railway.app/cases/')
+  end
+
   it 'falls back to the case title when the case has no subject' do
     described_class.call(limit: 10, finder: finder)
 

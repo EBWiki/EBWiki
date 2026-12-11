@@ -46,7 +46,7 @@ RSpec.describe FriendlyPhotos::ReviewList do
                             '· Searched for: Jane Roe, Albany')
     expect(text).to include(
       '1. [Jane Roe family portrait](<https://commons.wikimedia.org/wiki/File:Jane_Roe.jpg>) · ' \
-      'wikimedia_commons · rights: CC BY-SA 4.0 <https://creativecommons.org/licenses/by-sa/4.0/>'
+      'wikimedia\_commons · rights: CC BY-SA 4.0 <https://creativecommons.org/licenses/by-sa/4.0/>'
     )
   end
 
@@ -100,6 +100,15 @@ RSpec.describe FriendlyPhotos::ReviewList do
 
     expect(text).to include('rights: CC BY')
     expect(text).not_to include("\u0007")
+  end
+
+  it 'escapes Markdown punctuation in external labels without breaking the source link' do
+    portrait = hit(title: 'Trailing slash' + "\\", license: '[CC BY](https://example.org)')
+    list, = list_for({ 'Jane Roe' => [portrait] })
+    text = list.call([entry])
+
+    expect(text).to include("[Trailing slash\\\\](<#{portrait.page_url}>)")
+    expect(text).to include('rights: \[CC BY\](https\://example.org)')
   end
 
   it 'says when no rights were recorded' do

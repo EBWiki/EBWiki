@@ -68,7 +68,7 @@ module FriendlyPhotos
     end
 
     def source_link(hit)
-      title = clean(hit.title).tr('[]', '()')
+      title = clean(hit.title.to_s.tr('[]', '()'))
       title = 'Untitled' if title.empty?
       page = RightsPath.sanitize_url(hit.page_url)
       return "#{title} (no source page)" unless page
@@ -85,7 +85,8 @@ module FriendlyPhotos
     end
 
     def clean(value)
-      PlainText.strip(value.to_s.tr('|', ' ')).gsub(/[[:cntrl:]]/, '')
+      text = PlainText.strip(value.to_s.tr('|', ' ')).gsub(/[[:cntrl:]]/, '')
+      text.gsub(/[\\\[\]<>*_~&:@`]/) { |character| "\\#{character}" }
     end
   end
 end
