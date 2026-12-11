@@ -13,9 +13,9 @@ module NewsSuggestions
 
     def call(url)
       uri = URI.parse(url.to_s.strip)
-      return nil unless uri.is_a?(URI::HTTP) && uri.host
+      return nil unless uri.is_a?(URI::HTTP) && uri.host && !uri.host.empty?
 
-      host = uri.host.downcase.delete_prefix('www.')
+      host = host_key(uri)
       path = uri.path.to_s.chomp('/')
       query = kept_query(uri.query)
       query ? "#{host}#{path}?#{query}" : "#{host}#{path}"
@@ -23,13 +23,19 @@ module NewsSuggestions
       nil
     end
 
-    def kept_query(query)
-      return nil if query.to_s.empty?
+    def host_key(uri)
+      host = uri.host.downcase.delete_prefix('www.')
+      uri.port == uri.default_port ? host : "#{host}:#{uri.port}"
+    end
 
-      pairs = query.split('&').reject do |pair|
+    def kept_query(query)
+      pairs = query.to_s.split('&').reject do |pair|
         pair.empty? || pair.partition('=').first.match?(TRACKING_PARAM)
       end
-      pairs.empty? ? nil : pairs.sort.join('&')
+      return nil if pairs.empty?
+
+      groups = pairs.group_by { |pair| pair.partition('=').first }
+      groups.sort_by(&:first).flat_map(&:last).join('&')
     end
   end
 end

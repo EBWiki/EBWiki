@@ -106,7 +106,8 @@ RSpec.describe NewsSuggestions::Ranker do
   it 'leaves out low scores and invalid addresses' do
     suggestions = described_class.new.call(profile, [
       candidate('https://a.example/1', 'Tamir Rice', '2013-01-01'),
-      candidate('not a url', 'Tamir Rice shot in Cleveland')
+      candidate('not a url', 'Tamir Rice shot in Cleveland'),
+      candidate('http:///story', 'Tamir Rice shot in Cleveland', '2014-11-22')
     ])
 
     expect(suggestions).to be_empty

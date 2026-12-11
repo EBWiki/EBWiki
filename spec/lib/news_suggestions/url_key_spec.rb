@@ -26,7 +26,19 @@ RSpec.describe NewsSuggestions::UrlKey do
       .to eq('example.com/a?id=7&ref=home')
   end
 
+  it 'preserves the order of repeated values while sorting distinct parameters' do
+    expect(described_class.call('https://example.com/a?ref=home&id=2&id=1'))
+      .to eq('example.com/a?id=2&id=1&ref=home')
+  end
+
+  it 'keeps non-default ports and ignores explicit default ports' do
+    expect(described_class.call('https://example.com:8443/a')).to eq('example.com:8443/a')
+    expect(described_class.call('https://example.com:443/a')).to eq('example.com/a')
+    expect(described_class.call('http://example.com:80/a')).to eq('example.com/a')
+  end
+
   it 'returns nil for addresses that are not web links' do
+    expect(described_class.call('http:///story')).to be_nil
     expect(described_class.call('javascript:alert(1)')).to be_nil
     expect(described_class.call('mailto:a@example.com')).to be_nil
     expect(described_class.call('not a url')).to be_nil
