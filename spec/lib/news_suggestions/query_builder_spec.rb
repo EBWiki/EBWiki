@@ -16,6 +16,11 @@ RSpec.describe NewsSuggestions::QueryBuilder do
       .to eq(['"Tamir Rice" Cleveland'])
   end
 
+  it 'keeps a nickname in the same quoted phrase as the rest of the name' do
+    expect(described_class.new.call(profile(names: ['John "Jack" Smith'])))
+      .to eq(['"John Jack Smith" Cleveland'])
+  end
+
   it 'uses "police" when the case has no city' do
     expect(described_class.new.call(profile(names: ['Tamir Rice'], city: '')))
       .to eq(['"Tamir Rice" police'])

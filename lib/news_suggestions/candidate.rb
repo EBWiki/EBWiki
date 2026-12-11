@@ -16,9 +16,19 @@ module NewsSuggestions
       # converting it here drops the time of day before any day count.
       return value.to_date if value.respond_to?(:to_date) && !value.is_a?(String)
 
-      Date.parse(value.to_s)
+      text = value.to_s
+      parts = Date._parse(text)
+      return nil unless complete_date?(parts)
+
+      Date.parse(text)
     rescue Date::Error
       nil
+    end
+
+    def self.complete_date?(parts)
+      parts.values_at(:year, :mon, :mday).all? ||
+        parts.values_at(:year, :yday).all? ||
+        parts.values_at(:cwyear, :cweek, :cwday).all?
     end
 
     def url_key

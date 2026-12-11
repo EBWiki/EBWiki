@@ -22,6 +22,17 @@ RSpec.describe NewsSuggestions::Candidate do
         .to be_nil
     end
 
+    it 'leaves a publication date without a year or day empty' do
+      ['Nov 24', 'November 2014', '2026-11'].each do |partial_date|
+        expect(described_class.from_h(published_on: partial_date).published_on).to be_nil
+      end
+    end
+
+    it 'keeps a complete publication date written with a month name' do
+      expect(described_class.from_h(published_on: 'November 24, 2014').published_on)
+        .to eq(Date.new(2014, 11, 24))
+    end
+
     it 'turns a DateTime into a plain date, so day counts are whole days' do
       date_time = DateTime.new(2014, 11, 21, 23, 30)
       published_on = described_class.from_h(url: 'https://example.com', published_on: date_time).published_on
