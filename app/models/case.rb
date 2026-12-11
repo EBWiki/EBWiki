@@ -83,6 +83,8 @@ class Case < ApplicationRecord
     art.avatar.changed?
   end
 
+  after_commit -> { CasePhotoSync.apply(self) }, on: %i[create update]
+
   # Scopes
   scope :most_recent_occurrences, lambda { |duration|
     where(date: duration.beginning_of_day..Time.current)

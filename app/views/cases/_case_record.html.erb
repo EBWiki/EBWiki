@@ -1,7 +1,11 @@
 <li class="ebwiki-case-record">
   <%= link_to this_case, class: "ebwiki-case-record__link" do %>
     <div class="ebwiki-case-record__media">
-      <%= image_tag("default-user-icon.png", alt: "", class: "ebwiki-case-record__image ebwiki-case-record__image--placeholder") %>
+      <% if this_case.photo.attached? || this_case.avatar? %>
+        <%= image_tag(case_photo_url(this_case, :medium), alt: "", class: "ebwiki-case-record__image") %>
+      <% else %>
+        <%= image_tag("default-user-icon.png", alt: "", class: "ebwiki-case-record__image ebwiki-case-record__image--placeholder") %>
+      <% end %>
     </div>
     <div class="ebwiki-case-record__body">
       <h2 class="ebwiki-case-record__name">
