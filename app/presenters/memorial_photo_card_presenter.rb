@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'uri'
+
 # Renders one memorial grid card without exposing hidden or removed image URLs.
 class MemorialPhotoCardPresenter
   def initialize(case_record, view:)
@@ -28,7 +30,13 @@ class MemorialPhotoCardPresenter
   end
 
   def photo_source_url
-    case_record.photo_source_url.presence
+    url = case_record.photo_source_url.presence
+    return unless url
+
+    uri = URI.parse(url)
+    url if uri.is_a?(URI::HTTP) && uri.host.present?
+  rescue URI::InvalidURIError
+    nil
   end
 
   def case_path
