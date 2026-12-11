@@ -203,7 +203,7 @@ bin/rails "friendly_photos:review_list[10]"
 Set `HOST` or `RAILWAY_PUBLIC_DOMAIN` to the site hostname before running the
 task so the report can link to the photo finder.
 
-It takes the oldest cases with no uploaded and no reviewed photo (1 to 50,
+It takes cases with no uploaded or reviewed photo in case ID order (1 to 50,
 default 10), searches Wikipedia, Wikimedia Commons and Openverse for each, and
 prints Markdown with source and rights links when available. Likely
 booking photos are marked "FLAGGED". Rails blocks writes through Active Record

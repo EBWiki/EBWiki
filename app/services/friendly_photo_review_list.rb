@@ -21,8 +21,8 @@ class FriendlyPhotoReviewList
     this_case.subjects.order(:id).pick(:name).presence || this_case.title.to_s
   end
 
-  # Oldest first, matching what a case page shows: no uploaded photo, and no
-  # reviewed portrait URL that CasesHelper#case_portrait_url would display.
+  # Visit cases in ID order. Use the case page's rule for a missing photo:
+  # no uploaded photo and no reviewed portrait URL.
   # A leftover upload URL or placeholder in default_avatar_url doesn't count.
   def self.missing_photo_cases(limit)
     without_upload = Case.where(avatar: [nil, '']).find_each.lazy
