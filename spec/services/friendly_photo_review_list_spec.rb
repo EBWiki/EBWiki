@@ -95,7 +95,7 @@ RSpec.describe FriendlyPhotoReviewList do
     expect(Case.order(:id).pluck(:id, :updated_at, :avatar, :default_avatar_url)).to eq(snapshot)
   end
 
-  it 'blocks any database write made while the list is built' do
+  it 'rejects an Active Record update while the list is built' do
     writer = Class.new do
       def call(name:, city:)
         Case.first.update!(summary: "#{name} #{city}")

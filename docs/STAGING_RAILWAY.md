@@ -205,7 +205,7 @@ task so the report can link to the photo finder.
 
 It takes the oldest cases with no uploaded and no reviewed photo (1 to 50,
 default 10), searches Wikipedia, Wikimedia Commons and Openverse for each, and
-prints Markdown with each candidate's source page and rights link. Likely
+prints Markdown with source and rights links when available. Likely
 booking photos are marked "FLAGGED". Rails blocks writes through Active Record
 while building the list. The report leaves photos unattached. A person applies
 a photo from the case's photo page after checking it.
