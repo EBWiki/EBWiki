@@ -114,6 +114,49 @@ RSpec.describe AdminPasswordReset do # rubocop:disable Metrics/BlockLength
       expect(admin.reload.confirmed_at).to be_present
     end
 
+    it 'holds a Postgres advisory lock from the Doppler upload through the database save' do
+      stub_request(:post, DopplerAccountsSecrets::API_URI.to_s).to_return(status: 200, body: '{}')
+      connection = ActiveRecord::Base.connection
+      lock_events = []
+      allow(connection).to receive(:select_value).and_wrap_original do |method, sql, *args|
+        lock_events << :lock if sql.include?('pg_advisory_lock')
+        lock_events << :unlock if sql.include?('pg_advisory_unlock')
+        method.call(sql, *args)
+      end
+      doppler_while_locked = nil
+      original_write = secrets_client.method(:write_admin_login)
+      allow(secrets_client).to receive(:write_admin_login) do |**kwargs|
+        doppler_while_locked = lock_events == [:lock]
+        original_write.call(**kwargs)
+      end
+
+      described_class.new(email: admin.email, secrets_client: secrets_client).call
+
+      expect(lock_events).to eq(%i[lock unlock])
+      expect(doppler_while_locked).to be(true)
+    end
+
+    it 'serializes concurrent resets so the database matches the last Doppler upload' do
+      passwords = ['a' * 32, 'b' * 32]
+      allow(SecureRandom).to receive(:alphanumeric).with(32).and_return(*passwords)
+
+      last_doppler_password = nil
+      stub_request(:post, DopplerAccountsSecrets::API_URI.to_s).to_return do |req|
+        body = JSON.parse(req.body)
+        last_doppler_password = body.dig('secrets', 'STAGING_ADMIN_PASSWORD')
+        sleep 0.02
+        { status: 200, body: '{}' }
+      end
+
+      threads = Array.new(2) do
+        Thread.new { described_class.new(email: admin.email, secrets_client: secrets_client).call }
+      end
+      threads.each(&:join)
+
+      admin.reload
+      expect(admin.valid_password?(last_doppler_password)).to be(true)
+    end
+
     it 'calls Doppler only when no database transaction is open' do
       stub_request(:post, DopplerAccountsSecrets::API_URI.to_s).to_return(status: 200, body: '{}')
       transaction_open_during_doppler = nil
@@ -128,9 +171,28 @@ RSpec.describe AdminPasswordReset do # rubocop:disable Metrics/BlockLength
       expect(transaction_open_during_doppler).to be(false)
     end
 
+    it 'raises PostDopplerPersistenceError when the commit lock fails after Doppler' do
+      stub_request(:post, DopplerAccountsSecrets::API_URI.to_s).to_return(status: 200, body: '{}')
+      lock_calls = 0
+      allow_any_instance_of(User).to receive(:with_lock).and_wrap_original do |method, *args, &blk|
+        lock_calls += 1
+        raise ActiveRecord::StatementInvalid, 'could not obtain lock' if lock_calls > 1
+
+        method.call(*args, &blk)
+      end
+
+      expect do
+        described_class.new(email: admin.email, secrets_client: secrets_client).call
+      end.to raise_error(AdminPasswordReset::PostDopplerPersistenceError,
+                         /Run users:reset_admin_password again/)
+
+      expect(admin.reload.valid_password?('password')).to be(true)
+    end
+
     it 'raises a post-doppler error when a non-database step fails after Doppler succeeds' do
       stub_request(:post, DopplerAccountsSecrets::API_URI.to_s).to_return(status: 200, body: '{}')
-      allow_any_instance_of(User).to receive(:save!).and_raise(RuntimeError, 'unexpected persistence failure')
+      allow_any_instance_of(User).to receive(:save!).and_raise(RuntimeError,
+                                                               'unexpected persistence failure')
 
       expect do
         described_class.new(email: admin.email, secrets_client: secrets_client).call

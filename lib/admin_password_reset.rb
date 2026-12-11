@@ -18,6 +18,9 @@ class AdminPasswordReset
     'in development and test, never in production.'.freeze
 
   GENERATED_PASSWORD_LENGTH = 32
+  # Postgres advisory lock ids: serialize Doppler upload + DB commit across operators.
+  ADVISORY_LOCK_CLASS_ID = 36_671_687
+  ADVISORY_LOCK_OBJECT_ID = 1
 
   def self.allowed_environment?
     return false if Rails.env.production?
@@ -62,8 +65,10 @@ class AdminPasswordReset
 
   def reset_password_for_user!(user)
     generated_secret = prepare_password_change!(user)
-    @secrets_client.write_admin_login(email: user.email, password: generated_secret)
-    commit_password_change!(user, generated_secret)
+    with_admin_reset_advisory_lock do
+      @secrets_client.write_admin_login(email: user.email, password: generated_secret)
+      commit_password_change!(user, generated_secret)
+    end
   end
 
   def prepare_password_change!(user)
@@ -80,14 +85,22 @@ class AdminPasswordReset
   def commit_password_change!(user, generated_secret)
     user.with_lock do
       stage_password_change!(user, generated_secret)
-      persist_or_raise_after_doppler!(user)
+      persist_password_change!(user)
     end
-  end
-
-  def persist_or_raise_after_doppler!(user)
-    persist_password_change!(user)
   rescue StandardError
     raise_post_doppler_error!(user.email)
+  end
+
+  def with_admin_reset_advisory_lock
+    connection = ActiveRecord::Base.connection
+    connection.select_value(
+      "SELECT pg_advisory_lock(#{ADVISORY_LOCK_CLASS_ID}, #{ADVISORY_LOCK_OBJECT_ID})"
+    )
+    yield
+  ensure
+    connection.select_value(
+      "SELECT pg_advisory_unlock(#{ADVISORY_LOCK_CLASS_ID}, #{ADVISORY_LOCK_OBJECT_ID})"
+    )
   end
 
   def stage_password_change!(user, generated_secret)
