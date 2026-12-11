@@ -115,16 +115,20 @@ module NewsSuggestions
     # but not after normalization, which can false-extend an agency or city phrase.
     def name_followed_by_punctuation?(text, name)
       source = text.to_s.encode(Encoding::UTF_8)
+      folded = source.unicode_normalize(:nfkd).gsub(/(\p{Latin})\p{M}+/,
+                                                    '\1').unicode_normalize(:nfc).downcase
       words = Text.normalize(name).split
       return false if words.empty?
 
       sep = '[^\\p{L}\\p{M}\\p{N}]+'
-      pattern = words.map { |word| Regexp.escape(word) }.join("+#{sep}+")
-      word_edge = Regexp.new("(?<![\\p{L}\\p{M}\\p{N}])#{pattern}(?![\\p{L}\\p{M}\\p{N}])", Regexp::IGNORECASE)
-      punct = /\A\s*[^\s\p{L}\p{M}\p{N}]/
-      source.to_enum(:scan, word_edge).any? do
-        source[Regexp.last_match.end(0)..].match?(punct)
-      end
+      pattern = words.map { |word| Regexp.escape(word) }.join(sep)
+      word_edge = /(?<![\p{L}\p{M}\p{N}])#{pattern}(?![\p{L}\p{M}\p{N}])/
+      folded.to_enum(:scan, word_edge).any? { punctuation_boundary_after?(source) }
+    end
+
+    def punctuation_boundary_after?(source)
+      after = source[Regexp.last_match.end(0)..]
+      after.match?(/\A\s*[^\s\p{L}\p{M}\p{N}]/) && !after.match?(/\A[-.]\p{L}/)
     end
 
     def match_points(kind, value, context, reasons)
