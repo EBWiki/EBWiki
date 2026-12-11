@@ -16,3 +16,19 @@ Geocoder.configure(
   # cache: Redis.new,
   # cache_prefix: '...'
 )
+
+if ENV['SKIP_GEOCODE'].present?
+  require 'geocoder/stores/active_record'
+
+  module GeocoderSkip
+    def geocode
+      nil
+    end
+
+    def fetch_coordinates
+      nil
+    end
+  end
+
+  Geocoder::Store::ActiveRecord.prepend(GeocoderSkip)
+end
