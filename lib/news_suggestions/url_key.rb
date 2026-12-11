@@ -29,7 +29,7 @@ module NewsSuggestions
       parts = HTTP_ADDRESS.match(url.to_s.strip)
       return nil unless parts && parts[1].ascii_only?
 
-      suffix = parts[2].split('#', 2).first
+      suffix = parts[2].partition('#').first
       suffix = URI::DEFAULT_PARSER.escape(suffix, /[^[:ascii:]]/)
       URI.parse(parts[1] + suffix.gsub(ENCODED_BYTE, &:upcase))
     end

@@ -72,4 +72,10 @@ RSpec.describe NewsSuggestions::UrlKey, 'with non-ASCII addresses' do
     expect(described_class.call('https://example.com/news/story#bad fragment'))
       .to eq('example.com/news/story')
   end
+
+  it 'normalizes a host-only URL even when it has a fragment' do
+    urls = ['https://example.com', 'https://example.com/', 'https://example.com#notes']
+
+    expect(urls.map { |url| described_class.call(url) }).to eq(['example.com'] * urls.size)
+  end
 end
