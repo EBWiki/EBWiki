@@ -59,6 +59,34 @@ RSpec.describe NewsSuggestions::Ranker do
     expect(described_class.new.call(profile, [unrelated])).to be_empty
   end
 
+  it 'requires a location mention outside the full name' do
+    washington = profile.with(names: ['Anthony Washington'], city: 'Seattle', state_name: 'Washington')
+    unrelated = candidate('https://a.example/1', 'Anthony Washington wins a swim meet in Florida')
+    related = candidate('https://b.example/2', 'Anthony Washington shot in Washington')
+
+    expect(described_class.new.call(washington, [unrelated, related]).map(&:candidate)).to eq([related])
+  end
+
+  it 'does not join title and snippet words into a location' do
+    kansas_city = profile.with(names: ['John Doe'], city: 'Kansas City', state_name: nil)
+    article = NewsSuggestions::Candidate.from_h(
+      url: 'https://a.example/1', title: 'John Doe visits family in Kansas',
+      snippet: 'City officials confirmed another event', published_on: '2014-11-25'
+    )
+
+    expect(described_class.new.call(kansas_city, [article])).to be_empty
+  end
+
+  it 'keeps matches for non-Latin names and titles supplied in another encoding' do
+    unicode = profile.with(names: ['李明'])
+    latin = profile.with(names: ['Zoë Washington'])
+    chinese = candidate('https://a.example/1', '李明 shot in Cleveland')
+    latin1 = candidate('https://b.example/2', 'Zoë Washington shot in Cleveland'.encode(Encoding::ISO_8859_1))
+
+    expect(described_class.new.call(unicode, [chinese]).map(&:candidate)).to eq([chinese])
+    expect(described_class.new.call(latin, [latin1]).map(&:candidate)).to eq([latin1])
+  end
+
   it 'never suggests an article without the full name, however many other details match' do
     suggestions = described_class.new.call(profile, [
       candidate('https://a.example/1', 'Rice family in Cleveland, Ohio')

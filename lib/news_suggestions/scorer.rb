@@ -33,10 +33,6 @@ module NewsSuggestions
 
     private
 
-    def text(candidate)
-      "#{candidate.title} #{candidate.snippet}"
-    end
-
     def name_points(profile, candidate, reasons)
       if (name = profile.names.find { |n| Text.phrase?(candidate.title, n) })
         reasons << "full name in title: #{name}"
@@ -51,7 +47,9 @@ module NewsSuggestions
 
     def surname_points(profile, candidate, reasons)
       surnames = profile.names.map { |n| n.split.last.to_s }
-      surname = surnames.find { |s| s.length > 2 && Text.phrase?(text(candidate), s) }
+      surname = surnames.find do |name|
+        name.length > 2 && [candidate.title, candidate.snippet].any? { |field| Text.phrase?(field, name) }
+      end
       return 0 unless surname
 
       reasons << "surname only: #{surname}"
@@ -59,18 +57,25 @@ module NewsSuggestions
     end
 
     def place_points(profile, candidate, reasons)
-      places = { city: profile.city, state: profile.state_name }
-      places.sum { |kind, place| match_points(kind, place, candidate, reasons) } +
-        agency_points(profile, candidate, reasons)
+      context = separate_context(candidate, profile.names)
+      agency = profile.agency_names.find { |name| context.any? { |part| Text.phrase?(part, name) } }
+      places = { city: profile.city, state: profile.state_name, agency: agency }
+      places.sum { |kind, place| match_points(kind, place, context, reasons) }
     end
 
-    def agency_points(profile, candidate, reasons)
-      agency = profile.agency_names.find { |a| Text.phrase?(text(candidate), a) }
-      agency ? match_points(:agency, agency, candidate, reasons) : 0
+    # A name occurrence is not also place evidence. Splitting each field
+    # separately also keeps words apart across names and field boundaries.
+    def separate_context(candidate, names)
+      fields = [candidate.title, candidate.snippet].map { |value| Text.normalize(value) }
+      phrases = names.map { |name| Text.normalize(name) }.reject(&:empty?).sort_by { |name| -name.length }
+      return fields if phrases.empty?
+
+      name_pattern = /(?<!\S)#{Regexp.union(phrases)}(?!\S)/
+      fields.flat_map { |field| field.split(name_pattern) }
     end
 
-    def match_points(kind, value, candidate, reasons)
-      return 0 unless Text.phrase?(text(candidate), value)
+    def match_points(kind, value, context, reasons)
+      return 0 unless context.any? { |part| Text.phrase?(part, value) }
 
       reasons << "#{kind}: #{value}"
       WEIGHTS[kind]

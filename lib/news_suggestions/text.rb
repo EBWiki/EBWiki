@@ -8,10 +8,12 @@ module NewsSuggestions
 
     def normalize(value)
       value.to_s
+           .encode(Encoding::UTF_8)
            .unicode_normalize(:nfkd)
-           .gsub(/\p{Mn}/, '')
+           .gsub(/(\p{Latin})\p{M}+/, '\1')
+           .unicode_normalize(:nfc)
            .downcase
-           .gsub(/[^a-z0-9]+/, ' ')
+           .gsub(/[^\p{L}\p{M}\p{N}]+/, ' ')
            .strip
     end
 
