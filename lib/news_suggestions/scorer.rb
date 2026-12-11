@@ -7,7 +7,7 @@ module NewsSuggestions
   # match is the costliest mistake on EBWiki. Place, agency and date only add
   # to a name match. An article dated before the incident loses points.
   class Scorer
-    Result = Data.define(:points, :reasons) do
+    Result = Data.define(:points, :reasons, :context_match) do
       def name_match?
         reasons.any? { |reason| reason.start_with?('full name') }
       end
@@ -24,10 +24,11 @@ module NewsSuggestions
 
     def call(profile, candidate)
       reasons = []
-      points = name_points(profile, candidate, reasons) +
-               place_points(profile, candidate, reasons) +
-               date_points(profile, candidate, reasons)
-      Result.new(points: points.clamp(0, 100), reasons: reasons)
+      name_score = name_points(profile, candidate, reasons)
+      context_score = place_points(profile, candidate, reasons)
+      points = name_score + context_score + date_points(profile, candidate, reasons)
+      Result.new(points: points.clamp(0, 100), reasons: reasons,
+                 context_match: context_score.positive?)
     end
 
     private

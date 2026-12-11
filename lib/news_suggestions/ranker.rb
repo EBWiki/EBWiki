@@ -3,7 +3,7 @@
 module NewsSuggestions
   # Turns a source's candidates for one case into a short, ranked list of
   # suggestions. It drops articles the case already links, merges duplicate
-  # addresses, and keeps only full-name matches at or above the minimum score.
+  # addresses, and keeps only full-name matches with corroborating context.
   class Ranker
     Suggestion = Data.define(:candidate, :points, :reasons)
 
@@ -17,10 +17,9 @@ module NewsSuggestions
     end
 
     def call(profile, candidates)
-      suggestions = unique(candidates)
-                    .reject { |candidate| profile.already_linked?(candidate.url) }
-                    .filter_map { |candidate| suggestion(profile, candidate) }
-      rank(suggestions).first(@limit)
+      suggestions = candidates.reject { |candidate| profile.already_linked?(candidate.url) }
+                              .filter_map { |candidate| suggestion(profile, candidate) }
+      rank(suggestions).uniq { |suggestion| suggestion.candidate.url_key }.first(@limit)
     end
 
     private
@@ -32,13 +31,9 @@ module NewsSuggestions
       end
     end
 
-    def unique(candidates)
-      candidates.select(&:url_key).group_by(&:url_key).values.map(&:first)
-    end
-
     def suggestion(profile, candidate)
       result = @scorer.call(profile, candidate)
-      return unless result.name_match? && result.points >= @min_points
+      return unless result.name_match? && result.context_match && result.points >= @min_points
 
       Suggestion.new(candidate: candidate, points: result.points, reasons: result.reasons)
     end

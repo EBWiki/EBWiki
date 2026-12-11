@@ -7,7 +7,7 @@ module NewsSuggestions
   # forms of one address: scheme, "www.", letter case of the host, a trailing
   # slash, a fragment, and tracking parameters are ignored.
   module UrlKey
-    TRACKING_PARAM = /\A(utm_[a-z]+|fbclid|gclid|mc_cid|mc_eid|ocid|cmpid)\z/i
+    TRACKING_PARAM = /\A(utm_[a-z0-9_]+|fbclid|gclid|mc_cid|mc_eid|ocid|cmpid)\z/i
 
     module_function
 
@@ -26,7 +26,9 @@ module NewsSuggestions
     def kept_query(query)
       return nil if query.to_s.empty?
 
-      pairs = query.split('&').reject { |pair| pair.split('=', 2).first.match?(TRACKING_PARAM) }
+      pairs = query.split('&').reject do |pair|
+        pair.empty? || pair.partition('=').first.match?(TRACKING_PARAM)
+      end
       pairs.empty? ? nil : pairs.sort.join('&')
     end
   end

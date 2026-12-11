@@ -18,7 +18,7 @@ RSpec.describe NewsSuggestions::Ranker do
 
   it 'ranks full-name matches by score and keeps the reasons' do
     suggestions = described_class.new.call(profile, [
-      candidate('https://a.example/1', 'Tamir Rice shot'),
+      candidate('https://a.example/1', 'Tamir Rice shot in Ohio'),
       candidate('https://b.example/2', 'Tamir Rice shot in Cleveland, Ohio')
     ])
 
@@ -29,7 +29,8 @@ RSpec.describe NewsSuggestions::Ranker do
 
   it 'drops articles the case already links, in any form of the address' do
     suggestions = described_class.new.call(profile, [
-      candidate('https://www.already.example/story/?utm_source=feed', 'Tamir Rice shot in Cleveland')
+      candidate('https://www.already.example/story/?utm_source_platform=feed',
+                'Tamir Rice shot in Cleveland')
     ])
 
     expect(suggestions).to be_empty
@@ -42,6 +43,20 @@ RSpec.describe NewsSuggestions::Ranker do
     ])
 
     expect(suggestions.size).to eq(1)
+  end
+
+  it 'keeps the best match for a shared URL regardless of input order' do
+    partial = candidate('https://a.example/1', 'Local news in Cleveland')
+    match = candidate('http://www.a.example/1/', 'Tamir Rice shot in Cleveland')
+
+    expect(described_class.new.call(profile, [partial, match]).map(&:candidate)).to eq([match])
+    expect(described_class.new.call(profile, [match, partial]).map(&:candidate)).to eq([match])
+  end
+
+  it 'requires corroborating context even when the full name and date score enough' do
+    unrelated = candidate('https://a.example/1', 'Tamir Rice wins a swim meet in Florida')
+
+    expect(described_class.new.call(profile, [unrelated])).to be_empty
   end
 
   it 'never suggests an article without the full name, however many other details match' do

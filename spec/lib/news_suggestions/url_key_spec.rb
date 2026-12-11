@@ -9,7 +9,8 @@ RSpec.describe NewsSuggestions::UrlKey do
       'https://www.Example.com/news/story/',
       'http://example.com/news/story',
       'https://example.com/news/story#comments',
-      'https://example.com/news/story?utm_source=x&fbclid=y'
+      'https://example.com/news/story?utm_source=x&fbclid=y',
+      'https://example.com/news/story?utm_source_platform=feed'
     ].map { |url| described_class.call(url) }
 
     expect(keys.uniq).to eq(['example.com/news/story'])
@@ -18,6 +19,11 @@ RSpec.describe NewsSuggestions::UrlKey do
   it 'keeps query parameters that identify the article, in a stable order' do
     expect(described_class.call('https://example.com/a?b=2&id=7&utm_medium=z'))
       .to eq('example.com/a?b=2&id=7')
+  end
+
+  it 'ignores empty query segments without discarding article parameters' do
+    expect(described_class.call('https://example.com/a?&id=7&&ref=home&'))
+      .to eq('example.com/a?id=7&ref=home')
   end
 
   it 'returns nil for addresses that are not web links' do
