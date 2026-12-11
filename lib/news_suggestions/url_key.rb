@@ -9,7 +9,7 @@ module NewsSuggestions
   module UrlKey
     TRACKING_PARAM = /\A(utm_[a-z0-9_]+|fbclid|gclid|mc_cid|mc_eid|ocid|cmpid)\z/i
     HTTP_ADDRESS = %r{\A(https?://[^/?#]*)(.*)\z}im
-    ENCODED_NON_ASCII = /%[89a-f][0-9a-f]/i
+    ENCODED_BYTE = /%[0-9a-f]{2}/i
 
     module_function
 
@@ -29,8 +29,9 @@ module NewsSuggestions
       parts = HTTP_ADDRESS.match(url.to_s.strip)
       return nil unless parts && parts[1].ascii_only?
 
-      suffix = URI::DEFAULT_PARSER.escape(parts[2], /[^[:ascii:]]/)
-      URI.parse(parts[1] + suffix.gsub(ENCODED_NON_ASCII, &:upcase))
+      suffix = parts[2].split('#', 2).first
+      suffix = URI::DEFAULT_PARSER.escape(suffix, /[^[:ascii:]]/)
+      URI.parse(parts[1] + suffix.gsub(ENCODED_BYTE, &:upcase))
     end
     private_class_method :parse_address
 

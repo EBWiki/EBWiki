@@ -59,4 +59,17 @@ RSpec.describe NewsSuggestions::UrlKey, 'with non-ASCII addresses' do
     expect(described_class.call('https://example.com/café%2Fstory'))
       .not_to eq(described_class.call('https://example.com/café/story'))
   end
+
+  it 'matches percent-escaped ASCII bytes regardless of hex digit case' do
+    lower = 'https://example.com/news%2fstory?id=7'
+    upper = 'https://example.com/news%2Fstory?id=7'
+
+    expect([described_class.call(lower), described_class.call(upper)].uniq)
+      .to eq(['example.com/news%2Fstory?id=7'])
+  end
+
+  it 'ignores fragments that URI parsing would reject' do
+    expect(described_class.call('https://example.com/news/story#bad fragment'))
+      .to eq('example.com/news/story')
+  end
 end
