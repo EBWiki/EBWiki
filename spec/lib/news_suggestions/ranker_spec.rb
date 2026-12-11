@@ -112,6 +112,14 @@ RSpec.describe NewsSuggestions::Ranker do
     expect(suggestions.map(&:candidate)).to eq([separate_name])
   end
 
+  it 'recognizes a punctuation break after an accented name but rejects a glued agency name' do
+    accented = profile.with(names: ['José León'], agency_names: ['Jose Leon Police Department'])
+    personal = candidate('https://a.example/1', 'ﬂash: José León, Police Department in Cleveland')
+    agency = candidate('https://a.example/2', 'José León-Police Department in Cleveland')
+
+    expect(described_class.new.call(accented, [personal, agency]).map(&:candidate)).to eq([personal])
+  end
+
   it 'still suggests a full match dated one day before the incident' do
     suggestions = described_class.new.call(profile, [
       candidate('https://a.example/1', 'Tamir Rice shot in Cleveland, Ohio', '2014-11-21')
