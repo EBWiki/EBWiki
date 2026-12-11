@@ -229,6 +229,37 @@ RSpec.describe AdminPasswordReset do # rubocop:disable Metrics/BlockLength
       expect(locked.reload.valid_password?('password')).to be(true)
     end
 
+    it 'keeps PostDopplerPersistenceError when advisory unlock also fails' do
+      stub_request(:post, DopplerAccountsSecrets::API_URI.to_s).to_return(status: 200, body: '{}')
+      allow_any_instance_of(User).to receive(:save!).and_raise(ActiveRecord::StatementInvalid, 'PG::Error')
+      connection = ActiveRecord::Base.connection
+      unlock_sql = "SELECT pg_advisory_unlock(#{AdminPasswordReset::ADVISORY_LOCK_CLASS_ID}, " \
+                   "#{AdminPasswordReset::ADVISORY_LOCK_OBJECT_ID})"
+      allow(connection).to receive(:select_value).and_wrap_original do |method, sql, *args|
+        if sql.include?('pg_advisory_unlock')
+          raise ActiveRecord::StatementInvalid,
+                'could not release advisory lock'
+        end
+
+        method.call(sql, *args)
+      end
+      expect(Rails.logger).to receive(:warn).with(/advisory unlock failed/)
+
+      begin
+        expect do
+          described_class.new(email: admin.email, secrets_client: secrets_client).call
+        end.to raise_error(AdminPasswordReset::PostDopplerPersistenceError,
+                           /Run users:reset_admin_password again/)
+      ensure
+        begin
+          allow(connection).to receive(:select_value).and_call_original
+          connection.select_value(unlock_sql)
+        rescue StandardError
+          nil
+        end
+      end
+    end
+
     it 'refuses when the environment is not allowed' do
       allow(AdminPasswordReset).to receive(:allowed_environment?).and_return(false)
 
