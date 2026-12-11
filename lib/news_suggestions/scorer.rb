@@ -50,7 +50,10 @@ module NewsSuggestions
       field = Text.normalize(text)
       names.find do |name|
         phrase = Text.normalize(name)
-        !phrase.empty? && field.match?(name_pattern(phrase, places))
+        next if phrase.empty?
+
+        field.match?(name_pattern(phrase, places)) ||
+          (Text.phrase?(text, name) && name_followed_by_punctuation?(text, name))
       end
     end
 
@@ -106,6 +109,22 @@ module NewsSuggestions
       tail = '(?!\S)'
       tail = "(?!\\s+(?:#{continuations.join('|')})\\b)#{tail}" if continuations.any?
       /(?<!\S)#{Regexp.escape(phrase)}#{tail}/
+    end
+
+    # Punctuation between the name and later words survives in the source text
+    # but not after normalization, which can false-extend an agency or city phrase.
+    def name_followed_by_punctuation?(text, name)
+      source = text.to_s.encode(Encoding::UTF_8)
+      words = Text.normalize(name).split
+      return false if words.empty?
+
+      sep = '[^\\p{L}\\p{M}\\p{N}]+'
+      pattern = words.map { |word| Regexp.escape(word) }.join("+#{sep}+")
+      word_edge = Regexp.new("(?<![\\p{L}\\p{M}\\p{N}])#{pattern}(?![\\p{L}\\p{M}\\p{N}])", Regexp::IGNORECASE)
+      punct = /\A\s*[^\s\p{L}\p{M}\p{N}]/
+      source.to_enum(:scan, word_edge).any? do
+        source[Regexp.last_match.end(0)..].match?(punct)
+      end
     end
 
     def match_points(kind, value, context, reasons)
