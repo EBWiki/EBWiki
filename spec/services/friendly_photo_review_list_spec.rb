@@ -27,6 +27,11 @@ RSpec.describe FriendlyPhotoReviewList do
     end
   end
 
+  before do
+    allow(ENV).to receive(:[]).and_call_original
+    allow(ENV).to receive(:[]).with('HOST').and_return('staging.example.org')
+  end
+
   it 'lists only cases with no uploaded and no reviewed photo' do
     expect(described_class.missing_photo_cases(10)).to contain_exactly(no_photo)
   end
@@ -47,7 +52,8 @@ RSpec.describe FriendlyPhotoReviewList do
     text = described_class.call(limit: 10, finder: finder)
 
     expect(finder.searches).to eq([['Jane Roe', 'Albany']])
-    expect(text).to include("## No photo case\n\nCase: /cases/#{no_photo.slug}/friendly_photo")
+    expect(text).to include('Case: [Open photo finder]' \
+                            "(<https://staging.example.org/cases/#{no_photo.slug}/friendly_photo>)")
   end
 
   it 'falls back to the case title when the case has no subject' do

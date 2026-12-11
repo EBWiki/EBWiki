@@ -18,7 +18,8 @@ RSpec.describe FriendlyPhotos::ReviewList do
   end
 
   def entry(title: 'Jane Roe', name: 'Jane Roe', city: 'Albany')
-    described_class::Entry.new(title: title, path: '/cases/jane-roe/friendly_photo', name: name, city: city)
+    described_class::Entry.new(title: title, url: 'https://staging.example.org/cases/jane-roe/friendly_photo',
+                               name: name, city: city)
   end
 
   def list_for(results, per_case: described_class::DEFAULT_PER_CASE)
@@ -41,25 +42,25 @@ RSpec.describe FriendlyPhotos::ReviewList do
     list, = list_for({ 'Jane Roe' => [hit] })
     text = list.call([entry])
 
-    expect(text).to include('Case: /cases/jane-roe/friendly_photo · Searched for: Jane Roe, Albany')
+    expect(text).to include('Case: [Open photo finder](<https://staging.example.org/cases/jane-roe/friendly_photo>) ' \
+                            '· Searched for: Jane Roe, Albany')
     expect(text).to include(
-      '1. [Jane Roe family portrait](https://commons.wikimedia.org/wiki/File:Jane_Roe.jpg) · ' \
-      'wikimedia_commons · rights: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)'
+      '1. [Jane Roe family portrait](<https://commons.wikimedia.org/wiki/File:Jane_Roe.jpg>) · ' \
+      'wikimedia_commons · rights: CC BY-SA 4.0 <https://creativecommons.org/licenses/by-sa/4.0/>'
     )
   end
 
   it 'says none found for a case with no candidates' do
     list, = list_for({})
 
-    expect(list.call([entry])).to include("## Jane Roe\n\nCase: /cases/jane-roe/friendly_photo · " \
-                                          "Searched for: Jane Roe, Albany\n\nNone found.")
+    expect(list.call([entry])).to include("Searched for: Jane Roe, Albany\n\nNone found.")
   end
 
   it 'flags a likely booking photo and does not count it as found' do
     list, = list_for({ 'Jane Roe' => [hit(likely_mugshot: true)] })
     text = list.call([entry])
 
-    expect(text).to include('FLAGGED: likely booking photo, do not use')
+    expect(text).to include('None found.', 'FLAGGED: likely booking photo, do not use')
     expect(text).to include('1 cases searched. 0 with at least one candidate that isn\'t flagged, 1 with none.')
   end
 
@@ -84,6 +85,21 @@ RSpec.describe FriendlyPhotos::ReviewList do
     list, = list_for({ 'Jane Roe' => [hit(page_url: 'https://example.com/jane')] })
 
     expect(list.call([entry])).to include('1. Jane Roe family portrait (no source page)')
+  end
+
+  it 'links allowed source pages with unmatched parentheses' do
+    url = 'https://commons.wikimedia.org/wiki/File:Jane_(portrait.jpg'
+    list, = list_for({ 'Jane Roe' => [hit(page_url: url)] })
+
+    expect(list.call([entry])).to include("[Jane Roe family portrait](<#{url}>)")
+  end
+
+  it 'removes control characters from license labels' do
+    list, = list_for({ 'Jane Roe' => [hit(license: "CC\u0007 BY")] })
+    text = list.call([entry])
+
+    expect(text).to include('rights: CC BY')
+    expect(text).not_to include("\u0007")
   end
 
   it 'says when no rights were recorded' do

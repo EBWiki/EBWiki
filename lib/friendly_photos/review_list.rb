@@ -2,16 +2,15 @@
 
 require_relative 'plain_text'
 require_relative 'rights_path'
-require_relative 'source_policy'
 
 module FriendlyPhotos
   # Turns photo search results for a batch of cases into a Markdown list that a
   # person reviews. It only formats: it never attaches or saves a photo.
   #
   #   list = ReviewList.new(search: ->(name:, city:) { [hit, ...] })
-  #   list.call([ReviewList::Entry.new(title:, path:, name:, city:)])
+  #   list.call([ReviewList::Entry.new(title:, url:, name:, city:)])
   class ReviewList
-    Entry = Struct.new(:title, :path, :name, :city, keyword_init: true)
+    Entry = Struct.new(:title, :url, :name, :city, keyword_init: true)
     Section = Struct.new(:text, :found, keyword_init: true)
     private_constant :Section
     DEFAULT_PER_CASE = 3
@@ -47,13 +46,15 @@ module FriendlyPhotos
 
     def section(entry, hits)
       lines = ["## #{clean(entry.title)}", '', case_line(entry), '']
-      lines.concat(hits.empty? ? [NONE_FOUND] : hit_lines(hits))
-      Section.new(text: lines.join("\n"), found: hits.any? { |hit| !hit.likely_mugshot })
+      found = hits.any? { |hit| !hit.likely_mugshot }
+      lines.concat([NONE_FOUND, '']) unless found
+      lines.concat(hit_lines(hits))
+      Section.new(text: lines.join("\n").rstrip, found: found)
     end
 
     def case_line(entry)
       searched = [entry.name, entry.city].map { |part| clean(part) }.reject(&:empty?).join(', ')
-      "Case: #{entry.path} · Searched for: #{searched}"
+      "Case: [Open photo finder](<#{entry.url}>) · Searched for: #{searched}"
     end
 
     def hit_lines(hits)
@@ -69,10 +70,10 @@ module FriendlyPhotos
     def source_link(hit)
       title = clean(hit.title).tr('[]', '()')
       title = 'Untitled' if title.empty?
-      page = hit.page_url.to_s.strip
-      return "#{title} (no source page)" unless SourcePolicy.allowed_page_url?(page)
+      page = RightsPath.sanitize_url(hit.page_url)
+      return "#{title} (no source page)" unless page
 
-      "[#{title}](#{page})"
+      "[#{title}](<#{page}>)"
     end
 
     def rights(hit)
@@ -80,11 +81,11 @@ module FriendlyPhotos
       url = RightsPath.sanitize_url(hit.license_url)
       return 'rights: not recorded' if label.empty? && url.nil?
 
-      ['rights:', label, url && "(#{url})"].compact.reject(&:empty?).join(' ')
+      ['rights:', label, url && "<#{url}>"].compact.reject(&:empty?).join(' ')
     end
 
     def clean(value)
-      PlainText.strip(value.to_s.tr('|', ' '))
+      PlainText.strip(value.to_s.tr('|', ' ')).gsub(/[[:cntrl:]]/, '')
     end
   end
 end
