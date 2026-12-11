@@ -42,9 +42,10 @@ class FriendlyPhotoReviewList
   end
 
   def call
-    host = %w[HOST RAILWAY_PUBLIC_DOMAIN].filter_map do |key|
+    configured_hosts = %w[HOST RAILWAY_PUBLIC_DOMAIN].filter_map do |key|
       StagingRailwayHosts.normalize_host(ENV.fetch(key, nil))
-    end.find { |value| value.length <= 253 && HOSTNAME.match?(value) }
+    end
+    host = configured_hosts.find { |value| value.length <= 253 && HOSTNAME.match?(value) }
     raise ArgumentError, 'Set HOST or RAILWAY_PUBLIC_DOMAIN to the site hostname' unless host
 
     ActiveRecord::Base.while_preventing_writes do
