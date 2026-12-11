@@ -7,7 +7,8 @@ require 'rails_helper'
 # or booting a second Rails process. A full staging boot is still exercised by
 # spec/requests/staging_asset_host_spec.rb.
 RSpec.describe 'Staging cache store configuration' do
-  let(:redis_url) { ENV.fetch('REDIS_URL', 'redis://127.0.0.1:6379/1') }
+  # The round trip writes a key. Use the local test service, never the app's Redis URL.
+  let(:redis_url) { 'redis://127.0.0.1:6379/1' }
   let(:staging) do
     EnvironmentConfigReader.read('config/environments/staging.rb',
                                  env: { 'REDIS_URL' => redis_url, 'ASSET_HOST' => nil })
