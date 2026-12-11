@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'cgi'
 require 'json'
 
 # One-off cleanup for legacy HTML stored in cases.blurb before save-time stripping.
@@ -31,11 +32,22 @@ module BlurbHtmlStripper
     return if blurb.blank?
     return unless blurb.match?(TAG_PATTERN)
 
+    stripped = strip_blurb(blurb)
+    return if stripped.blank?
+
     Affected.new(
       record: this_case,
       original: blurb,
-      stripped: ActionController::Base.helpers.strip_tags(blurb)
+      stripped: stripped
     )
+  end
+
+  def strip_blurb(blurb)
+    stripped = CGI.unescapeHTML(ActionController::Base.helpers.strip_tags(blurb).to_s)
+    return if stripped.blank?
+
+    max = Case::MAX_BLURB_CHARACTERS
+    stripped.length > max ? stripped[0, max] : stripped
   end
 
   def report(affected)
