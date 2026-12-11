@@ -45,3 +45,18 @@ RSpec.describe NewsSuggestions::UrlKey do
     expect(described_class.call(nil)).to be_nil
   end
 end
+
+RSpec.describe NewsSuggestions::UrlKey, 'with non-ASCII addresses' do
+  it 'matches raw Unicode in paths and queries to the same encoded address' do
+    raw = 'https://example.com/café?ville=Montréal'
+    encoded = 'https://example.com/caf%c3%a9?ville=Montr%C3%A9al'
+
+    expect([described_class.call(raw), described_class.call(encoded)].uniq)
+      .to eq(['example.com/caf%C3%A9?ville=Montr%C3%A9al'])
+  end
+
+  it 'preserves encoded ASCII delimiters that give URLs different meanings' do
+    expect(described_class.call('https://example.com/café%2Fstory'))
+      .not_to eq(described_class.call('https://example.com/café/story'))
+  end
+end

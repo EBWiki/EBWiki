@@ -8,12 +8,14 @@ module NewsSuggestions
   # slash, a fragment, and tracking parameters are ignored.
   module UrlKey
     TRACKING_PARAM = /\A(utm_[a-z0-9_]+|fbclid|gclid|mc_cid|mc_eid|ocid|cmpid)\z/i
+    HTTP_ADDRESS = %r{\A(https?://[^/?#]*)(.*)\z}im
+    ENCODED_NON_ASCII = /%[89a-f][0-9a-f]/i
 
     module_function
 
     def call(url)
-      uri = URI.parse(url.to_s.strip)
-      return nil unless uri.is_a?(URI::HTTP) && uri.host && !uri.host.empty?
+      uri = parse_address(url)
+      return nil if uri&.host.to_s.empty?
 
       host = host_key(uri)
       path = uri.path.to_s.chomp('/')
@@ -22,6 +24,15 @@ module NewsSuggestions
     rescue URI::InvalidURIError
       nil
     end
+
+    def parse_address(url)
+      parts = HTTP_ADDRESS.match(url.to_s.strip)
+      return nil unless parts && parts[1].ascii_only?
+
+      suffix = URI::DEFAULT_PARSER.escape(parts[2], /[^[:ascii:]]/)
+      URI.parse(parts[1] + suffix.gsub(ENCODED_NON_ASCII, &:upcase))
+    end
+    private_class_method :parse_address
 
     def host_key(uri)
       host = uri.host.downcase.delete_prefix('www.')
