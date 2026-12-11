@@ -38,8 +38,8 @@ class FriendlyPhotoReviewList
   end
 
   def call
-    host = StagingRailwayHosts.normalize_host(ENV['HOST']) ||
-           StagingRailwayHosts.normalize_host(ENV['RAILWAY_PUBLIC_DOMAIN'])
+    host = StagingRailwayHosts.normalize_host(ENV.fetch('HOST', nil)) ||
+           StagingRailwayHosts.normalize_host(ENV.fetch('RAILWAY_PUBLIC_DOMAIN', nil))
     raise ArgumentError, 'Set HOST or RAILWAY_PUBLIC_DOMAIN to the site hostname' unless host
 
     ActiveRecord::Base.while_preventing_writes do

@@ -47,7 +47,7 @@ module FriendlyPhotos
     def section(entry, hits)
       lines = ["## #{clean(entry.title)}", '', case_line(entry), '']
       found = hits.any? { |hit| !hit.likely_mugshot }
-      lines.concat([NONE_FOUND, '']) unless found
+      lines.push(NONE_FOUND, '') unless found
       lines.concat(hit_lines(hits))
       Section.new(text: lines.join("\n").rstrip, found: found)
     end

@@ -28,8 +28,8 @@ RSpec.describe FriendlyPhotoReviewList do
   end
 
   before do
-    allow(ENV).to receive(:[]).and_call_original
-    allow(ENV).to receive(:[]).with('HOST').and_return('staging.example.org')
+    allow(ENV).to receive(:fetch).and_call_original
+    allow(ENV).to receive(:fetch).with('HOST', nil).and_return('staging.example.org')
   end
 
   it 'lists only cases with no uploaded and no reviewed photo' do
