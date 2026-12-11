@@ -1,0 +1,42 @@
+<h1>Case map</h1>
+<p>Cases with a latitude and longitude. The list stays available when the map cannot load.</p>
+<% if locations.empty? %>
+  <p>No mapped cases yet.</p>
+<% else %>
+  <div id="case-map" role="region" aria-label="Map of cases"></div>
+  <script type="application/json" id="case-locations"><%= locations_json %></script>
+  <ul class="cards">
+    <% locations.each do |location| %>
+      <li>
+        <a href="/cases/<%= location[:slug] %>"><%= location[:title] %></a>
+        <p><%= location[:city] %> (<%= location[:latitude] %>, <%= location[:longitude] %>)</p>
+      </li>
+    <% end %>
+  </ul>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    (function () {
+      var node = document.getElementById("case-locations");
+      var mapNode = document.getElementById("case-map");
+      if (!node || !mapNode || typeof L === "undefined") return;
+      var locations = JSON.parse(node.textContent || "[]");
+      if (!locations.length) return;
+      var map = L.map(mapNode);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(map);
+      var bounds = [];
+      var escapes = {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"};
+      locations.forEach(function (location) {
+        var marker = L.marker([location.latitude, location.longitude]).addTo(map);
+        var title = String(location.title).replace(/[&<>"']/g, function (character) {
+          return escapes[character];
+        });
+        marker.bindPopup(title);
+        bounds.push([location.latitude, location.longitude]);
+      });
+      map.fitBounds(bounds, {padding: [20, 20], maxZoom: 6});
+    })();
+  </script>
+<% end %>

@@ -1,0 +1,7 @@
+.env
+.env.*
+spec
+tmp
+log
+vendor
+.git

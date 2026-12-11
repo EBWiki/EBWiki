@@ -1,0 +1,6 @@
+# frozen_string_literal: true
+
+# Schema tasks stay independent of Hanami boot. Booting first would connect
+# before the throwaway tables exist.
+
+Rake.add_rakelib "lib/tasks"
