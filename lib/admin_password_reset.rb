@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'doppler_accounts_secrets'
+require 'admin_password_reset_advisory_lock'
 require 'securerandom'
 
 # Resets an admin user's password and stores the login in Doppler (never printed).
@@ -98,9 +99,7 @@ class AdminPasswordReset
     )
     yield
   ensure
-    connection.select_value(
-      "SELECT pg_advisory_unlock(#{ADVISORY_LOCK_CLASS_ID}, #{ADVISORY_LOCK_OBJECT_ID})"
-    )
+    AdminPasswordResetAdvisoryLock.release(connection)
   end
 
   def stage_password_change!(user, generated_secret)
