@@ -95,6 +95,23 @@ RSpec.describe NewsSuggestions::Ranker do
     expect(suggestions).to be_empty
   end
 
+  it 'does not match the start of a longer name written in Chinese' do
+    unicode = profile.with(names: ['李明'])
+    article = candidate('https://a.example/1', '李明华 shot in Cleveland')
+
+    expect(described_class.new.call(unicode, [article])).to be_empty
+  end
+
+  it 'requires a separate personal mention when the agency name includes the full name' do
+    john_day = profile.with(names: ['John Day'], city: 'John Day',
+                            agency_names: ['John Day Police Department'])
+    agency_only = candidate('https://a.example/1', 'John Day Police Department announces road closures')
+    separate_name = candidate('https://a.example/2', 'John Day killed by John Day Police Department')
+    suggestions = described_class.new.call(john_day, [agency_only, separate_name])
+
+    expect(suggestions.map(&:candidate)).to eq([separate_name])
+  end
+
   it 'still suggests a full match dated one day before the incident' do
     suggestions = described_class.new.call(profile, [
       candidate('https://a.example/1', 'Tamir Rice shot in Cleveland, Ohio', '2014-11-21')

@@ -33,6 +33,10 @@ RSpec.describe NewsSuggestions::Candidate do
         .to eq(Date.new(2014, 11, 24))
     end
 
+    it 'leaves an overlong publication date empty' do
+      expect(described_class.from_h(published_on: 'x' * 129).published_on).to be_nil
+    end
+
     it 'turns a DateTime into a plain date, so day counts are whole days' do
       date_time = DateTime.new(2014, 11, 21, 23, 30)
       published_on = described_class.from_h(url: 'https://example.com', published_on: date_time).published_on

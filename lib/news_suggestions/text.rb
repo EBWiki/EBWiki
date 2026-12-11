@@ -4,8 +4,6 @@ module NewsSuggestions
   # Normalizes text so names and places match whole words, regardless of
   # case, accents or punctuation.
   module Text
-    EAST_ASIAN_CHARACTER = /\p{Han}|\p{Hiragana}|\p{Katakana}|\p{Hangul}/
-
     module_function
 
     def normalize(value)
@@ -18,7 +16,6 @@ module NewsSuggestions
       text.gsub(/[^\p{L}\p{M}\p{N}]+/, ' ')
           .gsub(/(\p{Latin})(?=[^\p{Latin}\s])/, '\1 ')
           .gsub(/(?<=[^\p{Latin}\s])(\p{Latin})/, ' \1')
-          .gsub(/(#{EAST_ASIAN_CHARACTER})(?=#{EAST_ASIAN_CHARACTER})/o, '\1 ')
     end
     private_class_method :separate_words
 

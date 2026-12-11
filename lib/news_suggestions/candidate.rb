@@ -21,7 +21,7 @@ module NewsSuggestions
       return nil unless complete_date?(parts)
 
       Date.parse(text)
-    rescue Date::Error
+    rescue ArgumentError
       nil
     end
 

@@ -24,8 +24,9 @@ module NewsSuggestions
 
     def call(profile, candidate)
       reasons = []
-      name_score = name_points(profile, candidate, reasons)
-      context_score = place_points(profile, candidate, reasons)
+      places = normalized_phrases([profile.city, profile.state_name, *profile.agency_names])
+      name_score = name_points(profile, candidate, places, reasons)
+      context_score = place_points(profile, candidate, places, reasons)
       points = name_score + context_score + date_points(profile, candidate, reasons)
       Result.new(points: points.clamp(0, 100), reasons: reasons,
                  context_match: context_score.positive?)
@@ -33,11 +34,11 @@ module NewsSuggestions
 
     private
 
-    def name_points(profile, candidate, reasons)
-      if (name = profile.names.find { |n| Text.phrase?(candidate.title, n) })
+    def name_points(profile, candidate, places, reasons)
+      if (name = matching_name(candidate.title, profile.names, places))
         reasons << "full name in title: #{name}"
         WEIGHTS[:name_in_title]
-      elsif (name = profile.names.find { |n| Text.phrase?(candidate.snippet, n) })
+      elsif (name = matching_name(candidate.snippet, profile.names, places))
         reasons << "full name in text: #{name}"
         WEIGHTS[:name_in_snippet]
       else
@@ -45,20 +46,25 @@ module NewsSuggestions
       end
     end
 
+    def matching_name(text, names, places)
+      field = Text.normalize(text)
+      names.find do |name|
+        phrase = Text.normalize(name)
+        !phrase.empty? && field.match?(name_pattern(phrase, places))
+      end
+    end
+
     def surname_points(profile, candidate, reasons)
       surnames = profile.names.map { |n| n.split.last.to_s }
-      surname = surnames.find do |name|
-        name.length > 2 &&
-          [candidate.title, candidate.snippet].any? { |field| Text.phrase?(field, name) }
-      end
+      fields = [candidate.title, candidate.snippet]
+      surname = surnames.find { |n| n.length > 2 && fields.any? { |text| Text.phrase?(text, n) } }
       return 0 unless surname
 
       reasons << "surname only: #{surname}"
       WEIGHTS[:surname_only]
     end
 
-    def place_points(profile, candidate, reasons)
-      protected_phrases = [profile.city, profile.state_name, *profile.agency_names]
+    def place_points(profile, candidate, protected_phrases, reasons)
       context = separate_context(candidate, profile.names, protected_phrases)
       agency = profile.agency_names.find { |name| context.any? { |part| Text.phrase?(part, name) } }
       places = { city: profile.city, state: profile.state_name, agency: agency }
@@ -67,10 +73,8 @@ module NewsSuggestions
 
     # A name occurrence is not also place evidence. Splitting each field
     # separately also keeps words apart across names and field boundaries.
-    def separate_context(candidate, names, protected_phrases)
-      phrases = normalized_phrases(names).sort_by { |name| -name.length }
-      protected = normalized_phrases(protected_phrases)
-      patterns = phrases.map { |phrase| name_removal_pattern(phrase, protected) }
+    def separate_context(candidate, names, places)
+      patterns = normalized_phrases(names).sort_by { -it.size }.map { |n| name_pattern(n, places) }
       overlapping_names = /(?=(#{Regexp.union(patterns)}))/
       [candidate.title, candidate.snippet].flat_map do |field|
         context_outside_names(Text.normalize(field), overlapping_names)
@@ -93,7 +97,7 @@ module NewsSuggestions
       parts << field[cursor..]
     end
 
-    def name_removal_pattern(phrase, protected_phrases)
+    def name_pattern(phrase, protected_phrases)
       continuations = protected_phrases.filter_map do |place|
         next unless place.start_with?("#{phrase} ")
 
