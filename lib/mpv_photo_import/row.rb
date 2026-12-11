@@ -14,6 +14,7 @@ module MpvPhotoImport
 
     DEFAULT_CREDIT = 'Mapping Police Violence'
     DEFAULT_SOURCE = 'https://mappingpoliceviolence.org/'
+    US_SLASH_DATE = %r{\A\d{1,2}/\d{1,2}/\d{4}\z}
 
     attr_reader :line_number, :raw
 
@@ -30,7 +31,12 @@ module MpvPhotoImport
       value = fetch(DATE_HEADERS)
       return nil if value.blank?
 
-      Date.parse(value.to_s)
+      string = value.to_s.strip
+      if string.match?(US_SLASH_DATE)
+        Date.strptime(string, '%m/%d/%Y')
+      else
+        Date.parse(string)
+      end
     rescue ArgumentError
       nil
     end
