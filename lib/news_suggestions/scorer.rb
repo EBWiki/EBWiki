@@ -57,7 +57,8 @@ module NewsSuggestions
     end
 
     def place_points(profile, candidate, reasons)
-      context = separate_context(candidate, profile.names)
+      protected_phrases = [profile.city, profile.state_name, *profile.agency_names]
+      context = separate_context(candidate, profile.names, protected_phrases)
       agency = profile.agency_names.find { |name| context.any? { |part| Text.phrase?(part, name) } }
       places = { city: profile.city, state: profile.state_name, agency: agency }
       places.sum { |kind, place| match_points(kind, place, context, reasons) }
@@ -65,13 +66,25 @@ module NewsSuggestions
 
     # A name occurrence is not also place evidence. Splitting each field
     # separately also keeps words apart across names and field boundaries.
-    def separate_context(candidate, names)
+    def separate_context(candidate, names, protected_phrases)
       fields = [candidate.title, candidate.snippet].map { |value| Text.normalize(value) }
       phrases = names.map { |name| Text.normalize(name) }.reject(&:empty?).sort_by { |name| -name.length }
       return fields if phrases.empty?
 
-      name_pattern = /(?<!\S)#{Regexp.union(phrases)}(?!\S)/
-      fields.flat_map { |field| field.split(name_pattern) }
+      protected = protected_phrases.map { |value| Text.normalize(value) }.reject(&:empty?).uniq
+      patterns = phrases.map { |phrase| name_removal_pattern(phrase, protected) }
+      fields.flat_map { |field| field.split(Regexp.union(patterns)) }
+    end
+
+    def name_removal_pattern(phrase, protected_phrases)
+      continuations = protected_phrases.filter_map do |place|
+        next unless place.start_with?("#{phrase} ")
+
+        Regexp.escape(place[(phrase.length + 1)..])
+      end
+      tail = '(?!\S)'
+      tail = "(?!\\s+(?:#{continuations.join('|')})\\b)#{tail}" if continuations.any?
+      /(?<!\S)#{Regexp.escape(phrase)}#{tail}/
     end
 
     def match_points(kind, value, context, reasons)

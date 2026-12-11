@@ -14,6 +14,13 @@ module NewsSuggestions
            .unicode_normalize(:nfc)
            .downcase
            .gsub(/[^\p{L}\p{M}\p{N}]+/, ' ')
+           .gsub(/(\p{Latin})(?=[^\p{Latin}\s])/, '\1 ')
+           .gsub(/(?<=[^\p{Latin}\s])(\p{Latin})/, ' \1')
+           .gsub(
+             /(\p{Han}|\p{Hiragana}|\p{Katakana}|\p{Hangul})(?=\p{Han}|\p{Hiragana}|\p{Katakana}|\p{Hangul})/,
+             '\1 '
+           )
+           .gsub(/\s+/, ' ')
            .strip
     end
 
