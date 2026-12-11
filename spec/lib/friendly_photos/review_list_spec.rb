@@ -94,6 +94,19 @@ RSpec.describe FriendlyPhotos::ReviewList do
     expect(list.call([entry])).to include("[Jane Roe family portrait](<#{url}>)")
   end
 
+  it 'preserves literal ampersand entities in source URLs' do
+    url = 'https://commons.wikimedia.org/wiki/File:Alice&amp;Bob.jpg'
+    list, = list_for({ 'Jane Roe' => [hit(page_url: url)] })
+
+    expect(list.call([entry])).to include('File:Alice&amp;amp;Bob.jpg')
+  end
+
+  it 'preserves a trailing hash in the case title' do
+    list, = list_for({})
+
+    expect(list.call([entry(title: 'Jane Roe #')])).to include('## Jane Roe \#')
+  end
+
   it 'removes control characters from license labels' do
     list, = list_for({ 'Jane Roe' => [hit(license: "CC\u0007 BY")] })
     text = list.call([entry])

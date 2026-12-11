@@ -9,7 +9,9 @@ require Rails.root.join('lib/staging_railway_hosts')
 class FriendlyPhotoReviewList
   DEFAULT_LIMIT = 10
   MAX_LIMIT = 50
-  HOSTNAME = /\A[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\z/i
+  HOST_LABEL = /[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/i
+  HOSTNAME = /\A#{HOST_LABEL}(?:\.#{HOST_LABEL})*\z/
+  private_constant :HOST_LABEL
   private_constant :HOSTNAME
 
   def self.call(limit: DEFAULT_LIMIT, finder: FriendlyPhotoFinder)
@@ -42,7 +44,7 @@ class FriendlyPhotoReviewList
   def call
     host = %w[HOST RAILWAY_PUBLIC_DOMAIN].filter_map do |key|
       StagingRailwayHosts.normalize_host(ENV.fetch(key, nil))
-    end.find { |value| HOSTNAME.match?(value) }
+    end.find { |value| value.length <= 253 && HOSTNAME.match?(value) }
     raise ArgumentError, 'Set HOST or RAILWAY_PUBLIC_DOMAIN to the site hostname' unless host
 
     ActiveRecord::Base.while_preventing_writes do

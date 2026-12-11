@@ -73,7 +73,7 @@ module FriendlyPhotos
       page = RightsPath.sanitize_url(hit.page_url)
       return "#{title} (no source page)" unless page
 
-      "[#{title}](<#{page}>)"
+      "[#{title}](<#{page.gsub('&', '&amp;')}>)"
     end
 
     def rights(hit)
@@ -86,7 +86,7 @@ module FriendlyPhotos
 
     def clean(value)
       text = PlainText.strip(value.to_s.tr('|', ' ')).gsub(/[[:cntrl:]]/, '')
-      text.gsub(/[\\\[\]<>*_~&:@`]/) { |character| "\\#{character}" }
+      text.gsub(/[\\\[\]<>*_~&:@#`]/) { |character| "\\#{character}" }
     end
   end
 end
