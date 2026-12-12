@@ -80,13 +80,19 @@ end
 RSpec.describe ReweightCasesTsvForSearch, 'retry after a canceled tsv index build' do
   include_context 'with the pg_search migrations restored afterwards'
 
-  # Marks index_cases_on_tsv invalid, the state a canceled
-  # CREATE INDEX CONCURRENTLY leaves behind.
+  # Leaves an invalid index named index_cases_on_tsv, the state a canceled or
+  # failed CREATE INDEX CONCURRENTLY leaves behind. The build divides by zero on
+  # the first row, so it fails partway like a real one would. The table owner
+  # can run this; it needs no superuser catalog write.
   def invalidate_tsv_index!
-    ActiveRecord::Base.connection.execute(<<~SQL.squish)
-      UPDATE pg_index SET indisvalid = false
-      WHERE indexrelid = 'public.index_cases_on_tsv'::regclass
-    SQL
+    connection = ActiveRecord::Base.connection
+    FactoryBot.create(:case)
+    connection.execute('DROP INDEX CONCURRENTLY IF EXISTS public.index_cases_on_tsv')
+    connection.execute(
+      'CREATE INDEX CONCURRENTLY index_cases_on_tsv ON public.cases ((1 / (id - id)))'
+    )
+  rescue ActiveRecord::StatementInvalid => e
+    raise unless e.cause.is_a?(PG::DivisionByZero)
   end
 
   def tsv_index_valid?
@@ -98,6 +104,7 @@ RSpec.describe ReweightCasesTsvForSearch, 'retry after a canceled tsv index buil
   it 'rebuilds an invalid tsv index on up without rewriting the column' do
     before = tsv_attnum
     invalidate_tsv_index!
+    expect(tsv_index_valid?).to be(false)
 
     quietly { migration.up }
 
@@ -109,6 +116,7 @@ RSpec.describe ReweightCasesTsvForSearch, 'retry after a canceled tsv index buil
     quietly { migration.down }
     after_first_down = tsv_attnum
     invalidate_tsv_index!
+    expect(tsv_index_valid?).to be(false)
 
     quietly { migration.down }
 
