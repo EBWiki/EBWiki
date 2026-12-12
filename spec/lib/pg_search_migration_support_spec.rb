@@ -4,6 +4,12 @@ require 'rails_helper'
 require Rails.root.join('lib/pg_search_migration_support')
 
 RSpec.describe PgSearchMigrationSupport do
+  describe '.cases_tsv_shape' do
+    it 'reads the weighted generated column installed by db/structure.sql' do
+      expect(described_class.cases_tsv_shape(ActiveRecord::Base.connection)).to eq(:weighted)
+    end
+  end
+
   describe '.owned_title_trgm_index?' do
     it 'accepts allowlisted plain and coalesced title indexes' do
       plain_def = 'CREATE INDEX index_cases_on_title_trgm ON public.cases USING gin (title gin_trgm_ops)'
