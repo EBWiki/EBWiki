@@ -105,7 +105,8 @@ table it clears visitor IPs, browsers and towns (`visits`) and edit-history IPs
 (`mailboxer_notifications`, `mailboxer_conversations`) with placeholder text.
 No rows are deleted. Case data and public profile fields stay as they are. The task refuses to run unless `RAILS_ENV` is
 `staging` or `test`, prints one line of counts, and exits non-zero if any
-personal data is left.
+of the fields it checks still holds a value that should have been cleared or
+replaced.
 
 To check a database without changing it:
 

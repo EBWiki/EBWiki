@@ -20,11 +20,26 @@ RSpec.describe StagingUserScrub::TableScrub do
     expect(scrub.leftover).to eq(0)
   end
 
-  it 'treats a value other than the replacement as left over' do
+  it 'counts any value other than the replacement, NULL included, and replaces them all' do
     versions.create!(item_type: 'Case', item_id: 1, event: 'update', comment: 'kept')
+    versions.create!(item_type: 'Case', item_id: 2, event: 'update', comment: nil)
+    versions.create!(item_type: 'Case', item_id: 3, event: 'update', comment: '')
     scrub = described_class.new(table: 'versions', label: 'comments', values: { comment: '' })
 
-    expect(scrub.leftover).to eq(1)
+    expect(scrub.leftover).to eq(2)
+    scrub.call
+
+    expect(versions.pluck(:comment)).to contain_exactly('', '', '')
+    expect(scrub.leftover).to eq(0)
+  end
+
+  it 'refuses to write outside staging and test, even when called directly' do
+    row = versions.create!(item_type: 'Case', item_id: 1, event: 'update', ip: '198.51.100.4')
+    scrub = described_class.new(table: 'versions', label: 'edit-history IPs', values: { ip: nil })
+    allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new('production'))
+
+    expect { scrub.call }.to raise_error(StagingUserScrub::RefusedError, /production/)
+    expect(row.reload.ip.to_s).to eq('198.51.100.4')
   end
 
   it 'skips a table this database does not have' do

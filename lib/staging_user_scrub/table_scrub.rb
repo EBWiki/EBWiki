@@ -13,7 +13,10 @@ class StagingUserScrub
       @values = values.freeze
     end
 
+    # Checks the real Rails environment itself, so a direct call outside the
+    # StagingUserScrub flow can't overwrite production data either.
     def call
+      refuse_outside_allowed_environments
       return unless model.table_exists?
 
       # rubocop:disable-next Rails/SkipsModelValidations -- these tables have no models or callbacks
@@ -27,6 +30,14 @@ class StagingUserScrub
     end
 
     private
+
+    def refuse_outside_allowed_environments
+      environment = Rails.env.to_s
+      return if ALLOWED_ENVIRONMENTS.include?(environment)
+
+      raise RefusedError, "Refusing to scrub #{@table} in #{environment}; " \
+                          "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
+    end
 
     def leftover_condition
       @values.map { |column, value| model.arel_table[column].is_distinct_from(value) }.reduce(:or)
