@@ -91,18 +91,36 @@ infra_snapshot_kill_tree() {
   kill -TERM "$1" 2>/dev/null || true
 }
 
+# Decides what a cancel during the receipt upload means. A receipt already in
+# R2 describes a dump that passed every check, so the run stays complete to
+# match it. A clear "not found" means it never landed. Any other lookup error
+# leaves the outcome unknown: the local receipt says so (the gate refuses it)
+# and the candidate is kept beside it so someone can compare it with R2.
+infra_snapshot_reconcile_receipt() {
+  local lookup_err rc=0
+  lookup_err="$(aws s3api head-object --bucket "$R2_BUCKET_NAME" --key "$receipt_key" \
+    --endpoint-url "$R2_S3_ENDPOINT" 2>&1 >/dev/null)" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    snapshot_state="complete"
+    echo "Interrupted after the receipt was published; keeping it as complete." >&2
+  elif grep -qE '\(404\)|Not Found|NoSuchKey' <<<"$lookup_err"; then
+    snapshot_state="interrupted"
+  else
+    snapshot_state="unknown"
+    cp "$run_receipt" "${receipt_out}.candidate" 2>/dev/null || true
+    echo "Interrupted during the receipt upload and R2 couldn't be checked: ${lookup_err}" >&2
+    echo "Compare ${receipt_out}.candidate with s3://${R2_BUCKET_NAME}/${receipt_key}." >&2
+  fi
+}
+
 infra_snapshot_interrupt() {
   snapshot_state="interrupted"
   if [ -n "$active_pid" ]; then
     infra_snapshot_kill_tree "$active_pid"
     wait "$active_pid" 2>/dev/null || true
   fi
-  # A receipt already in R2 describes a dump that passed every check, so keep
-  # the run's outcome as complete to match it instead of reporting otherwise.
-  if [ -n "$receipt_publishing" ] && aws s3api head-object --bucket "$R2_BUCKET_NAME" \
-    --key "$receipt_key" --endpoint-url "$R2_S3_ENDPOINT" >/dev/null 2>&1; then
-    snapshot_state="complete"
-    echo "Interrupted after the receipt was published; keeping it as complete." >&2
+  if [ -n "$receipt_publishing" ]; then
+    infra_snapshot_reconcile_receipt
   fi
   exit 130
 }
