@@ -104,7 +104,7 @@ RSpec.describe 'Agencies', type: :request do
       end
 
       it 'will redirect back to the page the user came from' do
-        get '/agencies/new', headers: { 'HTTP_REFERER' => 'http://www.example.com/cases/new' }
+        get '/agencies/new', headers: { 'HTTP_REFERER' => 'http://localhost:8080/cases/new' }
         post '/agencies', params: params, headers: {}
 
         expect(response).to redirect_to '/cases/new'
@@ -118,7 +118,7 @@ RSpec.describe 'Agencies', type: :request do
       end
 
       it 'will go to the new agency when the user came from the sign-in page' do
-        get '/agencies/new', headers: { 'HTTP_REFERER' => 'http://www.example.com/users/sign_in' }
+        get '/agencies/new', headers: { 'HTTP_REFERER' => 'http://localhost:8080/users/sign_in' }
         post '/agencies', params: params, headers: {}
 
         expect(response).to redirect_to agency_path(Agency.last)
