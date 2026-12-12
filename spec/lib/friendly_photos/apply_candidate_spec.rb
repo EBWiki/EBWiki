@@ -48,4 +48,11 @@ RSpec.describe FriendlyPhotos::ApplyCandidate do
     expect(result.success).to be(false)
     expect(result.error).to include('not a healthy profile picture')
   end
+
+  it 'refuses a photo described as a mug shot, with a space' do
+    result = outcome(description: 'Mug shot of Al Capone')
+
+    expect(result.success).to be(false)
+    expect(result.error).to include('not a healthy profile picture')
+  end
 end
