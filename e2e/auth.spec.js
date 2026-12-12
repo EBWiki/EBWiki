@@ -36,7 +36,6 @@ test.describe('sign in', () => {
 
 test.describe('sign up', () => {
   test('happy path: new account is created but unconfirmed', async ({ page }) => {
-    test.fail(true, 'App bug GKT-2024 item 3: sign-up returns 500 from the welcome email')
     const email = `e2e-${Date.now()}@example.com`
     await page.goto('/users/sign_up')
     await page.getByLabel('Name').fill('E2E Signup')
@@ -50,7 +49,6 @@ test.describe('sign up', () => {
   })
 
   test('error: password confirmation does not match', async ({ page }) => {
-    test.fail(true, 'App bug GKT-2024 item 3: sign-up returns 500 from the welcome email')
     await page.goto('/users/sign_up')
     await page.getByLabel('Name').fill('E2E Mismatch')
     await page.getByLabel('Email').fill(`mismatch-${Date.now()}@example.com`)
@@ -61,7 +59,6 @@ test.describe('sign up', () => {
   })
 
   test('error: email already taken', async ({ page }) => {
-    test.fail(true, 'App bug GKT-2024 item 3: sign-up returns 500 from the welcome email')
     await page.goto('/users/sign_up')
     await page.getByLabel('Name').fill('E2E Duplicate')
     await page.getByLabel('Email').fill(ADMIN.email)
