@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
-# Stores rich-text attributes as nil when their markup holds no text, such as
-# <div><br></div> from an emptied editor, so presence checks still apply.
+# Stores rich-text attributes as nil when their markup holds no text and no
+# image, such as <div><br></div> from an emptied editor, so presence checks
+# still apply.
 module BlankRichText
   def self.blank?(html)
+    return false if html.to_s.match?(/<img\b/i)
+
     ActionController::Base.helpers.strip_tags(html.to_s).gsub(/[[:space:]]|&nbsp;/, '').empty?
   end
 
