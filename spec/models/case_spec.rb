@@ -27,6 +27,22 @@ RSpec.describe Case do
       expect(this_case.community_action).to eq '<div>Vigil held</div>'
     end
 
+    it 'keeps image-only optional sections and accepts image-only overviews' do
+      this_case = build(:case, overview: '<img src="/uploads/scene.jpg" alt="Scene">',
+                               litigation: '<img src="/uploads/filing.jpg" alt="Filing">')
+      this_case.valid?
+
+      expect(this_case).to be_valid
+      expect(this_case.litigation).to include('filing.jpg')
+    end
+
+    it 'restores legacy images stripped by Trix when a rich text field changes' do
+      this_case = create(:case, overview: '<p>Original</p><img src="/uploads/old.jpg" alt="Old">')
+      this_case.update!(overview: '<div>Original</div>', summary: 'Restore the photo')
+
+      expect(this_case.overview).to include('old.jpg')
+    end
+
     it do
       should validate_presence_of(:summary).with_message('Please use the last field at the ' \
              'bottom of this form to summarize your edits to the case.')

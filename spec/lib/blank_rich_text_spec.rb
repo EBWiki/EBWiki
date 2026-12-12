@@ -15,8 +15,13 @@ RSpec.describe BlankRichText do
       expect(described_class.blank?('<div>Vigil held</div>')).to be(false)
     end
 
+<<<<<<< HEAD
     it 'is false for an image with no text' do
       html = '<div><img src="https://example.com/photo.jpg"></div>'
+=======
+    it 'is false when only an image is present' do
+      html = '<img src="/uploads/photo.jpg" alt="Scene">'
+>>>>>>> 96ffb695 (Preserve legacy case HTML when saving Trix fields)
 
       expect(described_class.blank?(html)).to be(false)
     end

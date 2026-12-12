@@ -2,6 +2,7 @@
 
 require 'attribute_sanitizer'
 require 'blank_rich_text'
+require 'rich_text_legacy'
 
 # base class for ActiveRecord objects
 class ApplicationRecord < ActiveRecord::Base
