@@ -664,11 +664,10 @@ GEM
     vcr (6.4.1)
     warden (1.2.9)
       rack (>= 2.0.9)
-    web-console (3.7.0)
-      actionview (>= 5.0)
-      activemodel (>= 5.0)
+    web-console (4.3.0)
+      actionview (>= 8.0.0)
       bindex (>= 0.4.0)
-      railties (>= 5.0)
+      railties (>= 8.0.0)
     webmock (3.42.0)
       addressable (>= 2.8.0)
       crack (>= 0.3.2)
@@ -779,7 +778,7 @@ DEPENDENCIES
   statistics
   twitter (~> 7.0)
   vcr (~> 6.4)
-  web-console (~> 3.7)
+  web-console (~> 4.3)
   webmock (~> 3.42)
 
 RUBY VERSION
