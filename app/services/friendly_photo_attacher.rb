@@ -17,6 +17,7 @@ class FriendlyPhotoAttacher
     # update! changes nothing.
     @record.with_lock do
       previous_id = newest_version_id
+      @record.portrait_attribution = FriendlyPhotos::Attribution.from_hit(@hit)
       @record.update!(default_avatar_url: @hit.image_url)
       rewrite_new_version(previous_id)
     end

@@ -14,6 +14,15 @@ module CasesHelper
     nil
   end
 
+  # The credit to show under the portrait, or nil when the page shows an
+  # upload or has nothing to credit.
+  def case_portrait_attribution(this_case)
+    return unless reviewed_portrait_url(this_case)
+
+    attribution = this_case.portrait_attribution
+    attribution unless attribution.empty?
+  end
+
   private
 
   def reviewed_portrait_url(this_case)

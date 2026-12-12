@@ -16,6 +16,9 @@
     <div class="col-md-3">
       <% if (portrait = case_portrait_url(@this_case)) %>
         <%= image_tag(portrait, :class => "img-responsive articleImage") %>
+        <% if (credit = case_portrait_attribution(@this_case)) %>
+          <%= render 'portrait_credit', credit: credit %>
+        <% end %>
       <% else %>
         <%= image_tag('default-user-icon.png', :size => "250x250", :class => "img-responsive articleImage") %>
       <% end %>
