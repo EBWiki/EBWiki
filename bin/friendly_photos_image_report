@@ -1,0 +1,8 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Builds the people image report from case exports. Plain Ruby: no Rails or
+# database connection needed. See FriendlyPhotos::ImageReportCli.
+require_relative '../lib/friendly_photos/image_report_cli'
+
+exit FriendlyPhotos::ImageReportCli.call(ARGV)
