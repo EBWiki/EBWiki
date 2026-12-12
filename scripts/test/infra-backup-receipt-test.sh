@@ -182,4 +182,96 @@ expect_refusal "refuses when the expected target is not set" "BACKUP_EXPECTED_SE
   env -u BACKUP_EXPECTED_SERVICE_ID bash -c \
   "source '$ROOT/scripts/lib/infra-backup-receipt.sh'; infra_backup_receipt_assert '$tmpdir/valid.json'"
 
+# Capturing a dump stream and writing the receipt from it
+toc_fixture="$ROOT/scripts/test/fixtures/backup-pg-restore-list.txt"
+head -c 1048576 /dev/urandom >"$tmpdir/stream.dump" # bigger than a pipe buffer
+stream_size="$(wc -c <"$tmpdir/stream.dump" | tr -d ' ')"
+stream_sha="$(sha256sum "$tmpdir/stream.dump" | cut -d ' ' -f 1)"
+
+upload_to() {
+  cat >"$1"
+}
+
+export BACKUP_RECEIPT_PROVIDER="railway"
+export BACKUP_RECEIPT_PROJECT_ID="project-test"
+export BACKUP_RECEIPT_ENVIRONMENT_ID="environment-test"
+export BACKUP_RECEIPT_SERVICE_ID="postgres-test"
+export BACKUP_RECEIPT_DATABASE="ebwiki"
+export BACKUP_RECEIPT_CANDIDATE_REVISION="0123456789abcdef0123456789abcdef01234567"
+export BACKUP_RECEIPT_PREVIOUS_IMAGE="ebwiki/ebwiki:184"
+export BACKUP_RECEIPT_PREVIOUS_SCHEMA_VERSION="20260428201731"
+export BACKUP_RECEIPT_CREATED_AT="2026-11-30T03:03:20Z"
+export BACKUP_RECEIPT_BUCKET="test-bucket"
+export BACKUP_RECEIPT_OBJECT_KEY="staging/db-snapshots/20261130T030320Z.dump"
+export BACKUP_RECEIPT_OBJECT_VERSION="etag:made-up"
+export BACKUP_RECEIPT_ENCRYPTION="R2 default encryption at rest"
+export BACKUP_RECEIPT_RETENTION_DAYS="30"
+export BACKUP_RECEIPT_ACCESS="ebwiki/infra R2 credentials only"
+
+mkdir "$tmpdir/capture-full"
+BACKUP_PG_RESTORE_LIST_CMD="cat >/dev/null; cat '$toc_fixture'" \
+  infra_backup_capture_stream "$tmpdir/capture-full" upload_to "$tmpdir/uploaded-full.dump" \
+  <"$tmpdir/stream.dump" || fail "capture should succeed when every reader succeeds"
+cmp -s "$tmpdir/stream.dump" "$tmpdir/uploaded-full.dump" || fail "uploaded bytes differ from the stream"
+pass "capture passes the stream to the upload unchanged"
+[ "$(cat "$tmpdir/capture-full/size_bytes")" = "$stream_size" ] \
+  && [ "$(cat "$tmpdir/capture-full/sha256")" = "$stream_sha" ] \
+  || fail "capture measured the wrong size or checksum"
+pass "capture measures the size and checksum of the bytes it streamed"
+[ "$(cat "$tmpdir/capture-full/table_count")" = "2" ] \
+  || fail "expected 2 tables from the listing fixture, got $(cat "$tmpdir/capture-full/table_count")"
+pass "capture counts TABLE entries, not TABLE DATA, in the pg_restore --list output"
+
+count_tables_in() {
+  local dir="$tmpdir/count-$1"
+  mkdir "$dir"
+  BACKUP_PG_RESTORE_LIST_CMD="cat >/dev/null; $2" \
+    infra_backup_capture_stream "$dir" upload_to "$dir/uploaded.dump" <"$tmpdir/stream.dump"
+  cat "$dir/table_count"
+}
+data_fixture="$ROOT/scripts/test/fixtures/backup-pg-restore-list-data-schema.txt"
+[ "$(count_tables_in partitioned "cat '$data_fixture'")" = "3" ] \
+  || fail "expected 3 tables (a partitioned table, its partition and DATA.flags), not TABLE ATTACH"
+pass "capture counts a partition once and does not count its TABLE ATTACH entry"
+[ "$(count_tables_in data-schema "grep -v public '$data_fixture'")" = "1" ] \
+  || fail "a table in a schema named DATA should count"
+pass "capture counts a table in a schema named DATA"
+
+mkdir "$tmpdir/capture-early"
+BACKUP_PG_RESTORE_LIST_CMD="head -c 5 >/dev/null; cat '$toc_fixture'" \
+  infra_backup_capture_stream "$tmpdir/capture-early" upload_to "$tmpdir/uploaded-early.dump" \
+  <"$tmpdir/stream.dump" || fail "capture should succeed when the listing stops reading early"
+cmp -s "$tmpdir/stream.dump" "$tmpdir/uploaded-early.dump" \
+  || fail "a listing that stops early cut the upload short"
+pass "a listing that stops reading early does not cut the upload short"
+
+infra_backup_receipt_write "$tmpdir/capture-full" complete "$tmpdir/written.json"
+expect_pass "a receipt written from a capture passes the gate" \
+  infra_backup_receipt_assert "$tmpdir/written.json"
+expect_pass "the uploaded archive matches the written receipt" \
+  infra_backup_receipt_verify_archive "$tmpdir/written.json" "$tmpdir/uploaded-full.dump"
+
+mkdir "$tmpdir/capture-bad-list"
+BACKUP_PG_RESTORE_LIST_CMD="cat >/dev/null; echo 'pg_restore: error: unsupported version (1.16) in file header' >&2; exit 1" \
+  infra_backup_capture_stream "$tmpdir/capture-bad-list" upload_to "$tmpdir/uploaded-bad-list.dump" \
+  <"$tmpdir/stream.dump" || fail "a failed listing is recorded, not returned"
+infra_backup_receipt_write "$tmpdir/capture-bad-list" complete "$tmpdir/bad-list.json"
+expect_refusal "refuses a receipt whose archive could not be listed" "archive check" \
+  infra_backup_receipt_assert "$tmpdir/bad-list.json"
+
+mkdir "$tmpdir/capture-bad-upload"
+if BACKUP_PG_RESTORE_LIST_CMD="cat >/dev/null; cat '$toc_fixture'" \
+  infra_backup_capture_stream "$tmpdir/capture-bad-upload" false <"$tmpdir/stream.dump" 2>/dev/null; then
+  fail "capture should fail when the upload fails"
+fi
+pass "capture fails when the upload fails"
+
+mkdir "$tmpdir/capture-none"
+infra_backup_receipt_write "$tmpdir/capture-none" interrupted "$tmpdir/partial.json"
+jq -e '.status == "interrupted" and .storage.size_bytes == null and .archive_check.ok == false' \
+  "$tmpdir/partial.json" >/dev/null || fail "partial receipt has the wrong shape"
+pass "a receipt for an interrupted backup is readable and records no size"
+expect_refusal "refuses the receipt of an interrupted backup" "status is interrupted" \
+  infra_backup_receipt_assert "$tmpdir/partial.json"
+
 echo "All infra-backup-receipt tests passed."

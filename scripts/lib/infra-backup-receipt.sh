@@ -104,3 +104,117 @@ infra_backup_receipt_verify_archive() {
   [ "$digest" = "$(jq -r '.storage.sha256' "$receipt")" ] \
     || infra_backup_receipt_reject "archive checksum does not match the receipt" || return 1
 }
+
+# infra_backup_capture_stream WORKDIR UPLOAD_CMD [ARGS...]
+# Reads a pg_dump -Fc stream on stdin and passes it, unchanged, to UPLOAD_CMD.
+# While the bytes go by it records, in WORKDIR: size_bytes, sha256, table_count
+# and list_status (the exit status of the archive listing). The listing runs
+# BACKUP_PG_RESTORE_LIST_CMD (default: pg_restore --list). The dump is never
+# written to disk. Returns non-zero when the upload or a reader fails. A failed
+# listing is recorded, not returned, so the receipt can show it.
+infra_backup_capture_stream() {
+  local workdir="$1"
+  shift
+  local list_cmd="${BACKUP_PG_RESTORE_LIST_CMD:-pg_restore --list}"
+  local upload_pid size_pid hash_pid list_pid status=0
+
+  mkfifo "$workdir/upload.fifo" "$workdir/size.fifo" "$workdir/hash.fifo" "$workdir/list.fifo"
+
+  "$@" <"$workdir/upload.fifo" &
+  upload_pid=$!
+  wc -c <"$workdir/size.fifo" | tr -d ' ' >"$workdir/size_bytes" &
+  size_pid=$!
+  sha256sum <"$workdir/hash.fifo" | cut -d ' ' -f 1 >"$workdir/sha256" &
+  hash_pid=$!
+  {
+    rc=0
+    bash -c "$list_cmd" >"$workdir/toc" || rc=$?
+    echo "$rc" >"$workdir/list_status"
+    # The listing may stop after the table of contents; keep reading so the
+    # other readers still get every byte.
+    cat >/dev/null
+  } <"$workdir/list.fifo" &
+  list_pid=$!
+
+  tee "$workdir/upload.fifo" "$workdir/size.fifo" "$workdir/hash.fifo" >"$workdir/list.fifo" || status=1
+  wait "$upload_pid" || status=1
+  wait "$size_pid" || status=1
+  wait "$hash_pid" || status=1
+  wait "$list_pid" || status=1
+
+  # A table's entry has catalog 1259 (pg_class) and the description TABLE.
+  # TABLE DATA and TABLE ATTACH entries have catalog 0, so they don't count,
+  # and a schema named DATA can't hide a table.
+  awk '$2 == "1259" && $4 == "TABLE" { n++ } END { print n + 0 }' "$workdir/toc" >"$workdir/table_count"
+  return "$status"
+}
+
+# Prints one measurement that infra_backup_capture_stream left in WORKDIR, or
+# nothing when it is missing.
+infra_backup_receipt_measurement() {
+  local file="$1/$2"
+  if [ -s "$file" ]; then
+    head -n 1 "$file"
+  fi
+}
+
+# infra_backup_receipt_write WORKDIR STATUS OUT_FILE
+# Writes a receipt from the BACKUP_RECEIPT_* variables and the measurements in
+# WORKDIR. A missing value is written as null, so a receipt for a failed or
+# interrupted backup can still be read, and the gate refuses it.
+infra_backup_receipt_write() {
+  local workdir="$1" status="$2" out="$3"
+
+  jq -n \
+    --arg schema "$BACKUP_RECEIPT_SCHEMA" \
+    --arg status "$status" \
+    --arg provider "${BACKUP_RECEIPT_PROVIDER:-}" \
+    --arg project_id "${BACKUP_RECEIPT_PROJECT_ID:-}" \
+    --arg environment_id "${BACKUP_RECEIPT_ENVIRONMENT_ID:-}" \
+    --arg service_id "${BACKUP_RECEIPT_SERVICE_ID:-}" \
+    --arg database "${BACKUP_RECEIPT_DATABASE:-}" \
+    --arg candidate_revision "${BACKUP_RECEIPT_CANDIDATE_REVISION:-}" \
+    --arg previous_image "${BACKUP_RECEIPT_PREVIOUS_IMAGE:-}" \
+    --arg previous_schema_version "${BACKUP_RECEIPT_PREVIOUS_SCHEMA_VERSION:-}" \
+    --arg created_at "${BACKUP_RECEIPT_CREATED_AT:-}" \
+    --arg bucket "${BACKUP_RECEIPT_BUCKET:-}" \
+    --arg object_key "${BACKUP_RECEIPT_OBJECT_KEY:-}" \
+    --arg object_version "${BACKUP_RECEIPT_OBJECT_VERSION:-}" \
+    --arg encryption "${BACKUP_RECEIPT_ENCRYPTION:-}" \
+    --arg retention_days "${BACKUP_RECEIPT_RETENTION_DAYS:-}" \
+    --arg access "${BACKUP_RECEIPT_ACCESS:-}" \
+    --arg size_bytes "$(infra_backup_receipt_measurement "$workdir" size_bytes)" \
+    --arg sha256 "$(infra_backup_receipt_measurement "$workdir" sha256)" \
+    --arg list_status "$(infra_backup_receipt_measurement "$workdir" list_status)" \
+    --arg table_count "$(infra_backup_receipt_measurement "$workdir" table_count)" '
+    def text: if . == "" then null else . end;
+    def number: if . == "" then null else (tonumber? // null) end;
+    {
+      schema: $schema,
+      status: $status,
+      provider: ($provider | text),
+      project_id: ($project_id | text),
+      environment_id: ($environment_id | text),
+      service_id: ($service_id | text),
+      database: ($database | text),
+      candidate_revision: ($candidate_revision | text),
+      previous_image: ($previous_image | text),
+      previous_schema_version: ($previous_schema_version | text),
+      created_at: ($created_at | text),
+      storage: {
+        bucket: ($bucket | text),
+        object_key: ($object_key | text),
+        object_version: ($object_version | text),
+        size_bytes: ($size_bytes | number),
+        sha256: ($sha256 | text),
+        encryption: ($encryption | text),
+        retention_days: ($retention_days | number),
+        access: ($access | text)
+      },
+      archive_check: {
+        tool: "pg_restore --list",
+        ok: ($list_status == "0"),
+        table_count: ($table_count | number)
+      }
+    }' >"$out"
+}
