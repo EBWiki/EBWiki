@@ -52,7 +52,7 @@ export default class extends Controller {
 
   createToggleRow(kind, label) {
     const li = document.createElement("li")
-    li.className = `${kind} btn btn-xs btn-default`
+    li.className = "btn btn-xs btn-default"
     li.dataset.showMoreToggle = kind
 
     const anchor = document.createElement("a")

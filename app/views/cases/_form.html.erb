@@ -111,7 +111,7 @@
     <fieldset class="fsStyle" data-controller="blurb-counter">
       <% @maximum_length = Case::MAX_BLURB_CHARACTERS %>
       <legend class="legendStyle">Blurb About Case <%= image_tag('help_icon.png', data: {:controller => 'popover', :toggle => 'popover', :container => 'body', :trigger => 'hover', :placement => "bottom", :title => "Blurb", :content => "A text-only summary of the case.  All HTML will automatically be stripped, and the field is limited to #{@maximum_length} characters or less"})%></legend>
-      <%= f.input :blurb, input_html: { data: { blurb_counter_target: "input", action: "keyup->blurb-counter#update input->blurb-counter#update" } } %>
+      <%= f.input :blurb, input_html: { data: { blurb_counter_target: "input", action: "input->blurb-counter#update" } } %>
       <span id="characters-count" data-blurb-counter-target="counterContainer"> Characters left: <span id="counter" data-blurb-counter-target="counter" data-maximum-length="<%= @maximum_length %>"><%= @maximum_length %></span> </span>
     </fieldset>
   </div>
