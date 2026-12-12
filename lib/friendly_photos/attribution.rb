@@ -17,7 +17,7 @@ module FriendlyPhotos
       new(
         creator: hit.author,
         source_url: hit.page_url,
-        license: hit.license,
+        license: RightsPath.license_label(hit),
         license_url: hit.license_url
       )
     end
