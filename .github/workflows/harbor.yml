@@ -55,7 +55,7 @@ jobs:
           TASKS=(smoke-rails-version)
           FAIL=0
           for t in "${TASKS[@]}"; do
-            OUTPUT="$(harbor run --path harbor/tasks --include-task-name "$t" --agent oracle --env docker --yes 2>&1)"
+            OUTPUT="$(harbor run --path harbor/tasks --include-task-name "$t" --agent oracle --env docker --yes 2>&1)" || true
             printf '%s\n' "$OUTPUT"
             if ! printf '%s\n' "$OUTPUT" | python3 harbor/bin/check-run-result --gate oracle --task "$t"; then
               FAIL=1
@@ -108,7 +108,7 @@ jobs:
           TASKS=(smoke-rails-version)
           FAIL=0
           for t in "${TASKS[@]}"; do
-            OUTPUT="$(harbor run --path harbor/tasks --include-task-name "$t" --agent nop --env docker --yes 2>&1)"
+            OUTPUT="$(harbor run --path harbor/tasks --include-task-name "$t" --agent nop --env docker --yes 2>&1)" || true
             printf '%s\n' "$OUTPUT"
             if ! printf '%s\n' "$OUTPUT" | python3 harbor/bin/check-run-result --gate nop --task "$t"; then
               FAIL=1
