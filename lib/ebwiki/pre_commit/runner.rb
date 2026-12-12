@@ -16,6 +16,7 @@ module Ebwiki
           return true
         end
 
+        autocorrect(staged)
         RubocopRunner.new(repo_root: @repo_root, git: @git).run(staged: staged, logger: @logger)
         BrakemanRunner.new(repo_root: @repo_root, git: @git).run(staged: staged, logger: @logger)
         true
@@ -26,6 +27,12 @@ module Ebwiki
       end
 
       private
+
+      def autocorrect(staged)
+        return unless Autocorrector.enabled?(git: @git)
+
+        Autocorrector.new(repo_root: @repo_root, git: @git).run(staged: staged, logger: @logger)
+      end
 
       def default_logger(level, message)
         stream = level == :error ? $stderr : $stdout
