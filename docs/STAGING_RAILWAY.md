@@ -198,6 +198,7 @@ required vs optional) are grouped in `.env.example`.
 | --- | --- |
 | `ROLLBAR_ACCESS_TOKEN` | Error reporting |
 | `ROLLBAR_ENV` | Rollbar environment label |
+| `SENTRY_DSN` | Optional. Photo finder lookup failures. Leave blank to log them only. |
 | `EBWIKI_SITEMAP_URL` | Sitemap URL reference |
 | `RECAPTCHA_SITE_KEY` | reCAPTCHA site key (if enabled) |
 | `RECAPTCHA_SECRET_KEY` | reCAPTCHA secret |

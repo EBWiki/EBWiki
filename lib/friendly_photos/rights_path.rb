@@ -1,0 +1,40 @@
+# frozen_string_literal: true
+
+require_relative 'source_policy'
+
+module FriendlyPhotos
+  class RightsPath
+    INVALID_URL_ERROR = 'That candidate has an invalid rights path URL.'
+
+    def self.sanitize_url(url)
+      cleaned = url.to_s.strip
+      return if cleaned.empty?
+      return unless SourcePolicy.allowed_page_url?(cleaned)
+
+      cleaned
+    end
+
+    def self.recorded?(hit)
+      !label(hit).empty? || !sanitize_url(hit.license_url).nil?
+    end
+
+    def self.invalid_submitted_url?(hit)
+      !hit.license_url.to_s.strip.empty? && sanitize_url(hit.license_url).nil?
+    end
+
+    def self.history_fragment(hit)
+      [label(hit), sanitize_url(hit.license_url)].compact.reject(&:empty?).join('; ')
+    end
+
+    def self.attach_comment(title:, hit:)
+      name = title.to_s.gsub(/[\r\n]+/, ' ').strip
+      "Applied reviewed profile picture '#{name}' (#{history_fragment(hit)})."
+    end
+
+    def self.label(hit)
+      hit.license.to_s.strip
+    end
+
+    private_class_method :label
+  end
+end

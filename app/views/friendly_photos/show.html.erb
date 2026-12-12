@@ -1,0 +1,39 @@
+<div class="container">
+  <h1>Photos for <%= @search_name %></h1>
+  <p>
+    Choose an openly licensed portrait. Each card shows the license and a rights
+    link when the address is a safe HTTPS link on an allowed site.
+  </p>
+
+  <% if @hits.empty? %>
+    <p>No openly licensed photos matched this case.</p>
+  <% end %>
+
+  <% @hits.each do |hit| %>
+    <div class="thumbnail">
+      <% if (image_url = friendly_photo_image_url(hit)) %>
+        <%= image_tag image_url, alt: hit.title, class: 'img-responsive' %>
+      <% end %>
+      <div class="caption">
+        <h3><%= hit.title %></h3>
+        <p>
+          <%= friendly_photo_source(hit) %>
+          <% if hit.license.to_s.strip != '' %>
+            · <%= hit.license %>
+          <% end %>
+          <% if (rights = friendly_photo_rights_tag(hit)) %>
+            · <%= rights %>
+          <% end %>
+        </p>
+        <% if (page_url = friendly_photo_page_url(hit)) %>
+          <p><%= link_to 'Source page', page_url, rel: 'noopener noreferrer', target: '_blank' %></p>
+        <% end %>
+        <% if (reason = friendly_photo_rejection(hit)) %>
+          <p class="text-danger"><%= reason %></p>
+        <% else %>
+          <%= render 'attach_form', hit: hit %>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</div>
