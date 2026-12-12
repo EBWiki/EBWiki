@@ -214,5 +214,16 @@ RSpec.describe StagingUserScrub do
       expect(visits.first.ip).to eq('203.0.113.9')
       expect(notifications.first.body).to eq('Private message text')
     end
+
+    it 'rolls back every change when a later table scrub fails' do
+      failing = instance_double(StagingUserScrub::TableScrub, label: 'failing table')
+      allow(failing).to receive(:call).and_raise(ActiveRecord::StatementInvalid, 'boom')
+      scrub = described_class.new(other_tables: [*StagingUserScrub::OTHER_TABLES, failing])
+
+      expect { scrub.call }.to raise_error(ActiveRecord::StatementInvalid, /boom/)
+      expect(user.reload.email).to eq('family@example.com')
+      expect(visits.first.ip).to eq('203.0.113.9')
+      expect(notifications.first.body).to eq('Private message text')
+    end
   end
 end

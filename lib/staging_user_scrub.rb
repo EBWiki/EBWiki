@@ -63,7 +63,9 @@ class StagingUserScrub
   def call
     refuse_outside_allowed_environments
 
-    @users.klass.transaction { scrub_all }
+    # requires_new gives the scrub its own savepoint when a caller (or a spec)
+    # already holds a transaction, so a failure rolls back every step of it.
+    @users.klass.transaction(requires_new: true) { scrub_all }
     report
   end
 
