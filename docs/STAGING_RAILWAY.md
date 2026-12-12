@@ -132,6 +132,10 @@ newer schema version. Options:
 - **Manual down (rare):** run `rails db:migrate:down` (or a targeted rollback)
   from a one-off shell against staging only when you know the exact migration to
   reverse and accept the data risk.
+- **Restore the database from a snapshot:** follow "Restore from R2 (inside
+  Railway)" in [`infra/staging/MIGRATIONS_ROLLBACK.md`](../infra/staging/MIGRATIONS_ROLLBACK.md).
+  The restore replaces the staging data and needs `railway ssh` on the Postgres
+  service. Get Mark's OK before running it.
 
 **Confirm what is live:** `GET /up` and `GET /health` with `Accept:
 application/json`. Check `deploy_rev` (from `DEPLOY_REV` or
