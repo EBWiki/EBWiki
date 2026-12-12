@@ -103,7 +103,7 @@ RSpec.describe StagingUserScrub do
       expect(described_class.new.report.summary).to eq(
         'users: 2, real emails: 2, usable password hashes: 2, ' \
         'open reset or confirmation tokens: 1, stored sign-in IPs: 1, ' \
-        'visitor IPs, browsers and towns: 0, edit-history IPs: 0, message texts: 0, ' \
+        'visitor IPs, user agents, cities and regions: 0, edit-history IPs: 0, message texts: 0, ' \
         'conversation subjects: 0'
       )
     end
@@ -134,7 +134,7 @@ RSpec.describe StagingUserScrub do
                             sender_type: 'User', conversation_id: conversation.id)
     end
 
-    it 'clears visitor IPs, browsers and towns but keeps the visit rows' do
+    it 'clears visitor IPs, user agents, cities and regions but keeps the visit rows' do
       expect { described_class.new.call }.not_to change(visits, :count)
 
       visit = visits.first
@@ -160,7 +160,7 @@ RSpec.describe StagingUserScrub do
 
     it 'counts what is left in each table, and nothing after the scrub' do
       expect(described_class.new.report.other_records).to eq(
-        'visitor IPs, browsers and towns' => 1, 'edit-history IPs' => 1,
+        'visitor IPs, user agents, cities and regions' => 1, 'edit-history IPs' => 1,
         'message texts' => 1, 'conversation subjects' => 1
       )
 
@@ -177,10 +177,10 @@ RSpec.describe StagingUserScrub do
 
     it 'counts a row when any single checked field still holds a value' do
       checks = [
-        [visits, 'ip', '203.0.113.9', 'visitor IPs, browsers and towns'],
-        [visits, 'user_agent', 'Mozilla/5.0', 'visitor IPs, browsers and towns'],
-        [visits, 'city', 'Albany', 'visitor IPs, browsers and towns'],
-        [visits, 'region', 'New York', 'visitor IPs, browsers and towns'],
+        [visits, 'ip', '203.0.113.9', 'visitor IPs, user agents, cities and regions'],
+        [visits, 'user_agent', 'Mozilla/5.0', 'visitor IPs, user agents, cities and regions'],
+        [visits, 'city', 'Albany', 'visitor IPs, user agents, cities and regions'],
+        [visits, 'region', 'New York', 'visitor IPs, user agents, cities and regions'],
         [versions, 'ip', '198.51.100.4', 'edit-history IPs'],
         [notifications, 'subject', 'About my brother', 'message texts'],
         [notifications, 'body', 'Private message text', 'message texts'],
@@ -224,6 +224,20 @@ RSpec.describe StagingUserScrub do
       expect(user.reload.email).to eq('family@example.com')
       expect(visits.first.ip).to eq('203.0.113.9')
       expect(notifications.first.body).to eq('Private message text')
+    end
+
+    it 'rolls back its own changes when called inside an outer transaction' do
+      failing = instance_double(StagingUserScrub::TableScrub, label: 'failing table')
+      allow(failing).to receive(:call).and_raise(ActiveRecord::StatementInvalid, 'boom')
+      scrub = described_class.new(other_tables: [*StagingUserScrub::OTHER_TABLES, failing])
+
+      ActiveRecord::Base.transaction do
+        expect { scrub.call }.to raise_error(ActiveRecord::StatementInvalid, /boom/)
+        expect(user.reload.email).to eq('family@example.com')
+        expect(visits.first.ip).to eq('203.0.113.9')
+        expect(notifications.first.body).to eq('Private message text')
+        raise ActiveRecord::Rollback
+      end
     end
   end
 end
