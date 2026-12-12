@@ -149,6 +149,25 @@ git -C "$scratch" merge -q --no-ff --no-commit dev-side >/dev/null 2>&1
 git -C "$scratch" add -A && git -C "$scratch" commit -q --no-verify -m "merge dev side"
 check "Last-commit scan reports an empty secret file added in a merge" "$leak_status" range_scan -1
 
+# An octopus merge can't be shown by remerge, so the scan refuses it.
+octopus_start="$(git -C "$scratch" rev-parse HEAD)"
+for branch in oct-a oct-b; do
+  git -C "$scratch" checkout -q -b "$branch" "$octopus_start"
+  printf '%s\n' "$branch" >"$scratch/$branch.txt"
+  git -C "$scratch" add -A && git -C "$scratch" commit -q -m "$branch"
+done
+git -C "$scratch" checkout -q -b oct-main "$octopus_start"
+git -C "$scratch" merge -q --no-ff --no-edit oct-a oct-b >/dev/null 2>&1
+check "CI range scan with an octopus merge is an error, not a pass" 2 \
+  range_scan "${octopus_start}..HEAD"
+check "Last-commit scan of an octopus merge is an error, not a pass" 2 range_scan -1
+
+# The file-name check takes its exemptions from the [allowlist] in .gitleaks.toml.
+sed -i '/\\\.example\$/d' "$scratch/.gitleaks.toml"
+printf 'SECRET=replace-me\n' >"$scratch/.env.example"
+check ".env.example is blocked once the allowlist drops it" 1 stage_and_commit "example no longer exempt"
+discard
+
 if ((failures > 0)); then
   echo "$failures secret guard check(s) failed"
   exit 1

@@ -4,7 +4,7 @@
 #   scan-range.sh -1           scan the last commit
 # Run from the top of the repo. Exit status: 0 clean, 3 secret found
 # (gitleaks or the filename check), 2 the scan couldn't run (for example a
-# missing commit).
+# missing commit, or an octopus merge, whose changes remerge can't show).
 set -uo pipefail
 
 range="${1:?usage: scan-range.sh BASE..HEAD | -1}"
@@ -23,6 +23,18 @@ if [ "$range" != "-1" ]; then
   done
 fi
 
+# remerge only rebuilds two-parent merges, so a merge of three or more branches
+# would go unscanned. Fail closed and ask for a manual review instead.
+if [ "$range" = "-1" ]; then
+  octopus="$(git rev-list --no-walk --min-parents=3 HEAD)" || exit 2
+else
+  octopus="$(git rev-list --min-parents=3 "$range")" || exit 2
+fi
+if [ -n "$octopus" ]; then
+  echo "scan-range: octopus merge $octopus can't be scanned; review it by hand" >&2
+  exit 2
+fi
+
 echo "Checking new file names in $range"
 names="$(mktemp)"
 trap 'rm -f "$names"' EXIT
@@ -39,7 +51,13 @@ else
   # later removed is still caught. remerge lists what a merge itself added.
   git log -z --format= --name-only --diff-filter=ACMR --diff-merges=remerge "$range" >"$names" || exit 2
 fi
-"$check_names" <"$names" || exit "$leak_status"
+"$check_names" <"$names"
+status=$?
+if [ "$status" -eq 1 ]; then
+  exit "$leak_status"
+elif [ "$status" -ne 0 ]; then
+  exit 2
+fi
 
 echo "Scanning $range"
 # remerge shows what each merge commit adds beyond its parents, such as a
