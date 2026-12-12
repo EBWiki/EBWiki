@@ -61,7 +61,9 @@ module Ebwiki
         corrected = original && autocorrected_source(path, original)
         return if corrected.nil? || corrected == original
 
-        unless File.binread(File.join(@repo_root, path)) == original.b
+        # Asking git again (rather than comparing bytes) respects line-ending
+        # and other clean filters, as the first check does.
+        if unstaged_changes?(path)
           logger.call(:info, "Autocorrect skipped #{path}: it changed while RuboCop ran.")
           return
         end

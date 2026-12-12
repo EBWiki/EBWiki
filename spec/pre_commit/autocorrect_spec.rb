@@ -102,6 +102,17 @@ RSpec.describe Ebwiki::PreCommit::Autocorrector do
     end
   end
 
+  it 'corrects a file whose working copy differs from the index only by line endings' do
+    with_pre_commit_repo do |root|
+      opt_in(root)
+      run_git(root, 'config', 'core.autocrlf', 'true')
+      stage_file(root, 'crlf.rb', spacing_offense.gsub("\n", "\r\n"))
+
+      expect(run_static(root)).to be(true)
+      expect(staged_blob(root, 'crlf.rb')).to eq(fixed)
+    end
+  end
+
   it 'leaves a file alone when it is edited while RuboCop runs' do
     with_pre_commit_repo do |root|
       opt_in(root)
