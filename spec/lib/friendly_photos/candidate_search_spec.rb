@@ -98,6 +98,49 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(logger.lines.join).not_to include('Jane')
   end
 
+  def mediawiki_error(code)
+    {
+      'error' => {
+        'code' => code,
+        'info' => 'The search for Jane Doe Albany failed upstream.'
+      },
+      'servedby' => 'mw-api-ext'
+    }
+  end
+
+  it 'reports a Wikipedia error reply instead of treating it as an empty search' do
+    hits = search(
+      base_responses.merge(
+        wikipedia: mediawiki_error('cirrussearch-query-too-long'),
+        commons: fixture('commons_search_public_domain.json')
+      )
+    )
+
+    expect(hits.map(&:title)).to include('File:County_archive.jpg')
+    expect(events).to include(
+      hash_including(
+        'event' => 'friendly_photos_source_search_failed',
+        'provider' => 'wikipedia',
+        'error_class' => 'FriendlyPhotos::RequestError',
+        'error_message' => 'mediawiki_cirrussearch-query-too-long'
+      )
+    )
+    expect(logger.lines.join).not_to include('Jane', 'upstream')
+  end
+
+  it 'reports a Commons error reply instead of treating it as an empty search' do
+    search(base_responses.merge(commons: mediawiki_error('internal_api_error_DBQueryError')))
+
+    expect(events).to include(
+      hash_including(
+        'event' => 'friendly_photos_source_search_failed',
+        'provider' => 'wikimedia_commons',
+        'error_message' => 'mediawiki_internal_api_error_DBQueryError'
+      )
+    )
+    expect(logger.lines.join).not_to include('Jane', 'upstream')
+  end
+
   it 'keeps other portraits when Wikipedia itself fails' do
     hits = search(
       base_responses.merge(

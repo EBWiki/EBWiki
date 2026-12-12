@@ -2,6 +2,7 @@
 
 require 'uri'
 require_relative 'hit'
+require_relative 'media_wiki_pages'
 require_relative 'plain_text'
 
 module FriendlyPhotos
@@ -20,7 +21,7 @@ module FriendlyPhotos
 
     def call(query:)
       data = @http.get_json(API, search_params(query))
-      pages(data).filter_map { |page| hit_for(page) }
+      MediaWikiPages.from(data).filter_map { |page| hit_for(page) }
     end
 
     private
@@ -36,13 +37,6 @@ module FriendlyPhotos
         prop: 'imageinfo',
         iiprop: 'url|mime|extmetadata'
       }
-    end
-
-    def pages(data)
-      values = data.dig('query', 'pages')
-      return [] unless values.is_a?(Hash)
-
-      values.values
     end
 
     def hit_for(page)
