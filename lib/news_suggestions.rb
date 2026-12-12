@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 require_relative 'news_suggestions/text'
+require_relative 'news_suggestions/state_codes'
+require_relative 'news_suggestions/letter_case'
+require_relative 'news_suggestions/city_state'
 require_relative 'news_suggestions/mentions'
 require_relative 'news_suggestions/url_key'
 require_relative 'news_suggestions/case_profile'

@@ -45,12 +45,31 @@ RSpec.describe NewsSuggestions::Ranker do
     expect(suggestions.size).to eq(1)
   end
 
-  it 'keeps the best match for a shared URL regardless of input order' do
-    partial = candidate('https://a.example/1', 'Local news in Cleveland')
-    match = candidate('http://www.a.example/1/', 'Tamir Rice shot in Cleveland')
+  it 'keeps the higher-scoring of two qualifying matches for a shared URL in either order' do
+    weaker = candidate('https://a.example/1', 'Tamir Rice shot in Cleveland')
+    stronger = candidate('http://www.a.example/1/', 'Tamir Rice shot in Cleveland, Ohio')
+    ranker = described_class.new
+    scorer = NewsSuggestions::Scorer.new
 
-    expect(described_class.new.call(profile, [partial, match]).map(&:candidate)).to eq([match])
-    expect(described_class.new.call(profile, [match, partial]).map(&:candidate)).to eq([match])
+    expect([weaker, stronger].map { |c| scorer.call(profile, c).points }).to eq([65, 70])
+    expect(ranker.call(profile, [weaker, stronger]).map(&:candidate)).to eq([stronger])
+    expect(ranker.call(profile, [stronger, weaker]).map(&:candidate)).to eq([stronger])
+  end
+
+  it 'drops an article about a town that shares the name, in both city-state forms' do
+    john_day = profile.with(names: ['John Day'], city: 'John Day', state_name: 'Oregon')
+    forms = ['John Day, OR, council approves budget as Oregon officials look on',
+             'John Day, Oregon, council approves budget as Oregon officials look on']
+
+    forms.each do |title|
+      expect(described_class.new.call(john_day, [candidate('https://a.example/1', title)])).to be_empty
+    end
+  end
+
+  it 'drops an article that names a longer name starting with the case name' do
+    longer = candidate('https://a.example/1', 'Tamir Rice Jones wins a swim meet in Cleveland', nil)
+
+    expect(described_class.new.call(profile, [longer])).to be_empty
   end
 
   it 'requires corroborating context even when the full name and date score enough' do

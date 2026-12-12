@@ -134,6 +134,17 @@ RSpec.describe NewsSuggestions::UrlKey, 'with non-ASCII addresses' do
       .to eq('example.com/news/story')
   end
 
+  it 'gives every spelling of one IPv6 address the same key' do
+    keys = ['https://[2001:db8::1]/story', 'https://[2001:0db8:0:0:0:0:0:1]/story',
+            'https://[2001:DB8::1]:443/story'].map { |url| described_class.call(url) }
+
+    expect(keys.uniq).to eq(['[2001:db8::1]/story'])
+  end
+
+  it 'keeps the port on an IPv6 key when it is not the default' do
+    expect(described_class.call('http://[2001:db8::1]:8080/story')).to eq('[2001:db8::1]:8080/story')
+  end
+
   it 'normalizes a host-only URL even when it has a fragment' do
     urls = ['https://example.com', 'https://example.com/', 'https://example.com#notes']
 

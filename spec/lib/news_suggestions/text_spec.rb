@@ -36,4 +36,17 @@ RSpec.describe NewsSuggestions::Text do
       expect(described_class.phrase?('anything', nil)).to be(false)
     end
   end
+
+  describe '.cased' do
+    it 'keeps capitals and lines up character for character with .fold' do
+      text = 'José Ramírez, NYPD'
+
+      expect(described_class.cased(text)).to eq('Jose Ramirez, NYPD')
+      expect(described_class.cased(text).length).to eq(described_class.fold(text).length)
+    end
+
+    it 'returns nil when case folding would change the length' do
+      expect(described_class.cased('Straße in Berlin')).to be_nil
+    end
+  end
 end

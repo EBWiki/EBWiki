@@ -69,15 +69,32 @@ module NewsSuggestions
 
     # A personal mention is not also place evidence. Splitting each field
     # separately also keeps words apart across names and field boundaries.
+    # A city or state word used as someone's surname ("beats Anthony
+    # Washington") is not place evidence either. Agencies keep the plain
+    # context, so "Says Washington State Patrol" still names the agency.
     def place_points(profile, fields, reasons)
-      context = fields.flat_map { |text, mentions| Text.outside(text, mentions.map(&:last)) }
+      context = context_parts(fields)
       agency = profile.agency_names.find do |name|
-        context.any? do |part|
-          Mentions.place_phrase?(part, name)
-        end
+        context.any? { |part| Mentions.place_phrase?(part, name) }
       end
-      places = { city: profile.city, state: profile.state_name, agency: agency }
-      places.sum { |kind, place| match_points(kind, place, context, reasons) }
+      where = context_parts(fields, surnames_of: profile)
+      match_points(:city, profile.city, where, reasons) +
+        match_points(:state, profile.state_name, where, reasons) +
+        match_points(:agency, agency, context, reasons)
+    end
+
+    def context_parts(fields, surnames_of: nil)
+      fields.flat_map do |text, mentions|
+        ranges = mentions.map(&:last)
+        ranges += surname_places(text, surnames_of) if surnames_of
+        Text.outside(text, ranges)
+      end
+    end
+
+    def surname_places(text, profile)
+      places = [profile.city, profile.state_name]
+      words = LetterCase.case_words(profile.names + places + profile.agency_names)
+      LetterCase.surname_places(text, places, case_words: words)
     end
 
     def match_points(kind, value, context, reasons)

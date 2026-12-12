@@ -100,6 +100,53 @@ RSpec.describe NewsSuggestions::Scorer do
     expect(possessive.reasons).to include('full name in title: Tamir Rice')
   end
 
+  it 'does not read the front of a longer space-separated name as the full name' do
+    longer = score(title: 'Tamir Rice Jones wins a swim meet in Cleveland')
+    standalone = score(title: 'Tamir Rice was shot in Cleveland')
+    named_after = score(title: 'The Tamir Rice Foundation opens a center in Cleveland')
+
+    expect(longer.name_match?).to be(false)
+    expect(longer.points).to eq(25)
+    expect(standalone.reasons).to include('full name in title: Tamir Rice')
+    expect(named_after.reasons).to include('full name in title: Tamir Rice')
+  end
+
+  it 'keeps full-name matches in title-case headlines, where capitals say nothing' do
+    expect(score(title: 'Tamir Rice Shot By Police In Cleveland')).to be_name_match
+  end
+
+  it 'does not count a state used as another person\'s surname as location evidence' do
+    seattle = profile.with(names: ['John Doe'], city: 'Seattle', state_name: 'Washington',
+                           agency_names: [])
+    surname = candidate(title: 'John Doe beats Anthony Washington at a swim meet in Florida',
+                        published_on: '2014-11-25')
+    place = candidate(title: 'John Doe was shot by police in Washington',
+                      published_on: '2014-11-25')
+
+    expect(described_class.new.call(seattle, surname).reasons).not_to include('state: Washington')
+    expect(described_class.new.call(seattle, surname).context_match).to be(false)
+    expect(described_class.new.call(seattle, place).reasons).to include('state: Washington')
+  end
+
+  it 'keeps the period in a name abbreviation such as "St."' do
+    st_john = profile.with(names: ['Mary St. John'])
+    article = candidate(title: 'Mary St. John injured in Cleveland')
+    broken = candidate(title: 'Fields of Tamir. Rice prices rise in Cleveland')
+
+    expect(described_class.new.call(st_john, article).reasons)
+      .to include('full name in title: Mary St. John')
+    expect(score(title: broken.title).name_match?).to be(false)
+  end
+
+  it 'reads "City, ST" with a capitalized postal code as a place, and lowercase "or" as a word' do
+    john_day = profile.with(names: ['John Day'], city: 'John Day', state_name: 'Oregon')
+    postal = candidate(title: 'John Day, OR, council approves budget as Oregon officials look on')
+    word = candidate(title: 'John Day, or his brother, was shot near the Oregon line')
+
+    expect(described_class.new.call(john_day, postal).name_match?).to be(false)
+    expect(described_class.new.call(john_day, word).reasons).to include('full name in title: John Day')
+  end
+
   it 'reads "City, State" as a place when the person shares the city name' do
     john_day = profile.with(names: ['John Day'], city: 'John Day', state_name: 'Oregon')
     place = candidate(title: 'John Day, Oregon, opens a new library', published_on: '2014-12-01')

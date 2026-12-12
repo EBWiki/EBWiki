@@ -28,9 +28,22 @@ module NewsSuggestions
     # Lowercase text without Latin accents. Punctuation stays, so offsets into
     # it can mark where a name is mentioned.
     def fold(value)
-      text = utf8(value).unicode_normalize(:nfkd).tr('ʼ‘’', "'")
-      text.gsub(/(\p{Latin})\p{M}+/, '\1').unicode_normalize(:nfc).downcase(:fold)
+      unaccented(value).downcase(:fold)
     end
+
+    # fold(value) with its letter case kept, so offsets into fold(value)
+    # point at the same characters. Nil when case folding changes the length
+    # (as "ß" to "ss" does), because the offsets would no longer line up.
+    def cased(value)
+      text = unaccented(value)
+      text if text.length == text.downcase(:fold).length
+    end
+
+    def unaccented(value)
+      text = utf8(value).unicode_normalize(:nfkd).tr('ʼ‘’', "'")
+      text.gsub(/(\p{Latin})\p{M}+/, '\1').unicode_normalize(:nfc)
+    end
+    private_class_method :unaccented
 
     def separate_words(text)
       text.gsub(/[^\p{L}\p{M}\p{N}]+/, ' ')

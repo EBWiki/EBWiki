@@ -4,7 +4,6 @@ module NewsSuggestions
   # Finds where a case's names are mentioned as a person, as opposed to
   # inside a longer name or a place that shares the words.
   module Mentions
-    WORD_SEPARATOR = /[^\p{L}\p{M}\p{N}]+/u.source
     HYPHEN = '[\\-‐‑]'
     APOSTROPHE = "['’]"
     WORD_CHAR = '[\p{L}\p{M}\p{N}]'
@@ -20,22 +19,27 @@ module NewsSuggestions
     # in "St. Louis Police Department" or "John Day-Police Department".
     ABBREVIATION = '(?<=\bst|\bmt|\bft|\bdr|\bdept|\bno)\.'
     PLACE_JOINER = "(?:(?:#{ABBREVIATION})?#{SPACE}+|#{SPACE}*[\\-‐‑'’&/]#{SPACE}*)".freeze
+    # Name words that are written with a period, as in "Mary St. John".
+    NAME_ABBREVIATIONS = %w[st ste mt ft].freeze
 
     module_function
 
     # Where each name is mentioned as a person, as [name, range] pairs over
     # Text.fold(text). An occurrence is not a personal mention when it is part
-    # of a longer name ("Tamir Rice-Jones", "Shaun O'Neil Smith"), part of a
-    # "City, State" place ("Gary, Indiana"), or inside a longer place written
-    # as one ("Historic John Day Police Department").
+    # of a longer name ("Tamir Rice-Jones", "Shaun O'Neil Smith", and in
+    # sentence case "Tamir Rice Jones"), part of a "City, State" place ("Gary,
+    # Indiana", "John Day, OR"), or inside a longer place written as one
+    # ("Historic John Day Police Department").
     def personal(text, names, places:, city:, state:)
       folded = Text.fold(text)
-      city_states = city_state_ranges(folded, city, state)
+      cased = Text.cased(text)
+      city_states = CityState.ranges(folded, cased, city, state)
       city_states.concat(locations(folded, city))
       place_spans = places.flat_map { |place| place_ranges(folded, place) }
+      longer = LetterCase.longer_name_check(cased, ignore: LetterCase.case_words(names + places))
       names.flat_map do |name|
         occurrences(folded, Text.normalize(name))
-          .reject { |range| place?(range, city_states, place_spans) }
+          .reject { |range| place?(range, city_states, place_spans) || longer.call(range) }
           .map { |range| [name, range] }
       end
     end
@@ -48,7 +52,12 @@ module NewsSuggestions
     private_class_method :locations
 
     def place_phrase?(folded, name)
-      place_ranges(folded, Text.normalize(name)).any?
+      place_spans(folded, name).any?
+    end
+
+    # Where a place is written as a whole in Text.fold(text).
+    def place_spans(folded, name)
+      place_ranges(folded, Text.normalize(name))
     end
 
     def place?(range, city_states, place_spans)
@@ -77,11 +86,16 @@ module NewsSuggestions
       return '' unless last
 
       joined = rest.map do |word|
-        Regexp.escape(word) + (word.length == 1 ? INITIAL_JOINER : NAME_JOINER)
+        Regexp.escape(word) + (abbreviated?(word) ? INITIAL_JOINER : NAME_JOINER)
       end
       joined.join + Regexp.escape(last)
     end
     private_class_method :name_source
+
+    def abbreviated?(word)
+      word.length == 1 || NAME_ABBREVIATIONS.include?(word)
+    end
+    private_class_method :abbreviated?
 
     # Latin words end at a change of script, as in Text.normalize.
     def edge_char(char)
@@ -104,23 +118,6 @@ module NewsSuggestions
       place.begin <= range.begin && range.end <= place.end && place.size > range.size
     end
     private_class_method :inside_longer?
-
-    # Only an explicit comma makes "City, State": "Gary Indiana" can be a
-    # person, while "Gary, Indiana" is a place.
-    def city_state_ranges(folded, city, state)
-      city_words = words_source(Text.normalize(city))
-      state_words = words_source(Text.normalize(state))
-      return [] if city_words.empty? || state_words.empty?
-
-      ranges_of(folded,
-                Regexp.new("(?<!#{WORD_CHAR})#{city_words}\\s*,\\s*#{state_words}(?!#{WORD_CHAR})"))
-    end
-    private_class_method :city_state_ranges
-
-    def words_source(normalized_phrase)
-      normalized_phrase.split.map { |word| Regexp.escape(word) }.join(WORD_SEPARATOR)
-    end
-    private_class_method :words_source
 
     def ranges_of(folded, pattern)
       ranges = []

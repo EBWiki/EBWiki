@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'ipaddr'
 require 'uri'
 require 'addressable/idna'
 
@@ -111,9 +112,21 @@ module NewsSuggestions
     private_class_method :canonical_escape
 
     def host_key(uri)
-      host = uri.host.downcase.delete_suffix('.').delete_prefix('www.')
+      host = ipv6_key(uri.host) || uri.host.downcase.delete_suffix('.').delete_prefix('www.')
       uri.port == uri.default_port ? host : "#{host}:#{uri.port}"
     end
+
+    # "[2001:db8::1]" and "[2001:0db8:0:0:0:0:0:1]" are one address, so an
+    # IPv6 literal is written in its shortest form.
+    def ipv6_key(host)
+      return nil unless host.start_with?('[') && host.end_with?(']')
+
+      address = IPAddr.new(host[1...-1])
+      "[#{address}]" if address.ipv6?
+    rescue IPAddr::Error
+      nil
+    end
+    private_class_method :ipv6_key
 
     def kept_query(query)
       pairs = query.to_s.split('&').reject do |pair|
