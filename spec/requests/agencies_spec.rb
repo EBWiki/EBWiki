@@ -109,6 +109,20 @@ RSpec.describe 'Agencies', type: :request do
 
         expect(response).to redirect_to '/cases/new'
       end
+
+      it 'will go to the new agency when the user came from another site' do
+        get '/agencies/new', headers: { 'HTTP_REFERER' => 'https://other.example.org/' }
+        post '/agencies', params: params, headers: {}
+
+        expect(response).to redirect_to agency_path(Agency.last)
+      end
+
+      it 'will go to the new agency when the user came from the sign-in page' do
+        get '/agencies/new', headers: { 'HTTP_REFERER' => 'http://www.example.com/users/sign_in' }
+        post '/agencies', params: params, headers: {}
+
+        expect(response).to redirect_to agency_path(Agency.last)
+      end
     end
 
     context 'when the agency has errors' do
