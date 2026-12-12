@@ -47,8 +47,7 @@ class FriendlyPhotoAttacher
   end
 
   def version_rows
-    PaperTrail::Version.where(item_type: @record.class.base_class.name, item_id: @record.id)
-                       .order(id: :desc)
+    @record.versions.reorder(id: :desc)
   end
 
   def history_comment
