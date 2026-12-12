@@ -14,6 +14,17 @@ RSpec.describe FriendlyPhotoAttacher, :versioning do
     )
   end
 
+  it 'saves the creator, source page and license with a named-creator CC BY portrait' do
+    credited = hit.dup.tap { |h| h.author = 'Jane Photographer' }
+    described_class.new(record: this_case, hit: credited).call
+    this_case.reload
+
+    expect(this_case.portrait_creator).to eq('Jane Photographer')
+    expect(this_case.portrait_source_url).to eq('https://en.wikipedia.org/wiki/Jane_Doe')
+    expect(this_case.portrait_license).to eq('CC BY 4.0')
+    expect(this_case.portrait_license_url).to eq(rights)
+  end
+
   it 'adds a rights sentence when the portrait address is already saved' do
     this_case.update!(default_avatar_url: portrait)
     described_class.new(record: this_case, hit: hit).call

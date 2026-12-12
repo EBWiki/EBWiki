@@ -308,7 +308,11 @@ CREATE TABLE public.cases (
     default_avatar_url character varying,
     blurb text,
     cause_of_death public.cause_of_death,
-    tsv tsvector GENERATED ALWAYS AS (((((setweight(to_tsvector('english'::regconfig, COALESCE((title)::text, ''::text)), 'A'::"char") || setweight(to_tsvector('english'::regconfig, COALESCE((city)::text, ''::text)), 'B'::"char")) || setweight(to_tsvector('english'::regconfig, COALESCE(blurb, ''::text)), 'C'::"char")) || setweight(to_tsvector('english'::regconfig, COALESCE(overview, ''::text)), 'C'::"char")) || setweight(to_tsvector('english'::regconfig, COALESCE(summary, ''::text)), 'D'::"char"))) STORED
+    tsv tsvector GENERATED ALWAYS AS (((((setweight(to_tsvector('english'::regconfig, COALESCE((title)::text, ''::text)), 'A'::"char") || setweight(to_tsvector('english'::regconfig, COALESCE((city)::text, ''::text)), 'B'::"char")) || setweight(to_tsvector('english'::regconfig, COALESCE(blurb, ''::text)), 'C'::"char")) || setweight(to_tsvector('english'::regconfig, COALESCE(overview, ''::text)), 'C'::"char")) || setweight(to_tsvector('english'::regconfig, COALESCE(summary, ''::text)), 'D'::"char"))) STORED,
+    portrait_creator character varying,
+    portrait_source_url character varying,
+    portrait_license character varying,
+    portrait_license_url character varying
 );
 
 
@@ -1796,6 +1800,7 @@ ALTER TABLE ONLY public.mailboxer_receipts
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261212150000'),
 ('20261203050000'),
 ('20261130030000'),
 ('20261130020000'),
