@@ -66,12 +66,7 @@ class StagingUserScrub
                           "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
     end
 
-    temporary_email = "'scrub-#{SecureRandom.hex(8)}-' || id || '@#{EMAIL_DOMAIN}'"
-    @users.klass.transaction do
-      update_users("email = #{temporary_email}")
-      update_users(SCRUBBED_COLUMNS)
-      @other_tables.each(&:call)
-    end
+    @users.klass.transaction { scrub_all }
     report
   end
 
@@ -82,6 +77,13 @@ class StagingUserScrub
   end
 
   private
+
+  def scrub_all
+    temporary_email = "'scrub-#{SecureRandom.hex(8)}-' || id || '@#{EMAIL_DOMAIN}'"
+    update_users("email = #{temporary_email}")
+    update_users(SCRUBBED_COLUMNS)
+    @other_tables.each(&:call)
+  end
 
   def update_users(assignments)
     @users.in_batches(of: @batch_size) do |batch|
