@@ -7,8 +7,8 @@ module ApplicationHelper
   end
 
   def avatar_url(user, size)
-    gravatar_id = Digest::MD5.hexdigest(user.email.downcase)
-    "http://gravatar.com/avatar/#{gravatar_id}?s=#{size}"
+    gravatar_id = Digest::SHA256.hexdigest(user.email.strip.downcase)
+    "https://gravatar.com/avatar/#{gravatar_id}?s=#{size}"
   end
 
   def active_page_link(page, remote)
