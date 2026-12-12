@@ -1,0 +1,150 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+require 'news_suggestions'
+
+RSpec.describe NewsSuggestions::Ranker do
+  let(:profile) do
+    NewsSuggestions::CaseProfile.new(
+      case_id: 1, names: ['Tamir Rice'], city: 'Cleveland', state_name: 'Ohio',
+      incident_date: Date.new(2014, 11, 22), agency_names: [],
+      linked_url_keys: ['already.example/story']
+    )
+  end
+
+  def candidate(url, title, published_on = '2014-11-25')
+    NewsSuggestions::Candidate.from_h(url: url, title: title, published_on: published_on)
+  end
+
+  it 'ranks full-name matches by score and keeps the reasons' do
+    suggestions = described_class.new.call(profile, [
+      candidate('https://a.example/1', 'Tamir Rice shot in Ohio'),
+      candidate('https://b.example/2', 'Tamir Rice shot in Cleveland, Ohio')
+    ])
+
+    expect(suggestions.map { |s| s.candidate.url }).to eq(%w[https://b.example/2 https://a.example/1])
+    expect(suggestions.first.points).to eq(70)
+    expect(suggestions.first.reasons).to include('city: Cleveland')
+  end
+
+  it 'drops articles the case already links, in any form of the address' do
+    suggestions = described_class.new.call(profile, [
+      candidate('https://www.already.example/story/?utm_source_platform=feed',
+                'Tamir Rice shot in Cleveland')
+    ])
+
+    expect(suggestions).to be_empty
+  end
+
+  it 'keeps one suggestion for duplicate addresses' do
+    suggestions = described_class.new.call(profile, [
+      candidate('https://a.example/1', 'Tamir Rice shot in Cleveland'),
+      candidate('http://www.a.example/1/', 'Tamir Rice shot in Cleveland')
+    ])
+
+    expect(suggestions.size).to eq(1)
+  end
+
+  it 'keeps the best match for a shared URL regardless of input order' do
+    partial = candidate('https://a.example/1', 'Local news in Cleveland')
+    match = candidate('http://www.a.example/1/', 'Tamir Rice shot in Cleveland')
+
+    expect(described_class.new.call(profile, [partial, match]).map(&:candidate)).to eq([match])
+    expect(described_class.new.call(profile, [match, partial]).map(&:candidate)).to eq([match])
+  end
+
+  it 'requires corroborating context even when the full name and date score enough' do
+    unrelated = candidate('https://a.example/1', 'Tamir Rice wins a swim meet in Florida')
+
+    expect(described_class.new.call(profile, [unrelated])).to be_empty
+  end
+
+  it 'requires a location mention outside the full name' do
+    washington = profile.with(names: ['Anthony Washington'], city: 'Seattle', state_name: 'Washington')
+    unrelated = candidate('https://a.example/1', 'Anthony Washington wins a swim meet in Florida')
+    related = candidate('https://b.example/2', 'Anthony Washington shot in Washington')
+
+    expect(described_class.new.call(washington, [unrelated, related]).map(&:candidate)).to eq([related])
+  end
+
+  it 'does not join title and snippet words into a location' do
+    kansas_city = profile.with(names: ['John Doe'], city: 'Kansas City', state_name: nil)
+    article = NewsSuggestions::Candidate.from_h(
+      url: 'https://a.example/1', title: 'John Doe visits family in Kansas',
+      snippet: 'City officials confirmed another event', published_on: '2014-11-25'
+    )
+
+    expect(described_class.new.call(kansas_city, [article])).to be_empty
+  end
+
+  it 'keeps matches for non-Latin names and titles supplied in another encoding' do
+    unicode = profile.with(names: ['李明'])
+    latin = profile.with(names: ['Zoë Washington'])
+    chinese = candidate('https://a.example/1', '李明 shot in Cleveland')
+    latin1 = candidate('https://b.example/2', 'Zoë Washington shot in Cleveland'.encode(Encoding::ISO_8859_1))
+
+    expect(described_class.new.call(unicode, [chinese]).map(&:candidate)).to eq([chinese])
+    expect(described_class.new.call(latin, [latin1]).map(&:candidate)).to eq([latin1])
+  end
+
+  it 'never suggests an article without the full name, however many other details match' do
+    suggestions = described_class.new.call(profile, [
+      candidate('https://a.example/1', 'Rice family in Cleveland, Ohio')
+    ])
+
+    expect(suggestions).to be_empty
+  end
+
+  it 'does not match the start of a longer name written in Chinese' do
+    unicode = profile.with(names: ['李明'])
+    article = candidate('https://a.example/1', '李明华 shot in Cleveland')
+
+    expect(described_class.new.call(unicode, [article])).to be_empty
+  end
+
+  it 'requires a separate personal mention when the agency name includes the full name' do
+    john_day = profile.with(names: ['John Day'], city: 'John Day',
+                            agency_names: ['John Day Police Department'])
+    agency_only = candidate('https://a.example/1', 'John Day Police Department announces road closures')
+    separate_name = candidate('https://a.example/2', 'John Day killed by John Day Police Department')
+    suggestions = described_class.new.call(john_day, [agency_only, separate_name])
+
+    expect(suggestions.map(&:candidate)).to eq([separate_name])
+  end
+
+  it 'recognizes a punctuation break after an accented name but rejects a glued agency name' do
+    accented = profile.with(names: ['José León'], agency_names: ['Jose Leon Police Department'])
+    personal = candidate('https://a.example/1', 'ﬂash: José León, Police Department in Cleveland')
+    agency = candidate('https://a.example/2', 'José León-Police Department in Cleveland')
+
+    expect(described_class.new.call(accented, [personal, agency]).map(&:candidate)).to eq([personal])
+  end
+
+  it 'still suggests a full match dated one day before the incident' do
+    suggestions = described_class.new.call(profile, [
+      candidate('https://a.example/1', 'Tamir Rice shot in Cleveland, Ohio', '2014-11-21')
+    ])
+
+    expect(suggestions.map(&:points)).to eq([60])
+  end
+
+  it 'leaves out low scores and invalid addresses' do
+    suggestions = described_class.new.call(profile, [
+      candidate('https://a.example/1', 'Tamir Rice', '2013-01-01'),
+      candidate('not a url', 'Tamir Rice shot in Cleveland'),
+      candidate('http:///story', 'Tamir Rice shot in Cleveland', '2014-11-22')
+    ])
+
+    expect(suggestions).to be_empty
+  end
+
+  it 'returns at most the limit, newest first on equal scores' do
+    candidates = (1..5).map do |day|
+      candidate("https://a.example/#{day}", 'Tamir Rice shot in Cleveland', "2014-12-0#{day}")
+    end
+
+    suggestions = described_class.new(limit: 2).call(profile, candidates)
+
+    expect(suggestions.map { |s| s.candidate.url }).to eq(%w[https://a.example/5 https://a.example/4])
+  end
+end
