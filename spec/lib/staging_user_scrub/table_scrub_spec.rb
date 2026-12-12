@@ -13,9 +13,11 @@ RSpec.describe StagingUserScrub::TableScrub do
     versions.create!(item_type: 'Case', item_id: 2, event: 'update', ip: nil)
     scrub = described_class.new(table: 'versions', label: 'edit-history IPs', values: { ip: nil })
 
+    ids = versions.ids
     expect(scrub.leftover).to eq(1)
     scrub.call
 
+    expect(versions.ids).to match_array(ids)
     expect(versions.where.not(ip: nil).count).to eq(0)
     expect(scrub.leftover).to eq(0)
   end
