@@ -10,7 +10,7 @@ module FriendlyPhotos
 
     def self.hit(values)
       attrs = {}
-      FIELDS.each { |field| attrs[field] = values[field].to_s }
+      FIELDS.each { |field| attrs[field] = values[field].to_s.strip }
       attrs[:likely_mugshot] = values[:likely_mugshot].to_s == '1'
       Hit.new(**attrs)
     end

@@ -78,11 +78,11 @@ RSpec.describe 'Friendly photos', type: :request do
 
     before { sign_in user }
 
-    def attach(license:, license_url:, author: '')
+    def attach(license:, license_url:, author: '', image_url: portrait)
       post case_friendly_photo_path(this_case), params: {
         source: 'wikipedia',
         title: 'Jane Doe',
-        image_url: portrait,
+        image_url: image_url,
         page_url: 'https://en.wikipedia.org/wiki/Jane_Doe',
         license: license,
         license_url: license_url,
@@ -115,6 +115,14 @@ RSpec.describe 'Friendly photos', type: :request do
       expect(credit.at_css('a[rel~="license"]')['href']).to eq(rights)
       source = credit.css('a').find { |link| link.text == 'Source' }
       expect(source['href']).to eq('https://en.wikipedia.org/wiki/Jane_Doe')
+    end
+
+    it 'saves an image address without the spaces around it' do
+      attach(license: 'CC BY 4.0', license_url: rights, image_url: "  #{portrait}\n")
+      follow_redirect!
+
+      expect(this_case.reload.default_avatar_url).to eq(portrait)
+      expect(Nokogiri::HTML(response.body).at_css('img.articleImage')['src']).to eq(portrait)
     end
 
     it 'records the rights link when the label is blank' do
