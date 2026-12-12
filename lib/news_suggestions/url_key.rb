@@ -21,7 +21,7 @@ module NewsSuggestions
 
     def call(url)
       uri = parse_address(clean(url))
-      return nil if uri&.host.to_s.empty?
+      return nil if uri&.host.to_s.empty? || uri.port > 65_535
 
       host = host_key(uri)
       path = remove_dot_segments(uri.path.to_s).chomp('/')
@@ -111,7 +111,7 @@ module NewsSuggestions
     private_class_method :canonical_escape
 
     def host_key(uri)
-      host = uri.host.downcase.delete_prefix('www.')
+      host = uri.host.downcase.delete_suffix('.').delete_prefix('www.')
       uri.port == uri.default_port ? host : "#{host}:#{uri.port}"
     end
 

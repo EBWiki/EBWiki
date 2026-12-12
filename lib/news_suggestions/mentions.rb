@@ -18,7 +18,8 @@ module NewsSuggestions
     INITIAL_JOINER = "(?:\\.#{SPACE}*|#{NAME_JOINER})".freeze
     # What may stand between two words of one place written as a whole, as
     # in "St. Louis Police Department" or "John Day-Police Department".
-    PLACE_JOINER = "(?:[.'’]?#{SPACE}+|#{SPACE}*[\\-‐‑'’&/]#{SPACE}*)".freeze
+    ABBREVIATION = '(?<=\bst|\bmt|\bft|\bdr|\bdept|\bno)\.'
+    PLACE_JOINER = "(?:(?:#{ABBREVIATION})?#{SPACE}+|#{SPACE}*[\\-‐‑'’&/]#{SPACE}*)".freeze
 
     module_function
 
@@ -41,12 +42,12 @@ module NewsSuggestions
 
     def locations(folded, city)
       place_ranges(folded, Text.normalize(city)).select do |range|
-        folded[...range.begin].match?(/\b(?:in|near|outside|around|through|within|into|at)\s+\z/)
+        folded[...range.begin].match?(/\b(?:in|near|outside|around|through|within|into)\s+\z/)
       end
     end
     private_class_method :locations
 
-    def agency?(folded, name)
+    def place_phrase?(folded, name)
       place_ranges(folded, Text.normalize(name)).any?
     end
 
@@ -90,7 +91,9 @@ module NewsSuggestions
 
     # Where a place is written as a whole.
     def place_ranges(folded, place)
-      words = place.split.map { |word| Regexp.escape(word) }.join(PLACE_JOINER)
+      # Normalization splits "73rd" into "73 rd". Allow the original boundary.
+      joiner = "(?:#{PLACE_JOINER}|(?<=\\d)(?=\\p{Latin})|(?<=\\p{Latin})(?=\\d))"
+      words = place.split.map { |word| Regexp.escape(word) }.join(joiner)
       return [] if words.empty?
 
       ranges_of(folded, Regexp.new("(?<!#{WORD_CHAR})#{words}(?!#{WORD_CHAR})"))

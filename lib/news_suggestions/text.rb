@@ -29,7 +29,7 @@ module NewsSuggestions
     # it can mark where a name is mentioned.
     def fold(value)
       text = utf8(value).unicode_normalize(:nfkd).tr('ʼ‘’', "'")
-      text.gsub(/(\p{Latin})\p{M}+/, '\1').unicode_normalize(:nfc).downcase
+      text.gsub(/(\p{Latin})\p{M}+/, '\1').unicode_normalize(:nfc).downcase(:fold)
     end
 
     def separate_words(text)

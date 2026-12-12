@@ -4,6 +4,15 @@ require 'rails_helper'
 require 'news_suggestions'
 
 RSpec.describe NewsSuggestions::UrlKey do
+  it 'rejects out-of-range ports' do
+    expect(described_class.call('https://example.com:65536/story')).to be_nil
+    expect(described_class.call('https://example.com:65535/story')).to eq('example.com:65535/story')
+  end
+
+  it 'ignores a terminal DNS root dot' do
+    expect(described_class.call('https://example.com./story')).to eq('example.com/story')
+  end
+
   it 'gives the same key for trivially different forms of one address' do
     keys = [
       'https://www.Example.com/news/story/',

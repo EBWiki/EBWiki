@@ -22,6 +22,34 @@ RSpec.describe NewsSuggestions::Scorer do
     described_class.new.call(profile, candidate(**))
   end
 
+  it 'keeps the person in a shot-at phrase even when the town shares the name' do
+    town = profile.with(names: ['John Day'], city: 'John Day', state_name: 'Oregon')
+    article = candidate(title: 'Police shot at John Day in Oregon')
+
+    expect(described_class.new.call(town, article)).to be_name_match
+  end
+
+  it 'recognizes agency ordinals with adjacent digits and letters' do
+    precinct = profile.with(agency_names: ['NYPD 73rd Precinct'])
+    article = candidate(title: 'Tamir Rice and NYPD 73rd Precinct')
+
+    expect(described_class.new.call(precinct, article).reasons).to include('agency: NYPD 73rd Precinct')
+  end
+
+  it 'does not join city words across sentences' do
+    kansas = profile.with(city: 'Kansas City')
+    article = candidate(title: 'Tamir Rice wins in Kansas. City officials respond.')
+
+    expect(described_class.new.call(kansas, article).reasons).not_to include('city: Kansas City')
+  end
+
+  it 'matches final sigma across letter cases' do
+    greek = profile.with(names: ['Νίκος Παπάς'])
+    article = candidate(title: 'ΝΊΚΟΣ ΠΑΠΆΣ in Cleveland')
+
+    expect(described_class.new.call(greek, article)).to be_name_match
+  end
+
   it 'scores a full match in the title with every reason listed' do
     result = score(
       title: 'Tamir Rice, 12, shot by Cleveland police',

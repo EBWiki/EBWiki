@@ -73,7 +73,7 @@ module NewsSuggestions
       context = fields.flat_map { |text, mentions| Text.outside(text, mentions.map(&:last)) }
       agency = profile.agency_names.find do |name|
         context.any? do |part|
-          Mentions.agency?(part, name)
+          Mentions.place_phrase?(part, name)
         end
       end
       places = { city: profile.city, state: profile.state_name, agency: agency }
@@ -81,7 +81,7 @@ module NewsSuggestions
     end
 
     def match_points(kind, value, context, reasons)
-      return 0 unless context.any? { |part| Text.phrase?(part, value) }
+      return 0 unless context.any? { |part| Mentions.place_phrase?(part, value) }
 
       reasons << "#{kind}: #{value}"
       WEIGHTS[kind]
