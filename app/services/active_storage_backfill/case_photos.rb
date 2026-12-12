@@ -92,12 +92,16 @@ module ActiveStorageBackfill
       counts[:skipped_already_attached] += 1
     end
 
+    # attach(io:) saves the attachment before uploading, so a failed upload
+    # would leave a photo with no bytes that reruns skip. Upload first, then
+    # attach the stored blob.
     def attach_photo(case_record, source, counts)
-      case_record.photo.attach(
+      blob = ActiveStorage::Blob.create_and_upload!(
         io: StringIO.new(source[:bytes]),
         filename: source[:filename],
         content_type: source[:content_type]
       )
+      case_record.photo.attach(blob)
       counts[:attached] += 1
     end
 

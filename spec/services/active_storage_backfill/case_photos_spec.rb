@@ -202,6 +202,25 @@ RSpec.describe ActiveStorageBackfill::CasePhotos do
       end
     end
 
+    it 'leaves no attached photo when the upload fails, so a rerun copies it' do
+      case_record = create(:case)
+      attach_carrierwave_avatar(case_record)
+      allow(ActiveStorage::Blob.service).to receive(:upload).and_raise(Errno::ENOSPC)
+
+      counts = described_class.call
+
+      expect(counts[:errors]).to eq(1)
+      expect(counts[:attached]).to eq(0)
+      expect(case_record.reload.photo).not_to be_attached
+
+      allow(ActiveStorage::Blob.service).to receive(:upload).and_call_original
+      rerun = described_class.call
+
+      expect(rerun[:attached]).to eq(1)
+      expect(case_record.reload.photo).to be_attached
+      expect(case_record.photo.download).to eq(File.binread(case_record.avatar.path))
+    end
+
     it 'skips an already attached case without reading the source again' do
       case_record = create(:case)
       attach_carrierwave_avatar(case_record)
