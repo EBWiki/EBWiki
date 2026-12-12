@@ -33,6 +33,10 @@ module FriendlyPhotosHelper
     FriendlyPhotos::ApplyCandidate.new.call(hit: hit).error
   end
 
+  def friendly_photo_token(hit, record:)
+    FriendlyPhotoCandidateSigner.for(record).token(friendly_photo_fields(hit))
+  end
+
   def friendly_photo_fields(hit)
     {
       source: hit.source, title: hit.title,

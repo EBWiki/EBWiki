@@ -10,7 +10,10 @@ class FriendlyPhotosController < ApplicationController
   end
 
   def create
-    hit = FriendlyPhotos::Submission.hit(submission_params)
+    values = FriendlyPhotoCandidateSigner.for(@this_case).read(params[:candidate])
+    return refuse(unverified_message) if values.nil?
+
+    hit = FriendlyPhotos::Submission.hit(values)
     outcome = FriendlyPhotos::ApplyCandidate.new.call(hit: hit)
     return refuse(outcome.error) unless outcome.success
 
@@ -30,11 +33,8 @@ class FriendlyPhotosController < ApplicationController
     @this_case.subjects.order(:id).pick(:name).presence || @this_case.title.to_s
   end
 
-  def submission_params
-    params.permit(
-      :source, :title, :image_url, :page_url, :license, :license_url,
-      :author, :description, :likely_mugshot
-    )
+  def unverified_message
+    'That photo choice has expired or was changed. Pick the photo again from this list.'
   end
 
   def refuse(message)
