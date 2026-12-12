@@ -88,6 +88,37 @@ RSpec.describe Ebwiki::PreCommit::Autocorrector do
     end
   end
 
+  it 'skips a partial commit, which runs the hook on a temporary index' do
+    with_pre_commit_repo do |root|
+      opt_in(root)
+      stage_file(root, 'dirty.rb', spacing_offense)
+      git = Ebwiki::PreCommit::GitCommand.new(repo_root: root)
+      staged = Ebwiki::PreCommit::StagedChanges.new(repo_root: root, git: git)
+      env = { 'GIT_INDEX_FILE' => File.join(root, '.git', 'next-index-123.lock') }
+
+      expect(described_class.new(repo_root: root, git: git, env: env).run(staged: staged)).to eq([])
+      expect(File.read(File.join(root, 'dirty.rb'))).to eq(spacing_offense)
+      expect(staged_blob(root, 'dirty.rb')).to eq(spacing_offense)
+    end
+  end
+
+  it 'leaves a file alone when it is edited while RuboCop runs' do
+    with_pre_commit_repo do |root|
+      opt_in(root)
+      stage_file(root, 'dirty.rb', spacing_offense)
+      git = Ebwiki::PreCommit::GitCommand.new(repo_root: root)
+      staged = Ebwiki::PreCommit::StagedChanges.new(repo_root: root, git: git)
+      autocorrector = described_class.new(repo_root: root, git: git)
+      allow(autocorrector).to receive(:autocorrected_source).and_wrap_original do |original, *args|
+        original.call(*args).tap { write_file(root, 'dirty.rb', "#{spacing_offense}y=2\n") }
+      end
+
+      expect(autocorrector.run(staged: staged)).to eq([])
+      expect(File.read(File.join(root, 'dirty.rb'))).to eq("#{spacing_offense}y=2\n")
+      expect(staged_blob(root, 'dirty.rb')).to eq(spacing_offense)
+    end
+  end
+
   describe '.enabled?' do
     it 'reads the git config key' do
       with_pre_commit_repo do |root|
@@ -97,6 +128,14 @@ RSpec.describe Ebwiki::PreCommit::Autocorrector do
         opt_in(root)
         expect(described_class.enabled?(git: git, env: {})).to be(true)
       end
+    end
+
+    it 'accepts the real index and its lock file, not a partial-commit index' do
+      expect(described_class.commit_index?({})).to be(true)
+      expect(described_class.commit_index?('GIT_INDEX_FILE' => '/repo/.git/index.lock')).to be(true)
+      expect(described_class.commit_index?('GIT_INDEX_FILE' => '/repo/.git/index')).to be(true)
+      expect(described_class.commit_index?('GIT_INDEX_FILE' => '/repo/.git/next-index-9.lock'))
+        .to be(false)
     end
 
     it 'lets the environment variable override the git config' do
