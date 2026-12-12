@@ -23,6 +23,12 @@ module EBWiki
     config.active_record.protected_environments = %w[production staging]
 
     config.active_storage.variant_processor = :mini_magick
+    # Active Storage is used only by the case photo backfill so far. Nothing
+    # uploads or serves its files through the app, so keep its built-in routes
+    # (direct uploads, blob redirects, disk service) off. Otherwise anyone could
+    # create blobs through /rails/active_storage/direct_uploads. Re-enable them,
+    # with access checks, in the change that first shows or accepts photos.
+    config.active_storage.draw_routes = false
 
     # Settings in config/environments/* take precedence over those specified here.
     # Application configuration can go into files in config/initializers
