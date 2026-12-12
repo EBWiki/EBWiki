@@ -82,15 +82,7 @@ module FriendlyPhotos
     end
 
     def rights_rank(hit)
-      return 0 if page_image_only?(hit)
-      return 1 if RightsPath.recorded?(hit)
-
-      0
-    end
-
-    def page_image_only?(hit)
-      hit.license == WikipediaSource::PAGE_IMAGE_LICENSE &&
-        RightsPath.sanitize_url(hit.license_url).nil?
+      RightsPath.recorded?(hit) ? 1 : 0
     end
   end
 end

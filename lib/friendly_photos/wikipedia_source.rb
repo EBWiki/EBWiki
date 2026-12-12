@@ -4,6 +4,7 @@ require 'uri'
 require_relative 'commons_rights'
 require_relative 'hit'
 require_relative 'plain_text'
+require_relative 'rights_path'
 require_relative 'source_policy'
 
 module FriendlyPhotos
@@ -11,7 +12,7 @@ module FriendlyPhotos
     API = 'https://en.wikipedia.org/w/api.php'
     PROVIDER = 'wikipedia'
     PAGE_IMAGE_PROPS = 'original|name'
-    PAGE_IMAGE_LICENSE = 'Wikipedia page image'
+    PAGE_IMAGE_LICENSE = RightsPath::UNRESOLVED_LABEL
 
     def self.provider_name
       PROVIDER
