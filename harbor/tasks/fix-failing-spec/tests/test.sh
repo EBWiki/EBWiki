@@ -34,12 +34,24 @@ STATUS=$?
 printf '%s\n' "$OUTPUT"
 
 # Check the method itself in plain Ruby, outside RSpec, so a support file
-# that stubs HarborAddition.add cannot fake a pass.
-DIRECT="$(ruby -e 'load "lib/harbor_addition.rb"; puts(HarborAddition.add(2, 2) == 4 && HarborAddition.add(3, 5) == 8 && HarborAddition.add(-1, 1).zero?)' 2>&1)"
-echo "direct check: $DIRECT"
+# that stubs HarborAddition.add cannot fake a pass. Trust exit status only;
+# require post-load verification so the implementation cannot print and exit.
+DIRECT_STATUS=1
+if ruby -e '
+  verified = false
+  at_exit { exit(1) unless verified }
+  load "lib/harbor_addition.rb"
+  exit(1) unless HarborAddition.add(2, 2) == 4
+  exit(1) unless HarborAddition.add(3, 5) == 8
+  exit(1) unless HarborAddition.add(-1, 1).zero?
+  verified = true
+' >/dev/null 2>&1; then
+  DIRECT_STATUS=0
+fi
+echo "direct check: $([ "$DIRECT_STATUS" -eq 0 ] && printf true || printf false)"
 
 # Exactly one example must run and pass: no failures and nothing pending.
-if [ "$STATUS" -eq 0 ] && printf '%s\n' "$OUTPUT" | grep -qx '1 example, 0 failures' && [ "$DIRECT" = "true" ]; then
+if [ "$STATUS" -eq 0 ] && printf '%s\n' "$OUTPUT" | grep -qx '1 example, 0 failures' && [ "$DIRECT_STATUS" -eq 0 ]; then
   echo 1 > /logs/verifier/reward.txt
   exit 0
 fi
