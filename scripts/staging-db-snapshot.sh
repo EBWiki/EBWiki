@@ -60,11 +60,17 @@ export BACKUP_RECEIPT_RETENTION_DAYS="$BACKUP_RETENTION_DAYS"
 export BACKUP_RECEIPT_ACCESS="${BACKUP_ACCESS:-R2 credentials in Doppler ebwiki/infra only}"
 
 workdir="$(mktemp -d)"
+# The receipt is built, checked and uploaded from this run's own folder, so
+# another run sharing BACKUP_RECEIPT_OUT can't swap it before the upload.
+run_receipt="$workdir/receipt.json"
 snapshot_state="failed"
+receipt_publishing=""
 
 infra_snapshot_finish() {
   local rc=$?
-  if [ "$snapshot_state" != "complete" ]; then
+  if [ "$snapshot_state" = "complete" ]; then
+    cp "$run_receipt" "$receipt_out" || rc=1
+  else
     infra_backup_receipt_write "$workdir" "$snapshot_state" "$receipt_out" || true
     echo "Snapshot ${snapshot_state}. Receipt with status ${snapshot_state}: ${receipt_out}" >&2
     [ "$rc" -ne 0 ] || rc=1
@@ -88,6 +94,13 @@ infra_snapshot_interrupt() {
   if [ -n "$active_pid" ]; then
     infra_snapshot_kill_tree "$active_pid"
     wait "$active_pid" 2>/dev/null || true
+  fi
+  # A receipt already in R2 describes a dump that passed every check, so keep
+  # the run's outcome as complete to match it instead of reporting otherwise.
+  if [ -n "$receipt_publishing" ] && aws s3api head-object --bucket "$R2_BUCKET_NAME" \
+    --key "$receipt_key" --endpoint-url "$R2_S3_ENDPOINT" >/dev/null 2>&1; then
+    snapshot_state="complete"
+    echo "Interrupted after the receipt was published; keeping it as complete." >&2
   fi
   exit 130
 }
@@ -134,8 +147,12 @@ infra_snapshot_dump_and_upload() {
 infra_snapshot_step infra_snapshot_dump_and_upload
 
 # The stored object must be the bytes that were measured.
-head_json="$(aws s3api head-object --bucket "$R2_BUCKET_NAME" --key "$object_key" \
-  --endpoint-url "$R2_S3_ENDPOINT" --output json)"
+infra_snapshot_head_dump() {
+  aws s3api head-object --bucket "$R2_BUCKET_NAME" --key "$object_key" \
+    --endpoint-url "$R2_S3_ENDPOINT" --output json >"$workdir/head.json"
+}
+infra_snapshot_step infra_snapshot_head_dump
+head_json="$(cat "$workdir/head.json")"
 stored_size="$(jq -r '.ContentLength' <<<"$head_json")"
 streamed_size="$(infra_backup_receipt_measurement "$workdir" size_bytes)"
 [ "$stored_size" = "$streamed_size" ] || {
@@ -145,21 +162,22 @@ streamed_size="$(infra_backup_receipt_measurement "$workdir" size_bytes)"
 export BACKUP_RECEIPT_OBJECT_VERSION
 BACKUP_RECEIPT_OBJECT_VERSION="$(jq -r '.VersionId // ("etag:" + (.ETag | gsub("\""; "")))' <<<"$head_json")"
 
-infra_backup_receipt_write "$workdir" "complete" "$receipt_out"
+infra_backup_receipt_write "$workdir" "complete" "$run_receipt"
 
 # Refuse to call it a backup unless the gate would accept this receipt. The
 # clock is pinned to created_at: freshness is checked when a database change
 # uses the receipt, so a slow dump is not marked failed here.
-BACKUP_NOW="$(jq -r '.created_at | fromdateiso8601' "$receipt_out")" \
+BACKUP_NOW="$(jq -r '.created_at | fromdateiso8601' "$run_receipt")" \
   BACKUP_EXPECTED_PROVIDER="$BACKUP_RECEIPT_PROVIDER" \
   BACKUP_EXPECTED_PROJECT_ID="$project_id" \
   BACKUP_EXPECTED_ENVIRONMENT_ID="$environment_id" \
   BACKUP_EXPECTED_SERVICE_ID="$db_service_id" \
   BACKUP_EXPECTED_DATABASE="$STAGING_EXPECTED_POSTGRES_DB" \
   BACKUP_EXPECTED_REVISION="$BACKUP_CANDIDATE_REVISION" \
-  infra_backup_receipt_assert "$receipt_out"
+  infra_backup_receipt_assert "$run_receipt"
 
-infra_snapshot_step aws s3 cp "$receipt_out" "s3://${R2_BUCKET_NAME}/${receipt_key}" \
+receipt_publishing=1
+infra_snapshot_step aws s3 cp "$run_receipt" "s3://${R2_BUCKET_NAME}/${receipt_key}" \
   --endpoint-url "$R2_S3_ENDPOINT" \
   --content-type application/json \
   --only-show-errors
