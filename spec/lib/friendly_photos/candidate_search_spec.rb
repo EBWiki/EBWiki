@@ -151,6 +151,33 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(portrait.likely_mugshot).to be(true)
   end
 
+  it 'merges Wikipedia and Commons copies whose URLs differ only in utm tracking parameters' do
+    portrait_url = 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg'
+    wikipedia = JSON.parse(
+      fixture('wikipedia_pageimages.json').to_json
+        .gsub(portrait_url, "#{portrait_url}?utm_source=en.wikipedia.org")
+    )
+    commons = same_portrait(
+      description: 'County jail booking photo',
+      url: "#{portrait_url}?utm_source=commons.wikimedia.org"
+    )
+
+    hits = search(base_responses.merge(wikipedia: wikipedia, commons: commons))
+    copies = hits.select { |hit| hit.image_url.start_with?(portrait_url) }
+
+    expect(copies.size).to eq(1)
+    expect(copies.first.likely_mugshot).to be(true)
+  end
+
+  it 'keeps other query parameters apart when grouping Wikimedia uploads' do
+    search_instance = described_class.new(name: 'Jane Doe', http: nil, reporter: reporter)
+    url = 'https://upload.wikimedia.org/a.jpg?page=2&utm_medium=x'
+    other = 'https://images.example.org/a.jpg?utm_source=x'
+
+    expect(search_instance.send(:file_identity, url)).to eq('https://upload.wikimedia.org/a.jpg?page=2')
+    expect(search_instance.send(:file_identity, other)).to eq(other)
+  end
+
   it 'keeps Commons rights when the Wikipedia copy of the same image has none' do
     hits = search(
       base_responses.merge(
@@ -172,12 +199,13 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(hits.map(&:title)).not_to include('File:County_archive.jpg')
   end
 
-  def same_portrait(description: 'Jane Doe', license: 'Public domain', license_url: nil)
+  def same_portrait(description: 'Jane Doe', license: 'Public domain', license_url: nil,
+                    url: 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg')
     commons = fixture('commons_search_public_domain.json')
     page = commons['query']['pages']['200']
     info = page['imageinfo'][0]
     page['title'] = 'File:Jane_Doe_portrait.jpg'
-    info['url'] = 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg'
+    info['url'] = url
     info['extmetadata']['ImageDescription'] = { 'value' => description }
     info['extmetadata']['LicenseShortName'] = { 'value' => license }
     info['extmetadata']['LicenseUrl'] = { 'value' => license_url } if license_url
