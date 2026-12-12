@@ -12,7 +12,10 @@ class FriendlyPhotoAttacher
     outcome = FriendlyPhotos::ApplyCandidate.new.call(hit: @hit)
     raise ArgumentError, outcome.error unless outcome.success
 
-    @record.transaction do
+    # Lock the case row so an overlapping edit can't commit its version between
+    # the two history reads, even when the portrait URL is already saved and
+    # update! changes nothing.
+    @record.with_lock do
       previous_id = newest_version_id
       @record.update!(default_avatar_url: @hit.image_url)
       rewrite_new_version(previous_id)
