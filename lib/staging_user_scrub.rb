@@ -61,10 +61,7 @@ class StagingUserScrub
   # row still holding another user's final address would trip the unique email
   # index and stop the scrub.
   def call
-    unless ALLOWED_ENVIRONMENTS.include?(@environment)
-      raise RefusedError, "Refusing to scrub users in #{@environment}; " \
-                          "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
-    end
+    refuse_outside_allowed_environments
 
     @users.klass.transaction { scrub_all }
     report
@@ -83,6 +80,13 @@ class StagingUserScrub
     update_users("email = #{temporary_email}")
     update_users(SCRUBBED_COLUMNS)
     @other_tables.each(&:call)
+  end
+
+  def refuse_outside_allowed_environments
+    return if ALLOWED_ENVIRONMENTS.include?(@environment)
+
+    raise RefusedError, "Refusing to scrub users in #{@environment}; " \
+                        "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
   end
 
   def update_users(assignments)
