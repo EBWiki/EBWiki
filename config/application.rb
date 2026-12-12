@@ -9,6 +9,8 @@ require 'rails/all'
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
+require_relative '../lib/env_basic_auth'
+
 module EBWiki
   class Application < Rails::Application
     # Initialize configuration defaults for Rails 8.1
@@ -16,6 +18,12 @@ module EBWiki
 
     # Use structure.sql instead of schema.rb for database schema
     config.active_record.schema_format = :sql
+
+    # Optional HTTP Basic auth for any deployment, switched on by BASIC_AUTH_ENABLED.
+    # See lib/env_basic_auth.rb.
+    config.middleware.insert_before 0, EnvBasicAuth::Middleware,
+                                    **EnvBasicAuth.middleware_options
+
     # Destructive database tasks (db:drop, db:reset, db:purge, db:schema:load,
     # db:structure:load) refuse to run against these environments unless
     # DISABLE_DATABASE_ENVIRONMENT_CHECK=1 is set on purpose. Staging holds a
