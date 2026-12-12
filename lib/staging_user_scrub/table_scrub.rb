@@ -2,8 +2,9 @@
 
 class StagingUserScrub
   # Overwrites personal columns of one table outside users, in place, and only
-  # in rows that still hold something to clear. Rows are never deleted. A table that doesn't exist in this database is skipped, so
-  # legacy tables (such as Ahoy's visits) can be listed safely.
+  # in rows that still hold something to clear. Rows are never deleted. A table
+  # that doesn't exist in this database is skipped, so legacy tables (such as
+  # Ahoy's visits) can be listed safely.
   class TableScrub
     attr_reader :label
 
