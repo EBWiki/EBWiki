@@ -2,11 +2,16 @@
 
 require_relative 'hit'
 require_relative 'plain_text'
+require_relative 'source_policy'
 
 module FriendlyPhotos
   class OpenverseSource
     API = 'https://api.openverse.org/v1/images/'
     PROVIDER = 'openverse'
+    # Openverse also returns images from hosts the finder can't show or attach,
+    # so ask for a full anonymous page and keep the first usable ones.
+    PAGE_SIZE = '20'
+    MAX_HITS = 6
 
     def self.provider_name
       PROVIDER
@@ -17,8 +22,8 @@ module FriendlyPhotos
     end
 
     def call(query:)
-      data = @http.get_json(API, { q: query, page_size: '6', license_type: 'all' })
-      Array(data['results']).filter_map { |result| hit_for(result) }
+      data = @http.get_json(API, { q: query, page_size: PAGE_SIZE, license_type: 'all' })
+      Array(data['results']).lazy.filter_map { |result| hit_for(result) }.first(MAX_HITS)
     end
 
     private
@@ -27,7 +32,7 @@ module FriendlyPhotos
       return unless result.is_a?(Hash)
 
       image = result['url'].to_s
-      return if image.strip.empty?
+      return unless SourcePolicy.allowed_image_url?(image)
 
       build_hit(result, image)
     end
