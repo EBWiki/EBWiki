@@ -55,6 +55,8 @@ if [ "$1 $2" = "s3 cp" ] && [[ "$3" == s3://* ]]; then
   exit 0
 fi
 if [ "$1 $2" = "s3 cp" ]; then
+  # Simulates an upload that hangs before anything lands.
+  [ -z "${AWS_RECEIPT_SLEEP_FIRST:-}" ] || sleep "$AWS_RECEIPT_SLEEP_FIRST"
   cp "$3" "$AWS_STORE/$(basename "$4")"
   # Simulates an upload that has landed but whose command hasn't returned.
   [ -z "${AWS_RECEIPT_SLEEP:-}" ] || sleep "$AWS_RECEIPT_SLEEP"
@@ -67,6 +69,15 @@ if [ "$1 $2" = "s3api head-object" ]; then
     [ "$1" = "--key" ] && key="$2"
     shift
   done
+  case "$key" in
+    *.receipt.json)
+      [ -z "${AWS_HEAD_FAIL_RECEIPT:-}" ] || { echo "Could not connect to the endpoint URL (mock)" >&2; exit 255; }
+      ;;
+  esac
+  if [ ! -e "$AWS_STORE/$(basename "$key")" ]; then
+    echo "An error occurred (404) when calling the HeadObject operation: Not Found" >&2
+    exit 254
+  fi
   size="$(wc -c <"$AWS_STORE/$(basename "$key")" | tr -d ' ')"
   jq -n --argjson size "${AWS_HEAD_SIZE:-$size}" '{ContentLength: $size, ETag: "\"0f1e2d3c\""}'
   exit 0
@@ -335,6 +346,24 @@ jq -e '.status == "complete"' "$tmpdir/published/receipt.json" >/dev/null \
 cmp -s "$remote_receipt" "$tmpdir/published/receipt.json" || fail "local and published receipts differ"
 pass "a TERM after the receipt is published keeps the local receipt complete, matching R2"
 
+term_snapshot unknown "receipt.json" INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'" \
+  AWS_RECEIPT_SLEEP=30 AWS_HEAD_FAIL_RECEIPT=1
+[ "$term_status" -ne 0 ] || fail "a cancel with an unknown publication state should not exit 0"
+jq -e '.status == "unknown"' "$tmpdir/unknown/receipt.json" >/dev/null \
+  || fail "the local receipt should say unknown when R2 can't be checked"
+remote_receipt="$(find "$tmpdir/unknown/r2" -name '*.receipt.json')"
+cmp -s "$remote_receipt" "$tmpdir/unknown/receipt.json.candidate" \
+  || fail "the candidate receipt should be kept for reconciliation"
+grep -q "receipt.json.candidate" "$tmpdir/unknown/out.log" || fail "the operator should be told where the candidate is"
+pass "a TERM when R2 can't be checked marks the receipt unknown and keeps the candidate"
+
+term_snapshot not-landed "receipt.json" INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'" \
+  AWS_RECEIPT_SLEEP_FIRST=30
+jq -e '.status == "interrupted"' "$tmpdir/not-landed/receipt.json" >/dev/null \
+  || fail "a receipt that never reached R2 should leave the local receipt interrupted"
+[ -z "$(find "$tmpdir/not-landed/r2" -name '*.receipt.json')" ] || fail "no receipt should be in R2"
+pass "a TERM before the receipt reaches R2 leaves the local receipt interrupted"
+
 # Two runs sharing one local receipt path still upload their own receipts.
 mkdir -p "$tmpdir/shared-out/r2"
 shared_pids=()
@@ -347,7 +376,7 @@ for n in 1 2; do
   shared_pids+=("$!")
 done
 for pid in "${shared_pids[@]}"; do
-  wait "$pid" || fail "both snapshots sharing a local receipt path should succeed"
+  wait "$pid" || fail "both snapshots sharing a local receipt path should succeed: $(cat "$tmpdir"/shared-out/out-*.log)"
 done
 [ "$(find "$tmpdir/shared-out/r2" -name '*Z-*.receipt.json' | wc -l)" -eq 2 ] || fail "expected two receipts"
 for receipt in "$tmpdir"/shared-out/r2/*Z-*.receipt.json; do
