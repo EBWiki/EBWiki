@@ -30,4 +30,34 @@ RSpec.describe FriendlyPhotoAttacher, :versioning do
     expect { attacher.call }.to raise_error(ActiveRecord::ActiveRecordError)
     expect(this_case.reload.default_avatar_url).to be_nil
   end
+
+  # Two connections: the attacher pauses after its first history read while an
+  # editor saves an ordinary change. The editor's version must keep its own
+  # summary, and the rights sentence must go on a version of its own.
+  it 'keeps the summary of an edit that overlaps a portrait reapply' do
+    this_case.update!(default_avatar_url: portrait)
+    attacher = described_class.new(record: this_case, hit: hit)
+    paused = Queue.new
+    resume = Queue.new
+    allow(attacher).to receive(:newest_version_id).and_wrap_original do |original|
+      original.call.tap do
+        paused << true
+        resume.pop
+      end
+    end
+
+    photo = Thread.new { ActiveRecord::Base.connection_pool.with_connection { attacher.call } }
+    paused.pop
+    edit = Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do
+        Case.find(this_case.id).update!(blurb: 'Edited blurb', summary: 'Editor summary')
+      end
+    end
+    edit.join(0.5)
+    resume << true
+    [photo, edit].each(&:join)
+
+    comments = this_case.versions.reorder(id: :asc).pluck(:comment)
+    expect(comments.last(2)).to contain_exactly('Editor summary', include(rights))
+  end
 end
