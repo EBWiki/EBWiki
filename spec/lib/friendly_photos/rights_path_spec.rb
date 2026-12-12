@@ -31,6 +31,20 @@ RSpec.describe FriendlyPhotos::RightsPath do
     end
   end
 
+  describe '.recorded?' do
+    it 'does not count the Wikipedia page image placeholder as a license' do
+      placeholder = hit(source: 'wikipedia', license: 'Wikipedia page image', license_url: nil)
+
+      expect(described_class.recorded?(placeholder)).to be(false)
+    end
+
+    it 'still counts a safe rights link that comes with the placeholder' do
+      placeholder = hit(source: 'wikipedia', license: 'Wikipedia page image')
+
+      expect(described_class.recorded?(placeholder)).to be(true)
+    end
+  end
+
   describe '.history_fragment' do
     it 'keeps the license label and the rights link' do
       fragment = described_class.history_fragment(hit)
@@ -43,6 +57,14 @@ RSpec.describe FriendlyPhotos::RightsPath do
         license: '',
         license_url: 'https://creativecommons.org/licenses/by-sa/4.0/'
       ))
+
+      expect(fragment).to eq('https://creativecommons.org/licenses/by-sa/4.0/')
+    end
+
+    it 'leaves the Wikipedia page image placeholder out of the history' do
+      placeholder = hit(source: 'wikipedia', license: 'Wikipedia page image')
+
+      fragment = described_class.history_fragment(placeholder)
 
       expect(fragment).to eq('https://creativecommons.org/licenses/by-sa/4.0/')
     end

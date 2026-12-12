@@ -28,6 +28,13 @@ RSpec.describe FriendlyPhotos::ApplyCandidate do
     expect(result.error).to include('no recorded license or rights path')
   end
 
+  it 'refuses a Wikipedia page image whose rights were never resolved' do
+    result = outcome(source: 'wikipedia', license: 'Wikipedia page image', license_url: nil)
+
+    expect(result.success).to be(false)
+    expect(result.error).to include('no recorded license or rights path')
+  end
+
   it 'allows a portrait when only the rights link is present' do
     result = outcome(license: '', license_url: 'https://creativecommons.org/licenses/by-sa/4.0/')
 

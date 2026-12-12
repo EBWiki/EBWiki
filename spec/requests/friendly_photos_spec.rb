@@ -58,6 +58,20 @@ RSpec.describe 'Friendly photos', type: :request do
       expect(response.body).not_to include('name="license_url"')
     end
 
+    it 'shows a Wikipedia portrait with unresolved rights but offers no way to apply it' do
+      sign_in user
+      stub_sources(rights_body: fixture('commons_rights_empty.json'))
+
+      get case_friendly_photo_path(this_case)
+
+      expect(response).to have_http_status(:ok)
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("img[src='#{portrait}']")).not_to be_nil
+      expect(response.body).to include('Wikipedia page image')
+      expect(response.body).to include('no recorded license or rights path')
+      expect(page.css('input[name="candidate"]')).to be_empty
+    end
+
     it 'still lists other portraits when Wikipedia fails' do
       sign_in user
       stub_sources(
@@ -143,6 +157,16 @@ RSpec.describe 'Friendly photos', type: :request do
       expect(version.comment).to eq(
         "Applied reviewed profile picture 'Jane Doe' (#{rights})."
       )
+    end
+
+    it 'refuses a Wikipedia page image with unresolved rights and keeps the case photo' do
+      stub_sources
+      attach(license: 'Wikipedia page image', license_url: '')
+
+      expect(response).to redirect_to(case_friendly_photo_path(this_case))
+      follow_redirect!
+      expect(response.body).to include('no recorded license or rights path')
+      expect(this_case.reload.default_avatar_url).to be_nil
     end
 
     it 'refuses an unsafe rights link and leaves the case photo unchanged' do

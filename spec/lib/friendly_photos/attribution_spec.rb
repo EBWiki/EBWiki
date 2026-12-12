@@ -23,6 +23,13 @@ RSpec.describe FriendlyPhotos::Attribution do
     )
   end
 
+  it 'does not save the Wikipedia page image placeholder as the license name' do
+    credit = described_class.from_hit(hit(source: 'wikipedia', license: 'Wikipedia page image'))
+
+    expect(credit.license).to be_nil
+    expect(credit.license_url).to eq('https://creativecommons.org/licenses/by/4.0/')
+  end
+
   it 'reduces creator markup to plain text and caps its length' do
     credit = described_class.from_hit(hit(author: "<a href='https://x.test'>Jane</a> #{'P' * 300}"))
 
