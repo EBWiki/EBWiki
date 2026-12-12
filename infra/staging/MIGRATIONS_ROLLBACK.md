@@ -17,6 +17,21 @@ Image **`ebwiki/ebwiki:184`** and **`main`** both ship the same **56** files und
 
 **Rollback:** Do **not** run **`db:rollback`** as part of this rollback. Rolling back migrations would undo schema that image 184 already expects. If a migrate step fails anyway, restore the R2 snapshot, then redeploy the previous Railway image or commit as needed.
 
+## Backup receipt gate (in progress, GKT-462)
+
+`scripts/lib/infra-backup-receipt.sh` checks a backup receipt before any database change. `infra_backup_receipt_assert RECEIPT_FILE` refuses unless the receipt (schema `ebwiki-backup-receipt/v1`):
+
+- has `status` `complete` (not `failed`, `interrupted` or missing);
+- names the same `provider`, `project_id`, `environment_id`, `service_id` and `database` as the caller's `BACKUP_EXPECTED_*` variables, and the same `candidate_revision` as `BACKUP_EXPECTED_REVISION`;
+- records `previous_image` and `previous_schema_version`, so the app image and the schema can be rolled back separately;
+- was created no more than `BACKUP_MAX_AGE_SECONDS` ago (default 3600) and not in the future;
+- records the stored object (`storage.bucket`, `object_key`, `object_version`), a positive `size_bytes`, a SHA-256 checksum, the encryption, the retention in days and who can read it;
+- shows that `pg_restore --list` passed and found at least one table.
+
+`infra_backup_receipt_verify_archive RECEIPT_FILE ARCHIVE_FILE` checks a downloaded archive against the receipt's size and checksum. If any `BACKUP_EXPECTED_*` variable is unset, the gate refuses.
+
+Not wired in yet: `staging-db-snapshot.sh` doesn't write a receipt, and `release-tasks.sh` doesn't call the gate before `db:migrate`. A `pg_restore --list` pass is not proof that a restore works; the restore rehearsal is still to come. Offline tests with made-up receipts: `./scripts/test/infra-backup-receipt-test.sh`.
+
 ## Restore from R2 (inside Railway)
 
 List snapshots:
