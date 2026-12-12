@@ -4,7 +4,6 @@ require 'uri'
 require_relative 'commons_rights'
 require_relative 'hit'
 require_relative 'media_wiki_pages'
-require_relative 'plain_text'
 require_relative 'rights_path'
 require_relative 'source_policy'
 

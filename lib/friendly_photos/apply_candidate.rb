@@ -42,7 +42,7 @@ module FriendlyPhotos
     end
 
     def host_rejection(hit)
-      return if SourcePolicy.allowed_attach_url?(hit.image_url)
+      return if SourcePolicy.allowed_image_url?(hit.image_url)
 
       'That image is not from an allowed Wikimedia or Openverse host.'
     end

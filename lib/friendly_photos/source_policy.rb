@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'uri'
-require_relative 'hit'
 
 module FriendlyPhotos
   class SourcePolicy
@@ -40,10 +39,6 @@ module FriendlyPhotos
       return false if host.nil?
 
       page_host?(host)
-    end
-
-    def self.allowed_attach_url?(url)
-      allowed_image_url?(url)
     end
 
     def self.blocked_text?(text)

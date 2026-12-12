@@ -52,6 +52,6 @@ class FriendlyPhotoAttacher
   end
 
   def history_comment
-    FriendlyPhotos::RightsPath.attach_comment(title: @hit.title, hit: @hit)
+    FriendlyPhotos::RightsPath.attach_comment(@hit)
   end
 end

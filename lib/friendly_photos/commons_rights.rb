@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require_relative 'error_reporter'
 require_relative 'plain_text'
 
 module FriendlyPhotos
