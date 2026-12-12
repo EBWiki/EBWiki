@@ -84,3 +84,6 @@ The hook runs `rubocop` directly and `rake pre_commit:ci`, which executes:
 - **RSpec** – Full test suite
 
 To bypass the hook in exceptional cases (e.g., WIP commits), use `git commit -n`.
+
+[Proof broken relative link](./this-file-does-not-exist-gkt-2027.md)
+
