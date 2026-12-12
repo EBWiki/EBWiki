@@ -141,6 +141,37 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(logger.lines.join).not_to include('Jane', 'upstream')
   end
 
+  def openverse_result(url, title)
+    {
+      'url' => url, 'title' => title, 'license' => 'by', 'creator' => 'A. Neighbor',
+      'license_url' => 'https://creativecommons.org/licenses/by/4.0/',
+      'foreign_landing_url' => 'https://www.flickr.com/photos/neighbor/1'
+    }
+  end
+
+  it 'keeps only Openverse results the finder can show, up to six' do
+    unusable = [
+      openverse_result('https://images.rawpixel.com/portrait.jpg', 'Rawpixel portrait'),
+      openverse_result('https://images.metmuseum.org/portrait.jpg', 'Museum portrait')
+    ]
+    usable = (1..7).map do |n|
+      url = "https://live.staticflickr.com/65535/#{n}_portrait.jpg"
+      openverse_result(url, "Flickr portrait #{n}")
+    end
+    http = FakeHttp.new do |url, params|
+      body_for(base_responses.merge(openverse: { 'results' => unusable + usable }), url, params)
+    end
+
+    hits = described_class.new(
+      name: 'Jane Doe', city: 'Albany', http: http, reporter: reporter
+    ).call
+    openverse = hits.select { |hit| hit.source == 'openverse' }
+
+    expect(openverse.map(&:title)).to eq((1..6).map { |n| "Flickr portrait #{n}" })
+    openverse_call = http.calls.find { |call| host_name(call[:url]) == 'api.openverse.org' }
+    expect(openverse_call[:params][:page_size]).to eq('20')
+  end
+
   it 'keeps other portraits when Wikipedia itself fails' do
     hits = search(
       base_responses.merge(
