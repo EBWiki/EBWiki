@@ -5,7 +5,7 @@ IndexCatalogEntry = Struct.new(:valid, :definition, keyword_init: true) do
 end
 
 # Catalog-driven cleanup for pg_search-related migrations (trigram indexes, pg_trgm).
-# rubocop:disable Metrics/ModuleLength
+# rubocop:disable-next Metrics/ModuleLength
 module PgSearchMigrationSupport
   OWNED_TITLE_TRGM_INDEX_NAMES = %w[
     index_cases_on_title_trgm
@@ -15,6 +15,7 @@ module PgSearchMigrationSupport
 
   PLAIN_TITLE_TRGM_DEF = /\(\s*title\s+gin_trgm_ops\s*\)/i
   COALESCED_TITLE_TRGM_DEF = /coalesce\s*\(\s*(?:cast\s*\(\s*)?\(?\s*title\b/i
+  WEIGHTED_TSV_DEF = /\bsetweight\s*\(/i
 
   TITLE_TRGM_CANDIDATES_SQL = <<~SQL.squish
     SELECT cn.nspname AS index_schema,
@@ -30,6 +31,16 @@ module PgSearchMigrationSupport
       AND c.relkind = 'i'
       AND pg_get_indexdef(c.oid) ILIKE '%%gin_trgm_ops%%'
     ORDER BY cn.nspname, c.relname
+  SQL
+
+  CASES_TSV_GENERATION_SQL = <<~SQL.squish
+    SELECT pg_get_expr(d.adbin, d.adrelid)
+    FROM pg_attribute a
+    JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+    WHERE a.attrelid = %<table_oid>d
+      AND a.attname = 'tsv'
+      AND a.attgenerated = 's'
+      AND NOT a.attisdropped
   SQL
 
   module_function
@@ -54,7 +65,7 @@ module PgSearchMigrationSupport
     connection.quote_table_name("#{schema}.#{index_name}")
   end
 
-  # rubocop:disable Metrics/MethodLength
+  # rubocop:disable-next Metrics/MethodLength
   def index_entry_on_cases_table(connection, index_name)
     table_oid = cases_table_oid(connection)
     return unless table_oid
@@ -78,7 +89,6 @@ module PgSearchMigrationSupport
       definition: row['indexdef']
     )
   end
-  # rubocop:enable Metrics/MethodLength
 
   def plain_title_trgm_index_def?(definition)
     return false if definition.blank?
@@ -91,6 +101,21 @@ module PgSearchMigrationSupport
     return false if definition.blank?
 
     definition.match?(COALESCED_TITLE_TRGM_DEF)
+  end
+
+  # :weighted or :unweighted for the generated cases.tsv column, nil when it is missing.
+  def cases_tsv_shape(connection)
+    expression = cases_tsv_generation_expression(connection)
+    return if expression.blank?
+
+    expression.match?(WEIGHTED_TSV_DEF) ? :weighted : :unweighted
+  end
+
+  def cases_tsv_generation_expression(connection)
+    table_oid = cases_table_oid(connection)
+    return unless table_oid
+
+    connection.select_value(format(CASES_TSV_GENERATION_SQL, table_oid: table_oid.to_i))
   end
 
   def cases_title_trgm_index_candidates(connection)
@@ -125,7 +150,7 @@ module PgSearchMigrationSupport
     end
   end
 
-  # rubocop:disable Metrics/MethodLength -- log message keeps drop vs skip explicit
+  # rubocop:disable-next Metrics/MethodLength -- log message keeps drop vs skip explicit
   def drop_or_skip_owned_index!(migration, connection, row)
     schema = row['index_schema']
     name = row['index_name']
@@ -140,7 +165,6 @@ module PgSearchMigrationSupport
       )
     end
   end
-  # rubocop:enable Metrics/MethodLength
 
   def disable_pg_trgm_extension_safely(migration)
     return unless migration.extension_enabled?('pg_trgm')
@@ -150,4 +174,3 @@ module PgSearchMigrationSupport
     migration.say "Skipping disable_extension pg_trgm (#{e.message.squish})"
   end
 end
-# rubocop:enable Metrics/ModuleLength

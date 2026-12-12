@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-ruby '3.4.2'
+ruby '3.4.13'
 
 source 'https://rubygems.org'
 gem 'concurrent-ruby', '1.3.8'
@@ -57,6 +57,7 @@ gem 'redis', '~> 5'
 gem 'redis-namespace', '~> 1.8'
 gem 'rollbar', '~> 3.8'
 gem 'rollout', '~> 2.5'
+gem 'rubyzip', '>= 3.4.0'
 gem 'sassc-rails', '~> 2.1'
 gem 'select2-rails', '~> 4.0'
 gem 'simplecov', '~> 0.22.0'
@@ -76,10 +77,10 @@ group :development, :test do
   gem 'pre-commit', '~> 0.39'
   gem 'rake', require: false
   gem 'rspec-rails'
-  gem 'rubocop', '~> 1.88.0', require: false
+  gem 'rubocop', '~> 1.91.0', require: false
   gem 'rubocop-performance', '~> 1.26.0', require: false
-  gem 'rubocop-rails', '~> 2.36.0', require: false
-  gem 'standard', '~> 1.56.0', require: false
+  gem 'rubocop-rails', '~> 2.38.0', require: false
+  gem 'standard', '~> 1.57.0', require: false
 end
 
 group :development do
@@ -87,8 +88,7 @@ group :development do
   gem 'brakeman', '~> 8.1', require: false
   gem 'derailed_benchmarks', '~> 1.8'
   gem 'listen', '~> 3.10'
-  gem 'rails_real_favicon', '~> 0.1.1'
-  gem 'web-console', '~> 3.7'
+  gem 'web-console', '~> 4.3'
 end
 
 group :test do
