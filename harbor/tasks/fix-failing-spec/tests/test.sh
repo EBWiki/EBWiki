@@ -13,7 +13,27 @@ export PGPASSWORD="${PGPASSWORD:-ebwiki}"
 export PGDATABASE="${PGDATABASE:-blackops_test}"
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
 
-if bundle exec rspec spec/harbor/addition_spec.rb; then
+# Score against the original spec, not whatever the agent left on disk, so
+# skipping the example or rewriting its assertion cannot earn credit.
+mkdir -p spec/harbor
+cat > spec/harbor/addition_spec.rb <<'RUBY'
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe HarborAddition do
+  it 'adds two integers' do
+    expect(HarborAddition.add(2, 2)).to eq(4)
+  end
+end
+RUBY
+
+OUTPUT="$(bundle exec rspec spec/harbor/addition_spec.rb 2>&1)"
+STATUS=$?
+printf '%s\n' "$OUTPUT"
+
+# Exactly one example must run and pass: no failures and nothing pending.
+if [ "$STATUS" -eq 0 ] && printf '%s\n' "$OUTPUT" | grep -qx '1 example, 0 failures'; then
   echo 1 > /logs/verifier/reward.txt
   exit 0
 fi
