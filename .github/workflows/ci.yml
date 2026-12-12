@@ -156,7 +156,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.4.2
+          ruby-version: 3.4.13
           bundler-cache: true
 
       - name: Setup Node
