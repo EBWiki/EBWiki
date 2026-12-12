@@ -31,6 +31,22 @@ RSpec.describe 'Cases', type: :request do
         expect(response.body).to include(_case.title)
       end
     end
+
+    context 'with editor markup in the main content fields' do
+      let(:_case) do
+        create(:case, overview: '<div>First</div><div>Second</div>',
+                      litigation: '<ul><li>Lawsuit filed</li></ul>')
+      end
+
+      before { get "/cases/#{_case.slug}", params: {}, headers: {} }
+
+      it 'renders each field inside a styled rich-text block, not a paragraph' do
+        page = Nokogiri::HTML(response.body)
+
+        expect(page.css('.case-rich-text > div').map(&:text)).to include('First', 'Second')
+        expect(page.css('.case-rich-text ul li').map(&:text)).to eq ['Lawsuit filed']
+      end
+    end
   end
 
   describe 'GET /cases/new' do
