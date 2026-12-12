@@ -80,7 +80,7 @@ test.describe('reply and trash', () => {
     await page.getByRole('link', { name: 'Move to trash' }).click()
     await expect(page).toHaveURL(/\/mailbox\/inbox/)
     await page.getByRole('link', { name: 'Trash' }).click()
-    await page.getByRole('link', { name: subject }).click()
+    await page.locator('.media', { hasText: subject }).getByRole('link', { name: 'View' }).click()
     await page.getByRole('link', { name: 'Untrash' }).click()
     await expect(page).toHaveURL(/\/mailbox\/inbox/)
   })
