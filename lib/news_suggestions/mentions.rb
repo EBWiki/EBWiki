@@ -33,16 +33,23 @@ module NewsSuggestions
     def personal(text, names, places:, city:, state:)
       folded = Text.fold(text)
       cased = Text.cased(text)
-      city_states = CityState.ranges(folded, cased, city, state)
-      city_states.concat(locations(folded, city))
-      place_spans = places.flat_map { |place| place_ranges(folded, place) }
+      in_place = place_check(folded, cased, places, city, state)
       longer = LetterCase.longer_name_check(cased, ignore: LetterCase.case_words(names + places))
       names.flat_map do |name|
         occurrences(folded, Text.normalize(name))
-          .reject { |range| place?(range, city_states, place_spans) || longer.call(range) }
+          .reject { |range| in_place.call(range) || longer.call(range) }
           .map { |range| [name, range] }
       end
     end
+
+    # A check that a range lies in a "City, State" place, a place after "in",
+    # or a longer place written as one.
+    def place_check(folded, cased, places, city, state)
+      city_states = CityState.ranges(folded, cased, city, state) + locations(folded, city)
+      place_spans = places.flat_map { |place| place_ranges(folded, place) }
+      ->(range) { place?(range, city_states, place_spans) }
+    end
+    private_class_method :place_check
 
     def locations(folded, city)
       place_ranges(folded, Text.normalize(city)).select do |range|

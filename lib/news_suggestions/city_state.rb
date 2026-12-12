@@ -27,7 +27,7 @@ module NewsSuggestions
       return [] unless cased && code
 
       ranges_of(folded, pattern(city_words, code.downcase))
-        .select { |range| cased[range.end - code.length...range.end] == code }
+        .select { |range| cased[(range.end - code.length)...range.end] == code }
     end
     private_class_method :postal_ranges
 
