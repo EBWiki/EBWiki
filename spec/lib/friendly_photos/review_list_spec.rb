@@ -132,6 +132,15 @@ RSpec.describe FriendlyPhotos::ReviewList do
     expect(text).not_to include('javascript')
   end
 
+  it 'does not list the Wikipedia page image placeholder as rights' do
+    page_image = hit(source: 'wikipedia', license: 'Wikipedia page image', license_url: nil)
+    list, = list_for({ 'Jane Roe' => [page_image] })
+    text = list.call([entry])
+
+    expect(text).to include('wikipedia · rights: not recorded')
+    expect(text).not_to include('Wikipedia page image')
+  end
+
   it 'strips markup, brackets and table pipes from outside text' do
     title = '<b>Jane</b> [portrait] | 2019'
     list, = list_for({ 'Jane Roe' => [hit(title: title)] })

@@ -77,7 +77,7 @@ module FriendlyPhotos
     end
 
     def rights(hit)
-      label = clean(hit.license)
+      label = clean(RightsPath.license_label(hit))
       url = RightsPath.sanitize_url(hit.license_url)
       return 'rights: not recorded' if label.empty? && url.nil?
 
