@@ -34,6 +34,18 @@ RSpec.describe FriendlyPhotoAttacher, :versioning do
     expect(comments[0...-1]).to all(satisfy { |comment| comment.to_s.exclude?(rights) })
   end
 
+  it "leaves another case's history alone" do
+    other_case = create(:case)
+    other_case.update!(blurb: 'Other blurb', summary: 'Other summary')
+    described_class.new(record: this_case, hit: hit).call
+
+    other_comments = other_case.versions.pluck(:comment)
+
+    expect(other_comments).to include('Other summary')
+    expect(other_comments).to all(satisfy { |comment| comment.to_s.exclude?(rights) })
+    expect(this_case.versions.reorder(id: :desc).pick(:comment)).to include(rights)
+  end
+
   it 'rolls the portrait back when the history write fails' do
     attacher = described_class.new(record: this_case, hit: hit)
     allow(attacher).to receive(:rewrite_new_version).and_raise(ActiveRecord::ActiveRecordError)
