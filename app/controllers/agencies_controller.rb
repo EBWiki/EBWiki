@@ -2,8 +2,8 @@
 
 # Agencies Controller
 class AgenciesController < ApplicationController
-  before_action :authenticate_user!, except: %i[index show]
   before_action :save_my_previous_url, only: %i[new show edit]
+  before_action :authenticate_user!, except: %i[index show]
 
   # GET /agencies
   def index
@@ -72,8 +72,18 @@ class AgenciesController < ApplicationController
   end
 
   def save_my_previous_url
-    # session[:previous_url] is a Rails built-in variable to save last url.
-    session[:previous_url] = URI(request.referer || '').path
+    path = storable_referer_path
+    session[:previous_url] = path if path
+  end
+
+  def storable_referer_path
+    return if request.referer.blank?
+
+    referer_uri = URI(request.referer)
+    return unless referer_uri.host.nil? || referer_uri.host == request.host
+
+    path = referer_uri.path
+    path if path.present? && !path.start_with?('/users/')
   end
 
   # Never trust parameters from the scary internet, only allow the white list through.
