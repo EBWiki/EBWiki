@@ -78,7 +78,7 @@ RSpec.describe FriendlyPhotos::RightsPath do
 
   describe '.attach_comment' do
     it 'puts the label and rights link in the history sentence' do
-      comment = described_class.attach_comment(title: "Family\nportrait", hit: hit)
+      comment = described_class.attach_comment(hit(title: "Family\nportrait"))
 
       expect(comment).to eq(
         "Applied reviewed profile picture 'Family portrait' " \

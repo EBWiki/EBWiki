@@ -29,8 +29,8 @@ module FriendlyPhotos
       [license_label(hit), sanitize_url(hit.license_url)].compact.reject(&:empty?).join('; ')
     end
 
-    def self.attach_comment(title:, hit:)
-      name = title.to_s.gsub(/[\r\n]+/, ' ').strip
+    def self.attach_comment(hit)
+      name = hit.title.to_s.gsub(/[\r\n]+/, ' ').strip
       "Applied reviewed profile picture '#{name}' (#{history_fragment(hit)})."
     end
 
