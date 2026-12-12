@@ -78,7 +78,6 @@ class AddCoalescedTitleTrgmIndexForPgSearch < ActiveRecord::Migration[8.1]
     SQL
   end
 
-  # rubocop:disable Metrics/MethodLength
   def remove_live_index_blocking_promotion!(target_shape)
     entry = index_entry(LIVE_INDEX)
     return unless entry
@@ -95,7 +94,6 @@ class AddCoalescedTitleTrgmIndexForPgSearch < ActiveRecord::Migration[8.1]
 
     execute "DROP INDEX CONCURRENTLY #{quote_index(LIVE_INDEX)}"
   end
-  # rubocop:enable Metrics/MethodLength
 
   def promote_temp_index!(from_name, to_name)
     return if live_index_matches_after_promotion?(from_name, to_name)
