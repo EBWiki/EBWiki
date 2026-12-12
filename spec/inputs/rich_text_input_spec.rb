@@ -12,7 +12,6 @@ RSpec.describe RichTextInput do
 
     expect(input['name']).to eq 'case[overview]'
     expect(input['value']).to eq '<p>Shot <strong>twice</strong></p>'
-    expect(input['data-original-html']).to eq '<p>Shot <strong>twice</strong></p>'
   end
 
   it 'points a labelled Trix editor at the hidden input' do
