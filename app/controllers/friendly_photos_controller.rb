@@ -11,10 +11,8 @@ class FriendlyPhotosController < ApplicationController
 
   def create
     hit = verified_hit
-    return refuse(unverified_message) if hit.nil?
-
-    outcome = FriendlyPhotos::ApplyCandidate.new.call(hit: hit)
-    return refuse(outcome.error) unless outcome.success
+    error = rejection(hit)
+    return refuse(error) if error
 
     FriendlyPhotoAttacher.new(record: @this_case, hit: hit).call
     redirect_to @this_case, flash: { success: applied_message }
@@ -35,6 +33,12 @@ class FriendlyPhotosController < ApplicationController
   def verified_hit
     values = FriendlyPhotoCandidateSigner.for(@this_case).read(params[:candidate])
     FriendlyPhotos::Submission.hit(values) if values
+  end
+
+  def rejection(hit)
+    return unverified_message if hit.nil?
+
+    FriendlyPhotos::ApplyCandidate.new.call(hit: hit).error
   end
 
   def unverified_message
