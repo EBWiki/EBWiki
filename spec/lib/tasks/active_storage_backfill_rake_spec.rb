@@ -81,4 +81,15 @@ describe 'active_storage:backfill_case_photos' do
   ensure
     ENV.delete('ALLOW_MISSING')
   end
+
+  it 'fails when the source bucket is missing, even with ALLOW_MISSING=1' do
+    ENV['ALLOW_MISSING'] = '1'
+    missing = ActiveStorageBackfill::CasePhotos::SourceBucket::Missing
+    allow(ActiveStorageBackfill::CasePhotos).to receive(:call)
+      .and_raise(missing, 'S3 bucket "ebwiki-avatars" does not exist')
+
+    expect { subject.invoke }.to raise_error(missing)
+  ensure
+    ENV.delete('ALLOW_MISSING')
+  end
 end

@@ -6,6 +6,24 @@ module ActiveStorageBackfill
   class CasePhotos
     include Service
 
+    # fog's per-object HEAD returns nil for a missing bucket and a missing object
+    # alike. Checking the bucket once before scanning makes a missing bucket fail
+    # the run instead of showing up as waivable missing_file counts.
+    class SourceBucket
+      class Missing < StandardError; end
+
+      def self.verify!(uploader)
+        return unless uploader.storage == CarrierWave::Storage::Fog
+
+        bucket = uploader.fog_directory
+        connection = CarrierWave::Storage::Fog.connection_cache[uploader.fog_credentials] ||=
+          ::Fog::Storage.new(uploader.fog_credentials)
+        return if connection.directories.get(bucket, max_keys: 1)
+
+        raise Missing, "S3 bucket #{bucket.inspect} does not exist"
+      end
+    end
+
     COUNTS = %i[
       scanned
       attached
@@ -29,6 +47,7 @@ module ActiveStorageBackfill
     end
 
     def call
+      SourceBucket.verify!(Case.uploaders[:avatar])
       counts = COUNTS.index_with { 0 }
 
       relation = Case.order(:id)
@@ -86,17 +105,26 @@ module ActiveStorageBackfill
       file = case_record.avatar.file
       return nil unless file&.exists?
 
-      filename = file.filename.presence || File.basename(case_record.read_attribute(:avatar).to_s)
+      # fog-aws turns an object deleted between the HEAD check and the GET into
+      # an empty body, so an empty read means the original is gone.
+      bytes = file.read.to_s
+      return nil if bytes.empty?
 
-      {
-        bytes: file.read,
-        filename: filename,
-        content_type: file.content_type.presence || Marcel::MimeType.for(name: filename)
-      }
+      source_attributes(case_record, file, bytes)
     # Only a missing S3 object counts as a missing file. Timeouts, socket
     # errors and other HTTP statuses propagate and are counted as errors.
     rescue Excon::Error::NotFound
       nil
+    end
+
+    def source_attributes(case_record, file, bytes)
+      filename = file.filename.presence || File.basename(case_record.read_attribute(:avatar).to_s)
+
+      {
+        bytes: bytes,
+        filename: filename,
+        content_type: file.content_type.presence || Marcel::MimeType.for(name: filename)
+      }
     end
 
     def log_error(case_record, error)

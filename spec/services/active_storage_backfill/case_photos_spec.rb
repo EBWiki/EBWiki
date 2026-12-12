@@ -135,6 +135,18 @@ RSpec.describe ActiveStorageBackfill::CasePhotos do
         expect(case_record.reload.photo).not_to be_attached
       end
 
+      it 'counts an S3 object that disappears after the existence check as missing_file' do
+        # fog-aws returns an empty body when the GET finds no object (NoSuchKey)
+        allow(fog_file).to receive(:read).and_return('')
+
+        counts = described_class.call
+
+        expect(counts[:missing_file]).to eq(1)
+        expect(counts[:attached]).to eq(0)
+        expect(counts[:errors]).to eq(0)
+        expect(case_record.reload.photo).not_to be_attached
+      end
+
       it 'counts an S3 permission error as an error, not a missing file' do
         allow(fog_file).to receive(:read).and_raise(Excon::Error::Forbidden.new('403'))
 
@@ -151,6 +163,42 @@ RSpec.describe ActiveStorageBackfill::CasePhotos do
 
         expect(counts[:errors]).to eq(1)
         expect(counts[:missing_file]).to eq(0)
+      end
+    end
+
+    context 'when CarrierWave stores avatars with fog' do
+      let(:credentials) do
+        { provider: 'AWS', aws_access_key_id: 'id', aws_secret_access_key: 'secret' }
+      end
+      let(:directories) { double('Fog directories', get: nil) }
+      let(:fog_storage) { double('Fog storage', directories: directories) }
+
+      before do
+        allow(Case.uploaders[:avatar]).to receive_messages(
+          storage: CarrierWave::Storage::Fog,
+          fog_credentials: credentials,
+          fog_directory: 'ebwiki-avatars'
+        )
+        allow(CarrierWave::Storage::Fog).to receive(:connection_cache).and_return({})
+        allow(Fog::Storage).to receive(:new).with(credentials).and_return(fog_storage)
+      end
+
+      it 'fails before scanning when the S3 bucket does not exist' do
+        allow(Case).to receive(:order)
+
+        expect { described_class.call }
+          .to raise_error(described_class::SourceBucket::Missing, /"ebwiki-avatars" does not exist/)
+        expect(directories).to have_received(:get).with('ebwiki-avatars', max_keys: 1)
+        expect(Case).not_to have_received(:order)
+      end
+
+      it 'scans the cases when the S3 bucket exists' do
+        allow(directories).to receive(:get).and_return(double('Fog directory'))
+
+        counts = described_class.call
+
+        expect(directories).to have_received(:get).once
+        expect(counts[:errors]).to eq(0)
       end
     end
 
