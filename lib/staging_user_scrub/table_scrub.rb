@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 class StagingUserScrub
-  # Overwrites personal columns of one table outside users, in place. Rows are
-  # never deleted. A table that doesn't exist in this database is skipped, so
+  # Overwrites personal columns of one table outside users, in place, and only
+  # in rows that still hold something to clear. Rows are never deleted. A table that doesn't exist in this database is skipped, so
   # legacy tables (such as Ahoy's visits) can be listed safely.
   class TableScrub
     attr_reader :label
@@ -20,7 +20,7 @@ class StagingUserScrub
       return unless model.table_exists?
 
       # rubocop:disable-next Rails/SkipsModelValidations -- these tables have no models or callbacks
-      model.update_all(@values)
+      model.where(leftover_condition).update_all(@values)
     end
 
     def leftover
