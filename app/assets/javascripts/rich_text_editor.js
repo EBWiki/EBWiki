@@ -7,5 +7,7 @@ document.addEventListener('trix-file-accept', function (event) {
 });
 
 document.addEventListener('trix-attachment-add', function (event) {
-  event.attachment.remove();
+  if (event.attachment.file) {
+    event.attachment.remove();
+  }
 });
