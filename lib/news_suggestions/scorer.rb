@@ -35,10 +35,10 @@ module NewsSuggestions
     private
 
     def name_points(profile, candidate, places, reasons)
-      if (name = matching_name(candidate.title, profile.names, places))
+      if (name = matching_name(candidate.title, profile, places))
         reasons << "full name in title: #{name}"
         WEIGHTS[:name_in_title]
-      elsif (name = matching_name(candidate.snippet, profile.names, places))
+      elsif (name = matching_name(candidate.snippet, profile, places))
         reasons << "full name in text: #{name}"
         WEIGHTS[:name_in_snippet]
       else
@@ -46,11 +46,14 @@ module NewsSuggestions
       end
     end
 
-    def matching_name(text, names, places)
+    # A "City, State" mention is a place, so a person who shares the city's
+    # name must be mentioned separately.
+    def matching_name(text, profile, places)
+      text = Text.without_city_state(text, profile.city, profile.state_name)
       field = Text.normalize(text)
-      names.find do |name|
+      profile.names.find do |name|
         phrase = Text.normalize(name)
-        next if phrase.empty?
+        next unless Text.standalone_phrase?(text, phrase)
 
         field.match?(name_pattern(phrase, places)) ||
           (Text.phrase?(text, name) && Text.phrase_followed_by_punctuation?(text, phrase))

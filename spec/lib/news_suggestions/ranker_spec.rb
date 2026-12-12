@@ -138,6 +138,17 @@ RSpec.describe NewsSuggestions::Ranker do
     expect(suggestions).to be_empty
   end
 
+  it 'skips a result with broken bytes in its address and keeps the rest of the batch' do
+    broken = ->(text) { (+text).force_encoding(Encoding::UTF_8) }
+    suggestions = described_class.new.call(profile, [
+      candidate(broken.call("https://a.example/\xFF"), 'Tamir Rice shot in Cleveland'),
+      candidate('https://b.example/2', broken.call("Tamir Rice \xFF shot in Cleveland")),
+      candidate('https://c.example/3', 'Tamir Rice shot in Cleveland'.b)
+    ])
+
+    expect(suggestions.map { |s| s.candidate.url }).to eq(%w[https://b.example/2 https://c.example/3])
+  end
+
   it 'returns at most the limit, newest first on equal scores' do
     candidates = (1..5).map do |day|
       candidate("https://a.example/#{day}", 'Tamir Rice shot in Cleveland', "2014-12-0#{day}")

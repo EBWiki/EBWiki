@@ -62,6 +62,27 @@ RSpec.describe NewsSuggestions::Scorer do
     expect(described_class.new.call(overlapping, separate_place).context_match).to be(true)
   end
 
+  it 'does not read the start of a longer hyphenated name as the full name' do
+    longer = score(title: 'Tamir Rice-Jones wins swim meet in Cleveland')
+    prefixed = score(title: 'Ana-Tamir Rice wins swim meet in Cleveland')
+    possessive = score(title: "Tamir Rice's family speaks in Cleveland")
+
+    expect([longer, prefixed].map(&:name_match?)).to eq([false, false])
+    expect(longer.points).to eq(25)
+    expect(possessive.reasons).to include('full name in title: Tamir Rice')
+  end
+
+  it 'reads "City, State" as a place when the person shares the city name' do
+    john_day = profile.with(names: ['John Day'], city: 'John Day', state_name: 'Oregon')
+    place = candidate(title: 'John Day, Oregon, opens a new library', published_on: '2014-12-01')
+    person = candidate(title: 'John Day of John Day, Oregon, killed by police')
+
+    expect(described_class.new.call(john_day, place).name_match?).to be(false)
+    expect(described_class.new.call(john_day, place).points).to eq(25)
+    expect(described_class.new.call(john_day, person).reasons)
+      .to include('full name in title: John Day')
+  end
+
   it 'takes points away from an article dated before the incident' do
     result = score(title: 'Tamir Rice wins school award', published_on: '2013-05-01')
 

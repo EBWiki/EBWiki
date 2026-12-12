@@ -10,6 +10,7 @@ module NewsSuggestions
     TRACKING_PARAM = /\A(utm_[a-z0-9_]+|fbclid|gclid|mc_cid|mc_eid|ocid|cmpid)\z/i
     HTTP_ADDRESS = %r{\A(https?://[^/?#]*)(.*)\z}im
     ENCODED_BYTE = /%[0-9a-f]{2}/i
+    UNRESERVED = /\A[A-Za-z0-9\-._~]\z/
 
     module_function
 
@@ -21,7 +22,8 @@ module NewsSuggestions
       path = uri.path.to_s.chomp('/')
       query = kept_query(uri.query)
       query ? "#{host}#{path}?#{query}" : "#{host}#{path}"
-    rescue URI::InvalidURIError
+    rescue URI::InvalidURIError, EncodingError, ArgumentError
+      # Broken bytes or a malformed address: no key, so the article is skipped.
       nil
     end
 
@@ -31,9 +33,17 @@ module NewsSuggestions
 
       suffix = parts[2].partition('#').first
       suffix = URI::DEFAULT_PARSER.escape(suffix, /[^[:ascii:]]/)
-      URI.parse(parts[1] + suffix.gsub(ENCODED_BYTE, &:upcase))
+      URI.parse(parts[1] + suffix.gsub(ENCODED_BYTE) { |escape| canonical_escape(escape) })
     end
     private_class_method :parse_address
+
+    # "%73" and "s" are the same address, so escapes of unreserved characters
+    # are decoded. Other escapes, such as "%2F", change the meaning and stay.
+    def canonical_escape(escape)
+      char = escape[1..].hex.chr
+      char.match?(UNRESERVED) ? char : escape.upcase
+    end
+    private_class_method :canonical_escape
 
     def host_key(uri)
       host = uri.host.downcase.delete_prefix('www.')

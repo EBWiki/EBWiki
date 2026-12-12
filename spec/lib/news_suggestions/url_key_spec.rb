@@ -68,6 +68,19 @@ RSpec.describe NewsSuggestions::UrlKey, 'with non-ASCII addresses' do
       .to eq(['example.com/news%2Fstory?id=7'])
   end
 
+  it 'decodes escaped unreserved characters but keeps escaped delimiters' do
+    expect(described_class.call('https://example.com/news/%73tory?utm%5Fsource=x'))
+      .to eq(described_class.call('https://example.com/news/story'))
+    expect(described_class.call('https://example.com/news%2Fstory'))
+      .to eq('example.com/news%2Fstory')
+  end
+
+  it 'returns nil for an address with broken bytes' do
+    broken = (+"https://example.com/news/\xFF").force_encoding(Encoding::UTF_8)
+
+    expect(described_class.call(broken)).to be_nil
+  end
+
   it 'ignores fragments that URI parsing would reject' do
     expect(described_class.call('https://example.com/news/story#bad fragment'))
       .to eq('example.com/news/story')
