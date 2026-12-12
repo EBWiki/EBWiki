@@ -93,7 +93,7 @@ RSpec.describe 'Friendly photos', type: :request do
 
     before { sign_in user }
 
-    def attach(license:, license_url:)
+    def attach(license:, license_url:, author: '')
       post case_friendly_photo_path(this_case), params: {
         source: 'wikipedia',
         title: 'Jane Doe',
@@ -101,7 +101,7 @@ RSpec.describe 'Friendly photos', type: :request do
         page_url: 'https://en.wikipedia.org/wiki/Jane_Doe',
         license: license,
         license_url: license_url,
-        author: '',
+        author: author,
         description: 'Jane Doe',
         likely_mugshot: '0'
       }
@@ -119,6 +119,17 @@ RSpec.describe 'Friendly photos', type: :request do
       get cases_history_path(this_case)
       expect(response.body).to include('CC BY 4.0')
       expect(response.body).to include(rights)
+    end
+
+    it 'credits the creator, source page and license under the portrait' do
+      attach(license: 'CC BY 4.0', license_url: rights, author: 'Jane Photographer')
+      follow_redirect!
+
+      credit = Nokogiri::HTML(response.body).at_css('.portrait-credit')
+      expect(credit.text.squish).to eq('Photo by Jane Photographer · Source · CC BY 4.0')
+      expect(credit.at_css('a[rel~="license"]')['href']).to eq(rights)
+      source = credit.css('a').find { |link| link.text == 'Source' }
+      expect(source['href']).to eq('https://en.wikipedia.org/wiki/Jane_Doe')
     end
 
     it 'records the rights link when the label is blank' do

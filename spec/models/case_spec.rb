@@ -289,3 +289,18 @@ describe 'scopes', versioning: true do
     end
   end
 end
+
+describe '#portrait_attribution' do
+  it 'clears the portrait credit when an upload replaces the portrait' do
+    this_case = FactoryBot.create(
+      :case, portrait_creator: 'Jane Photographer', portrait_license: 'CC BY 4.0',
+             portrait_source_url: 'https://en.wikipedia.org/wiki/Jane_Doe',
+             portrait_license_url: 'https://creativecommons.org/licenses/by/4.0/'
+    )
+    allow(this_case).to receive(:will_save_change_to_avatar?).and_return(true)
+
+    this_case.update!(summary: 'Uploaded a photo')
+
+    expect(this_case.reload.portrait_attribution).to be_empty
+  end
+end
