@@ -60,6 +60,42 @@ RSpec.describe 'Conversations', type: :request do
       end
     end
 
+    context 'when the subject is blank' do
+      before do
+        sign_in user
+        post '/conversations',
+             params: { conversation: { subject: '', body: 'Typed message body', recipients: [another_user.id] } }
+      end
+
+      it 'shows the form again with the error instead of failing' do
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(ERB::Util.html_escape("Subject can't be blank"))
+      end
+
+      it 'keeps what the sender typed' do
+        expect(response.body).to include('Typed message body')
+        expect(response.body).to include(%(<option selected="selected" value="#{another_user.id}">))
+      end
+
+      it 'sends nothing' do
+        expect(Mailboxer::Conversation.inbox(another_user).count).to eq 0
+      end
+    end
+
+    context 'when the body is blank' do
+      before do
+        sign_in user
+        post '/conversations',
+             params: { conversation: { subject: 'Typed subject', body: '', recipients: [another_user.id] } }
+      end
+
+      it 'shows the form again with the error instead of failing' do
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(ERB::Util.html_escape("Body can't be blank"))
+        expect(response.body).to include('value="Typed subject"')
+      end
+    end
+
     context 'when not authenticated' do
       before { post '/conversations' }
 
