@@ -29,7 +29,7 @@ id = "cloudflare-api-token-assignment"
 description = "Cloudflare API token assigned to a named variable"
 regex = '''(?i)\b(?:cloudflare|cf)[a-z0-9_]*token[a-z0-9_]*\s*[:=]\s*["']?((?:cf(?:ut|at)_)?[A-Za-z0-9_\-]{40,})'''
 secretGroup = 1
-keywords = ["cloudflare", "cf_", "cfut_", "cfat_"]
+keywords = ["cloudflare", "cf", "cf_", "cfut_", "cfat_"]
 
 # Secret file names (.tfvars, .tfstate, .env, .dev.vars) are checked by
 # bin/git-hooks/check-secret-filenames, not here: gitleaks only sees paths that
