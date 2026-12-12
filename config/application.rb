@@ -22,6 +22,8 @@ module EBWiki
     # copy of real case data, so it is protected like production.
     config.active_record.protected_environments = %w[production staging]
 
+    config.active_storage.variant_processor = :mini_magick
+
     # Settings in config/environments/* take precedence over those specified here.
     # Application configuration can go into files in config/initializers
     # -- all .rb files in that directory are automatically loaded after loading
