@@ -55,11 +55,25 @@ class ReweightCasesTsvForSearch < ActiveRecord::Migration[8.1]
   end
 
   def ensure_cases_tsv_gin_index
+    drop_invalid_tsv_index_concurrently
+
     add_index :cases, :tsv,
               using: :gin,
               name: 'index_cases_on_tsv',
               algorithm: :concurrently,
               if_not_exists: true
+  end
+
+  # A canceled CREATE INDEX CONCURRENTLY leaves an invalid index under the same
+  # name. Skipping the column rewrite no longer drops it, and if_not_exists would
+  # keep it, so drop it here and let add_index build a usable one.
+  def drop_invalid_tsv_index_concurrently
+    index_name = 'index_cases_on_tsv'
+    entry = PgSearchMigrationSupport.index_entry_on_cases_table(connection, index_name)
+    return if entry.nil? || entry.valid?
+
+    qualified = PgSearchMigrationSupport.qualified_cases_index_name(connection, index_name)
+    execute "DROP INDEX CONCURRENTLY #{qualified}"
   end
 
   def ensure_plain_title_trgm_index

@@ -76,3 +76,43 @@ RSpec.describe ReweightCasesTsvForSearch, '#down run twice' do
     expect(tsv_attnum).to eq(after_first_down)
   end
 end
+
+RSpec.describe ReweightCasesTsvForSearch, 'retry after a canceled tsv index build' do
+  include_context 'with the pg_search migrations restored afterwards'
+
+  # Marks index_cases_on_tsv invalid, the state a canceled
+  # CREATE INDEX CONCURRENTLY leaves behind.
+  def invalidate_tsv_index!
+    ActiveRecord::Base.connection.execute(<<~SQL.squish)
+      UPDATE pg_index SET indisvalid = false
+      WHERE indexrelid = 'public.index_cases_on_tsv'::regclass
+    SQL
+  end
+
+  def tsv_index_valid?
+    PgSearchMigrationSupport.index_entry_on_cases_table(
+      ActiveRecord::Base.connection, 'index_cases_on_tsv'
+    )&.valid?
+  end
+
+  it 'rebuilds an invalid tsv index on up without rewriting the column' do
+    before = tsv_attnum
+    invalidate_tsv_index!
+
+    quietly { migration.up }
+
+    expect(tsv_index_valid?).to be(true)
+    expect(tsv_attnum).to eq(before)
+  end
+
+  it 'rebuilds an invalid tsv index on a repeated down' do
+    quietly { migration.down }
+    after_first_down = tsv_attnum
+    invalidate_tsv_index!
+
+    quietly { migration.down }
+
+    expect(tsv_index_valid?).to be(true)
+    expect(tsv_attnum).to eq(after_first_down)
+  end
+end
