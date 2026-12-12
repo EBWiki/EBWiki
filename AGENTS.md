@@ -45,7 +45,7 @@ Every agent that approves or merges a pull request in this repo follows the same
 On the latest commit, all of these must hold before a merge:
 
 - An outside review agent (Droid, Bugbot, CodeRabbit or Copilot) finished clean on that commit. A skipped, quota-limited or neutral run does not count, and neither does a review of an earlier commit.
-- A fresh review with the code review rubric is Approve-recommended with no hard blockers. The full rubric lives in the skills repo at [grok-bot/code-review-rubric/SKILL.md](https://github.com/mnyon-grandkru/skills/blob/main/grok-bot/code-review-rubric/SKILL.md).
+- A fresh review with the code review rubric is Approve-recommended with no hard blockers. The full rubric lives in the private skills repo mnyon-grandkru/skills at `grok-bot/code-review-rubric/SKILL.md`.
 - Zero open review threads.
 - CI is green.
 - gktreviewer approved, or a substitute that is not the author and is logged in the Linear ticket with its login, the reason and the commit. Every approval body records the rubric verdict and the score out of 18.
