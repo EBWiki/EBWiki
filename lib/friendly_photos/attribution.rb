@@ -10,9 +10,8 @@ module FriendlyPhotos
   # saved, so only plain text and allowed HTTPS links reach the case record.
   class Attribution
     MAX_TEXT = 200
-    FIELDS = %i[creator source_url license license_url].freeze
 
-    attr_reader(*FIELDS)
+    attr_reader :creator, :source_url, :license, :license_url
 
     def self.from_hit(hit)
       new(
@@ -31,7 +30,7 @@ module FriendlyPhotos
     end
 
     def to_h
-      FIELDS.to_h { |field| [field, public_send(field)] }
+      { creator:, source_url:, license:, license_url: }
     end
 
     def empty?
