@@ -35,7 +35,6 @@ test.describe('mailbox folders', () => {
 
 test.describe('compose message', () => {
   test('happy path: send a message to another user', async ({ page }) => {
-    test.fail(true, 'App bug GKT-2024 item 4: sending a message returns 500 (Mailboxer::Receipt has no delivery_method column)')
     await login(page, ADMIN)
     await page.goto('/conversations/new')
     await page.locator('select[name="conversation[recipients][]"]').selectOption({ label: MEMBER.name })
@@ -54,7 +53,7 @@ test.describe('compose message', () => {
   })
 
   test('error: blank subject and body are rejected', async ({ page }) => {
-    test.fail(true, 'App bug GKT-2024 item 4: sending a message returns 500 (Mailboxer::Receipt has no delivery_method column)')
+    test.fail(true, 'App bug GKT-2024 item 4: a blank subject returns 500 (fix in #4657)')
     await login(page, ADMIN)
     await page.goto('/conversations/new')
     await page.getByRole('button', { name: 'Send Message' }).click()
@@ -64,7 +63,6 @@ test.describe('compose message', () => {
 
 test.describe('reply and trash', () => {
   test('happy path: reply, trash, and restore a conversation', async ({ page }) => {
-    test.fail(true, 'App bug GKT-2024 item 4: sending a message returns 500 (Mailboxer::Receipt has no delivery_method column)')
     await login(page, ADMIN)
     await page.goto('/conversations/new')
     await page.locator('select[name="conversation[recipients][]"]').selectOption({ label: MEMBER.name })
@@ -79,16 +77,16 @@ test.describe('reply and trash', () => {
     await expect(page.getByText('Thanks for reading.')).toBeVisible()
 
     page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Move to trash' }).click()
+    await page.getByRole('link', { name: 'Move to trash' }).click()
     await expect(page).toHaveURL(/\/mailbox\/inbox/)
     await page.getByRole('link', { name: 'Trash' }).click()
     await page.getByRole('link', { name: subject }).click()
-    await page.getByRole('button', { name: 'Untrash' }).click()
+    await page.getByRole('link', { name: 'Untrash' }).click()
     await expect(page).toHaveURL(/\/mailbox\/inbox/)
   })
 
   test('error: blank reply is rejected', async ({ page }) => {
-    test.fail(true, 'App bug GKT-2024 item 4: sending a message returns 500 (Mailboxer::Receipt has no delivery_method column)')
+    test.fail(true, 'Fails on main today, cause not yet traced (GKT-2024): no "Reply cannot be blank." message')
     await login(page, ADMIN)
     await page.goto('/conversations/new')
     await page.locator('select[name="conversation[recipients][]"]').selectOption({ label: MEMBER.name })
