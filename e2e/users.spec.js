@@ -1,5 +1,6 @@
-const { test, expect } = require('@playwright/test')
 const {
+  test,
+  expect,
   ADMIN,
   MEMBER,
   login,
@@ -13,14 +14,13 @@ test.describe('user profile', () => {
     await login(page, ADMIN)
     await page.locator('a.dropdown-toggle', { hasText: ADMIN.email }).click()
     await page.getByRole('link', { name: 'Profile' }).click()
-    await expect(page.getByText(/John Doe/)).toBeVisible()
-    await expect(page.getByText(/bio:/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: "John Doe's bio:" })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Edit profile' })).toBeVisible()
   })
 
   test('error: unknown user is not found', async ({ page }) => {
-    await page.goto('/users/999999')
-    await expectNotFound(page)
+    const response = await page.goto('/users/999999')
+    await expectNotFound(response)
   })
 
   test('error: non-admin cannot edit another profile', async ({ page }) => {
