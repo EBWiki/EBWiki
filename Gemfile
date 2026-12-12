@@ -88,7 +88,7 @@ group :development do
   gem 'brakeman', '~> 8.1', require: false
   gem 'derailed_benchmarks', '~> 1.8'
   gem 'listen', '~> 3.10'
-  gem 'web-console', '~> 3.7'
+  gem 'web-console', '~> 4.3'
 end
 
 group :test do
