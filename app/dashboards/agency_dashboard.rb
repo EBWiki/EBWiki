@@ -60,7 +60,6 @@ class AgencyDashboard < Administrate::BaseDashboard
     state
     street_address
     telephone
-    versions
     website
     zipcode
     created_at
@@ -83,7 +82,6 @@ class AgencyDashboard < Administrate::BaseDashboard
     state
     street_address
     telephone
-    versions
     website
     zipcode
   ].freeze
