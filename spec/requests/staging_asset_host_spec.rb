@@ -33,7 +33,7 @@ RSpec.describe 'Staging asset host', type: :request do
   end
 
   describe 'rendered stylesheet URLs' do
-    let(:original_asset_host) { Rails.application.config.action_controller.asset_host }
+    let!(:original_asset_host) { Rails.application.config.action_controller.asset_host }
 
     after do
       restore_asset_host!(original_asset_host)
