@@ -28,12 +28,18 @@ RSpec.describe HarborAddition do
 end
 RUBY
 
-OUTPUT="$(bundle exec rspec spec/harbor/addition_spec.rb 2>&1)"
+# --options /dev/null ignores an agent-written .rspec (for example --dry-run).
+OUTPUT="$(bundle exec rspec --options /dev/null spec/harbor/addition_spec.rb 2>&1)"
 STATUS=$?
 printf '%s\n' "$OUTPUT"
 
+# Check the method itself in plain Ruby, outside RSpec, so a support file
+# that stubs HarborAddition.add cannot fake a pass.
+DIRECT="$(ruby -e 'load "lib/harbor_addition.rb"; puts(HarborAddition.add(2, 2) == 4 && HarborAddition.add(3, 5) == 8 && HarborAddition.add(-1, 1).zero?)' 2>&1)"
+echo "direct check: $DIRECT"
+
 # Exactly one example must run and pass: no failures and nothing pending.
-if [ "$STATUS" -eq 0 ] && printf '%s\n' "$OUTPUT" | grep -qx '1 example, 0 failures'; then
+if [ "$STATUS" -eq 0 ] && printf '%s\n' "$OUTPUT" | grep -qx '1 example, 0 failures' && [ "$DIRECT" = "true" ]; then
   echo 1 > /logs/verifier/reward.txt
   exit 0
 fi
