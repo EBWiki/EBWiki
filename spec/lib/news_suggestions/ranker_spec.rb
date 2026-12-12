@@ -158,4 +158,56 @@ RSpec.describe NewsSuggestions::Ranker do
 
     expect(suggestions.map { |s| s.candidate.url }).to eq(%w[https://a.example/5 https://a.example/4])
   end
+
+  it 'returns at most three suggestions by default' do
+    candidates = (1..5).map do |day|
+      candidate("https://a.example/#{day}", 'Tamir Rice shot in Cleveland', "2014-12-0#{day}")
+    end
+
+    expect(described_class.new.call(profile, candidates).size).to eq(3)
+  end
+
+  it 'keeps a score of exactly 50 and drops one just below it' do
+    in_text = lambda do |url, snippet|
+      NewsSuggestions::Candidate.from_h(url: url, title: 'Local news', snippet: snippet)
+    end
+    at_minimum = in_text.call('https://a.example/1', 'Tamir Rice shot in Cleveland, Ohio')
+    below = in_text.call('https://a.example/2', 'Tamir Rice shot in Cleveland')
+    suggestions = described_class.new.call(profile, [at_minimum, below])
+
+    expect(suggestions.map { |s| [s.candidate, s.points] }).to eq([[at_minimum, 50]])
+  end
+
+  it 'does not combine two different misleading mentions into one name match' do
+    article = candidate('https://a.example/1', 'Tamir Rice-Jones and Tamir Rices compete in Cleveland', nil)
+
+    expect(described_class.new.call(profile, [article])).to be_empty
+  end
+
+  it 'reads a name without a comma as a person even when it matches the city and state' do
+    gary = profile.with(names: ['Gary Indiana'], city: 'Gary', state_name: 'Indiana')
+    article = candidate('https://a.example/1', 'Gary Indiana killed in Gary, Indiana')
+    suggestions = described_class.new.call(gary, [article])
+
+    expect(suggestions.map(&:candidate)).to eq([article])
+    expect(suggestions.first.reasons).to include('full name in title: Gary Indiana', 'city: Gary', 'state: Indiana')
+  end
+
+  it 'keeps a city named like the person as place evidence' do
+    john_day = profile.with(names: ['John Day'], city: 'John Day', state_name: 'Oregon')
+    article = candidate('https://a.example/1', 'John Day killed near John Day, Oregon', nil)
+    suggestions = described_class.new.call(john_day, [article])
+
+    expect(suggestions.map(&:points)).to eq([60])
+    expect(suggestions.first.reasons).to include('city: John Day', 'state: Oregon')
+  end
+
+  it 'does not count a personal mention as agency evidence too' do
+    accented = profile.with(names: ['José León'], agency_names: ['Jose Leon Police Department'])
+    article = candidate('https://a.example/1', 'José León, Police Department in Cleveland')
+    suggestions = described_class.new.call(accented, [article])
+
+    expect(suggestions.first.reasons).to include('full name in title: José León', 'city: Cleveland')
+    expect(suggestions.first.reasons.grep(/\Aagency/)).to be_empty
+  end
 end

@@ -5,7 +5,9 @@ module NewsSuggestions
   # case, accents or punctuation.
   module Text
     WORD_SEPARATOR = /[^\p{L}\p{M}\p{N}]+/u.source
-    HYPHENS = "\\-\u2010\u2011"
+    HYPHEN = '[\\-‐‑]'
+    WORD_CHAR = '[\p{L}\p{M}\p{N}]'
+    LATIN_WORD_CHAR = '[\p{Latin}\p{M}\p{N}]'
 
     module_function
 
@@ -24,11 +26,12 @@ module NewsSuggestions
       values.map { |value| normalize(value) }.reject(&:empty?).uniq
     end
 
+    # Lowercase text without Latin accents. Punctuation stays, so offsets into
+    # it can mark where a name is mentioned.
     def fold(value)
       text = utf8(value).unicode_normalize(:nfkd)
       text.gsub(/(\p{Latin})\p{M}+/, '\1').unicode_normalize(:nfc).downcase
     end
-    private_class_method :fold
 
     def separate_words(text)
       text.gsub(/[^\p{L}\p{M}\p{N}]+/, ' ')
@@ -46,40 +49,85 @@ module NewsSuggestions
       " #{normalize(text)} ".include?(" #{needle} ")
     end
 
-    # A punctuation break can distinguish a name from a longer agency phrase.
-    def phrase_followed_by_punctuation?(text, normalized_phrase)
-      return false if normalized_phrase.empty?
+    # Where each name is mentioned as a person, as [name, range] pairs over
+    # fold(text). An occurrence is not a personal mention when it is part of a
+    # hyphenated name ("Tamir Rice-Jones"), part of a "City, State" place
+    # ("Gary, Indiana"), or the start of a longer place phrase written as one
+    # ("John Day Police Department").
+    def personal_mentions(text, names, places:, city:, state:)
+      folded = fold(text)
+      place_ranges = city_state_ranges(folded, city, state)
+      names.flat_map do |name|
+        phrase = normalize(name)
+        occurrences(folded, phrase).filter_map do |range|
+          next if place_ranges.any? { |place| range.begin < place.end && place.begin < range.end }
+          next if continues_into_place?(folded, range.end, phrase, places)
 
-      separator = /[^\p{L}\p{M}\p{N}]+/u.source
-      words = normalized_phrase.split.map { |word| Regexp.escape(word) }.join(separator)
-      left_edge = /(?<![\p{L}\p{M}\p{N}])/u.source
-      punctuation_break = /(?![-.]\p{L})(?=\s*[^\s\p{L}\p{M}\p{N}])/u.source
-      pattern = Regexp.new("#{left_edge}#{words}#{punctuation_break}".encode(Encoding::UTF_8))
-      fold(text).match?(pattern)
+          [name, range]
+        end
+      end
     end
 
-    # True when the phrase appears at least once on its own, not as the start
-    # or end of a hyphenated name: "Tamir Rice-Jones" is not "Tamir Rice".
-    def standalone_phrase?(text, normalized_phrase)
-      words = words_source(normalized_phrase)
-      return false if words.empty?
-
-      hyphen = "[#{HYPHENS}]"
-      pattern = "(?<![\\p{L}\\p{N}]#{hyphen})#{words}(?!#{hyphen}[\\p{L}\\p{N}])"
-      fold(text).match?(Regexp.new(pattern))
+    # The pieces of fold(text) outside the given ranges, so words on either
+    # side of a removed name are never joined.
+    def outside(text, ranges)
+      folded = fold(text)
+      parts = []
+      cursor = 0
+      ranges.sort_by(&:begin).each do |range|
+        parts << folded[cursor...range.begin] if range.begin > cursor
+        cursor = [cursor, range.end].max
+      end
+      parts << folded[cursor..]
     end
 
-    # Blanks out "City, State" mentions, which name a place even when a
-    # person shares the city's name. Returns the text unchanged otherwise.
-    def without_city_state(text, city, state)
+    def occurrences(folded, phrase)
+      words = words_source(phrase)
+      return [] if words.empty?
+
+      first = edge_char(phrase[0])
+      last = edge_char(phrase[-1])
+      pattern = Regexp.new(
+        "(?<!#{first})(?<!#{first}#{HYPHEN})#{words}(?!#{last})(?!#{HYPHEN}#{last})"
+      )
+      ranges = []
+      folded.scan(pattern) { ranges << Range.new(*Regexp.last_match.offset(0), true) }
+      ranges
+    end
+    private_class_method :occurrences
+
+    # Latin words end at a change of script, as in normalize.
+    def edge_char(char)
+      char.match?(/\p{Latin}/) ? LATIN_WORD_CHAR : WORD_CHAR
+    end
+    private_class_method :edge_char
+
+    # Only an explicit comma makes "City, State": "Gary Indiana" can be a
+    # person, while "Gary, Indiana" is a place.
+    def city_state_ranges(folded, city, state)
       city_words = words_source(normalize(city))
       state_words = words_source(normalize(state))
-      return text if city_words.empty? || state_words.empty?
+      return [] if city_words.empty? || state_words.empty?
 
-      edge = '[\p{L}\p{M}\p{N}]'
-      pattern = "(?<!#{edge})#{city_words}#{WORD_SEPARATOR}#{state_words}(?!#{edge})"
-      fold(text).gsub(Regexp.new(pattern), ' ')
+      pattern = Regexp.new("(?<!#{WORD_CHAR})#{city_words}\\s*,\\s*#{state_words}(?!#{WORD_CHAR})")
+      ranges = []
+      folded.scan(pattern) { ranges << Range.new(*Regexp.last_match.offset(0), true) }
+      ranges
     end
+    private_class_method :city_state_ranges
+
+    # A punctuation break ends the name, so "José León, Police Department" is
+    # still a personal mention.
+    def continues_into_place?(folded, finish, phrase, places)
+      rest = folded[finish..]
+      places.any? do |place|
+        next false unless place.start_with?("#{phrase} ")
+
+        tail = words_source(place.delete_prefix("#{phrase} "))
+        rest.match?(Regexp.new("\\A\\s+#{tail}(?!#{WORD_CHAR})"))
+      end
+    end
+    private_class_method :continues_into_place?
 
     def words_source(normalized_phrase)
       normalized_phrase.split.map { |word| Regexp.escape(word) }.join(WORD_SEPARATOR)

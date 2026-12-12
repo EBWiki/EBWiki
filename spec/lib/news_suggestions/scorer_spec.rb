@@ -78,7 +78,8 @@ RSpec.describe NewsSuggestions::Scorer do
     person = candidate(title: 'John Day of John Day, Oregon, killed by police')
 
     expect(described_class.new.call(john_day, place).name_match?).to be(false)
-    expect(described_class.new.call(john_day, place).points).to eq(25)
+    expect(described_class.new.call(john_day, place).points).to eq(40)
+    expect(described_class.new.call(john_day, place).reasons).to include('city: John Day', 'state: Oregon')
     expect(described_class.new.call(john_day, person).reasons)
       .to include('full name in title: John Day')
   end

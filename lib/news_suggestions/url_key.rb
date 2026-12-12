@@ -15,7 +15,7 @@ module NewsSuggestions
     module_function
 
     def call(url)
-      uri = parse_address(url)
+      uri = parse_address(clean(url))
       return nil if uri&.host.to_s.empty?
 
       host = host_key(uri)
@@ -27,13 +27,27 @@ module NewsSuggestions
       nil
     end
 
+    # The address as UTF-8, or blank when it has bytes that cannot be read.
+    # A string in another known encoding, such as ISO-8859-1, is transcoded;
+    # binary and UTF-8 strings must already be valid UTF-8.
+    def clean(value)
+      url = value.to_s
+      url = if [Encoding::UTF_8, Encoding::BINARY].include?(url.encoding)
+              url.dup.force_encoding(Encoding::UTF_8)
+            else
+              url.encode(Encoding::UTF_8)
+            end
+      url.valid_encoding? ? url.strip : ''
+    rescue EncodingError
+      ''
+    end
+
     def parse_address(url)
-      parts = HTTP_ADDRESS.match(url.to_s.strip)
+      parts = HTTP_ADDRESS.match(url)
       return nil unless parts && parts[1].ascii_only?
 
-      suffix = parts[2].partition('#').first
-      suffix = URI::DEFAULT_PARSER.escape(suffix, /[^[:ascii:]]/)
-      URI.parse(parts[1] + suffix.gsub(ENCODED_BYTE) { |escape| canonical_escape(escape) })
+      suffix = URI::DEFAULT_PARSER.escape(parts[2].partition('#').first, /[^[:ascii:]]/)
+      URI.parse((parts[1] + suffix).gsub(ENCODED_BYTE) { |escape| canonical_escape(escape) })
     end
     private_class_method :parse_address
 

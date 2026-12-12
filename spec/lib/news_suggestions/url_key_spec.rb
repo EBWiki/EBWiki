@@ -79,6 +79,19 @@ RSpec.describe NewsSuggestions::UrlKey, 'with non-ASCII addresses' do
     broken = (+"https://example.com/news/\xFF").force_encoding(Encoding::UTF_8)
 
     expect(described_class.call(broken)).to be_nil
+    expect(described_class.call((+"https://example.com/news/\xFF").b)).to be_nil
+  end
+
+  it 'transcodes an address supplied in another known encoding' do
+    latin1 = 'https://example.com/café'.encode(Encoding::ISO_8859_1)
+
+    expect(described_class.call(latin1)).to eq(described_class.call('https://example.com/café'))
+    expect(NewsSuggestions::Candidate.from_h(url: latin1).url).to eq('https://example.com/café')
+  end
+
+  it 'decodes escaped unreserved characters in the host' do
+    expect(described_class.call('https://%65xample.com/story'))
+      .to eq(described_class.call('https://example.com/story'))
   end
 
   it 'ignores fragments that URI parsing would reject' do

@@ -8,14 +8,7 @@ module NewsSuggestions
     def self.from_h(attrs)
       attrs = attrs.to_h.transform_keys(&:to_sym)
       text = %i[title snippet source].index_with { |key| Text.utf8(attrs[key]).strip }
-      new(**text, url: clean_url(attrs[:url]), published_on: to_date(attrs[:published_on]))
-    end
-
-    # An address with broken bytes cannot be trusted to point anywhere, so it
-    # becomes blank and the ranker skips the article.
-    def self.clean_url(value)
-      url = value.to_s.dup.force_encoding(Encoding::UTF_8)
-      url.valid_encoding? ? url.strip : ''
+      new(**text, url: UrlKey.clean(attrs[:url]), published_on: to_date(attrs[:published_on]))
     end
 
     def self.to_date(value)
