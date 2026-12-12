@@ -60,18 +60,32 @@ module NewsSuggestions
     # "https://bücher.example" and "https://xn--bcher-kva.example" are the
     # same address, so an internationalized host becomes its ASCII form.
     def ascii_origin(origin)
-      return origin if origin.ascii_only?
+      return origin if origin.ascii_only? && origin.exclude?('%')
 
       parts = INTERNATIONAL_ORIGIN.match(origin)
       return nil unless parts
 
-      host = Addressable::IDNA.to_ascii(parts[:host].unicode_normalize(:nfkc).downcase)
-      host.ascii_only? ? "#{parts[:start]}#{host}#{parts[:port]}" : nil
+      host = ascii_host(parts[:host])
+      return nil unless host
+
+      "#{parts[:start]}#{host}#{parts[:port]}"
     rescue StandardError
       # A host that cannot be converted gives no key, like any broken address.
       nil
     end
     private_class_method :ascii_origin
+
+    def ascii_host(raw)
+      decoded = URI::DEFAULT_PARSER.unescape(raw).force_encoding(Encoding::UTF_8)
+      return nil unless decoded.valid_encoding?
+
+      host = Addressable::IDNA.to_ascii(decoded.unicode_normalize(:nfkc).downcase)
+      labels = host.delete_suffix('.').split('.', -1)
+      return nil if labels.empty? || host.bytesize > 254
+
+      host if labels.all? { |label| label.match?(/\A(?!-)[a-z0-9-]{1,63}(?<!-)\z/i) }
+    end
+    private_class_method :ascii_host
 
     # Resolves "." and ".." path segments, so "/news/../story" is "/story".
     def remove_dot_segments(path)
@@ -83,6 +97,7 @@ module NewsSuggestions
         else kept << segment
         end
       end
+      kept << '' if path.end_with?('/.', '/..')
       kept.join('/')
     end
     private_class_method :remove_dot_segments

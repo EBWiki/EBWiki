@@ -94,9 +94,20 @@ RSpec.describe NewsSuggestions::UrlKey, 'with non-ASCII addresses' do
       .to eq(described_class.call('https://example.com/story'))
   end
 
+  it 'preserves repeated slashes when resolving a final dot segment' do
+    expect(described_class.call('https://example.com/a//.')).to eq('example.com/a/')
+    expect(described_class.call('https://example.com/a//b/..')).to eq('example.com/a/')
+  end
+
+  it 'rejects decoded host delimiters and invalid UTF-8' do
+    expect(described_class.call('https://a%2Fb.example/story')).to be_nil
+    expect(described_class.call('https://a%FF.example/story')).to be_nil
+  end
+
   it 'gives an internationalized host the key of its ASCII form' do
     keys = ['https://bücher.example/story', 'https://BÜCHER.example/story',
-            'https://xn--bcher-kva.example/story'].map { |url| described_class.call(url) }
+            'https://b%C3%BCcher.example/story', 'https://xn--bcher-kva.example/story']
+           .map { |url| described_class.call(url) }
 
     expect(keys.uniq).to eq(['xn--bcher-kva.example/story'])
   end

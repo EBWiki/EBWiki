@@ -71,7 +71,11 @@ module NewsSuggestions
     # separately also keeps words apart across names and field boundaries.
     def place_points(profile, fields, reasons)
       context = fields.flat_map { |text, mentions| Text.outside(text, mentions.map(&:last)) }
-      agency = profile.agency_names.find { |name| context.any? { |part| Text.phrase?(part, name) } }
+      agency = profile.agency_names.find do |name|
+        context.any? do |part|
+          Mentions.agency?(part, name)
+        end
+      end
       places = { city: profile.city, state: profile.state_name, agency: agency }
       places.sum { |kind, place| match_points(kind, place, context, reasons) }
     end

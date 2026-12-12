@@ -202,10 +202,37 @@ RSpec.describe NewsSuggestions::Ranker do
     expect(suggestions.first.reasons).to include('city: John Day', 'state: Oregon')
   end
 
+  it 'distinguishes a city after a preposition from a separate personal mention' do
+    town = profile.with(names: ['John Day'], city: 'John Day', state_name: 'Oregon')
+    roads = candidate('https://a.example/1',
+                      'Road closures in John Day through Friday, Oregon officials say')
+    person = candidate('https://a.example/2', 'John Day injured in John Day, Oregon')
+
+    expect(described_class.new.call(town, [roads, person]).map(&:candidate)).to eq([person])
+  end
+
+  it 'keeps slash-separated agency words together' do
+    town = profile.with(names: ['John Day'], agency_names: ['John Day Police/Fire Department'])
+    article = candidate('https://a.example/1',
+                        'John Day Police/Fire Department announces changes in Cleveland')
+
+    expect(described_class.new.call(town, [article])).to be_empty
+  end
+
+  it 'keeps names within a line' do
+    article = candidate('https://a.example/1',
+                        "Police interviewed Tamir\nRice farmers protest in Cleveland")
+
+    expect(described_class.new.call(profile, [article])).to be_empty
+  end
+
   it 'does not find a name inside a longer name joined by an apostrophe' do
     neil = profile.with(names: ['Neil Smith'])
-    articles = ['Shaun O’Neil Smith wins election in Cleveland', "Shaun O'Neil Smith wins election in Cleveland"]
-                 .each_with_index.map { |title, index| candidate("https://a.example/#{index}", title) }
+    articles = ['Shaun O’Neil Smith wins election in Cleveland', "Shaun O'Neil Smith wins election in Cleveland",
+                'Shaun OʼNeil Smith wins election in Cleveland']
+               .each_with_index.map do |title, index|
+      candidate("https://a.example/#{index}", title)
+    end
 
     expect(described_class.new.call(neil, articles)).to be_empty
   end

@@ -9,7 +9,7 @@ module NewsSuggestions
     APOSTROPHE = "['’]"
     WORD_CHAR = '[\p{L}\p{M}\p{N}]'
     LATIN_WORD_CHAR = '[\p{Latin}\p{M}\p{N}]'
-    SPACE = '[\s\p{Zs}]'
+    SPACE = '[\t\p{Zs}]'
     # What may stand between two words of one name: spaces, a hyphen, an
     # apostrophe, quotation marks or a middle dot, but not a sentence break
     # or a comma.
@@ -18,7 +18,7 @@ module NewsSuggestions
     INITIAL_JOINER = "(?:\\.#{SPACE}*|#{NAME_JOINER})".freeze
     # What may stand between two words of one place written as a whole, as
     # in "St. Louis Police Department" or "John Day-Police Department".
-    PLACE_JOINER = "(?:[.'’]?#{SPACE}+|#{SPACE}*[\\-‐‑'’&]#{SPACE}*)".freeze
+    PLACE_JOINER = "(?:[.'’]?#{SPACE}+|#{SPACE}*[\\-‐‑'’&/]#{SPACE}*)".freeze
 
     module_function
 
@@ -30,12 +30,24 @@ module NewsSuggestions
     def personal(text, names, places:, city:, state:)
       folded = Text.fold(text)
       city_states = city_state_ranges(folded, city, state)
+      city_states.concat(locations(folded, city))
       place_spans = places.flat_map { |place| place_ranges(folded, place) }
       names.flat_map do |name|
         occurrences(folded, Text.normalize(name))
           .reject { |range| place?(range, city_states, place_spans) }
           .map { |range| [name, range] }
       end
+    end
+
+    def locations(folded, city)
+      place_ranges(folded, Text.normalize(city)).select do |range|
+        folded[...range.begin].match?(/\b(?:in|near|outside|around|through|within|into|at)\s+\z/)
+      end
+    end
+    private_class_method :locations
+
+    def agency?(folded, name)
+      place_ranges(folded, Text.normalize(name)).any?
     end
 
     def place?(range, city_states, place_spans)
