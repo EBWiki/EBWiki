@@ -23,7 +23,7 @@ class StagingUserScrub
   MESSAGE_BODY = 'Message text removed on staging.'
   CONVERSATION_SUBJECT = 'Conversation'
   OTHER_TABLES = [
-    TableScrub.new(table: 'visits', label: 'visitor IPs and browsers',
+    TableScrub.new(table: 'visits', label: 'visitor IPs, browsers and towns',
                    values: { ip: nil, user_agent: nil, city: nil, region: nil }),
     TableScrub.new(table: 'versions', label: 'edit-history IPs', values: { ip: nil }),
     TableScrub.new(table: 'mailboxer_notifications', label: 'message texts',

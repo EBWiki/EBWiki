@@ -103,7 +103,7 @@ RSpec.describe StagingUserScrub do
       expect(described_class.new.report.summary).to eq(
         'users: 2, real emails: 2, usable password hashes: 2, ' \
         'open reset or confirmation tokens: 1, stored sign-in IPs: 1, ' \
-        'visitor IPs and browsers: 0, edit-history IPs: 0, message texts: 0, ' \
+        'visitor IPs, browsers and towns: 0, edit-history IPs: 0, message texts: 0, ' \
         'conversation subjects: 0'
       )
     end
@@ -160,7 +160,7 @@ RSpec.describe StagingUserScrub do
 
     it 'counts what is left in each table, and nothing after the scrub' do
       expect(described_class.new.report.other_records).to eq(
-        'visitor IPs and browsers' => 1, 'edit-history IPs' => 1,
+        'visitor IPs, browsers and towns' => 1, 'edit-history IPs' => 1,
         'message texts' => 1, 'conversation subjects' => 1
       )
 
@@ -177,10 +177,10 @@ RSpec.describe StagingUserScrub do
 
     it 'counts a row when any single checked field still holds a value' do
       checks = [
-        [visits, 'ip', '203.0.113.9', 'visitor IPs and browsers'],
-        [visits, 'user_agent', 'Mozilla/5.0', 'visitor IPs and browsers'],
-        [visits, 'city', 'Albany', 'visitor IPs and browsers'],
-        [visits, 'region', 'New York', 'visitor IPs and browsers'],
+        [visits, 'ip', '203.0.113.9', 'visitor IPs, browsers and towns'],
+        [visits, 'user_agent', 'Mozilla/5.0', 'visitor IPs, browsers and towns'],
+        [visits, 'city', 'Albany', 'visitor IPs, browsers and towns'],
+        [visits, 'region', 'New York', 'visitor IPs, browsers and towns'],
         [versions, 'ip', '198.51.100.4', 'edit-history IPs'],
         [notifications, 'subject', 'About my brother', 'message texts'],
         [notifications, 'body', 'Private message text', 'message texts'],
