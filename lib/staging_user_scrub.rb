@@ -49,21 +49,29 @@ class StagingUserScrub
     end
   end
 
-  def initialize(environment: Rails.env, users: User.all, other_tables: OTHER_TABLES)
+  def initialize(environment: Rails.env, users: User.all, batch_size: 1000,
+                 other_tables: OTHER_TABLES)
     @environment = environment.to_s
     @users = users
+    @batch_size = batch_size
     @other_tables = other_tables
   end
 
+  # Emails go through a temporary address unique to this run first. Otherwise a
+  # row still holding another user's final address would trip the unique email
+  # index and stop the scrub.
   def call
     unless ALLOWED_ENVIRONMENTS.include?(@environment)
       raise RefusedError, "Refusing to scrub users in #{@environment}; " \
                           "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
     end
 
-    # rubocop:disable-next Rails/SkipsModelValidations -- callbacks would send mail or rebuild slugs
-    @users.in_batches { |batch| batch.update_all(SCRUBBED_COLUMNS) }
-    @other_tables.each(&:call)
+    temporary_email = "'scrub-#{SecureRandom.hex(8)}-' || id || '@#{EMAIL_DOMAIN}'"
+    @users.klass.transaction do
+      update_users("email = #{temporary_email}")
+      update_users(SCRUBBED_COLUMNS)
+      @other_tables.each(&:call)
+    end
     report
   end
 
@@ -74,6 +82,13 @@ class StagingUserScrub
   end
 
   private
+
+  def update_users(assignments)
+    @users.in_batches(of: @batch_size) do |batch|
+      # rubocop:disable-next Rails/SkipsModelValidations -- callbacks would send mail or redo slugs
+      batch.update_all(assignments)
+    end
+  end
 
   def real_emails
     @users.where.not('email LIKE ?', "%@#{EMAIL_DOMAIN}").count
