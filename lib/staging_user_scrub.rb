@@ -82,10 +82,13 @@ class StagingUserScrub
     @other_tables.each(&:call)
   end
 
+  # Both the requested environment and the real Rails environment must be
+  # allowed, so passing environment: 'test' can't unlock a production run.
   def refuse_outside_allowed_environments
-    return if ALLOWED_ENVIRONMENTS.include?(@environment)
+    refused = [@environment, Rails.env.to_s].uniq - ALLOWED_ENVIRONMENTS
+    return if refused.empty?
 
-    raise RefusedError, "Refusing to scrub users in #{@environment}; " \
+    raise RefusedError, "Refusing to scrub users in #{refused.join(' and ')}; " \
                         "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
   end
 

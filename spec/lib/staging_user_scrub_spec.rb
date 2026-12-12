@@ -175,6 +175,39 @@ RSpec.describe StagingUserScrub do
       expect(described_class.new.report).not_to be_clean
     end
 
+    it 'counts a row when any single checked field still holds a value' do
+      checks = [
+        [visits, 'ip', '203.0.113.9', 'visitor IPs and browsers'],
+        [visits, 'user_agent', 'Mozilla/5.0', 'visitor IPs and browsers'],
+        [visits, 'city', 'Albany', 'visitor IPs and browsers'],
+        [visits, 'region', 'New York', 'visitor IPs and browsers'],
+        [versions, 'ip', '198.51.100.4', 'edit-history IPs'],
+        [notifications, 'subject', 'About my brother', 'message texts'],
+        [notifications, 'body', 'Private message text', 'message texts'],
+        [conversations, 'subject', 'About my brother', 'conversation subjects']
+      ]
+      described_class.new.call
+
+      checks.each do |model, column, value, label|
+        row = model.first
+        original = row[column]
+        row.update_columns(column => value)
+        report = described_class.new.report
+
+        expect(report.other_records[label]).to eq(1), "#{model.table_name}.#{column} not counted"
+        expect(report).not_to be_clean
+        row.update_columns(column => original)
+      end
+    end
+
+    it 'refuses in production even when the caller passes an allowed environment' do
+      allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new('production'))
+
+      expect { described_class.new(environment: 'test', other_tables: []).call }
+        .to raise_error(StagingUserScrub::RefusedError, /production/)
+      expect(user.reload.email).to eq('family@example.com')
+    end
+
     it 'leaves these tables alone when it refuses to run' do
       expect { described_class.new(environment: 'production').call }
         .to raise_error(StagingUserScrub::RefusedError)
