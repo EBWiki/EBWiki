@@ -69,7 +69,9 @@ receipt_publishing=""
 infra_snapshot_finish() {
   local rc=$?
   if [ "$snapshot_state" = "complete" ]; then
-    cp "$run_receipt" "$receipt_out" || rc=1
+    # Copy beside the target, then rename: two runs creating the same new
+    # file with cp can fail ("File exists"), and a rename is atomic.
+    { cp "$run_receipt" "${receipt_out}.tmp.$$" && mv -f "${receipt_out}.tmp.$$" "$receipt_out"; } || rc=1
   else
     infra_backup_receipt_write "$workdir" "$snapshot_state" "$receipt_out" || true
     echo "Snapshot ${snapshot_state}. Receipt with status ${snapshot_state}: ${receipt_out}" >&2

@@ -301,7 +301,7 @@ for n in 1 2; do
   shared_pids+=("$!")
 done
 for pid in "${shared_pids[@]}"; do
-  wait "$pid" || fail "both snapshots sharing a local receipt path should succeed"
+  wait "$pid" || fail "both snapshots sharing a local receipt path should succeed: $(cat "$tmpdir"/shared-out/out-*.log)"
 done
 [ "$(find "$tmpdir/shared-out/r2" -name '*.receipt.json' | wc -l)" -eq 2 ] || fail "expected two receipts"
 for receipt in "$tmpdir"/shared-out/r2/*.receipt.json; do
