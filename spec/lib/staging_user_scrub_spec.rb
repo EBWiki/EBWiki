@@ -61,6 +61,15 @@ RSpec.describe StagingUserScrub do
       expect(user.reload.email).to eq("user-#{user.id}@example.invalid")
     end
 
+    it "finishes when a later batch holds an earlier user's final address" do
+      other_user.update_column(:email, "user-#{user.id}@example.invalid")
+
+      expect(described_class.new(batch_size: 1).call).to be_clean
+      expect(user.reload.email).to eq("user-#{user.id}@example.invalid")
+      expect(other_user.reload.email).to eq("user-#{other_user.id}@example.invalid")
+      expect(described_class.new(batch_size: 1).call).to be_clean
+    end
+
     it 'sends no mail' do
       expect { described_class.new.call }.not_to(change { ActionMailer::Base.deliveries.count })
     end
