@@ -17,6 +17,12 @@ RSpec.describe NewsSuggestions::Candidate do
       )
     end
 
+    it 'ignores extra keys of any type' do
+      candidate = described_class.from_h(42 => 'metadata', 'url' => 'https://example.com/a', title: 'Title')
+
+      expect(candidate).to have_attributes(url: 'https://example.com/a', title: 'Title')
+    end
+
     it 'leaves an unreadable date empty instead of failing' do
       expect(described_class.from_h(url: 'https://example.com', published_on: 'soon').published_on)
         .to be_nil

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'uri'
+require 'addressable/idna'
 
 module NewsSuggestions
   # Reduces an article URL to a key that is the same for trivially different
@@ -11,6 +12,10 @@ module NewsSuggestions
     HTTP_ADDRESS = %r{\A(https?://[^/?#]*)(.*)\z}im
     ENCODED_BYTE = /%[0-9a-f]{2}/i
     UNRESERVED = /\A[A-Za-z0-9\-._~]\z/
+    # Scheme and optional ASCII user info, then the host and an optional port.
+    INTERNATIONAL_ORIGIN = %r{
+      \A(?<start>https?://(?:[[:ascii:]&&[^@]]*@)?)(?<host>[^@:]+)(?<port>:\d*)?\z
+    }ix
 
     module_function
 
@@ -19,7 +24,7 @@ module NewsSuggestions
       return nil if uri&.host.to_s.empty?
 
       host = host_key(uri)
-      path = uri.path.to_s.chomp('/')
+      path = remove_dot_segments(uri.path.to_s).chomp('/')
       query = kept_query(uri.query)
       query ? "#{host}#{path}?#{query}" : "#{host}#{path}"
     rescue URI::InvalidURIError, EncodingError, ArgumentError
@@ -44,12 +49,43 @@ module NewsSuggestions
 
     def parse_address(url)
       parts = HTTP_ADDRESS.match(url)
-      return nil unless parts && parts[1].ascii_only?
+      origin = parts && ascii_origin(parts[1])
+      return nil unless origin
 
       suffix = URI::DEFAULT_PARSER.escape(parts[2].partition('#').first, /[^[:ascii:]]/)
-      URI.parse((parts[1] + suffix).gsub(ENCODED_BYTE) { |escape| canonical_escape(escape) })
+      URI.parse((origin + suffix).gsub(ENCODED_BYTE) { |escape| canonical_escape(escape) })
     end
     private_class_method :parse_address
+
+    # "https://bücher.example" and "https://xn--bcher-kva.example" are the
+    # same address, so an internationalized host becomes its ASCII form.
+    def ascii_origin(origin)
+      return origin if origin.ascii_only?
+
+      parts = INTERNATIONAL_ORIGIN.match(origin)
+      return nil unless parts
+
+      host = Addressable::IDNA.to_ascii(parts[:host].unicode_normalize(:nfkc).downcase)
+      host.ascii_only? ? "#{parts[:start]}#{host}#{parts[:port]}" : nil
+    rescue StandardError
+      # A host that cannot be converted gives no key, like any broken address.
+      nil
+    end
+    private_class_method :ascii_origin
+
+    # Resolves "." and ".." path segments, so "/news/../story" is "/story".
+    def remove_dot_segments(path)
+      kept = []
+      path.split('/', -1).each do |segment|
+        case segment
+        when '.' then next
+        when '..' then kept.pop if kept.size > 1
+        else kept << segment
+        end
+      end
+      kept.join('/')
+    end
+    private_class_method :remove_dot_segments
 
     # "%73" and "s" are the same address, so escapes of unreserved characters
     # are decoded. Other escapes, such as "%2F", change the meaning and stay.

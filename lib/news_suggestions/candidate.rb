@@ -5,10 +5,14 @@ require 'date'
 module NewsSuggestions
   # One article a news source returned, in a source-neutral shape.
   Candidate = Data.define(:url, :title, :snippet, :published_on, :source) do
+    # Reads only the supported keys, as strings or symbols, and ignores the
+    # rest, whatever their type.
     def self.from_h(attrs)
-      attrs = attrs.to_h.transform_keys(&:to_sym)
-      text = %i[title snippet source].index_with { |key| Text.utf8(attrs[key]).strip }
-      new(**text, url: UrlKey.clean(attrs[:url]), published_on: to_date(attrs[:published_on]))
+      attrs = attrs.to_h
+      read = ->(key) { attrs.key?(key) ? attrs[key] : attrs[key.to_s] }
+      text = %i[title snippet source].index_with { |key| Text.utf8(read.call(key)).strip }
+      new(**text, url: UrlKey.clean(read.call(:url)),
+                  published_on: to_date(read.call(:published_on)))
     end
 
     def self.to_date(value)

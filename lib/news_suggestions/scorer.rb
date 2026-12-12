@@ -40,7 +40,7 @@ module NewsSuggestions
       places = Text.normalize_phrases([profile.city, profile.state_name, *profile.agency_names])
       place_names = { places: places, city: profile.city, state: profile.state_name }
       [candidate.title, candidate.snippet].map do |text|
-        [text, Text.personal_mentions(text, profile.names, **place_names)]
+        [text, Mentions.personal(text, profile.names, **place_names)]
       end
     end
 

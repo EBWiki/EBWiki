@@ -94,6 +94,21 @@ RSpec.describe NewsSuggestions::UrlKey, 'with non-ASCII addresses' do
       .to eq(described_class.call('https://example.com/story'))
   end
 
+  it 'gives an internationalized host the key of its ASCII form' do
+    keys = ['https://bücher.example/story', 'https://BÜCHER.example/story',
+            'https://xn--bcher-kva.example/story'].map { |url| described_class.call(url) }
+
+    expect(keys.uniq).to eq(['xn--bcher-kva.example/story'])
+  end
+
+  it 'resolves dot segments, including escaped dots' do
+    keys = ['https://example.com/news/../story', 'https://example.com/./story',
+            'https://example.com/news/%2E%2E/story', 'https://example.com/story']
+           .map { |url| described_class.call(url) }
+
+    expect(keys.uniq).to eq(['example.com/story'])
+  end
+
   it 'ignores fragments that URI parsing would reject' do
     expect(described_class.call('https://example.com/news/story#bad fragment'))
       .to eq('example.com/news/story')

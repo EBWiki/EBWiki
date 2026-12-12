@@ -202,6 +202,56 @@ RSpec.describe NewsSuggestions::Ranker do
     expect(suggestions.first.reasons).to include('city: John Day', 'state: Oregon')
   end
 
+  it 'does not find a name inside a longer name joined by an apostrophe' do
+    neil = profile.with(names: ['Neil Smith'])
+    articles = ['Shaun O’Neil Smith wins election in Cleveland', "Shaun O'Neil Smith wins election in Cleveland"]
+                 .each_with_index.map { |title, index| candidate("https://a.example/#{index}", title) }
+
+    expect(described_class.new.call(neil, articles)).to be_empty
+  end
+
+  it 'still finds a possessive name and a name written with initials' do
+    initials = profile.with(names: ['J.R. Smith'])
+    possessive = candidate('https://a.example/1', 'Tamir Rice’s family speaks in Cleveland')
+    with_initials = candidate('https://a.example/2', 'J. R. Smith shot in Cleveland')
+
+    expect(described_class.new.call(profile, [possessive]).map(&:candidate)).to eq([possessive])
+    expect(described_class.new.call(initials, [with_initials]).map(&:candidate)).to eq([with_initials])
+  end
+
+  it 'does not join name words across a sentence break or a comma' do
+    articles = [
+      candidate('https://a.example/1', 'Police met Tamir. Rice farmers protest in Cleveland'),
+      candidate('https://a.example/2', 'Tamir, Rice and Ohio pass a budget in Cleveland')
+    ]
+
+    expect(described_class.new.call(profile, articles)).to be_empty
+  end
+
+  it 'does not read a name inside a longer agency name as the person' do
+    john_day = profile.with(names: ['John Day'], city: '', state_name: 'Oregon',
+                            agency_names: ['Historic John Day Police Department'])
+    agency_only = candidate('https://a.example/1', 'Historic John Day Police Department reopens in Oregon')
+
+    expect(described_class.new.call(john_day, [agency_only])).to be_empty
+  end
+
+  it 'reads text that arrives tagged as binary as UTF-8' do
+    latin = profile.with(names: ['Zoë Washington'])
+    unicode = profile.with(names: ['李明'])
+    accented = candidate('https://a.example/1', 'Zoë Washington shot in Cleveland'.b)
+    chinese = candidate('https://a.example/2', '李明 shot in Cleveland'.b)
+
+    expect(described_class.new.call(latin, [accented]).map(&:candidate)).to eq([accented])
+    expect(described_class.new.call(unicode, [chinese]).map(&:candidate)).to eq([chinese])
+  end
+
+  it 'drops an article the case already links when the address has dot segments' do
+    article = candidate('https://already.example/news/../story', 'Tamir Rice shot in Cleveland')
+
+    expect(described_class.new.call(profile, [article])).to be_empty
+  end
+
   it 'does not count a personal mention as agency evidence too' do
     accented = profile.with(names: ['José León'], agency_names: ['Jose Leon Police Department'])
     article = candidate('https://a.example/1', 'José León, Police Department in Cleveland')
