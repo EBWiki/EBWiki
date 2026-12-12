@@ -10,9 +10,9 @@ class FriendlyPhotosController < ApplicationController
   end
 
   def create
-    hit = FriendlyPhotos::Submission.hit(submission_params)
-    outcome = FriendlyPhotos::ApplyCandidate.new.call(hit: hit)
-    return refuse(outcome.error) unless outcome.success
+    hit = verified_hit
+    error = rejection(hit)
+    return refuse(error) if error
 
     FriendlyPhotoAttacher.new(record: @this_case, hit: hit).call
     redirect_to @this_case, flash: { success: applied_message }
@@ -30,11 +30,19 @@ class FriendlyPhotosController < ApplicationController
     @this_case.subjects.order(:id).pick(:name).presence || @this_case.title.to_s
   end
 
-  def submission_params
-    params.permit(
-      :source, :title, :image_url, :page_url, :license, :license_url,
-      :author, :description, :likely_mugshot
-    )
+  def verified_hit
+    values = FriendlyPhotoCandidateSigner.for(@this_case).read(params[:candidate])
+    FriendlyPhotos::Submission.hit(values) if values
+  end
+
+  def rejection(hit)
+    return unverified_message if hit.nil?
+
+    FriendlyPhotos::ApplyCandidate.new.call(hit: hit).error
+  end
+
+  def unverified_message
+    'That photo choice has expired or was changed. Pick the photo again from this list.'
   end
 
   def refuse(message)
