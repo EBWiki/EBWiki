@@ -11,3 +11,12 @@ namespace :friendly_photos do
     puts FriendlyPhotoReviewList.call(limit: limit)
   end
 end
+
+namespace :friendly_photos do
+  desc 'Print every case and its people as JSON lines (read only)'
+  task :export_cases, [:source] => :environment do |_task, args|
+    source = args[:source].presence || ENV.fetch('EXPORT_SOURCE', 'database')
+    $stdout.sync = true
+    FriendlyPhotoCaseExport.call(source: source)
+  end
+end
