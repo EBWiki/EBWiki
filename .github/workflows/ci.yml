@@ -42,7 +42,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.4.2
+          ruby-version: 3.4.13
 
       - name: Install gems
         run: bundle install
@@ -69,7 +69,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.4.2
+          ruby-version: 3.4.13
           cache-version: 1
 
       - name: Install gems
@@ -83,6 +83,9 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
+      - name: Checkout code
+        uses: actions/checkout@v3.7.0
+
       - name: Run Markdown Link Check
         uses: gaurav-nelson/github-action-markdown-link-check@v1
         with:
@@ -104,7 +107,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.4.2
+          ruby-version: 3.4.13
 
       - name: Install gems
         run: bundle install

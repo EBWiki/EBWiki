@@ -11,10 +11,10 @@ the Sumo Logic admin is available through the Heroku admin interface. Select the
 ## Viewing Heroku Logs in Sumo Logic
 In order to view server logs, open a new Log Search and use `_sourceCategory=heroku` as the query parameter. This is available for staging & production.
 
-![Sumo Logic Search Log](<images/sumo_logic_staging.png> "Sumo Logic Log Search")
+![Sumo Logic Search Log](images/sumo_logic_staging.png "Sumo Logic Log Search")
 
 Whereas running `heroku logs` on an instance would only return info level logging, this log search encompasses all log levels, which makes
 investigating debug output on staging possible.
 
 This also provides one interface for looking into logs over long periods of time.
-![Sumo Logic Search Log](<images/sumo_logic_ga last_month.png> "Sumo Logic Log Search Over Past Month")
+![Sumo Logic Search Log](images/sumo_logic_last_month.png "Sumo Logic Log Search Over Past Month")

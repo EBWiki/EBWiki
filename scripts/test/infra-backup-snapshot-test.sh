@@ -56,9 +56,12 @@ if [ "$1 $2" = "s3 cp" ] && [[ "$3" == s3://* ]]; then
 fi
 if [ "$1 $2" = "s3 cp" ]; then
   cp "$3" "$AWS_STORE/$(basename "$4")"
+  # Simulates an upload that has landed but whose command hasn't returned.
+  [ -z "${AWS_RECEIPT_SLEEP:-}" ] || sleep "$AWS_RECEIPT_SLEEP"
   exit 0
 fi
 if [ "$1 $2" = "s3api head-object" ]; then
+  [ -z "${AWS_HEAD_SLEEP:-}" ] || sleep "$AWS_HEAD_SLEEP"
   key=""
   while [ $# -gt 0 ]; do
     [ "$1" = "--key" ] && key="$2"
@@ -291,6 +294,67 @@ for receipt in "$tmpdir"/concurrent/r2/*Z-*.receipt.json; do
     || fail "a receipt was paired with the wrong dump"
 done
 pass "two snapshots started together each store their own dump and matching receipt"
+
+# term_snapshot NAME VAR=value...: starts the real script, waits for its first
+# call to the mock bucket matching WAIT_FOR, sends TERM to the script alone,
+# and sets term_status and term_took.
+term_snapshot() {
+  local name="$1" wait_for="$2" pid
+  shift 2
+  mkdir -p "$tmpdir/$name/r2"
+  env AWS_STORE="$tmpdir/$name/r2" BACKUP_RECEIPT_OUT="$tmpdir/$name/receipt.json" \
+    BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" "$@" \
+    "$ROOT/scripts/staging-db-snapshot.sh" >"$tmpdir/$name/out.log" 2>&1 &
+  pid=$!
+  for _ in $(seq 1 100); do
+    grep -q -- "$wait_for" "$tmpdir/$name/r2/calls.log" 2>/dev/null && break
+    sleep 0.1
+  done
+  sleep 0.3
+  local started
+  started="$(date +%s)"
+  kill -TERM "$pid"
+  term_status=0
+  wait "$pid" || term_status=$?
+  term_took=$(($(date +%s) - started))
+}
+
+term_snapshot slow-head "head-object" INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'" AWS_HEAD_SLEEP=30
+[ "$term_status" -ne 0 ] || fail "a cancel during the size check should not exit 0"
+[ "$term_took" -le 5 ] || fail "cancelling during the size check took ${term_took}s"
+jq -e '.status == "interrupted"' "$tmpdir/slow-head/receipt.json" >/dev/null \
+  || fail "a cancel during the size check should leave an interrupted receipt"
+pass "a TERM during the stored-size check stops it at once and leaves an interrupted receipt"
+
+term_snapshot published "receipt.json" INFRA_SNAPSHOT_PIPE_CMD="cat '$tmpdir/made-up.dump'" AWS_RECEIPT_SLEEP=30
+[ "$term_took" -le 5 ] || fail "cancelling after the receipt landed took ${term_took}s"
+remote_receipt="$(find "$tmpdir/published/r2" -name '*Z-*.receipt.json')"
+[ -n "$remote_receipt" ] || fail "the mock should have stored the receipt before the cancel"
+jq -e '.status == "complete"' "$tmpdir/published/receipt.json" >/dev/null \
+  || fail "the local receipt should stay complete when the receipt was already published"
+cmp -s "$remote_receipt" "$tmpdir/published/receipt.json" || fail "local and published receipts differ"
+pass "a TERM after the receipt is published keeps the local receipt complete, matching R2"
+
+# Two runs sharing one local receipt path still upload their own receipts.
+mkdir -p "$tmpdir/shared-out/r2"
+shared_pids=()
+for n in 1 2; do
+  dump="$tmpdir/made-up.dump"
+  [ "$n" = 2 ] && dump="$tmpdir/made-up-2.dump"
+  env AWS_STORE="$tmpdir/shared-out/r2" BACKUP_RECEIPT_OUT="$tmpdir/shared-out/receipt.json" \
+    BACKUP_PG_RESTORE_LIST_CMD="$fake_list_cmd" INFRA_SNAPSHOT_PIPE_CMD="cat '$dump'" \
+    "$ROOT/scripts/staging-db-snapshot.sh" >"$tmpdir/shared-out/out-$n.log" 2>&1 &
+  shared_pids+=("$!")
+done
+for pid in "${shared_pids[@]}"; do
+  wait "$pid" || fail "both snapshots sharing a local receipt path should succeed"
+done
+[ "$(find "$tmpdir/shared-out/r2" -name '*Z-*.receipt.json' | wc -l)" -eq 2 ] || fail "expected two receipts"
+for receipt in "$tmpdir"/shared-out/r2/*Z-*.receipt.json; do
+  infra_backup_receipt_verify_archive "$receipt" "${receipt%.receipt.json}.dump" \
+    || fail "a shared local receipt path paired a receipt with the wrong dump"
+done
+pass "two runs sharing BACKUP_RECEIPT_OUT each upload the receipt for their own dump"
 
 # The remote dump script refuses a database other than the expected one.
 (
