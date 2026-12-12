@@ -10,10 +10,9 @@ class FriendlyPhotosController < ApplicationController
   end
 
   def create
-    values = FriendlyPhotoCandidateSigner.for(@this_case).read(params[:candidate])
-    return refuse(unverified_message) if values.nil?
+    hit = verified_hit
+    return refuse(unverified_message) if hit.nil?
 
-    hit = FriendlyPhotos::Submission.hit(values)
     outcome = FriendlyPhotos::ApplyCandidate.new.call(hit: hit)
     return refuse(outcome.error) unless outcome.success
 
@@ -31,6 +30,11 @@ class FriendlyPhotosController < ApplicationController
 
   def search_name
     @this_case.subjects.order(:id).pick(:name).presence || @this_case.title.to_s
+  end
+
+  def verified_hit
+    values = FriendlyPhotoCandidateSigner.for(@this_case).read(params[:candidate])
+    FriendlyPhotos::Submission.hit(values) if values
   end
 
   def unverified_message
