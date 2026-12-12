@@ -114,8 +114,39 @@ bundle exec rails staging:scrub_users_check
 ```
 
 After a scrub nobody can sign in with an old password. To review signed-in
-pages, set a password on one account from `bin/rails console` in the staging
-shell.
+pages, give one admin account a new password with the task in the next section,
+using that account's scrubbed `user-<id>@example.invalid` email.
+
+## Reset a staging admin password
+
+Staging does not run seeds, so there is often no working admin login after
+`db:schema:load` or a restore. Use the Rails task below from a Railway shell on
+the staging service. It generates a new password, saves it on the admin user,
+and stores the login in Doppler. The password is never printed in the shell.
+
+1. Open the Railway staging service and run `railway ssh` (or the equivalent
+   shell for that service).
+2. Ensure `DOPPLER_STG_ACCOUNTS_TOKEN` is set on the service. The task also
+   reads optional `DOPPLER_ACCOUNTS_PROJECT` (default `ebwiki`) and
+   `DOPPLER_ACCOUNTS_CONFIG` (default `stg_accounts`).
+3. The task runs only when `RAILS_ENV=staging`, or when `ALLOW_ADMIN_PASSWORD_RESET=1`
+   is set in development or test (for example specs or a local console). Production
+   always refuses, even if `ALLOW_ADMIN_PASSWORD_RESET=1` is set.
+4. Run:
+
+   ```bash
+   bin/rails "users:reset_admin_password[admin@example.org]"
+   ```
+
+   Replace the email with an existing user whose `admin` flag is true.
+
+5. Retrieve the login from Doppler project `ebwiki`, config `stg_accounts`
+   (unless overridden by the env vars above): secrets `STAGING_ADMIN_EMAIL`
+   and `STAGING_ADMIN_PASSWORD`.
+
+On success the task prints one line naming the Doppler project and config. It
+exits with a nonzero status if the user is missing, is not an admin, the token
+is unset, or Doppler rejects the upload.
 
 ## Rollback
 
