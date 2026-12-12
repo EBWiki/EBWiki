@@ -186,3 +186,28 @@ ul {
         display:block !important;
     }
 }
+
+// Case form rich-text editors have no file storage, so hide the attach button.
+trix-toolbar .trix-button-group--file-tools {
+    display: none;
+}
+
+// Trix saves paragraphs as <div> blocks, and the global ul reset hides list
+// markers. Keep paragraph gaps and list markers in the editor and on the case page.
+.case-rich-text,
+.case-rich-text > p,
+.case-rich-text > div {
+    margin: 0 0 10px;
+}
+
+.case-rich-text ul,
+trix-editor.trix-content ul {
+    list-style-type: disc;
+    padding-left: 1.5em;
+}
+
+.case-rich-text ol,
+trix-editor.trix-content ol {
+    list-style-type: decimal;
+    padding-left: 1.5em;
+}
