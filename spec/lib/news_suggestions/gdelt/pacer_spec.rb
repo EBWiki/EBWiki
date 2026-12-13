@@ -131,4 +131,40 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
   it 'gives every caller the same shared pacer' do
     expect(described_class.shared).to be(described_class.shared)
   end
+
+  it 'returns at once with the time left when a cooldown is longer than max_wait' do
+    pacer.cooldown(86_400)
+
+    expect { pacer.run { raise 'request must not be sent' } }
+      .to raise_error(described_class::Busy) { |busy| expect(busy.seconds).to eq(86_400.0) }
+    now[0] += 3600
+    expect { pacer.run { nil } }
+      .to raise_error(described_class::Busy) { |busy| expect(busy.seconds).to eq(82_800.0) }
+    expect(sleeps).to eq([])
+  end
+
+  it 'waits for a cooldown no longer than max_wait' do
+    pacer.cooldown(60)
+    pacer.run { nil }
+
+    expect(sleeps).to eq([60.0])
+  end
+
+  # The clock call that records the admission raises an asynchronous error on
+  # the caller itself, as Thread#raise or a timeout would. The error must be
+  # held until the cleanup is in place, so the next caller is still admitted.
+  it 'stays free when its caller is interrupted right after taking a slot' do
+    cancelled = Class.new(StandardError)
+    calls = 0
+    clock = lambda do
+      calls += 1
+      Thread.current.raise(cancelled, 'cancelled') if calls == 2
+      100.0
+    end
+    cancellable = described_class.new(interval: 0, clock: clock,
+                                      waiter: ->(*) { raise 'the pacer was left busy' })
+
+    expect { cancellable.run { nil } }.to raise_error(cancelled)
+    expect(cancellable.run { :next }).to eq(:next)
+  end
 end

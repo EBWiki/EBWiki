@@ -29,4 +29,25 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
     expect(connection.max_retries).to eq(0)
     expect(connection).to have_attributes(open_timeout: 10, read_timeout: 10, use_ssl?: true)
   end
+
+  it 'stops reading a reply larger than max_bytes' do
+    stub_request(:get, url).to_return(status: 200, body: 'x' * 11)
+
+    expect { described_class.new(max_bytes: 10).get(url) }
+      .to raise_error(described_class::TooLarge, /10 bytes/)
+  end
+
+  it 'stops reading when the whole request runs past its deadline' do
+    stub_request(:get, url).to_return(status: 200, body: '{}')
+    times = [0.0, 31.0]
+    client = described_class.new(deadline: 30, clock: -> { times.shift || 31.0 })
+
+    expect { client.get(url) }.to raise_error(described_class::DeadlineExceeded, /30s/)
+  end
+
+  it 'reads a reply within both limits' do
+    stub_request(:get, url).to_return(status: 200, body: '{}')
+
+    expect(described_class.new(max_bytes: 10).get(url)).to have_attributes(code: 200, body: '{}')
+  end
 end

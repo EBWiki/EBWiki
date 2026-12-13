@@ -3,6 +3,7 @@
 require 'net/http'
 require 'openssl'
 require 'timeout'
+require 'zlib'
 
 module NewsSuggestions
   module Gdelt
@@ -12,12 +13,16 @@ module NewsSuggestions
     # nothing). A 429 reply is "throttled": GDELT sends it as plain text, so it
     # is never parsed and never read as zero results, and the pacer holds
     # every later request for the wait the server asked for. Any other reply,
-    # a body that is not a reply shape GDELT sends, or a network failure is
-    # "failed". Nothing is raised for those, so one bad phrase does not stop
+    # a body that is not a reply shape GDELT sends, a body that is too large,
+    # too slow or badly compressed, or a network failure is "failed". Nothing is raised for those, so one bad phrase does not stop
     # the others.
     class Source
-      NETWORK_ERRORS = [IOError, SocketError, SystemCallError, Timeout::Error,
-                        OpenSSL::SSL::SSLError, Net::HTTPBadResponse, URI::InvalidURIError].freeze
+      # Failures of one request that must not stop the other phrases,
+      # including a corrupt compressed body (Zlib::Error) and HttpClient's
+      # size and deadline limits.
+      FETCH_ERRORS = [IOError, SocketError, SystemCallError, Timeout::Error,
+                      OpenSSL::SSL::SSLError, Net::HTTPBadResponse, URI::InvalidURIError,
+                      Zlib::Error, HttpClient::LimitError].freeze
 
       def initialize(http: HttpClient.new, request: Request.new, parser: Parser.new,
                      pacer: Pacer.shared, now: -> { Time.now.utc })
@@ -29,11 +34,15 @@ module NewsSuggestions
       end
 
       # The request and its reply handling run inside the pacer's turn, so a
-      # 429's cooldown is in place before any other request starts.
+      # 429's cooldown is in place before any other request starts. While a
+      # long cooldown is still running, the phrase comes back throttled at
+      # once, without a request.
       def call(query)
         url = @request.url(query)
         @pacer.run { result_for(query, @http.get(url)) }
-      rescue *NETWORK_ERRORS => e
+      rescue Pacer::Busy => e
+        FetchResult.throttled(query, e.seconds)
+      rescue *FETCH_ERRORS => e
         FetchResult.failed(query, "#{e.class}: #{e.message}")
       end
 

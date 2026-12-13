@@ -16,11 +16,31 @@ module NewsSuggestions
     # GDELT counts requests per outgoing address, so every Source in a
     # process shares Pacer.shared unless it is given its own.
     #
+    # A caller never waits longer than `max_wait` seconds for a timed delay.
+    # When a cooldown would hold it longer, `run` raises Pacer::Busy at once
+    # with the seconds left, and the request is not sent. The cooldown itself
+    # stays in place, so nothing retries early.
+    #
+    # Taking a slot and installing its cleanup cannot be split by
+    # Thread#raise or Thread#kill, so a cancelled caller never leaves the
+    # pacer busy. Waiting and the request itself stay interruptible.
+    #
     # The clock and the waiter are injectable so tests never wait. The waiter
     # gets the condition variable, the lock and the seconds to wait (nil means
     # until signalled).
     class Pacer
+      # Raised by `run` when a cooldown has longer to go than `max_wait`.
+      class Busy < StandardError
+        attr_reader :seconds
+
+        def initialize(seconds)
+          @seconds = seconds
+          super("rate-limit cooldown has #{seconds.ceil}s left")
+        end
+      end
+
       DEFAULT_INTERVAL = 5.0
+      DEFAULT_MAX_WAIT = 60.0
       SHARED_LOCK = Mutex.new
       WAIT = ->(ready, lock, seconds) { ready.wait(lock, seconds) }
 
@@ -28,10 +48,11 @@ module NewsSuggestions
         SHARED_LOCK.synchronize { @shared ||= new }
       end
 
-      def initialize(interval: DEFAULT_INTERVAL,
+      def initialize(interval: DEFAULT_INTERVAL, max_wait: DEFAULT_MAX_WAIT,
                      clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) },
                      waiter: WAIT)
         @interval = interval.to_f
+        @max_wait = max_wait.to_f
         @clock = clock
         @waiter = waiter
         @lock = Mutex.new
@@ -43,13 +64,16 @@ module NewsSuggestions
 
       # Waits for this request's turn, runs the block (the request) and
       # returns its value. The next request is admitted when the block ends,
-      # whether it returned or raised.
-      def run
-        admit
-        begin
-          yield
-        ensure
-          finish
+      # whether it returned, raised or was interrupted. Raises Busy without
+      # running the block when a cooldown has more than `max_wait` to go.
+      def run(&request)
+        Thread.handle_interrupt(Object => :never) do
+          admit
+          begin
+            Thread.handle_interrupt(Object => :immediate, &request)
+          ensure
+            finish
+          end
         end
       end
 
@@ -69,13 +93,16 @@ module NewsSuggestions
 
       private
 
+      # Runs with interrupts deferred; only the wait itself can be
+      # interrupted, and the slot is taken only after it.
       def admit
         @lock.synchronize do
           loop do
             delay = @busy ? nil : ready_at - @clock.call
             break if delay && !delay.positive?
+            raise Busy, delay if delay && delay > @max_wait
 
-            @waiter.call(@ready, @lock, delay)
+            Thread.handle_interrupt(Object => :immediate) { @waiter.call(@ready, @lock, delay) }
           end
           @busy = true
           @last_at = @clock.call

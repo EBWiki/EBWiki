@@ -107,4 +107,22 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
 
     expect(source.call('x')).to have_attributes(status: :failed, error: /Net::OpenTimeout/)
   end
+
+  it 'returns throttled at once, without a request, while a long cooldown runs' do
+    allow(pacer).to receive(:run).and_raise(NewsSuggestions::Gdelt::Pacer::Busy.new(3600.0))
+    allow(http).to receive(:get)
+
+    expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 3600.0)
+    expect(http).not_to have_received(:get)
+  end
+
+  [Zlib::DataError.new('invalid stored block lengths'),
+   NewsSuggestions::Gdelt::HttpClient::TooLarge.new('reply larger than 10 bytes'),
+   NewsSuggestions::Gdelt::HttpClient::DeadlineExceeded.new('reply took longer than 30s')].each do |error|
+    it "reports #{error.class.name.split('::').last} as failed for that phrase only" do
+      allow(http).to receive(:get).and_raise(error)
+
+      expect(source.call('x')).to have_attributes(status: :failed, error: /#{error.message}/)
+    end
+  end
 end
