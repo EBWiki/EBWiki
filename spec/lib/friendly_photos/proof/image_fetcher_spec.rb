@@ -26,8 +26,16 @@ RSpec.describe FriendlyPhotos::Proof::ImageFetcher do
     expect { fetcher.get(url) }.to raise_error(FriendlyPhotos::RequestError, 'not_image:text/html')
   end
 
-  it 'refuses a body with no content type' do
-    stub_request(:get, url).to_return(status: 200, body: 'x')
+  it 'reads the file type from the first bytes when the server names none' do
+    { "\x89PNG\r\n".b => 'png', "\xFF\xD8\xFF\xE0".b => 'jpg', 'RIFF1234WEBPVP8'.b => 'webp' }.each do |body, ext|
+      stub_request(:get, url).to_return(status: 200, body: body)
+
+      expect(fetcher.get(url).extension).to eq(ext)
+    end
+  end
+
+  it 'refuses an untyped body that is not an image' do
+    stub_request(:get, url).to_return(status: 200, body: '<html>')
 
     expect { fetcher.get(url) }.to raise_error(FriendlyPhotos::RequestError, 'not_image')
   end
