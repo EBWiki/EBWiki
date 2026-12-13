@@ -13,7 +13,7 @@ RSpec.describe FriendlyPhotos::NewsMatch do
   end
 
   it 'is sure when the image caption names the person' do
-    grade = match.grade(page(title: 'Albany protest', alt: 'Jane Doe at her graduation'))
+    grade = match.grade(page(title: 'Albany news', alt: 'Jane Doe at her graduation'))
 
     expect([grade.level, grade.reason]).to eq(['high', 'image caption names the person'])
     expect([grade.booking, grade.scene]).to eq([false, false])
@@ -28,12 +28,34 @@ RSpec.describe FriendlyPhotos::NewsMatch do
   end
 
   it 'is sure on a grave or memorial-card page and when the title is only the name' do
-    titles = ['Jane A. Doe Jr. (1965-2006) - Find a Grave Memorial', 'Jane Doe - DC Shrines', 'Jane Doe']
+    titles = ['Jane A. Doe Jr. (1965-2019) - Find a Grave Memorial', 'Jane Doe - DC Shrines', 'Jane Doe']
     titles.each do |title|
       grade = match.grade(page(title: title, alt: nil, image: 'https://gunmemorial.org/og_image?victimId=1'))
 
       expect(grade.level).to eq('high'), title
     end
+  end
+
+  it 'is unsure of a caption on a protest story or a story picture' do
+    [page(title: 'Hundreds rally for Jane Doe', alt: 'A sign for Jane Doe'),
+     page(title: 'Albany case', alt: 'Jane Doe', image: 'https://news.example.com/img/police-line.jpg')].each do |story|
+      expect(match.grade(story).level).to eq('medium')
+    end
+  end
+
+  it 'is unsure of a memorial page whose years do not fit the case' do
+    grade = match.grade(page(title: 'Jane Doe (1901-1950) - Find a Grave Memorial', alt: nil))
+
+    expect(grade.level).to eq('medium')
+    expect(grade.reason).to start_with("memorial page's years don't match")
+    expect(match.grade(page(title: 'Jane Doe (1980-2020) - Find a Grave', alt: nil)).level).to eq('high')
+  end
+
+  it 'flags a police camera still for a look by eye' do
+    still = page(title: 'Watch bodycam footage of Jane Doe', alt: 'Jane Doe',
+                 image: 'https://news.example.com/img/screen-shot-2020.png')
+
+    expect(match.grade(still).scene).to be(true)
   end
 
   it 'treats a short news headline as a headline, not a memorial page' do
