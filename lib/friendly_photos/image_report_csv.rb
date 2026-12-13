@@ -2,6 +2,7 @@
 
 require 'csv'
 require_relative 'attribution'
+require_relative 'image_rights'
 
 module FriendlyPhotos
   # Writes ImageReport rows as CSV, one person per line.
@@ -9,7 +10,7 @@ module FriendlyPhotos
     HEADERS = %w[
       person_name status match_confidence match_reason databases case_slugs case_urls incident_date
       city state existing_image image_url source_page_url license license_url author rights_status
-      candidate_source flagged_booking_photo alternate_image_urls search_failures
+      candidate_source flagged_booking_photo alternate_image_urls search_failures use_conditions
     ].freeze
 
     # base_urls: { 'staging' => 'https://staging.ebwiki.org', ... }
@@ -39,14 +40,15 @@ module FriendlyPhotos
       ]
     end
 
-    # image_url .. search_failures
+    # image_url .. use_conditions
     def photo_cells(row)
       hit = row.hit
       attribution = hit && Attribution.from_hit(hit)
       [
         hit&.image_url, attribution&.source_url, attribution&.license, attribution&.license_url,
         attribution&.creator, row.rights, hit&.source, booking_flag(hit),
-        Array(row.alternates).map(&:image_url).join(' '), row.failures
+        Array(row.alternates).map(&:image_url).join(' '), row.failures,
+        hit && ImageRights.conditions(hit)
       ]
     end
 

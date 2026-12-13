@@ -9,6 +9,8 @@ RSpec.describe FriendlyPhotoCaseExport do
   let!(:with_subject) do
     create(:case, title: 'Case title', city: 'Albany').tap do |c|
       c.subjects.create!(name: 'Jane Example')
+      c.links.create!(url: 'https://news.example.com/jane-example')
+      c.links.create!(url: 'https://news.example.org/follow-up')
     end
   end
   let!(:uploaded) { create(:case, title: 'Uploaded case').tap { |c| c.update_column(:avatar, 'face.jpg') } }
@@ -26,7 +28,8 @@ RSpec.describe FriendlyPhotoCaseExport do
     by_id = records.index_by(&:case_id)
 
     expect(by_id[with_subject.id]).to have_attributes(
-      source: 'staging', slug: with_subject.slug, city: 'Albany', subject_names: ['Jane Example']
+      source: 'staging', slug: with_subject.slug, city: 'Albany', subject_names: ['Jane Example'],
+      source_urls: %w[https://news.example.com/jane-example https://news.example.org/follow-up]
     )
     expect(by_id[uploaded.id].photo_reference).to eq('uploaded:face.jpg')
   end

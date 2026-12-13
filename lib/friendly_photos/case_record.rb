@@ -9,7 +9,8 @@ module FriendlyPhotos
   # only, so the same record works for a Rails export, a JSON file or a test.
   class CaseRecord
     FIELDS = %i[source case_id slug title city state_name date subject_names avatar
-                default_avatar_url].freeze
+                default_avatar_url source_urls].freeze
+    WEB_ADDRESS = %r{\Ahttps?://[^\s/]+}i
 
     attr_reader(*FIELDS)
 
@@ -18,9 +19,9 @@ module FriendlyPhotos
       new(**FIELDS.to_h { |field| [field, values[field]] }, source: source || values[:source])
     end
 
-    # rubocop:disable-next Metrics/ParameterLists
+    # rubocop:disable-next Metrics/ParameterLists, Metrics/MethodLength, Metrics/AbcSize
     def initialize(source:, case_id:, title:, slug: nil, city: nil, state_name: nil, date: nil,
-                   subject_names: [], avatar: nil, default_avatar_url: nil)
+                   subject_names: [], avatar: nil, default_avatar_url: nil, source_urls: [])
       @source = text(source)
       @case_id = case_id
       @slug = text(slug)
@@ -31,6 +32,7 @@ module FriendlyPhotos
       @subject_names = Array(subject_names).map { |name| text(name) }.reject(&:empty?)
       @avatar = text(avatar)
       @default_avatar_url = text(default_avatar_url)
+      @source_urls = web_addresses(source_urls)
     end
 
     # The case page's rule: an uploaded photo, else a reviewed portrait URL.
@@ -58,6 +60,12 @@ module FriendlyPhotos
 
     def text(value)
       value.to_s.strip
+    end
+
+    # The case's source links (news stories and the like): web addresses
+    # only, each once, in the order given.
+    def web_addresses(values)
+      Array(values).map { |value| text(value) }.grep(WEB_ADDRESS).uniq
     end
 
     def parse_date(value)

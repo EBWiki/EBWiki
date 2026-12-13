@@ -17,7 +17,7 @@ class FriendlyPhotoCaseExport
   def call
     count = 0
     ActiveRecord::Base.while_preventing_writes do
-      Case.includes(:state, :subjects).find_each do |this_case|
+      Case.includes(:state, :subjects, :links).find_each do |this_case|
         @out.puts FriendlyPhotos::CaseExport.line(record_for(this_case))
         count += 1
       end
@@ -40,7 +40,8 @@ class FriendlyPhotoCaseExport
     {
       subject_names: this_case.subjects.sort_by(&:id).map(&:name),
       avatar: this_case.read_attribute(:avatar),
-      default_avatar_url: this_case.read_attribute(:default_avatar_url)
+      default_avatar_url: this_case.read_attribute(:default_avatar_url),
+      source_urls: this_case.links.sort_by(&:id).map(&:url)
     }
   end
 end

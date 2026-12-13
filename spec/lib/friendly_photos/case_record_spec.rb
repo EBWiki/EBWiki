@@ -27,6 +27,13 @@ RSpec.describe FriendlyPhotos::CaseRecord do
     expect(case_record(subject_names: [], title: 'Death of Jane Doe').person_names).to eq(['Death of Jane Doe'])
   end
 
+  it 'keeps each source link once, web addresses only, and round-trips them' do
+    record = case_record(source_urls: ['https://a.example/x', ' https://a.example/x ', 'javascript:alert(1)',
+                                       'http://b.example/y', ''])
+    expect(record.source_urls).to eq(%w[https://a.example/x http://b.example/y])
+    expect(described_class.from_h(record.to_h).source_urls).to eq(record.source_urls)
+  end
+
   it 'reads ISO dates and leaves a bad date empty' do
     expect(case_record(date: '2019-05-04').date).to eq(Date.new(2019, 5, 4))
     expect(case_record(date: 'May 2019').date).to be_nil

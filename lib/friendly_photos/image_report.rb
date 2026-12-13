@@ -22,8 +22,10 @@ module FriendlyPhotos
 
     # search: callable(person) -> [hits, failure_count, provider_count]
     # context: callable(page_url) -> text or nil, for the match check
-    def initialize(search:, context: ->(_url) {}, workers: 1, on_row: nil)
+    # non_commercial_ok: true for a non-commercial site, so CC BY-NC counts as free
+    def initialize(search:, context: ->(_url) {}, workers: 1, on_row: nil, non_commercial_ok: false)
       @search = search
+      @non_commercial_ok = non_commercial_ok
       @context = context
       @workers = [workers.to_i, 1].max
       @on_row = on_row
@@ -80,7 +82,7 @@ module FriendlyPhotos
       hit, grade = ranked.first
       Row.new(
         person: person, status: status_for(hit, grade), hit: hit, grade: grade,
-        rights: ImageRights.status(hit), failures: failures, alternates: alternates(ranked)
+        rights: rights_of(hit), failures: failures, alternates: alternates(ranked)
       )
     end
 
@@ -92,11 +94,15 @@ module FriendlyPhotos
       return 'flagged_only' if hit.likely_mugshot
       return 'unsure' unless grade.high?
 
-      ImageRights.status(hit) == 'free' ? 'found_free' : 'found_not_free'
+      rights_of(hit) == 'free' ? 'found_free' : 'found_not_free'
     end
 
     def rights_rank(hit)
-      { 'free' => 0, 'unknown' => 1, 'not_free' => 2 }.fetch(ImageRights.status(hit))
+      { 'free' => 0, 'unknown' => 1, 'not_free' => 2 }.fetch(rights_of(hit))
+    end
+
+    def rights_of(hit)
+      ImageRights.status(hit, non_commercial_ok: @non_commercial_ok)
     end
   end
 end

@@ -23,6 +23,7 @@ RSpec.describe FriendlyPhotos::ImageReportCsv do
     expect(line['license']).to eq('CC BY-SA 4.0')
     expect(line['author']).to eq('A. Photographer')
     expect(line['flagged_booking_photo']).to eq('no')
+    expect(line['use_conditions']).to eq('share changes under the same license')
   end
 
   it 'leaves the photo columns empty for a person not found' do

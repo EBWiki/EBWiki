@@ -68,6 +68,9 @@ module FriendlyPhotos
       parser.on('--summary PATH') { |value| options[:summary] = value }
       parser.on('--workers N', Integer) { |value| options[:workers] = value.clamp(1, 8) }
       parser.on('--limit N', Integer) { |value| options[:limit] = value }
+      parser.on('--non-commercial-ok', 'count CC BY-NC photos as free (non-commercial site)') do
+        options[:non_commercial_ok] = true
+      end
     end
 
     def pair(value, into)
@@ -82,22 +85,14 @@ module FriendlyPhotos
     end
 
     def load_records(exports)
-      exports.flat_map do |source, path|
-        text = File.read(path, encoding: Encoding::UTF_8)
-        records = CaseExport.parse(text, source: source)
-        expected = CaseExport.expected_count(text)
-        if expected && expected != records.size
-          @err.puts("warning: #{source} export says #{expected} cases, read #{records.size}")
-        end
-        records
-      end
+      exports.flat_map { |source, path| CaseExport.read_file(path, source: source, err: @err) }
     end
 
     def build_report(people, options)
       ImageReport.new(
         search: ReportSearch.new(http: @http, reporter: @failures),
         context: PageContext.new(http: @http, reporter: @failures),
-        workers: options[:workers],
+        workers: options[:workers], non_commercial_ok: options[:non_commercial_ok],
         on_row: progress(people.size)
       ).call(people)
     end

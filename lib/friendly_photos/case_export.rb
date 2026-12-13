@@ -35,6 +35,18 @@ module FriendlyPhotos
       seen.values
     end
 
+    # Reads one export file as UTF-8. Warns on err when the file says it
+    # holds more or fewer cases than were read (a cut-off log).
+    def self.read_file(path, source:, err:)
+      text = File.read(path, encoding: Encoding::UTF_8)
+      records = parse(text, source: source)
+      expected = expected_count(text)
+      if expected && expected != records.size
+        err.puts("warning: #{source} export says #{expected} cases, read #{records.size}")
+      end
+      records
+    end
+
     # The count the export printed when it finished, or nil if it never did.
     def self.expected_count(text)
       text.each_line do |raw|

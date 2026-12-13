@@ -47,6 +47,11 @@ module FriendlyPhotos
       first_present(:state_name)
     end
 
+    # Every source link from every case about this person, each once.
+    def source_urls
+      cases.flat_map(&:source_urls).uniq
+    end
+
     def places
       cases.flat_map { |record| [record.city, record.state_name] }.reject(&:empty?).uniq
     end

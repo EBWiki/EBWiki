@@ -29,6 +29,14 @@ RSpec.describe FriendlyPhotos::ImageReport do
     expect(report_for(person_for, [hit(license: '', license_url: nil)]).status).to eq('found_not_free')
   end
 
+  it 'counts a non-commercial license as free only when the site is non-commercial' do
+    photo = hit(license: 'CC BY-NC 2.0', license_url: nil)
+    expect(report_for(person_for, [photo]).status).to eq('found_not_free')
+    row = described_class.new(search: ->(_person) { [[photo], 0, 3] }, non_commercial_ok: true)
+                         .call([person_for]).first
+    expect(row.status).to eq('found_free')
+  end
+
   it 'marks a name-only match as unsure' do
     row = report_for(person_for, [hit(title: 'Jane Doe', description: '', page_url: nil)])
     expect(row.status).to eq('unsure')
