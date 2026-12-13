@@ -57,6 +57,21 @@ module NewsSuggestions
       def refuse_headers
         raise HttpClient::TooLarge, "headers larger than #{@header_limit_bytes} bytes"
       end
+
+      # Extends one Net::HTTP object, so every connection it opens, plain or
+      # TLS, reads through HeaderLimit. It extends the instance rather than
+      # subclassing Net::HTTP, so it works with whatever Net::HTTP class is
+      # loaded (WebMock replaces it in tests).
+      module Connection
+        attr_accessor :header_limit_bytes
+
+        private
+
+        def connect
+          super
+          HeaderLimit.install(@socket, header_limit_bytes) if header_limit_bytes
+        end
+      end
     end
   end
 end

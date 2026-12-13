@@ -131,7 +131,8 @@ module NewsSuggestions
       end
 
       def connection(uri)
-        http = LimitedHTTP.new(uri.host, uri.port)
+        http = Net::HTTP.new(uri.host, uri.port)
+        http.extend(HeaderLimit::Connection)
         http.header_limit_bytes = @max_header_bytes
         http.use_ssl = uri.scheme == 'https'
         http.open_timeout = @timeout
