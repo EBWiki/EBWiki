@@ -26,6 +26,24 @@ def scopes(config):
         yield f"environment {name}", override
 
 
+def shape_problems(kind, config):
+    """Every section the rules read must be a table, or the other checks can't run."""
+    problems = []
+    environments = config.get("environments", {})
+    if not isinstance(environments, dict):
+        return [f"{kind} config: [environments] must be a table"]
+    for name, override in environments.items():
+        if not isinstance(override, dict):
+            problems.append(f"{kind} config: [environments.{name}] must be a table")
+    if problems:
+        return problems
+    for label, section in scopes(config):
+        for key in ("build", "deploy"):
+            if key in section and not isinstance(section[key], dict):
+                problems.append(f"{kind} config ({label}): [{key}] must be a table")
+    return problems
+
+
 def builder_problems(kind, config):
     """Both files must use the Dockerfile builder, top level and in every override."""
     problems = []
@@ -70,7 +88,10 @@ def main(argv):
     if len(argv) != 3:
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    problems = staging_problems(load(argv[1])) + review_problems(load(argv[2]))
+    staging, review = load(argv[1]), load(argv[2])
+    problems = shape_problems("staging", staging) + shape_problems("review", review)
+    if not problems:
+        problems = staging_problems(staging) + review_problems(review)
     for problem in problems:
         print(f"FAIL: {problem}")
     return 1 if problems else 0

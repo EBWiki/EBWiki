@@ -54,5 +54,11 @@ expect_rejected "$FIXTURES/staging-railpack-builder.toml" "$ROOT/railway.review.
   "staging config (top level) must use builder DOCKERFILE"
 expect_rejected "$FIXTURES/staging-env-railpack-builder.toml" "$ROOT/railway.review.toml" \
   "staging config (environment staging) must use builder DOCKERFILE"
+expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-boolean-build.toml" \
+  "review config (top level): [build] must be a table"
+expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-boolean-environment.toml" \
+  "review config: [environments.production] must be a table"
+expect_rejected "$FIXTURES/staging-boolean-env-deploy.toml" "$ROOT/railway.review.toml" \
+  "staging config (environment staging): [deploy] must be a table"
 
 echo "All railway review config tests passed."
