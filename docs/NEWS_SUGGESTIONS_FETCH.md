@@ -16,6 +16,7 @@ writes to the database, and nothing runs on a schedule, a route or a job yet.
 | `NewsSuggestions::Gdelt::Pacer` | Admits one request at a time: the next starts only after the previous one finished (so its rate-limit cooldown is set), at least 5 seconds after the previous finish, and after any cooldown. Waiting is bounded to 60 seconds. A cooldown exceeding the remaining budget returns the phrase as throttled at once, without a request. A cancelled caller never leaves it busy. Every Source shares `Pacer.shared` by default. |
 | `NewsSuggestions::Gdelt::RetryAfter` | Reads a Retry-After value: whole or decimal seconds, or an HTTP date. A value too large to be finite counts as unreadable. |
 | `NewsSuggestions::Gdelt::HttpClient` | The only class that touches the network: Net::HTTP, 10 second connect and read timeouts, one 30 second deadline across connecting, headers and body (each socket read's timeout is cut to the time left, so net-http's own cleanup reads stop at the deadline too), a 2 MB limit on the decoded body, no automatic retry. It hands over the status and headers before reading the body. |
+| `NewsSuggestions::Gdelt::Handoff` | Hands a reply's status and headers to HttpClient's caller at most once, including a 429 cut short by a limit, the deadline or the caller's cancellation. |
 | `NewsSuggestions::Gdelt::StrictChunks` | Decodes a chunked body strictly: each size line is hex digits (with an optional extension) ending in CRLF, and each chunk ends in CRLF. Net::HTTP's own reader would accept `2xyz` as size 2 and skip the bytes after a chunk unchecked. It is prepended to Net::HTTPResponse but only acts on replies read through HttpClient's socket limits; other HTTP use in the app is unchanged. |
 
 Any object with `call(query)` returning a `FetchResult` can replace
@@ -58,6 +59,12 @@ Any object with `call(query)` returning a `FetchResult` can replace
   well-formed extensions, a chunk not followed by CRLF, or a trailer line
   or final empty line not ending in CRLF): failed, even if the bytes would
   still decode to valid JSON.
+- A 429 whose caller is cancelled (Thread#raise or Thread#kill, such as
+  the caller's own timeout) after its status line arrived: the hold for
+  the Retry-After read so far is still set before the pacer lets the next
+  request in. HttpClient's cleanup, which cannot be interrupted, hands
+  the 429 over if the headers never got that far.
+- Control bytes (other than tab) in a chunked trailer value: failed.
 - A header line cut off by the connection closing: never taken as a whole
   header. A 429 cut off this way holds for the last complete Retry-After,
   or the default 5 seconds.

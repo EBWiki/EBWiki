@@ -73,8 +73,9 @@ module NewsSuggestions
       def fetch(query, url)
         held = nil
         response = @http.get(url) do |code, headers, retry_after_age|
-          # The hold must be assigned before a deferred deadline can fire.
-          Thread.handle_interrupt(HttpClient::DeadlineExceeded => :never) do
+          # The hold must be assigned before a deferred deadline, or the
+          # caller's cancellation, can stop it.
+          Thread.handle_interrupt(Object => :never) do
             held = hold(headers, age: retry_after_age) if code == 429
           end
         end

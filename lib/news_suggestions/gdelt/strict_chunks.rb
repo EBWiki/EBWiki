@@ -32,7 +32,8 @@ module NewsSuggestions
       # At most 16 significant digits; leading zeros are allowed (the header
       # byte budget still bounds the line).
       SIZE_LINE = /\A0*(\h{1,16})(?:#{EXTENSION})*\r\n\z/
-      TRAILER_LINE = /\A#{TOKEN}:[^\r\n]*\r\n\z/
+      # A field value: tab, space, visible ASCII and bytes 0x80-0xFF.
+      TRAILER_LINE = /\A#{TOKEN}:[^\x00-\x08\x0A-\x1F\x7F]*\r\n\z/
       CRLF = "\r\n"
 
       private

@@ -53,6 +53,10 @@ RSpec.describe NewsSuggestions::Gdelt::StrictChunks do
     expect(decode("2\r\n{}\r\n1;name=value\r\n \r\n0\r\nX-Trailer: y\r\n\r\n")).to eq('{} ')
   end
 
+  it 'accepts a trailer value with a tab and non-ASCII bytes' do
+    expect(decode("2\r\n{}\r\n0\r\nX-T: a\tb\xC3\xA9\r\n\r\n".b)).to eq('{}')
+  end
+
   it 'accepts a chunk size padded with leading zeros' do
     expect(decode("#{'0' * 20}2\r\n{}\r\n0000\r\n\r\n")).to eq('{}')
   end
@@ -80,7 +84,9 @@ RSpec.describe NewsSuggestions::Gdelt::StrictChunks do
     'an extension name with a space in it' => "2;a b\r\n{}\r\n0\r\n\r\n",
     'a trailer ended by a bare LF' => "2\r\n{}\r\n0\r\nX-T: y\n\r\n",
     'a final empty line that is a bare LF' => "2\r\n{}\r\n0\r\n\n",
-    'a trailer that is not a header field' => "2\r\n{}\r\n0\r\njunk\r\n\r\n"
+    'a trailer that is not a header field' => "2\r\n{}\r\n0\r\njunk\r\n\r\n",
+    'a NUL in a trailer value' => "2\r\n{}\r\n0\r\nX-T: a\u0000b\r\n\r\n",
+    'a DEL in a trailer value' => "2\r\n{}\r\n0\r\nX-T: a\u007Fb\r\n\r\n"
   }.each do |problem, wire|
     it "refuses #{problem}" do
       expect { decode(wire) }.to raise_error(Net::HTTPBadResponse)

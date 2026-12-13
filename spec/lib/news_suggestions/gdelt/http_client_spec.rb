@@ -381,6 +381,65 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       server&.close
     end
 
+    # Starts `work` in a thread, waits until the server has sent a 429's
+    # status and Retry-After (and stalled), then cancels the thread the way
+    # the caller's own timeout or shutdown would.
+    def cancel_mid_429(how, &work)
+      sent = Queue.new
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\n")
+        sent << true
+        sleep 3
+      end
+      caller_thread = Thread.new { work.call(address(server)) }
+      caller_thread.report_on_exception = false
+      sent.pop
+      sleep 0.2
+      how == :kill ? caller_thread.kill : caller_thread.raise(Interrupt)
+      begin
+        caller_thread.join
+      rescue Interrupt
+        nil
+      end
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    %i[raise kill].each do |how|
+      it "hands a 429 to the block once when the caller is cancelled (Thread##{how})" do
+        handed = Queue.new
+        cancel_mid_429(how) do |url|
+          described_class.new(deadline: 5).get(url) { |code, headers, _age| handed << [code, headers] }
+        end
+
+        expect(handed.size).to eq(1)
+        expect(handed.pop).to eq([429, { 'retry-after' => ['30'] }])
+      end
+    end
+
+    it 'keeps the Retry-After hold in the pacer when the caller is cancelled mid-429' do
+      ticks = [0.0]
+      pacer = NewsSuggestions::Gdelt::Pacer.new(max_wait: 10, clock: -> { ticks[0] += 0.01 },
+                                                waiter: ->(*) {})
+      cancel_mid_429(:raise) do |url|
+        NewsSuggestions::Gdelt::Source.new(
+          http: described_class.new(deadline: 5), pacer: pacer,
+          request: instance_double(NewsSuggestions::Gdelt::Request, url: url)
+        ).call('x')
+      end
+      next_phrase = NewsSuggestions::Gdelt::Source.new(
+        http: instance_double(described_class, get: described_class::Response.new(code: 200, body: '{}', headers: {})),
+        pacer: pacer,
+        request: instance_double(NewsSuggestions::Gdelt::Request, url: 'http://unused.example/')
+      )
+
+      result = next_phrase.call('y')
+
+      expect(result.status).to eq(:throttled)
+      expect(result.retry_after).to be > 25
+    end
+
     it 'keeps the last complete Retry-After when the connection closes mid-line' do
       server, thread = serve do |client|
         client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 3")

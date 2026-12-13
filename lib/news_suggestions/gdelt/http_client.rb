@@ -71,9 +71,22 @@ module NewsSuggestions
 
       # Returns a Response with an Integer code, the body and lowercase header
       # names. Network failures and LimitError raise; Source turns them into
-      # a failed result.
-      def get(url, &)
+      # a failed result. The request runs interruptibly, but its cleanup does
+      # not: a 429 whose headers were not handed over before the request
+      # ended, the caller's cancellation included, is handed over then.
+      def get(url, &block)
         seen = SocketLimits::ReplySeen.new
+        handoff = Handoff.new(block)
+        Thread.handle_interrupt(Object => :never) do
+          Thread.handle_interrupt(Object => :immediate) { request(url, seen, &handoff) }
+        ensure
+          handoff.settle(seen, @clock.call)
+        end
+      end
+
+      private
+
+      def request(url, seen, &)
         stop_at = @clock.call + @deadline
         uri = URI.parse(url)
         with_deadline { fetch(uri, stop_at, seen, &) }
@@ -84,8 +97,6 @@ module NewsSuggestions
       rescue StandardError => e
         raise rate_limited(e, seen)
       end
-
-      private
 
       def with_deadline(&)
         Thread.handle_interrupt(DeadlineExceeded => :on_blocking) do
@@ -129,10 +140,10 @@ module NewsSuggestions
       # Retry-After arrived. Any other reply is checked first, so a late or
       # oversized reply never reaches the caller's block.
       def announce(code, headers, stop_at, retry_after_age)
-        yield code, headers, retry_after_age if code == RATE_LIMITED && block_given?
+        yield code, headers, retry_after_age if code == RATE_LIMITED
         check_header_size(headers)
         check_deadline(stop_at)
-        yield code, headers if code != RATE_LIMITED && block_given?
+        yield code, headers if code != RATE_LIMITED
       end
 
       def check_header_size(headers)

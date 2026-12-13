@@ -20,6 +20,7 @@ require_relative 'news_suggestions/gdelt/retry_after'
 require_relative 'news_suggestions/gdelt/socket_limits'
 require_relative 'news_suggestions/gdelt/framing'
 require_relative 'news_suggestions/gdelt/strict_chunks'
+require_relative 'news_suggestions/gdelt/handoff'
 require_relative 'news_suggestions/gdelt/http_client'
 require_relative 'news_suggestions/gdelt/source'
 
