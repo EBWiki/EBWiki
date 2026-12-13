@@ -1,0 +1,33 @@
+{
+  "has_image": 3124,
+  "found": 72,
+  "unsure": 131,
+  "flagged_only": 0,
+  "unreachable": 75,
+  "no_links": 14,
+  "not_found": 621,
+  "scene_flagged": 1,
+  "people": 4037,
+  "page_failure_reasons": {
+    "http_404": 265,
+    "http_403": 236,
+    "network_error": 185,
+    "no_archive_copy": 164,
+    "archive_network_error": 129,
+    "http_429": 72,
+    "http_503": 15,
+    "http_410": 13,
+    "http_523": 3,
+    "too_many_redirects": 3,
+    "bad_redirect": 2,
+    "archive_http_404": 1,
+    "archive_not_html": 1,
+    "http_400": 1,
+    "http_406": 1,
+    "http_502": 1,
+    "http_504": 1,
+    "http_525": 1,
+    "http_530": 1,
+    "not_html": 1
+  }
+}
