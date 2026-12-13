@@ -101,11 +101,7 @@ module NewsSuggestions
 
         RateLimitedReply.new("rate-limited reply broke off (#{error.class})",
                              status: RATE_LIMITED, retry_after: seen.retry_after,
-                             retry_after_age: age_of(seen.retry_after_at))
-      end
-
-      def age_of(at)
-        at && (@clock.call - at)
+                             retry_after_age: seen.retry_after_age(@clock.call))
       end
 
       # The timeout only interrupts blocking reads, so CPU-only steps (the

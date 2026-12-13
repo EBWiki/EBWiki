@@ -34,21 +34,21 @@ RSpec.describe NewsSuggestions::Gdelt::SocketLimits do
     io = socket("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\nX-Other: y\r\n")
     3.times { io.readline }
 
-    expect(seen.to_h).to eq(status: 429, retry_after: '30')
+    expect(seen.to_h).to eq(status: 429, retry_after: '30', retry_after_at: 0.0)
   end
 
   it 'starts over at each status line, so a 103 block does not leak into the final reply' do
     io = socket("HTTP/1.1 103 Early Hints\r\nRetry-After: 99\r\n\r\nHTTP/1.1 429 Too Many Requests\r\n")
     4.times { io.readline }
 
-    expect(seen.to_h).to eq(status: 429, retry_after: nil)
+    expect(seen.to_h).to eq(status: 429, retry_after: nil, retry_after_at: nil)
   end
 
   it 'ignores a Retry-After after the headers end, such as a chunked trailer' do
     io = socket("HTTP/1.1 429 Too Many Requests\r\n\r\n0\r\nRetry-After: 99\r\n")
     4.times { io.readline }
 
-    expect(seen.to_h).to eq(status: 429, retry_after: nil)
+    expect(seen.to_h).to eq(status: 429, retry_after: nil, retry_after_at: nil)
   end
 
   it 'gives the status with a limit error' do

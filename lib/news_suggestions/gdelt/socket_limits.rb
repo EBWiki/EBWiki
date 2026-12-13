@@ -28,7 +28,12 @@ module NewsSuggestions
       Settings = Data.define(:header_bytes, :stop_at, :clock, :seen)
       # What the socket has read of the current reply's head so far.
       # `retry_after_at` is when (on the settings clock) Retry-After arrived.
-      ReplySeen = Struct.new(:status, :retry_after, :retry_after_at)
+      ReplySeen = Struct.new(:status, :retry_after, :retry_after_at) do
+        # Seconds between Retry-After arriving and `now`, or nil if none did.
+        def retry_after_age(now)
+          retry_after_at && (now - retry_after_at)
+        end
+      end
 
       # A buffer fill reads at most this many bytes past the current line.
       READ_SLACK = Net::BufferedIO::BUFSIZE
