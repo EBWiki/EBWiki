@@ -4,8 +4,7 @@ require 'net/http'
 
 module NewsSuggestions
   module Gdelt
-    # A strict chunked-body reader for one Net::HTTPResponse, attached with
-    # `reply.extend(StrictChunks)` so no other response is affected.
+    # A strict chunked-body reader for replies read through SocketLimits.
     #
     # Net::HTTP's own reader takes the first run of hex digits on a chunk-size
     # line ("2xyz" reads as 2) and drops the two bytes after each chunk
@@ -14,15 +13,21 @@ module NewsSuggestions
     # chunk extension, and end in CRLF, and each chunk must be followed by
     # CRLF. Anything else raises Net::HTTPBadResponse. Trailer lines are read
     # and ignored, as before.
+    #
+    # It is prepended to Net::HTTPResponse, because the body can be read
+    # inside Net::HTTP#request before HttpClient sees the reply (WebMock does
+    # this for real requests). It applies only when the reply's socket has
+    # SocketLimits installed, which only HttpClient does; every other
+    # response is read by Net::HTTP as before.
     module StrictChunks
       SIZE_LINE = /\A(\h{1,16})(?:[ \t]*;[^\r\n]*)?\r\n\z/
       CRLF = "\r\n"
 
       private
 
-      # Overrides Net::HTTPResponse#read_chunked, which read_body calls for a
-      # chunked reply.
       def read_chunked(dest, chunk_data_io)
+        return super unless @socket.is_a?(SocketLimits)
+
         loop do
           size = chunk_size(@socket.readuntil("\n"))
           break if size.zero?
@@ -40,5 +45,7 @@ module NewsSuggestions
         hex.hex
       end
     end
+
+    Net::HTTPResponse.prepend(StrictChunks)
   end
 end

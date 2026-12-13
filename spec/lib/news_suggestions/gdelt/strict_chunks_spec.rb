@@ -6,10 +6,9 @@ require 'stringio'
 
 # Unit: the strict chunk reader over an in-memory socket.
 RSpec.describe NewsSuggestions::Gdelt::StrictChunks do
+  let(:limits) { NewsSuggestions::Gdelt::SocketLimits }
   let(:reader_class) do
-    Class.new do
-      include NewsSuggestions::Gdelt::StrictChunks
-
+    base = Class.new do
       def initialize(socket)
         @socket = socket
       end
@@ -19,11 +18,35 @@ RSpec.describe NewsSuggestions::Gdelt::StrictChunks do
         read_chunked(body, @socket)
         body
       end
+
+      private
+
+      # Stands in for Net::HTTP's own reader.
+      def read_chunked(_dest, _chunk_data_io)
+        raise 'lenient reader used'
+      end
     end
+    Class.new(base) { prepend NewsSuggestions::Gdelt::StrictChunks }
+  end
+
+  def limited(wire)
+    settings = limits::Settings.new(header_bytes: 10_000, stop_at: Float::INFINITY, clock: -> { 0.0 },
+                                    seen: limits::ReplySeen.new)
+    limits.install(Net::BufferedIO.new(StringIO.new(wire)), settings)
   end
 
   def decode(wire)
-    reader_class.new(Net::BufferedIO.new(StringIO.new(wire))).decode
+    reader_class.new(limited(wire)).decode
+  end
+
+  it 'is used for every Net::HTTPResponse' do
+    expect(Net::HTTPResponse.ancestors).to include(described_class)
+  end
+
+  it 'leaves replies read without SocketLimits to Net::HTTP' do
+    socket = Net::BufferedIO.new(StringIO.new("2\r\n{}\r\n0\r\n\r\n"))
+
+    expect { reader_class.new(socket).decode }.to raise_error('lenient reader used')
   end
 
   it 'decodes well-formed chunks, extensions and trailers' do
