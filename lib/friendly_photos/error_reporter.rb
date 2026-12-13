@@ -7,9 +7,9 @@ module FriendlyPhotos
   class ErrorReporter
     URL = %r{https?://\S+}
 
-    def initialize(logger:, sentry: nil)
+    def initialize(logger:, notifier: nil)
       @logger = logger
-      @sentry = sentry
+      @notifier = notifier
     end
 
     def report(event:, error: nil, **context)
@@ -51,19 +51,19 @@ module FriendlyPhotos
     end
 
     def notify(event, error, payload)
-      return if @sentry.nil?
+      return if @notifier.nil?
 
-      @sentry.capture(event: event, error: error, context: sentry_context(payload))
+      @notifier.capture(event: event, error: error, context: notifier_context(payload))
     rescue StandardError => e
-      @logger.warn(JSON.generate(sentry_failure(e)))
+      @logger.warn(JSON.generate(notifier_failure(e)))
     end
 
-    def sentry_context(payload)
+    def notifier_context(payload)
       payload.except(:error_message)
     end
 
-    def sentry_failure(error)
-      { event: 'friendly_photos_sentry_failed', error_class: error.class.name }
+    def notifier_failure(error)
+      { event: 'friendly_photos_notifier_failed', error_class: error.class.name }
     end
   end
 end

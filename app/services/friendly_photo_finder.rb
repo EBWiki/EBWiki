@@ -12,7 +12,7 @@ class FriendlyPhotoFinder
       http: FriendlyPhotos::HttpClient.new(user_agent: USER_AGENT),
       reporter: FriendlyPhotos::ErrorReporter.new(
         logger: Rails.logger,
-        sentry: FriendlyPhotoSentry.from_env
+        notifier: FriendlyPhotoRollbar.new
       )
     ).call
   end
