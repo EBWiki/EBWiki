@@ -97,13 +97,15 @@ module FriendlyPhotos
     # an archived copy, then the order the case lists its links in.
     def rank(findings)
       findings.sort_by do |finding|
-        [finding.grade.booking ? 1 : 0, finding.grade.rank, finding.archive_url ? 1 : 0,
+        [finding.clean? ? 0 : 1, finding.grade.rank, finding.archive_url ? 1 : 0,
          finding.order]
       end
     end
 
+    # A booking photo or a scene or camera still is only ever listed for a
+    # reviewer to look at, never offered as the person's photo.
     def status_for(finding)
-      return 'flagged_only' if finding.grade.booking
+      return 'flagged_only' unless finding.clean?
 
       finding.grade.high? ? 'found' : 'unsure'
     end

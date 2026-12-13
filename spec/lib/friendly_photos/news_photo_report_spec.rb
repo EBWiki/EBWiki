@@ -36,6 +36,14 @@ RSpec.describe FriendlyPhotos::NewsPhotoReport do
     expect(rows.first.status).to eq('flagged_only')
   end
 
+  it 'marks a person whose only photo is a police camera still' do
+    still = finding(alt: 'Jane Doe', title: 'Watch bodycam footage of Jane Doe')
+    rows = report_for([news_person(['u'])],
+                      'Jane Doe' => FriendlyPhotos::NewsPhotoSearch::Result.new(findings: [still], tried: 1, reached: 1))
+
+    expect(rows.first.status).to eq('flagged_only')
+  end
+
   it 'keeps an unsure match as unsure' do
     rows = report_for([news_person(['u'])], 'Jane Doe' => FriendlyPhotos::NewsPhotoSearch::Result.new(
       findings: [finding(alt: nil)], tried: 1, reached: 1
