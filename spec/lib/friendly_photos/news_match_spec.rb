@@ -27,6 +27,21 @@ RSpec.describe FriendlyPhotos::NewsMatch do
     end
   end
 
+  it 'is sure on a grave or memorial-card page and when the title is only the name' do
+    titles = ['Jane A. Doe Jr. (1965-2006) - Find a Grave Memorial', 'Jane Doe - DC Shrines', 'Jane Doe']
+    titles.each do |title|
+      grade = match.grade(page(title: title, alt: nil, image: 'https://gunmemorial.org/og_image?victimId=1'))
+
+      expect(grade.level).to eq('high'), title
+    end
+  end
+
+  it 'treats a short news headline as a headline, not a memorial page' do
+    ['Jane Doe shot', 'Jane Doe killed', 'Jane Doe: police video'].each do |title|
+      expect(match.grade(page(title: title, alt: nil)).level).to eq('medium'), title
+    end
+  end
+
   it 'is unsure when only the headline names the person' do
     grade = match.grade(page(alt: nil))
 
@@ -35,7 +50,8 @@ RSpec.describe FriendlyPhotos::NewsMatch do
   end
 
   it 'skips a story picture of the scene or the police when only the headline names the person' do
-    %w[police-line.jpg 0727_NWS_OIS.034.jpg crash-site.jpg officer-involved-shooting.jpg].each do |file|
+    %w[police-line.jpg 0727_NWS_OIS.034.jpg crash-site.jpg officer-involved-shooting.jpg
+       robbery-gun.jpg taserdeath.jpg CHP-file.jpg Stabbing.jpg i95-highway.jpg].each do |file|
       story = page(alt: nil, image: "https://news.example.com/img/#{file}")
 
       expect(match.grade(story)).to be_nil
@@ -57,7 +73,8 @@ RSpec.describe FriendlyPhotos::NewsMatch do
   it 'skips pages with no image, or site artwork and stock pictures' do
     expect(match.miss(page(image: nil))).to eq('no_image')
     %w[assets/site-logo.png img/default-share.jpg img/jane.svg 2017/02/thinkstockphotos-513.jpg
-       uploads/WDD-Filler-Photo.png MNLA_FilePhotos_0016.jpg No-Photo-Available.jpg].each do |path|
+       uploads/WDD-Filler-Photo.png MNLA_FilePhotos_0016.jpg No-Photo-Available.jpg
+       img/MNLA-Facebook.jpg].each do |path|
       expect(match.miss(page(image: "https://news.example.com/#{path}"))).to eq('site_or_stock_image')
     end
   end

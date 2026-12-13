@@ -24,7 +24,8 @@ module FriendlyPhotos
     def initialize(out:, err:, fetcher:, http:)
       @out = out
       @err = err
-      @fetcher = fetcher || PageFetcher.new(user_agent: USER_AGENT)
+      # Two retries: the Internet Archive often drops connections when busy.
+      @fetcher = fetcher || PageFetcher.new(user_agent: USER_AGENT, retries: 2)
       @http = http || HttpClient.new(user_agent: USER_AGENT, retries: 2)
     end
 

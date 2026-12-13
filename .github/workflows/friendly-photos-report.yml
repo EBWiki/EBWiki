@@ -74,7 +74,7 @@ jobs:
           bin/friendly_photos_news_report \
             --export repo_dump_2020=data/friendly_photos/cases_repo_dump_2020.log \
             --base-url repo_dump_2020=https://staging.ebwiki.org \
-            --workers 8 \
+            --workers 6 \
             --out data/friendly_photos/news_photos.csv \
             --summary data/friendly_photos/news_photos_summary.json
           cat data/friendly_photos/news_photos_summary.json

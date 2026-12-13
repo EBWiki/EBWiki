@@ -32,10 +32,12 @@ module FriendlyPhotos
     NOT_A_PHOTO = /logo|placeholder|default|favicon|icon|sprite|blank|spacer|fallback|
                    share[-_]?image|social[-_]?share|generic|avatar[-_]?missing|no[-_]?image|
                    no[-_]?photo|filler|stock|thinkstock|getty|file[-_]?photos?|nameplate|
-                   og[-_]?image|tile|patch/ix
+                   tile|patch|facebook|fb[-_]share|twitter[-_]card/ix
     # Pictures of the incident rather than of the person.
     STORY_PHOTO = /police|\bois\b|[-_]ois[-_.]|shooting|crash|scene|tape|cruiser|deputy|officer|
-                   standoff|pursuit|sheriff|swat|squad|crime|lights|protest|rally|vigil|court/ix
+                   standoff|pursuit|sheriff|swat|squad|crime|lights|protest|rally|vigil|court|
+                   gun|robbery|taser|\bchp\b|[-_]chp[-_.]|stabbing|freeway|highway|ambulance|
+                   hospital|[-_]file[-_.]|bodycam|body[-_]cam|weapon|knife/ix
     # Words that point to a crime scene or injury picture. Reviewers check
     # these by eye; EBWiki doesn't show such pictures of people.
     SCENE = /\b(autopsy|crime[\s_-]?scene|blood\w*|injur\w*|wound\w*|corpse|dead[\s_-]?body|
@@ -43,9 +45,13 @@ module FriendlyPhotos
     # Title openings and words that mark a memorial or obituary page.
     MEMORIAL_PREFIX = /\A(rip|r\.i\.p\.?|in memory of|remembering|obituary:?)\s+/i
     MEMORIAL_WORDS = /\b(obituary|obituaries|memorial|age\s+\d+|funeral|legacy|tribute|
-                      remembered|\(\d{4})/ix
+                      remembered|find\s+a\s+grave)\b|\(\d{4}/ix
     # Most words a memorial page's title has after the name ("- Site Name").
     MEMORIAL_TAIL = 2
+    # Words that make a short title a news headline ("Jane Doe shot").
+    HEADLINE_WORDS = /\A(shot|killed|kills|dies|died|dead|slain|arrested|charged|shooting|
+                       police|officers?|cops?|tased|death|beaten|sues|lawsuit|video|says|
+                       family|case|trial|verdict|update|identified|named)\z/ix
 
     def initialize(person)
       @person = person
@@ -94,7 +100,11 @@ module FriendlyPhotos
       tail = after_name(PersonName.words(rest))
       return false if tail.nil?
 
-      rest != title || tail.size <= MEMORIAL_TAIL || title.match?(MEMORIAL_WORDS)
+      rest != title || short_tail?(tail) || title.match?(MEMORIAL_WORDS)
+    end
+
+    def short_tail?(tail)
+      tail.size <= MEMORIAL_TAIL && tail.none? { |word| word.match?(HEADLINE_WORDS) }
     end
 
     # The title's words after the name, or nil when it doesn't start with it.
