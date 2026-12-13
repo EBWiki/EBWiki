@@ -21,6 +21,29 @@ commits their output here. Nothing is written to any database.
   ask; each one needs permission or a fair-use call before it goes on a case.
   Booking photos and possible scene or injury pictures are flagged.
 
+## Contact sheets (visual proof)
+
+`proof/` holds one PNG per group, showing each photo the reports picked beside the person's name, case, place, source and how sure the match is:
+
+- `news_sure.png`: news and memorial photos with a sure match
+- `news_check.png`: news and memorial photos to check
+- `free_check.png`: free-license photos to check
+- `review_only.png`: people whose only photo is a booking photo or a scene or police camera still. They are named, but the photo is never drawn.
+
+`proof/summary.json` counts, for each group, how many photos loaded and why the others didn't (for example `http_403` when a site refuses the download).
+
+The **Friendly photo proof** workflow builds them with `bin/friendly_photos_proof` and headless Chrome after each report run, when the proof code changes, or by hand. To rebuild them yourself somewhere with Chrome and web access:
+
+```
+bin/friendly_photos_proof --news data/friendly_photos/news_photos.csv \
+  --images data/friendly_photos/people_images.csv \
+  --work tmp/friendly_photos_proof --out data/friendly_photos/proof
+```
+
+Or run it in GitHub Actions: `gh workflow run friendly-photos-proof.yml --ref claude/gkt-1404-people-image-report`
+
+The sheets show small copies of copyrighted photos for review. None of them may go on a case page until its owner gives permission or it passes a fair-use call.
+
 ## Check one person by hand
 
 ```sh

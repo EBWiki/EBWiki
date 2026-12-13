@@ -7,7 +7,10 @@ on:
     paths:
       - data/friendly_photos/cases_*.log
       - lib/friendly_photos/**
+      - '!lib/friendly_photos/proof/**'
+      - '!lib/friendly_photos/proof.rb'
       - bin/friendly_photos_*
+      - '!bin/friendly_photos_proof'
       - .github/workflows/friendly-photos-report.yml
   workflow_dispatch:
 
@@ -81,3 +84,10 @@ jobs:
 
       - name: Commit the report
         run: bin/friendly_photos_commit_report "Update news photo report (GKT-1404)" "${{ github.ref_name }}" news_photos.csv news_photos_summary.json
+
+  # Contact sheets of what the two reports picked, from the fresh CSVs.
+  proof:
+    needs: [image-report, news-report]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/friendly-photos-proof.yml
