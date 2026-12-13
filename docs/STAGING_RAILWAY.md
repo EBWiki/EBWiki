@@ -61,11 +61,14 @@ pre-deploy command.
 
 The review services read **`railway.review.toml`** instead:
 
-| Service (project `ebwiki-friendly-photos-review`) | Config file | Pre-deploy (dashboard) |
-| --- | --- | --- |
-| `ebwiki-web` | `/railway.review.toml` | `bash release-tasks.sh` |
-| `ebwiki-maps` | `/railway.review.toml` | `echo skip-migrate` |
-| staging `ebwiki` (project `ebwiki`) | `/railway.toml` (default) | from `railway.toml` |
+Expected settings, as saved in Railway on 2026-12-13 (check them again before a
+rollout; a probe that disappears or changes is a regression):
+
+| Service | Project | Config file | Builder | Dockerfile | Start | Pre-deploy | Health check |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ebwiki-web` | `ebwiki-friendly-photos-review` | `/railway.review.toml` | Dockerfile | `Dockerfile.review` | `bundle exec puma -C config/puma.rb` | `bash release-tasks.sh` (dashboard) | none |
+| `ebwiki-maps` | `ebwiki-friendly-photos-review` | `/railway.review.toml` | Dockerfile | `Dockerfile.review` | `bundle exec puma -C config/puma.rb` | `echo skip-migrate` (dashboard) | `/up` |
+| `ebwiki` (staging) | `ebwiki` | `/railway.toml` (default) | Dockerfile | `Dockerfile.railway` | `bundle exec puma -C config/puma.rb` | `bash release-tasks.sh` | `/up` |
 
 `railway.review.toml` sets `Dockerfile.review` and the Puma start command, and
 deliberately has no `preDeployCommand`, so each review service keeps the one in
@@ -92,8 +95,11 @@ pulls in `main`:
 Rollback: keep the custom path set while the deployed revision contains
 `railway.review.toml`; clearing it then would hand the service to the root
 `railway.toml`. Restore the previous saved settings and redeploy the last
-verified revision. Clear the custom path only after that rollback is verified
-and the deployed revision predates the root `railway.toml`.
+verified revision. Clear the custom path only when both hold: that rollback is
+verified, and the head of the branch the service watches (the revision Railway
+builds next) has no root `railway.toml`. Check the second with
+`git fetch origin <branch> && git show FETCH_HEAD:railway.toml`, which must fail.
+If the branch head still has the file, keep the custom path set.
 
 `scripts/test/railway-review-config-test.sh` (run by the Infra (staging)
 workflow) fails if either file uses a builder other than `DOCKERFILE`, if the
