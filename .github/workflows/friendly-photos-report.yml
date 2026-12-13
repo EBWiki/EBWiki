@@ -1,0 +1,56 @@
+name: Friendly photo report
+
+on:
+  push:
+    branches:
+      - claude/gkt-1404-people-image-report
+    paths:
+      - data/friendly_photos/cases_*.log
+      - lib/friendly_photos/**
+      - .github/workflows/friendly-photos-report.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: friendly-photos-report-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: 3.4.13
+
+      - name: Install csv gem
+        run: gem install csv --no-document
+
+      - name: Build the people image report
+        run: |
+          bin/friendly_photos_image_report \
+            --export repo_dump_2020=data/friendly_photos/cases_repo_dump_2020.log \
+            --base-url repo_dump_2020=https://staging.ebwiki.org \
+            --workers 4 \
+            --out data/friendly_photos/people_images.csv \
+            --summary data/friendly_photos/people_images_summary.json
+          cat data/friendly_photos/people_images_summary.json
+
+      - name: Commit the report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/friendly_photos/people_images.csv data/friendly_photos/people_images_summary.json
+          if git diff --cached --quiet; then
+            echo "Report unchanged."
+            exit 0
+          fi
+          git commit -m "Update people image report (GKT-1404)"
+          git push origin HEAD:${{ github.ref_name }}

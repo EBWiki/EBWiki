@@ -81,7 +81,7 @@ module FriendlyPhotos
 
     def load_records(exports)
       exports.flat_map do |source, path|
-        text = File.read(path)
+        text = File.read(path, encoding: Encoding::UTF_8)
         records = CaseExport.parse(text, source: source)
         expected = CaseExport.expected_count(text)
         if expected && expected != records.size
@@ -111,7 +111,8 @@ module FriendlyPhotos
     end
 
     def write(options, rows)
-      File.write(options[:out], ImageReportCsv.new(base_urls: options[:base_urls]).generate(rows))
+      csv = ImageReportCsv.new(base_urls: options[:base_urls]).generate(rows)
+      File.write(options[:out], csv, encoding: Encoding::UTF_8)
       counts = ImageReport.counts(rows)
       File.write(options[:summary], "#{JSON.pretty_generate(counts)}\n") if options[:summary]
       @out.puts(JSON.generate(counts))

@@ -73,6 +73,23 @@ RSpec.describe FriendlyPhotos::ImageReportCli do
     end
   end
 
+  it 'reads and writes non-ASCII names whatever the default encoding is' do
+    previous = Encoding.default_external
+    Dir.mktmpdir do |dir|
+      Encoding.default_external = Encoding::US_ASCII
+      path = export(dir, 'staging', [case_record(subject_names: ['José Núñez'], avatar: 'jose.jpg')])
+      code = described_class.call(
+        ['--export', "staging=#{path}", '--out', File.join(dir, 'r.csv'), '--workers', '1'],
+        out: StringIO.new, err: StringIO.new, http: http
+      )
+      expect(code).to eq(0)
+      table = CSV.read(File.join(dir, 'r.csv'), headers: true, encoding: 'UTF-8')
+      expect(table.first['person_name']).to eq('José Núñez')
+    ensure
+      Encoding.default_external = previous
+    end
+  end
+
   it 'exits 2 without an export' do
     err = StringIO.new
     expect(described_class.call([], out: StringIO.new, err: err, http: http)).to eq(2)
