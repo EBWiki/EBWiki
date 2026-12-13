@@ -42,25 +42,41 @@ module FriendlyPhotos
     private
 
     def parse(argv)
-      options = { exports: {}, base_urls: {}, workers: 4, out: 'people_images.csv', summary: nil, limit: nil }
-      OptionParser.new do |parser|
-        parser.on('--export SOURCE=PATH') { |value| pair(value, options[:exports]) }
-        parser.on('--base-url SOURCE=URL') { |value| pair(value, options[:base_urls]) }
-        parser.on('--out PATH') { |value| options[:out] = value }
-        parser.on('--summary PATH') { |value| options[:summary] = value }
-        parser.on('--workers N', Integer) { |value| options[:workers] = value.clamp(1, 8) }
-        parser.on('--limit N', Integer) { |value| options[:limit] = value }
-      end.parse!(argv)
+      options = { exports: {}, base_urls: {}, workers: 4, out: 'people_images.csv' }
+      option_parser(options).parse!(argv)
       raise ArgumentError, 'give at least one --export SOURCE=PATH' if options[:exports].empty?
 
       options
     end
 
+    def option_parser(options)
+      OptionParser.new do |parser|
+        source_options(parser, options)
+        run_options(parser, options)
+      end
+    end
+
+    def source_options(parser, options)
+      parser.on('--export SOURCE=PATH') { |value| pair(value, options[:exports]) }
+      parser.on('--base-url SOURCE=URL') { |value| pair(value, options[:base_urls]) }
+    end
+
+    def run_options(parser, options)
+      parser.on('--out PATH') { |value| options[:out] = value }
+      parser.on('--summary PATH') { |value| options[:summary] = value }
+      parser.on('--workers N', Integer) { |value| options[:workers] = value.clamp(1, 8) }
+      parser.on('--limit N', Integer) { |value| options[:limit] = value }
+    end
+
     def pair(value, into)
       key, path = value.split('=', 2)
-      raise ArgumentError, "expected SOURCE=VALUE, got #{value}" if key.to_s.empty? || path.to_s.empty?
+      raise ArgumentError, "expected SOURCE=VALUE, got #{value}" if blank?(key) || blank?(path)
 
       into[key] = path
+    end
+
+    def blank?(value)
+      value.to_s.empty?
     end
 
     def load_records(exports)
@@ -77,16 +93,21 @@ module FriendlyPhotos
 
     def build_report(people, options)
       reporter = ErrorReporter.new(logger: Logger.new(@err, level: Logger::ERROR))
-      done = 0
       ImageReport.new(
         search: ReportSearch.new(http: @http, reporter: reporter),
         context: PageContext.new(http: @http, reporter: reporter),
         workers: options[:workers],
-        on_row: lambda do |_row|
-          done += 1
-          @err.puts("#{done}/#{people.size}") if (done % 100).zero?
-        end
+        on_row: progress(people.size)
       ).call(people)
+    end
+
+    # Prints "done/total" every 100 people, so a long run shows it is moving.
+    def progress(total)
+      done = 0
+      lambda do |_row|
+        done += 1
+        @err.puts("#{done}/#{total}") if (done % 100).zero?
+      end
     end
 
     def write(options, rows)

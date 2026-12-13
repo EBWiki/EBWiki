@@ -3,6 +3,7 @@
 require_relative 'attribution'
 require_relative 'image_rights'
 require_relative 'match_confidence'
+require_relative 'ordered_workers'
 require_relative 'rights_path'
 
 module FriendlyPhotos
@@ -10,7 +11,8 @@ module FriendlyPhotos
   # or the best photo the search found, how sure the match is, and its rights.
   # It reads only; choosing and saving a photo stays a person's job.
   class ImageReport
-    STATUSES = %w[has_image found_free found_not_free unsure flagged_only not_found search_error].freeze
+    STATUSES = %w[has_image found_free found_not_free unsure flagged_only not_found
+                  search_error].freeze
     MAX_ALTERNATES = 2
 
     Row = Struct.new(
@@ -28,25 +30,8 @@ module FriendlyPhotos
     end
 
     def call(people)
-      queue = Queue.new
-      people.each_with_index { |person, index| queue << [person, index] }
-      rows = Array.new(queue.size)
-      lock = Mutex.new
-      Array.new(@workers) do
-        Thread.new do
-          loop do
-            person, index = queue.pop(true)
-            row = row_for(person)
-            lock.synchronize do
-              rows[index] = row
-              @on_row&.call(row)
-            end
-          rescue ThreadError
-            break
-          end
-        end
-      end.each(&:join)
-      rows
+      workers = OrderedWorkers.new(count: @workers, on_result: @on_row)
+      workers.map(people) { |person| row_for(person) }
     end
 
     def self.counts(rows)
@@ -57,35 +42,50 @@ module FriendlyPhotos
     private
 
     def row_for(person)
-      return Row.new(person: person, status: 'has_image', alternates: [], failures: 0) if person.photo?
+      return empty_row(person, 'has_image', 0) if person.photo?
 
       hits, failures, providers = @search.call(person)
-      graded = grade_all(person, hits)
-      choose(person, graded, failures: failures, all_failed: hits.empty? && failures.positive? && failures >= providers)
+      return empty_row(person, 'search_error', failures) if all_failed?(hits, failures, providers)
+
+      matches = grade_all(person, hits).reject { |_, grade| grade.level == 'low' }
+      return empty_row(person, 'not_found', failures) if matches.empty?
+
+      best_row(person, rank(matches), failures)
+    end
+
+    def all_failed?(hits, failures, providers)
+      hits.empty? && failures.positive? && failures >= providers
+    end
+
+    def empty_row(person, status, failures)
+      Row.new(person: person, status: status, alternates: [], failures: failures)
     end
 
     def grade_all(person, hits)
       confidence = MatchConfidence.new(person)
       hits.map do |hit|
         grade = confidence.grade(hit)
-        grade = confidence.grade(hit, context: @context.call(hit.page_url)) if grade.level == 'medium'
-        [hit, grade]
+        next [hit, grade] unless grade.level == 'medium'
+
+        [hit, confidence.grade(hit, context: @context.call(hit.page_url))]
       end
     end
 
-    def choose(person, graded, failures:, all_failed:)
-      return Row.new(person: person, status: 'search_error', alternates: [], failures: failures) if all_failed
+    # Not a booking photo first, then the surer match, then the freer license.
+    def rank(matches)
+      matches.sort_by { |hit, grade| [hit.likely_mugshot ? 1 : 0, -grade.rank, rights_rank(hit)] }
+    end
 
-      matches = graded.reject { |_, grade| grade.level == 'low' }
-      return Row.new(person: person, status: 'not_found', alternates: [], failures: failures) if matches.empty?
-
-      ranked = matches.sort_by { |hit, grade| [hit.likely_mugshot ? 1 : 0, -grade.rank, rights_rank(hit)] }
+    def best_row(person, ranked, failures)
       hit, grade = ranked.first
       Row.new(
         person: person, status: status_for(hit, grade), hit: hit, grade: grade,
-        rights: ImageRights.status(hit), failures: failures,
-        alternates: ranked.drop(1).reject { |other, _| other.likely_mugshot }.first(MAX_ALTERNATES).map(&:first)
+        rights: ImageRights.status(hit), failures: failures, alternates: alternates(ranked)
       )
+    end
+
+    def alternates(ranked)
+      ranked.drop(1).map(&:first).reject(&:likely_mugshot).first(MAX_ALTERNATES)
     end
 
     def status_for(hit, grade)

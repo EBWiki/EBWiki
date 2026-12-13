@@ -30,16 +30,17 @@ class FriendlyPhotoCaseExport
 
   def record_for(this_case)
     FriendlyPhotos::CaseRecord.new(
-      source: @source,
-      case_id: this_case.id,
-      slug: this_case.slug,
-      title: this_case.title,
-      city: this_case.city,
-      state_name: this_case.state&.name,
-      date: this_case.date,
+      source: @source, case_id: this_case.id, slug: this_case.slug, title: this_case.title,
+      city: this_case.city, state_name: this_case.state&.name, date: this_case.date,
+      **people_and_photo_of(this_case)
+    )
+  end
+
+  def people_and_photo_of(this_case)
+    {
       subject_names: this_case.subjects.sort_by(&:id).map(&:name),
       avatar: this_case.read_attribute(:avatar),
       default_avatar_url: this_case.read_attribute(:default_avatar_url)
-    )
+    }
   end
 end

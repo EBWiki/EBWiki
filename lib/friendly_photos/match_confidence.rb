@@ -23,16 +23,19 @@ module FriendlyPhotos
       end
     end
 
+    NAME_MISSING = 'full name not found'
+    NAME_ONLY = 'name only; date and place not confirmed'
+
     def initialize(person)
       @person = person
     end
 
     def grade(hit, context: nil)
       text = searchable_text(hit, context)
-      return Grade.new(level: 'low', reason: 'full name not found') unless @person.name.found_in?(text)
+      return Grade.new(level: 'low', reason: NAME_MISSING) unless @person.name.found_in?(text)
 
       agreements = agreements_in(text)
-      return Grade.new(level: 'medium', reason: 'name only; date and place not confirmed') if agreements.empty?
+      return Grade.new(level: 'medium', reason: NAME_ONLY) if agreements.empty?
 
       Grade.new(level: 'high', reason: "name and #{agreements.join(' and ')}")
     end
@@ -56,7 +59,8 @@ module FriendlyPhotos
     end
 
     def searchable_text(hit, context)
-      [hit.title, hit.description, decoded(hit.page_url), decoded(file_name(hit.image_url)), context]
+      [hit.title, hit.description, decoded(hit.page_url), decoded(file_name(hit.image_url)),
+       context]
         .compact.join(' ')
     end
 

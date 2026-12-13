@@ -43,11 +43,17 @@ module FriendlyPhotos
     def fetch(title)
       data = @http.get_json(API, action: 'query', format: 'json', prop: 'extracts', exintro: '1',
                                  explaintext: '1', redirects: '1', titles: title)
-      pages = data.dig('query', 'pages')
-      pages.is_a?(Hash) ? pages.values.filter_map { |page| page['extract'] if page.is_a?(Hash) }.join(' ') : nil
+      extracts(data.dig('query', 'pages'))
     rescue StandardError => e
-      @reporter.report(event: 'friendly_photos_page_context_failed', error: e, provider: 'wikipedia')
+      @reporter.report(event: 'friendly_photos_page_context_failed', error: e,
+                       provider: 'wikipedia')
       nil
+    end
+
+    def extracts(pages)
+      return unless pages.is_a?(Hash)
+
+      pages.values.filter_map { |page| page['extract'] if page.is_a?(Hash) }.join(' ')
     end
   end
 end

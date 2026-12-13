@@ -30,7 +30,8 @@ module FriendlyPhotos
 
     def call(person)
       counting = CountingReporter.new(@reporter)
-      hits = @search_class.new(name: person.name.display, city: person.city, http: @http, reporter: counting).call
+      hits = @search_class.new(name: person.name.display, city: person.city, http: @http,
+                               reporter: counting).call
       [hits, counting.failures, PROVIDER_COUNT]
     end
   end

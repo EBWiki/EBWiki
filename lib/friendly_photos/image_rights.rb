@@ -7,7 +7,11 @@ module FriendlyPhotos
   # "Not free" covers fair-use and other non-free files: they may only be
   # linked or used under the owner's terms, which is a rights call for a person.
   module ImageRights
-    FREE = /\b(cc[ -]?by|cc[ -]?0|cc0|creative commons|public domain|pd[- ]|no restrictions|gfdl|attribution)/i
+    FREE_TERMS = [
+      'cc[ -]?by', 'cc[ -]?0', 'cc0', 'creative commons', 'public domain', 'pd[- ]',
+      'no restrictions', 'gfdl', 'attribution'
+    ].freeze
+    FREE = /\b(#{FREE_TERMS.join('|')})/i
     NOT_FREE = /(non[- ]?free|fair use|all rights reserved|copyrighted)/i
 
     def self.status(hit)

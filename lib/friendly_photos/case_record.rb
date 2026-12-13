@@ -8,27 +8,17 @@ module FriendlyPhotos
   # when it happened, and which photo the case page shows today. Plain values
   # only, so the same record works for a Rails export, a JSON file or a test.
   class CaseRecord
-    FIELDS = %i[source case_id slug title city state_name date subject_names avatar default_avatar_url].freeze
+    FIELDS = %i[source case_id slug title city state_name date subject_names avatar
+                default_avatar_url].freeze
 
     attr_reader(*FIELDS)
 
     def self.from_h(hash, source: nil)
       values = hash.transform_keys(&:to_sym)
-      new(
-        source: source || values[:source],
-        case_id: values[:case_id],
-        slug: values[:slug],
-        title: values[:title],
-        city: values[:city],
-        state_name: values[:state_name],
-        date: values[:date],
-        subject_names: values[:subject_names],
-        avatar: values[:avatar],
-        default_avatar_url: values[:default_avatar_url]
-      )
+      new(**FIELDS.to_h { |field| [field, values[field]] }, source: source || values[:source])
     end
 
-    # rubocop:disable Metrics/ParameterLists
+    # rubocop:disable-next Metrics/ParameterLists
     def initialize(source:, case_id:, title:, slug: nil, city: nil, state_name: nil, date: nil,
                    subject_names: [], avatar: nil, default_avatar_url: nil)
       @source = text(source)
@@ -42,7 +32,6 @@ module FriendlyPhotos
       @avatar = text(avatar)
       @default_avatar_url = text(default_avatar_url)
     end
-    # rubocop:enable Metrics/ParameterLists
 
     # The case page's rule: an uploaded photo, else a reviewed portrait URL.
     # A leftover placeholder in default_avatar_url doesn't count.
