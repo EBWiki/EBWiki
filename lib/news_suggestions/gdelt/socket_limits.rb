@@ -58,7 +58,7 @@ module NewsSuggestions
       def cap_read_timeout
         @uncapped_read_timeout ||= @read_timeout
         left = @socket_limits.stop_at - @socket_limits.clock.call
-        @read_timeout = [@uncapped_read_timeout, [left, MIN_READ_SECONDS].max].min
+        @read_timeout = left.clamp(MIN_READ_SECONDS, @uncapped_read_timeout)
       end
 
       def count_line(line)

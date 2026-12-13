@@ -72,17 +72,21 @@ module NewsSuggestions
 
       def fetch(query, url)
         held = nil
-        response = @http.get(url) do |code, headers|
-          Thread.handle_interrupt(HttpClient::DeadlineExceeded => :never) do
-            held = hold(headers) if code == 429
-          end
-        end
+        response = @http.get(url) { |code, headers| held = hold_if_rate_limited(code, headers) }
         result_for(query, response, held)
       rescue *FETCH_ERRORS => e
         held ||= hold({}) if rate_limited?(e)
         return FetchResult.throttled(query, remaining(held)) if held
 
         FetchResult.failed(query, e.class.name)
+      end
+
+      # Runs in the client's header block; the hold is set even if the
+      # deadline passes meanwhile.
+      def hold_if_rate_limited(code, headers)
+        return unless code == 429
+
+        Thread.handle_interrupt(HttpClient::DeadlineExceeded => :never) { hold(headers) }
       end
 
       # A 429 whose headers broke a limit before they could be handed over:

@@ -42,6 +42,7 @@ module NewsSuggestions
           super(message)
         end
       end
+
       class TooLarge < LimitError; end
       class DeadlineExceeded < LimitError; end
 
@@ -131,15 +132,21 @@ module NewsSuggestions
       # repeated values, so the framing is checked here. A compressed reply
       # is refused, since none was asked for.
       def check_framing(headers)
+        raise Net::HTTPBadResponse, 'unexpected Content-Encoding' if compressed?(headers)
+        raise Net::HTTPBadResponse, 'invalid Content-Length' unless valid_length?(headers)
+      end
+
+      def compressed?(headers)
         encodings = Array(headers['content-encoding']).map { |value| value.strip.downcase }
-        raise Net::HTTPBadResponse, 'unexpected Content-Encoding' if (encodings - %w[identity]).any?
+        (encodings - %w[identity]).any?
+      end
 
+      def valid_length?(headers)
         lengths = Array(headers['content-length']).map(&:strip)
-        return if lengths.empty?
+        return true if lengths.empty?
 
-        valid = lengths.all? { |length| length.match?(PLAIN_LENGTH) } && lengths.uniq.size == 1 &&
-                !headers.key?('transfer-encoding')
-        raise Net::HTTPBadResponse, 'invalid Content-Length' unless valid
+        lengths.all? { |length| length.match?(PLAIN_LENGTH) } && lengths.uniq.size == 1 &&
+          !headers.key?('transfer-encoding')
       end
 
       def check_deadline(stop_at)
