@@ -16,6 +16,7 @@ writes to the database, and nothing runs on a schedule, a route or a job yet.
 | `NewsSuggestions::Gdelt::Pacer` | Admits one request at a time: the next starts only after the previous one finished (so its rate-limit cooldown is set), at least 5 seconds after the previous finish, and after any cooldown. Waiting is bounded to 60 seconds. A cooldown exceeding the remaining budget returns the phrase as throttled at once, without a request. A cancelled caller never leaves it busy. Every Source shares `Pacer.shared` by default. |
 | `NewsSuggestions::Gdelt::RetryAfter` | Reads a Retry-After value: whole or decimal seconds, or an HTTP date. A value too large to be finite counts as unreadable. |
 | `NewsSuggestions::Gdelt::HttpClient` | The only class that touches the network: Net::HTTP, 10 second connect and read timeouts, one 30 second deadline across connecting, headers and body (each socket read's timeout is cut to the time left, so net-http's own cleanup reads stop at the deadline too), a 2 MB limit on the decoded body, no automatic retry. It hands over the status and headers before reading the body. |
+| `NewsSuggestions::Gdelt::StrictChunks` | Decodes a chunked body strictly for one reply: each size line is hex digits (with an optional extension) ending in CRLF, and each chunk ends in CRLF. Net::HTTP's own reader would accept `2xyz` as size 2 and skip the bytes after a chunk unchecked. |
 
 Any object with `call(query)` returning a `FetchResult` can replace
 `Gdelt::Source`, so a second provider does not change the Fetcher or Ranker.
@@ -53,6 +54,9 @@ Any object with `call(query)` returning a `FetchResult` can replace
 - A reply with Content-Range: failed, before the body is read. The client
   never asks for a range, and without Content-Length the HTTP library would
   read only the range's length, so part of a body could pass as all of it.
+- A malformed chunked body (a size line with anything but hex digits and
+  an optional extension, or a chunk not followed by CRLF): failed, even
+  if the bytes would still decode to valid JSON.
 - A compressed reply: failed. The client asks for the body uncompressed
   (`Accept-Encoding: identity`), so no decompressor runs and a truncated
   compressed stream can never pass as a complete reply.

@@ -337,6 +337,43 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       server&.close
     end
 
+    def source_for(server)
+      NewsSuggestions::Gdelt::Source.new(
+        http: described_class.new(deadline: 5),
+        request: instance_double(NewsSuggestions::Gdelt::Request, url: address(server)),
+        pacer: NewsSuggestions::Gdelt::Pacer.new(waiter: ->(*) {})
+      )
+    end
+
+    {
+      'a chunk size with junk after it' => "2xyz\r\n{}\r\n0\r\n\r\n",
+      'a chunk without its CRLF' => "2\r\n{}XX0\r\n\r\n"
+    }.each do |problem, chunks|
+      it "fails the phrase for #{problem}, even though the JSON would decode" do
+        server, thread = serve do |client|
+          client.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n#{chunks}")
+          client.close
+        end
+
+        expect(source_for(server).call('x')).to have_attributes(status: :failed, error: 'Net::HTTPBadResponse')
+      ensure
+        thread&.kill
+        server&.close
+      end
+    end
+
+    it 'accepts a well-formed chunked reply with a chunk extension' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2;x=y\r\n{}\r\n0\r\n\r\n")
+        client.close
+      end
+
+      expect(source_for(server).call('x')).to have_attributes(status: :ok, candidates: [])
+    ensure
+      thread&.kill
+      server&.close
+    end
+
     it 'lets Source hold for a folded Retry-After when the 429 breaks off mid-headers' do
       server, thread = serve do |client|
         client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After:\r\n 30\r\n")

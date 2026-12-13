@@ -158,7 +158,9 @@ module NewsSuggestions
         "request took longer than #{@deadline}s"
       end
 
+      # A chunked body is decoded strictly (see StrictChunks).
       def read_limited(reply)
+        reply.extend(StrictChunks)
         body = +''
         reply.read_body do |chunk|
           body << chunk
