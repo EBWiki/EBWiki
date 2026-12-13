@@ -15,6 +15,7 @@ module FriendlyPhotos
   #     --out people_images.csv --summary people_images_summary.json
   class ImageReportCli
     USER_AGENT = 'EBWikiPhotos/1.0 (https://ebwiki.org; info@ebwiki.org)'
+    RETRIES = 3
 
     def self.call(argv, out: $stdout, err: $stderr, http: nil)
       new(out: out, err: err, http: http).call(argv)
@@ -23,7 +24,8 @@ module FriendlyPhotos
     def initialize(out:, err:, http:)
       @out = out
       @err = err
-      @http = http || HttpClient.new(user_agent: USER_AGENT)
+      @http = http || HttpClient.new(user_agent: USER_AGENT, retries: RETRIES)
+      @failures = FailureTally.new(ErrorReporter.new(logger: Logger.new(@err, level: Logger::ERROR)))
     end
 
     def call(argv)
@@ -92,10 +94,9 @@ module FriendlyPhotos
     end
 
     def build_report(people, options)
-      reporter = ErrorReporter.new(logger: Logger.new(@err, level: Logger::ERROR))
       ImageReport.new(
-        search: ReportSearch.new(http: @http, reporter: reporter),
-        context: PageContext.new(http: @http, reporter: reporter),
+        search: ReportSearch.new(http: @http, reporter: @failures),
+        context: PageContext.new(http: @http, reporter: @failures),
         workers: options[:workers],
         on_row: progress(people.size)
       ).call(people)
@@ -114,8 +115,18 @@ module FriendlyPhotos
       csv = ImageReportCsv.new(base_urls: options[:base_urls]).generate(rows)
       File.write(options[:out], csv, encoding: Encoding::UTF_8)
       counts = ImageReport.counts(rows)
-      File.write(options[:summary], "#{JSON.pretty_generate(counts)}\n") if options[:summary]
+      write_summary(options[:summary], counts)
       @out.puts(JSON.generate(counts))
+    end
+
+    # The summary adds why searches failed, counted by provider and reason.
+    def write_summary(path, counts)
+      reasons = @failures.to_h
+      reasons.each { |reason, total| @err.puts("search failed: #{reason} x#{total}") }
+      return if path.nil?
+
+      summary = reasons.empty? ? counts : counts.merge('search_failure_reasons' => reasons)
+      File.write(path, "#{JSON.pretty_generate(summary)}\n")
     end
   end
 end

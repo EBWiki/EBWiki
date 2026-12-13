@@ -90,6 +90,26 @@ RSpec.describe FriendlyPhotos::ImageReportCli do
     end
   end
 
+  it 'lists why searches failed in the summary' do
+    failing = PeopleReportHelpers::RoutedHttp.new do |url, _params|
+      raise FriendlyPhotos::RequestError, 'http_429' if url.include?('wikipedia.org')
+
+      {}
+    end
+    Dir.mktmpdir do |dir|
+      path = export(dir, 'staging', [case_record(subject_names: ['John Roe'])])
+      err = StringIO.new
+      described_class.call(
+        ['--export', "staging=#{path}", '--out', File.join(dir, 'r.csv'),
+         '--summary', File.join(dir, 's.json'), '--workers', '1'],
+        out: StringIO.new, err: err, http: failing
+      )
+      summary = JSON.parse(File.read(File.join(dir, 's.json')))
+      expect(summary['search_failure_reasons']).to include('wikipedia http_429' => 1)
+      expect(err.string).to include('search failed: wikipedia http_429 x1')
+    end
+  end
+
   it 'exits 2 without an export' do
     err = StringIO.new
     expect(described_class.call([], out: StringIO.new, err: err, http: http)).to eq(2)
