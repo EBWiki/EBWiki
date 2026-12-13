@@ -56,6 +56,10 @@ jobs:
         run: |
           bundle exec rspec spec/
 
+      - name: Run Cucumber
+        run: |
+          bundle exec cucumber
+
   brakeman:
     runs-on: ubuntu-24.04
 

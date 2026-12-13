@@ -33,12 +33,23 @@ The same rule applies to the photos the photo reports propose
 
 ## Where each use case is tested
 
-| Use case | Tests |
-|---|---|
-| UC-01 to UC-05 | `spec/features/editor_uploads_case_photo_spec.rb` (an editor using the forms), `spec/uploaders/avatar_uploader_spec.rb` (the size and file type checks, and that processing makes the 250 x 250 square) |
-| UC-06 | `spec/lib/friendly_photos/site_avatar_spec.rb`, `spec/lib/friendly_photos/proof/contact_sheet_spec.rb`, `spec/lib/friendly_photos/proof/cli_spec.rb`, `spec/lib/friendly_photos/news_photo_csv_spec.rb` |
+Each use case is a Cucumber feature in `features/case_photos/`, written in
+Gherkin (Given, When, Then) and run against the app in CI by
+`bundle exec cucumber`. Run one with
+`bundle exec cucumber features/case_photos/uc-02-photo-too-small.feature`,
+or one use case by its tag: `bundle exec cucumber --tags @UC-02`.
 
-The test photos are in `spec/fixtures/files/case_photos/`.
+| Use case | Cucumber feature | Lower-level tests |
+|---|---|---|
+| UC-01 | [uc-01-add-a-photo-that-fits.feature](../../features/case_photos/uc-01-add-a-photo-that-fits.feature) | `spec/uploaders/avatar_uploader_spec.rb` |
+| UC-02 | [uc-02-photo-too-small.feature](../../features/case_photos/uc-02-photo-too-small.feature) | `spec/uploaders/avatar_uploader_spec.rb`, `spec/lib/friendly_photos/site_avatar_spec.rb` |
+| UC-03 | [uc-03-not-a-photo.feature](../../features/case_photos/uc-03-not-a-photo.feature) | `spec/uploaders/avatar_uploader_spec.rb` |
+| UC-04 | [uc-04-remove-a-photo.feature](../../features/case_photos/uc-04-remove-a-photo.feature) | |
+| UC-05 | [uc-05-new-case-small-photo.feature](../../features/case_photos/uc-05-new-case-small-photo.feature) | `spec/uploaders/avatar_uploader_spec.rb` |
+| UC-06 | [uc-06-review-proposed-photos.feature](../../features/case_photos/uc-06-review-proposed-photos.feature) | `spec/lib/friendly_photos/proof/contact_sheet_spec.rb`, `spec/lib/friendly_photos/proof/cli_spec.rb`, `spec/lib/friendly_photos/news_photo_csv_spec.rb` |
+
+The steps are in `features/step_definitions/case_photo_steps.rb`. The test
+photos are in `spec/fixtures/files/case_photos/`.
 
 ## Manual check on staging
 
@@ -54,5 +65,5 @@ Making the square needs ImageMagick on the server. The Railway staging image
 (`Dockerfile.railway`) does not install it, so step 2 may fail there until it
 does. Steps 3 and 4 do not need it.
 
-Rehearsal scenes for these use cases are in the rehearsals repository under
-`ebwiki/case-photos/`.
+The same features, plus a role-play rehearsal scenario for each use case,
+are in the rehearsals repository under `ebwiki/case-photos/features/`.

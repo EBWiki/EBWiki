@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
-# Small test photos for the case photo upload specs, one for each size and
-# file type an editor might try (spec/fixtures/files/case_photos), and the
-# steps an editor takes to upload one.
+# Small test photos for the case photo uploads, one for each size and file
+# type an editor might try (spec/fixtures/files/case_photos), and the steps an
+# editor takes to upload one. Shared by the uploader spec and the Cucumber
+# use cases in features/case_photos.
 module CasePhotoFiles
   DIR = Rails.root.join('spec/fixtures/files/case_photos')
 
@@ -29,7 +30,9 @@ module CasePhotoFiles
   end
 end
 
-RSpec.configure do |config|
-  config.include CasePhotoFiles, type: :feature
-  config.include CasePhotoFiles, type: :uploader
+if RSpec.respond_to?(:configure)
+  RSpec.configure do |config|
+    config.include CasePhotoFiles, type: :feature
+    config.include CasePhotoFiles, type: :uploader
+  end
 end
