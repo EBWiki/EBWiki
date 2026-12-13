@@ -1,0 +1,69 @@
+# News suggestions: fetching candidates from GDELT
+
+Slice 2 of the news suggestion work (Linear GKT-560). Slice 1 matches and
+ranks; this slice asks a news source for candidate articles. Nothing here
+writes to the database, and nothing runs on a schedule, a route or a job yet.
+
+## Pieces
+
+| Class | Job |
+| --- | --- |
+| `NewsSuggestions::Fetcher` | Sends a case's search phrases to a source and collects the candidates, each article once. Its `Report` says which phrases were throttled or failed. |
+| `NewsSuggestions::FetchResult` | What a source returned for one phrase: `:ok`, `:throttled` or `:failed`. |
+| `NewsSuggestions::Gdelt::Source` | The GDELT source. Builds the request, waits its turn, reads the reply. |
+| `NewsSuggestions::Gdelt::Request` | The article-list search address (newest first, last 3 months, 25 records by default, 250 at most). |
+| `NewsSuggestions::Gdelt::Parser` | Reads `articles[].url`, `title` and `seendate`; ignores every other key. |
+| `NewsSuggestions::Gdelt::Pacer` | Keeps requests at least 5 seconds apart. |
+| `NewsSuggestions::Gdelt::HttpClient` | The only class that touches the network (Net::HTTP, 10 second timeouts). |
+
+Any object with `call(query)` returning a `FetchResult` can replace
+`Gdelt::Source`, so a second provider does not change the Fetcher or Ranker.
+
+## How GDELT replies, and how each reply is read
+
+- 200 with a list of articles: candidates. (The populated reply in
+  `spec/fixtures/news_suggestions/gdelt_artlist_sample.json` is made up. No
+  real one has been recorded yet; see "Not yet proven".)
+- 200 with the body `{}`: GDELT found nothing. Recorded on 2026-12-04.
+- 429 with a plain-text body asking for one request every 5 seconds:
+  throttled. It is never parsed and never counted as "nothing found".
+  Recorded on 2026-12-04.
+- Any other status, a body that is not a JSON object, or a network error:
+  failed, with the reason. One failed phrase does not stop the others.
+
+Only `Report#complete?` being true means every phrase got an answer.
+
+## Usage
+
+```ruby
+profile = NewsSuggestions::CaseProfile.from_case(Case.find(id))
+report = NewsSuggestions::Fetcher.new(source: NewsSuggestions::Gdelt::Source.new).call(profile)
+report.complete?            # false if any phrase was throttled or failed
+report.throttled            # FetchResults with retry_after seconds
+NewsSuggestions::Ranker.new.call(profile, report.candidates)
+```
+
+## Manual test
+
+1. In a Rails console on a machine that can reach `api.gdeltproject.org`,
+   pick a case with news coverage in the last 3 months.
+2. Run the usage lines above. Expect `report.results` to hold one result per
+   search phrase, at least 5 seconds apart (watch the time between them).
+3. If a result is `:throttled`, wait a minute and try again; that is GDELT's
+   rate limit, not an empty answer.
+4. Check that the ranked suggestions name the person and the place, and that
+   `Case.find(id).links.count` has not changed.
+5. Paste one raw reply body (from `NewsSuggestions::Gdelt::HttpClient.new.get(url).body`)
+   into the ticket, so the made-up fixture can be replaced with a real one.
+
+## Not yet proven
+
+- The exact field names and `seendate` format of a populated reply. The
+  parser reads the three keys the docs and existing clients agree on and
+  leaves the date empty if it cannot read it.
+- Whether GDELT throttles EBWiki's Railway address the way it throttled
+  shared cloud addresses on 2026-12-04.
+
+## Rollback
+
+Revert the commit. No migration, route, job or configuration changes.

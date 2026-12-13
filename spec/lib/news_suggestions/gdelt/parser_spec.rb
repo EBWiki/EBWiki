@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+require 'news_suggestions'
+
+RSpec.describe NewsSuggestions::Gdelt::Parser do
+  subject(:parser) { described_class.new }
+
+  let(:sample) { Rails.root.join('spec/fixtures/news_suggestions/gdelt_artlist_sample.json').read }
+
+  def body(articles)
+    { articles: articles }.to_json
+  end
+
+  it 'reads url, title and seen date from each article' do
+    candidates = parser.call(sample)
+
+    expect(candidates.map(&:url)).to eq(%w[https://news.example/2026/12/jordan-example-inquest
+                                           https://other.example/story?id=7])
+    expect(candidates.first).to have_attributes(
+      title: 'Jordan Example inquest opens in Houston', snippet: '',
+      published_on: Date.new(2026, 12, 10), source: 'gdelt'
+    )
+  end
+
+  it 'treats the empty object GDELT sends for no results as no candidates' do
+    expect(parser.call('{}')).to eq([])
+  end
+
+  it 'treats an empty or non-list articles value as no candidates' do
+    expect(parser.call(body([]))).to eq([])
+    expect(parser.call({ articles: 'none' }.to_json)).to eq([])
+  end
+
+  it 'skips articles with no title, no web address, or that are not objects' do
+    candidates = parser.call(body([
+      { url: 'https://a.example/1', title: '' },
+      { url: 'ftp://a.example/2', title: 'Not a web address' },
+      { title: 'No address' },
+      'just a string',
+      { url: 'https://a.example/3', title: 'Kept' }
+    ]))
+
+    expect(candidates.map(&:url)).to eq(['https://a.example/3'])
+  end
+
+  it 'leaves the date empty when the seen date cannot be read' do
+    candidates = parser.call(body([
+      { url: 'https://a.example/1', title: 'Bad day', seendate: '20261399T000000Z' },
+      { url: 'https://a.example/2', title: 'No date' },
+      { url: 'https://a.example/3', title: 'Other form', seendate: '2026-12-01' }
+    ]))
+
+    expect(candidates.map(&:published_on)).to eq([nil, nil, Date.new(2026, 12, 1)])
+  end
+
+  it 'refuses the plain-text rate-limit reply instead of reading it as no results' do
+    expect { parser.call('Please limit requests to one every 5 seconds') }
+      .to raise_error(described_class::Error, /not JSON/)
+  end
+
+  it 'refuses JSON that is not an object' do
+    expect { parser.call('[]') }.to raise_error(described_class::Error, /JSON object/)
+  end
+end
