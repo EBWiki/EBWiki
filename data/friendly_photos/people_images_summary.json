@@ -1,13 +1,13 @@
 {
   "has_image": 3124,
-  "found_free": 28,
+  "found_free": 0,
   "found_not_free": 0,
-  "unsure": 11,
+  "unsure": 14,
   "flagged_only": 0,
-  "not_found": 874,
+  "not_found": 899,
   "search_error": 0,
   "people": 4037,
   "search_failure_reasons": {
-    "wikimedia_commons mediawiki_cirrussearch-too-busy-error": 2
+    "wikimedia_commons mediawiki_cirrussearch-too-busy-error": 13
   }
 }
