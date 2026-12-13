@@ -98,15 +98,19 @@ module NewsSuggestions
       def admit
         @lock.synchronize do
           loop do
-            delay = @busy ? nil : ready_at - @clock.call
-            break if delay && !delay.positive?
-            raise Busy, delay if delay && delay > @max_wait
+            delay = ready_at - @clock.call
+            raise Busy, delay if delay > @max_wait
+            break unless @busy || delay.positive?
 
-            Thread.handle_interrupt(Object => :immediate) { @waiter.call(@ready, @lock, delay) }
+            wait_for_turn(@busy ? nil : delay)
           end
           @busy = true
           @last_at = @clock.call
         end
+      end
+
+      def wait_for_turn(delay)
+        Thread.handle_interrupt(Object => :immediate) { @waiter.call(@ready, @lock, delay) }
       end
 
       def finish

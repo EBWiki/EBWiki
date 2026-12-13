@@ -131,7 +131,7 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
     it "reports #{error.class.name.split('::').last} as failed for that phrase only" do
       allow(http).to receive(:get).and_raise(error)
 
-      expect(source.call('x')).to have_attributes(status: :failed, error: /#{error.message}/)
+      expect(source.call('x')).to have_attributes(status: :failed, error: error.class.name)
     end
   end
 

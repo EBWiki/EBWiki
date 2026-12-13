@@ -12,7 +12,7 @@ writes to the database, and nothing runs on a schedule, a route or a job yet.
 | `NewsSuggestions::FetchResult` | What a source returned for one phrase: `:ok`, `:throttled` or `:failed`. |
 | `NewsSuggestions::Gdelt::Source` | The GDELT source. Builds the request, waits its turn, reads the reply. |
 | `NewsSuggestions::Gdelt::Request` | The article-list search address (newest first, last 3 months, 25 records by default, 250 at most). |
-| `NewsSuggestions::Gdelt::Parser` | Reads `articles[].url`, `title` and `seendate`; ignores every other key. |
+| `NewsSuggestions::Gdelt::Parser` | Reads `articles[].url` and `title`. Discovery time is not a publication date. |
 | `NewsSuggestions::Gdelt::Pacer` | Admits one request at a time: the next starts only after the previous one finished (so its rate-limit cooldown is set), at least 5 seconds after the previous start, and after any cooldown. A cooldown with more than 60 seconds left returns the phrase as throttled at once, without a request. A cancelled caller never leaves it busy. Every Source shares `Pacer.shared` by default. |
 | `NewsSuggestions::Gdelt::RetryAfter` | Reads a Retry-After value: whole or decimal seconds, or an HTTP date. A value too large to be finite counts as unreadable. |
 | `NewsSuggestions::Gdelt::HttpClient` | The only class that touches the network: Net::HTTP, 10 second connect and read timeouts, one 30 second deadline across connecting, headers and body, a 2 MB limit on the decoded body, no automatic retry. It hands over the status and headers before reading the body. |
@@ -36,7 +36,7 @@ Any object with `call(query)` returning a `FetchResult` can replace
   `articles` value that is not a list, an object with other keys but no
   `articles`, a body over 2 MB, past the 30 second deadline or badly
   compressed, a malformed header, a proxy that refuses the connection, or a
-  network error: failed, with the reason. A JSON error never copies reply
+  network error: failed, with a category. Transport and JSON errors never copy reply
   text into the reason. One failed
   phrase does not stop the others.
 
@@ -58,23 +58,16 @@ NewsSuggestions::Ranker.new.call(profile, report.candidates)
    pick a case with news coverage in the last 3 months.
 2. Run the usage lines above. Expect `report.results` to hold one result per
    search phrase, at least 5 seconds apart (watch the time between them).
-3. If a result is `:throttled`, wait a minute and try again; that is GDELT's
-   rate limit, not an empty answer.
+3. If throttled, wait at least the longest reported retry delay before
+   trying again. Run searches through the same shared pacer in this console.
 4. Check that the ranked suggestions name the person and the place, and that
    `Case.find(id).links.count` has not changed.
-5. Paste one raw reply body into the ticket, so the made-up fixture can be
-   replaced with a real one:
-
-   ```ruby
-   url = NewsSuggestions::Gdelt::Request.new.url('"Tamir Rice" Cleveland')
-   puts NewsSuggestions::Gdelt::HttpClient.new.get(url).body
-   ```
+5. Inspect the returned candidates locally. Record only redacted field names
+   and counts. Do not issue a separate request to capture a raw response.
 
 ## Not yet proven
 
-- The exact field names and `seendate` format of a populated reply. The
-  parser reads the three keys the docs and existing clients agree on and
-  leaves the date empty if it cannot read it.
+- The exact fields of a populated reply. The parser uses URL and title.
 - Whether GDELT throttles EBWiki's Railway address the way it throttled
   shared cloud addresses on 2026-12-04.
 

@@ -27,6 +27,7 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
     connection = described_class.new.send(:connection, URI.parse(url))
 
     expect(connection.max_retries).to eq(0)
+    expect(connection.ignore_eof).to be(false)
     expect(connection).to have_attributes(open_timeout: 10, read_timeout: 10, use_ssl?: true)
   end
 

@@ -60,7 +60,7 @@ module NewsSuggestions
       rescue *FETCH_ERRORS => e
         return FetchResult.throttled(query, held) if held
 
-        FetchResult.failed(query, "#{e.class}: #{e.message}")
+        FetchResult.failed(query, e.class.name)
       end
 
       def result_for(query, response, held)

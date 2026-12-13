@@ -76,6 +76,7 @@ module NewsSuggestions
         http.open_timeout = @timeout
         http.read_timeout = @timeout
         http.max_retries = 0
+        http.ignore_eof = false
         http
       end
     end

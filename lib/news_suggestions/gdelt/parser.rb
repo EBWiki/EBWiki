@@ -6,7 +6,7 @@ module NewsSuggestions
   module Gdelt
     # Turns the body of a GDELT DOC 2.0 article-list reply into Candidates.
     #
-    # Only `articles[].url`, `title` and `seendate` are read; every other key
+    # Only `articles[].url` and `title` are read; every other key
     # is optional and ignored. An article without a web address or a title is
     # skipped. GDELT answers a search with no results with the body `{}`, not
     # `{"articles": []}`, so an empty object means none.
@@ -18,8 +18,6 @@ module NewsSuggestions
       class Error < StandardError; end
 
       SOURCE = 'gdelt'
-      # GDELT's seen date, as in 20261212T101500Z (UTC).
-      SEEN_DATE = /\A(?<year>\d{4})(?<mon>\d{2})(?<day>\d{2})T\d{6}Z\z/
 
       def call(body)
         data = parse(body)
@@ -47,19 +45,8 @@ module NewsSuggestions
         return unless article.is_a?(Hash)
 
         found = Candidate.from_h(url: article['url'], title: article['title'], snippet: '',
-                                 published_on: seen_on(article['seendate']), source: SOURCE)
+                                 published_on: nil, source: SOURCE)
         found unless found.url_key.nil? || found.title.empty?
-      end
-
-      # A seen date in GDELT's form becomes a Date. Anything else is left for
-      # Candidate to read, which keeps an unreadable value empty.
-      def seen_on(value)
-        match = SEEN_DATE.match(value.to_s)
-        return value unless match
-
-        Date.new(match[:year].to_i, match[:mon].to_i, match[:day].to_i)
-      rescue Date::Error
-        nil
       end
     end
   end

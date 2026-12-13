@@ -12,14 +12,14 @@ RSpec.describe NewsSuggestions::Gdelt::Parser do
     { articles: articles }.to_json
   end
 
-  it 'reads url, title and seen date from each article' do
+  it 'reads the URL and title without treating discovery as publication' do
     candidates = parser.call(sample)
 
     expect(candidates.map(&:url)).to eq(%w[https://news.example/2026/12/jordan-example-inquest
                                            https://other.example/story?id=7])
     expect(candidates.first).to have_attributes(
       title: 'Jordan Example inquest opens in Houston', snippet: '',
-      published_on: Date.new(2026, 12, 10), source: 'gdelt'
+      published_on: nil, source: 'gdelt'
     )
   end
 
@@ -53,14 +53,14 @@ RSpec.describe NewsSuggestions::Gdelt::Parser do
     expect(candidates.map(&:url)).to eq(['https://a.example/3'])
   end
 
-  it 'leaves the date empty when the seen date cannot be read' do
+  it 'ignores missing and alternate observation dates' do
     candidates = parser.call(body([
       { url: 'https://a.example/1', title: 'Bad day', seendate: '20261399T000000Z' },
       { url: 'https://a.example/2', title: 'No date' },
       { url: 'https://a.example/3', title: 'Other form', seendate: '2026-12-01' }
     ]))
 
-    expect(candidates.map(&:published_on)).to eq([nil, nil, Date.new(2026, 12, 1)])
+    expect(candidates.map(&:published_on)).to eq([nil, nil, nil])
   end
 
   it 'refuses the plain-text rate-limit reply instead of reading it as no results' do

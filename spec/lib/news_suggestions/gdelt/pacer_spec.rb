@@ -16,6 +16,14 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
                         })
   end
 
+  it 'reports a long hold even while the first response is still being read' do
+    pacer.run do
+      pacer.cooldown(3600)
+      expect { pacer.run { raise 'unexpected request' } }.to raise_error(described_class::Busy)
+    end
+    expect(sleeps).to eq([])
+  end
+
   it 'does not wait before the first request and returns the block value' do
     expect(pacer.run { :done }).to eq(:done)
     expect(sleeps).to eq([])
