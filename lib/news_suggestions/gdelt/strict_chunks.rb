@@ -11,7 +11,7 @@ module NewsSuggestions
     # without checking them, so a malformed reply could still decode to valid
     # JSON. Here a size line must be hex digits, optionally followed by
     # well-formed chunk extensions (`;name` or `;name=value`, the value a
-    # token or a quoted string), and end in CRLF; each chunk must be followed
+    # token or a quoted string of HTTP text bytes), and end in CRLF; each chunk must be followed
     # by CRLF; and each trailer line, and the empty line that ends them, must
     # be a header field ending in CRLF. Anything else raises
     # Net::HTTPBadResponse. Trailer fields are otherwise ignored.
@@ -23,9 +23,15 @@ module NewsSuggestions
     # response is read by Net::HTTP as before.
     module StrictChunks
       TOKEN = /[!$%&'*+.^_`|~0-9A-Za-z#-]+/
-      QUOTED = /"(?:[^"\\\r\n]|\\[^\r\n])*"/
+      # HTTP's qdtext and quoted-pair: tab, space, visible ASCII and bytes
+      # 0x80-0xFF; never another control byte or DEL.
+      QDTEXT = /[^\x00-\x08\x0A-\x1F\x7F"\\]/
+      QUOTED_PAIR = /\\[^\x00-\x08\x0A-\x1F\x7F]/
+      QUOTED = /"(?:#{QDTEXT}|#{QUOTED_PAIR})*"/
       EXTENSION = /[ \t]*;[ \t]*#{TOKEN}(?:[ \t]*=[ \t]*(?:#{TOKEN}|#{QUOTED}))?/
-      SIZE_LINE = /\A(\h{1,16})(?:#{EXTENSION})*\r\n\z/
+      # At most 16 significant digits; leading zeros are allowed (the header
+      # byte budget still bounds the line).
+      SIZE_LINE = /\A0*(\h{1,16})(?:#{EXTENSION})*\r\n\z/
       TRAILER_LINE = /\A#{TOKEN}:[^\r\n]*\r\n\z/
       CRLF = "\r\n"
 

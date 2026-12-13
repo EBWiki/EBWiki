@@ -53,6 +53,14 @@ RSpec.describe NewsSuggestions::Gdelt::StrictChunks do
     expect(decode("2\r\n{}\r\n1;name=value\r\n \r\n0\r\nX-Trailer: y\r\n\r\n")).to eq('{} ')
   end
 
+  it 'accepts a chunk size padded with leading zeros' do
+    expect(decode("#{'0' * 20}2\r\n{}\r\n0000\r\n\r\n")).to eq('{}')
+  end
+
+  it 'accepts tabs, escaped visible characters and non-ASCII bytes in a quoted value' do
+    expect(decode("2;a=\"x\ty\\\tz\\q\xC3\xA9\"\r\n{}\r\n0\r\n\r\n".b)).to eq('{}')
+  end
+
   it 'accepts several extensions, spaces around them and quoted values' do
     expect(decode("2 ; a ; b = \"x \\\" y\"\r\n{}\r\n0\r\n\r\n")).to eq('{}')
   end
@@ -62,7 +70,10 @@ RSpec.describe NewsSuggestions::Gdelt::StrictChunks do
     'a size line ended by a bare LF' => "2\n{}\r\n0\r\n\r\n",
     'no size digits' => ";x\r\n{}\r\n0\r\n\r\n",
     'a missing delimiter after a chunk' => "2\r\n{}XX0\r\n\r\n",
-    'too many size digits' => "#{'0' * 17}2\r\n{}\r\n0\r\n\r\n",
+    'more than 16 significant size digits' => "1#{'0' * 16}\r\n{}\r\n0\r\n\r\n",
+    'a NUL in a quoted extension value' => "2;a=\"x\u0000y\"\r\n{}\r\n0\r\n\r\n",
+    'a NUL after a backslash in a quoted extension value' => "2;a=\"x\\\u0000\"\r\n{}\r\n0\r\n\r\n",
+    'a DEL in a quoted extension value' => "2;a=\"x\u007Fy\"\r\n{}\r\n0\r\n\r\n",
     'an empty extension' => "2;\r\n{}\r\n0\r\n\r\n",
     'an extension with an empty value' => "2;a=\r\n{}\r\n0\r\n\r\n",
     'an extension with an unclosed quote' => "2;a=\"x\r\n{}\r\n0\r\n\r\n",
