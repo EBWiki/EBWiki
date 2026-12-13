@@ -22,18 +22,12 @@ module NewsSuggestions
     # SocketLimits installed, which only HttpClient does; every other
     # response is read by Net::HTTP as before.
     module StrictChunks
-      TOKEN = /[!$%&'*+.^_`|~0-9A-Za-z#-]+/
-      # HTTP's qdtext and quoted-pair: tab, space, visible ASCII and bytes
-      # 0x80-0xFF; never another control byte or DEL.
-      QDTEXT = /[^\x00-\x08\x0A-\x1F\x7F"\\]/
-      QUOTED_PAIR = /\\[^\x00-\x08\x0A-\x1F\x7F]/
-      QUOTED = /"(?:#{QDTEXT}|#{QUOTED_PAIR})*"/
-      EXTENSION = /[ \t]*;[ \t]*#{TOKEN}(?:[ \t]*=[ \t]*(?:#{TOKEN}|#{QUOTED}))?/
+      TOKEN = HttpSyntax::TOKEN
+      EXTENSION = /[ \t]*;[ \t]*#{TOKEN}(?:[ \t]*=[ \t]*(?:#{TOKEN}|#{HttpSyntax::QUOTED}))?/
       # At most 16 significant digits; leading zeros are allowed (the header
       # byte budget still bounds the line).
       SIZE_LINE = /\A0*(\h{1,16})(?:#{EXTENSION})*\r\n\z/
-      # A field value: tab, space, visible ASCII and bytes 0x80-0xFF.
-      TRAILER_LINE = /\A#{TOKEN}:[^\x00-\x08\x0A-\x1F\x7F]*\r\n\z/
+      TRAILER_LINE = /\A#{TOKEN}:#{HttpSyntax::FIELD_TEXT}\r\n\z/
       CRLF = "\r\n"
 
       private

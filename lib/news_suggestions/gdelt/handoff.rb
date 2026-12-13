@@ -31,9 +31,14 @@ module NewsSuggestions
         @handed = false
       end
 
+      # The callback and the flag run with interrupts deferred, and the flag
+      # is set only once the callback has returned, so a cancellation can
+      # never leave a reply marked as handed over without its hold.
       def call(code, headers, retry_after_age = nil)
-        @handed = true
-        @block&.call(code, headers, retry_after_age)
+        Thread.handle_interrupt(Object => :never) do
+          @block&.call(code, headers, retry_after_age)
+          @handed = true
+        end
       end
 
       def to_proc

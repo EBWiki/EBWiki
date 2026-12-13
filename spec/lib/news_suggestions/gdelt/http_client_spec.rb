@@ -451,6 +451,18 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       server&.close
     end
 
+    it 'fails the phrase for a header value with a bare CR, instead of raising ArgumentError' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nX-A: a\rb\r\nContent-Length: 2\r\n\r\n{}")
+        client.close
+      end
+
+      expect(source_for(server).call('x')).to have_attributes(status: :failed, error: 'Net::HTTPBadResponse')
+    ensure
+      thread&.kill
+      server&.close
+    end
+
     it 'fails the phrase for a malformed chunk extension' do
       server, thread = serve do |client|
         client.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2;\r\n{}\r\n0\r\n\r\n")

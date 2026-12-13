@@ -117,10 +117,11 @@ RSpec.describe NewsSuggestions::Gdelt::SocketLimits do
     expect(seen.to_h).to eq(status: 200, retry_after: nil, retry_after_at: nil)
   end
 
-  it 'reads only the first line of a reply as its status line' do
+  it 'reads only the first line of a reply as its status line, and refuses a second one as a header' do
     io = socket("HTTP/1.1 200 OK\r\nHTTP/1.1 429 Slow\r\n\r\n")
-    3.times { io.readline }
+    io.readline
 
+    expect { io.readline }.to raise_error(Net::HTTPBadResponse)
     expect(seen.status).to eq(200)
   end
 
@@ -155,5 +156,64 @@ RSpec.describe NewsSuggestions::Gdelt::SocketLimits do
 
     expect { io.readuntil("\n", true) }.to raise_error(EOFError)
     expect(seen.retry_after).to be_nil
+  end
+
+  {
+    'a bare CR inside a value' => "X-A: a\rb\r\n",
+    'a NUL in a value' => "X-A: a\u0000b\r\n",
+    'a DEL in a value' => "X-A: a\u007Fb\r\n",
+    'a space inside the name' => "Bad Name: x\r\n",
+    'no colon' => "NoColon\r\n",
+    'an empty name' => ": x\r\n",
+    'a continuation before any field' => " 30\r\n",
+    'a line of only spaces' => "   \r\n"
+  }.each do |problem, line|
+    it "refuses a header line with #{problem}" do
+      io = socket("HTTP/1.1 429 Too Many Requests\r\n#{line}")
+      io.readline
+
+      expect { io.readline }.to raise_error(Net::HTTPBadResponse)
+      expect(seen.status).to eq(429)
+    end
+  end
+
+  it 'accepts tabs, non-ASCII bytes, space before the colon and folded values' do
+    io = socket("HTTP/1.1 429 Too Many Requests\r\nX-A: a\tb\xC3\xA9\r\nX-B : c\r\n d\r\nRetry-After: 30\n\r\n".b)
+    5.times { io.readline }
+
+    expect(seen.to_h).to eq(status: 429, retry_after: '30', retry_after_at: 0.0)
+  end
+
+  it 'refuses an unfinished line as soon as it passes the budget left, before the read times out' do
+    io = socket("HTTP/1.1 200 OK\r\nX-Long: #{'x' * 200}", header_bytes: 100)
+    io.readline
+
+    expect { io.readline }.to raise_error(NewsSuggestions::Gdelt::HttpClient::TooLarge)
+  end
+
+  it 'counts a complete line only through its newline, not the body buffered after it' do
+    io = socket("HTTP/1.1 200 OK\r\n\r\n#{'x' * 1000}", header_bytes: 100)
+
+    expect(2.times.map { io.readline }).to eq(['HTTP/1.1 200 OK', ''])
+  end
+
+  it 'records a Retry-After in full even if the caller is cancelled while it is being recorded' do
+    target = Thread.current
+    fired = false
+    clock = lambda do
+      if seen.retry_after && !fired
+        fired = true
+        Thread.new { target.raise(Interrupt) }.join
+      end
+      0.0
+    end
+    settings = described_class::Settings.new(header_bytes: 1000, stop_at: 30.0, clock: clock, seen: seen)
+    io = described_class.install(
+      Net::BufferedIO.new(StringIO.new("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\n")), settings
+    )
+    io.readline
+
+    expect { io.readline }.to raise_error(Interrupt)
+    expect(seen.to_h).to eq(status: 429, retry_after: '30', retry_after_at: 0.0)
   end
 end

@@ -10,8 +10,10 @@ module NewsSuggestions
     # too) counts against `header_bytes`. That covers status lines and the
     # headers of every response block (a 103 block and the final one alike),
     # chunk-size lines and chunked trailers. While a line is being read the
-    # buffer is checked after each fill, so one endless line cannot grow
-    # without bound either. Body data is read with `read`, so it is never
+    # buffer is checked after each fill, counting only through the next
+    # newline: an unfinished line is refused as soon as it passes what is
+    # left of the budget, and body bytes already buffered after a complete
+    # line are not counted. Body data is read with `read`, so it is never
     # counted. Net::HTTP itself has no such limit.
     #
     # Deadline: once `stop_at` has passed, the next line read, body read or
@@ -20,12 +22,10 @@ module NewsSuggestions
     # reads included. Before that, each fill's read timeout is cut to the
     # time left.
     #
-    # Reply seen: the status of the latest status line, and a Retry-After
-    # read in that block's headers, are written to `seen` as they arrive, so
-    # a 429 that breaks off before its headers are handed over can still be
-    # honoured. Only the line where a reply starts is read as a status line:
-    # after a 1xx block another reply follows, but once the final headers
-    # end, `seen` is frozen, so chunk sizes and trailers never change it.
+    # Reply seen: each line is checked and recorded by a ReplyTracker. The
+    # blocking fill stays interruptible, but taking a line from the buffer
+    # and recording it cannot be split by Thread#raise or Thread#kill, so a
+    # status or Retry-After that was read is never lost.
     module SocketLimits
       Settings = Data.define(:header_bytes, :stop_at, :clock, :seen)
       # What the socket has read of the current reply's head so far.
@@ -36,14 +36,6 @@ module NewsSuggestions
           retry_after_at && (now - retry_after_at)
         end
       end
-
-      # A buffer fill reads at most this many bytes past the current line.
-      READ_SLACK = Net::BufferedIO::BUFSIZE
-      # The whole line must have the shape Net::HTTPResponse accepts: an
-      # optional version, whitespace, exactly three digits, then the end or
-      # whitespace and a reason. "HTTP/1.1 4290" records no status.
-      STATUS_LINE = %r{\AHTTP(?:/\d+\.\d+)?\s+(\d\d\d)(?:\s+.*)?\z}i
-      RETRY_AFTER_LINE = /\Aretry-after[ \t]*:(.*)\z/im
 
       def self.install(socket, settings)
         socket.extend(self)
@@ -59,15 +51,18 @@ module NewsSuggestions
       # net-http reads header lines with ignore_eof, so "Retry-After: 3" and
       # then a close would otherwise count as a whole header.
       def readuntil(terminator, *)
-        check_deadline
-        @reading_line = true
-        line = super
-        raise EOFError, 'connection closed mid-line' unless line.end_with?(terminator)
+        Thread.handle_interrupt(Object => :never) do
+          check_deadline
+          @line_terminator = terminator
+          check_line_buffer
+          line = super
+          raise EOFError, 'connection closed mid-line' unless line.end_with?(terminator)
 
-        count_line(line)
-        line
-      ensure
-        @reading_line = false
+          count_line(line)
+          line
+        ensure
+          @line_terminator = nil
+        end
       end
 
       def read(*)
@@ -78,10 +73,12 @@ module NewsSuggestions
       private
 
       def rbuf_fill
-        cap_read_timeout
-        result = super
-        check_line_buffer if @reading_line
-        result
+        Thread.handle_interrupt(Object => :immediate) do
+          cap_read_timeout
+          result = super
+          check_line_buffer if @line_terminator
+          result
+        end
       end
 
       def cap_read_timeout
@@ -99,56 +96,23 @@ module NewsSuggestions
       end
 
       def count_line(line)
-        note_reply(line)
+        tracker.note(line)
         @line_bytes_read = line_bytes_read + line.bytesize
         refuse_headers if line_bytes_read > @socket_limits.header_bytes
       end
 
-      def note_reply(line)
-        seen = @socket_limits.seen
-        case @reply_part || :status
-        when :status then note_status(seen, line.chomp[STATUS_LINE, 1])
-        when :head then note_header(seen, line)
-        end
+      def tracker
+        @tracker ||= ReplyTracker.new(@socket_limits.seen, @socket_limits.clock)
       end
 
-      # A line net-http would refuse as a status line ends tracking too.
-      def note_status(seen, status)
-        seen.status = status&.to_i
-        seen.retry_after = seen.retry_after_at = nil
-        @retry_after_open = false
-        @reply_part = status ? :head : :body
-      end
-
-      # A 1xx block is followed by another reply; any other ends tracking.
-      # A line starting with a space or tab continues the header before it,
-      # joined the way net-http joins it, so a Retry-After folded onto the
-      # next line is still kept if the reply then breaks off.
-      def note_header(seen, line)
-        if line.strip.empty?
-          @reply_part = (100..199).cover?(seen.status) ? :status : :body
-        elsif line.start_with?(' ', "\t")
-          fold_retry_after(seen, line.strip) if @retry_after_open
-        else
-          @retry_after_open = false
-          value = line[RETRY_AFTER_LINE, 1] unless seen.retry_after
-          note_retry_after(seen, value.strip) if value
-        end
-      end
-
-      def note_retry_after(seen, value)
-        seen.retry_after = value
-        seen.retry_after_at = @socket_limits.clock.call
-        @retry_after_open = true
-      end
-
-      def fold_retry_after(seen, more)
-        note_retry_after(seen, [seen.retry_after, more].reject(&:empty?).join(' '))
-      end
-
+      # The bytes of the line being read, checked when the read starts and
+      # after each fill: through the next terminator if one is buffered,
+      # otherwise everything buffered.
       def check_line_buffer
-        unread = @rbuf.bytesize - (@rbuf_offset || 0)
-        refuse_headers if line_bytes_read + unread > @socket_limits.header_bytes + READ_SLACK
+        offset = @rbuf_offset || 0
+        stop = @rbuf.index(@line_terminator, offset)
+        pending = (stop ? stop + @line_terminator.bytesize : @rbuf.bytesize) - offset
+        refuse_headers if line_bytes_read + pending > @socket_limits.header_bytes
       end
 
       def line_bytes_read
