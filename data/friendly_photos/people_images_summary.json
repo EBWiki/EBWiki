@@ -6,8 +6,5 @@
   "flagged_only": 0,
   "not_found": 899,
   "search_error": 0,
-  "people": 4037,
-  "search_failure_reasons": {
-    "wikimedia_commons mediawiki_cirrussearch-too-busy-error": 13
-  }
+  "people": 4037
 }
