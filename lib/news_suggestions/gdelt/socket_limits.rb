@@ -55,11 +55,7 @@ module NewsSuggestions
           check_deadline
           @line_terminator = terminator
           check_line_buffer
-          line = super
-          raise EOFError, 'connection closed mid-line' unless line.end_with?(terminator)
-
-          count_line(line)
-          line
+          take_line(super)
         ensure
           @line_terminator = nil
         end
@@ -93,6 +89,13 @@ module NewsSuggestions
         refuse(HttpClient::DeadlineExceeded, 'request deadline passed') unless left.positive?
 
         left
+      end
+
+      def take_line(line)
+        raise EOFError, 'connection closed mid-line' unless line.end_with?(@line_terminator)
+
+        count_line(line)
+        line
       end
 
       def count_line(line)
