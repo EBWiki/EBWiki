@@ -18,6 +18,10 @@ ActionController::Base.allow_rescue = false
 DatabaseCleaner.strategy = :deletion
 Cucumber::Rails::Database.javascript_strategy = :deletion
 
+# Rails loads routes lazily in tests, and Devise sets up Warden's session
+# serializer only when they load. Load them now, or the first sign-in is
+# stored in a form Devise can't read back.
+Rails.application.reload_routes!
 Warden.test_mode!
 After { Warden.test_reset! }
 
