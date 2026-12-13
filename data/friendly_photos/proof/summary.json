@@ -3,6 +3,7 @@
     "title": "News and memorial photos: sure match",
     "people": 12,
     "photos_shown": 12,
+    "too_small": 3,
     "not_shown": 0,
     "failed": {}
   },
@@ -10,6 +11,7 @@
     "title": "News and memorial photos: to check",
     "people": 49,
     "photos_shown": 38,
+    "too_small": 2,
     "not_shown": 0,
     "failed": {
       "network_error": 4,
@@ -22,6 +24,7 @@
     "title": "Free-license photos: to check",
     "people": 14,
     "photos_shown": 14,
+    "too_small": 2,
     "not_shown": 0,
     "failed": {}
   },
@@ -29,6 +32,7 @@
     "title": "Listed for review only (photo not shown)",
     "people": 4,
     "photos_shown": 0,
+    "too_small": 0,
     "not_shown": 4,
     "failed": {}
   }
