@@ -58,19 +58,20 @@ module NewsSuggestions
       # The timeout only interrupts blocking reads, so CPU-only steps (the
       # header block, an already buffered body) are checked against the same
       # deadline here, and a late reply never comes back as a success.
-      def fetch(uri, stop_at)
+      def fetch(uri, stop_at, &)
         response = nil
         connection(uri).start do |http|
-          http.request(Net::HTTP::Get.new(uri)) do |reply|
-            headers = reply.to_hash
-            yield reply.code.to_i, headers if block_given?
-            check_deadline(stop_at)
-            body = read_limited(reply)
-            response = Response.new(code: reply.code.to_i, body: body, headers: headers)
-          end
+          http.request(Net::HTTP::Get.new(uri)) { |reply| response = handle(reply, stop_at, &) }
         end
         check_deadline(stop_at)
         response
+      end
+
+      def handle(reply, stop_at)
+        headers = reply.to_hash
+        yield reply.code.to_i, headers if block_given?
+        check_deadline(stop_at)
+        Response.new(code: reply.code.to_i, body: read_limited(reply), headers: headers)
       end
 
       def check_deadline(stop_at)
