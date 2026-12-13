@@ -26,7 +26,9 @@ module FriendlyPhotos
 
     def call(query:)
       data = @http.get_json(API, search_params(query))
-      MediaWikiPages.from(data).filter_map { |page| hit_for(page) }
+      pages = MediaWikiPages.from(data).select { |page| page_image(page) }
+      rights = rights_for(pages)
+      pages.map { |page| hit_for(page, rights) }
     end
 
     private
@@ -44,27 +46,34 @@ module FriendlyPhotos
       }
     end
 
-    def hit_for(page)
+    def page_image(page)
       return unless page.is_a?(Hash)
 
       image = page.dig('original', 'source').to_s
-      return if image.strip.empty?
-
-      rights = rights_for(page['pageimage'], image)
-      build_hit(page, image, rights)
+      image unless image.strip.empty?
     end
 
-    def rights_for(filename, image)
-      return unless SourcePolicy.commons_file_url?(image)
+    # One Commons request for every file Wikipedia hosts on Commons. A failure
+    # leaves every result listed without rights, as a missing record does.
+    def rights_for(pages)
+      names = pages.select { |page| SourcePolicy.commons_file_url?(page_image(page)) }
+                   .map { |page| page['pageimage'] }
+      return {} if names.empty?
 
-      @rights.call(filename)
+      @rights.call_many(names)
     rescue StandardError => e
       @reporter.report(
         event: 'commons_rights_lookup_failed',
         error: e,
         provider: CommonsRights::PROVIDER
       )
-      nil
+      {}
+    end
+
+    def hit_for(page, rights)
+      image = page_image(page)
+      found = rights[CommonsRights.key(page['pageimage'])] if SourcePolicy.commons_file_url?(image)
+      build_hit(page, image, found)
     end
 
     def build_hit(page, image, rights)
