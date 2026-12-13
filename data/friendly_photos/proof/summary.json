@@ -22,18 +22,18 @@
   },
   "free_check": {
     "title": "Free-license photos: to check",
-    "people": 14,
-    "photos_shown": 14,
-    "too_small": 2,
+    "people": 15,
+    "photos_shown": 15,
+    "too_small": 3,
     "not_shown": 0,
     "failed": {}
   },
   "review_only": {
     "title": "Listed for review only (photo not shown)",
-    "people": 4,
+    "people": 3,
     "photos_shown": 0,
     "too_small": 0,
-    "not_shown": 4,
+    "not_shown": 3,
     "failed": {}
   }
 }
