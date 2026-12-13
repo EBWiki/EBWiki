@@ -31,11 +31,6 @@ RSpec.describe NewsSuggestions::Gdelt::Parser do
     expect(parser.call(body([]))).to eq([])
   end
 
-  it 'refuses a list that has entries but no usable article' do
-    expect { parser.call(body([{ title: 'No address' }, 'just a string'])) }
-      .to raise_error(described_class::Error, /no usable articles/)
-  end
-
   it 'refuses an articles value that is not a list' do
     expect { parser.call({ articles: 'none' }.to_json) }
       .to raise_error(described_class::Error, /articles list/)
@@ -44,6 +39,11 @@ RSpec.describe NewsSuggestions::Gdelt::Parser do
   it 'refuses an object with other keys and no articles, such as an error reply' do
     expect { parser.call({ error: 'query too short' }.to_json) }
       .to raise_error(described_class::Error, /articles list/)
+  end
+
+  it 'distinguishes a wholly unusable list from a search with no matches' do
+    expect { parser.call(body([{ title: 'Missing link' }, nil])) }
+      .to raise_error(described_class::Error, /no usable articles/)
   end
 
   it 'skips articles with no title, no web address, or that are not objects' do

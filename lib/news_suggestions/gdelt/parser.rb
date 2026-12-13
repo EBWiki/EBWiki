@@ -28,7 +28,7 @@ module NewsSuggestions
         raise Error, 'expected an articles list' unless articles.is_a?(Array)
 
         candidates = articles.filter_map { |article| candidate(article) }
-        raise Error, 'no usable articles in the list' if candidates.empty? && articles.any?
+        raise Error, 'no usable articles' if !articles.empty? && candidates.empty?
 
         candidates
       end
