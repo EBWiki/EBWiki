@@ -20,7 +20,7 @@ module NewsSuggestions
                         OpenSSL::SSL::SSLError, Net::HTTPBadResponse, URI::InvalidURIError].freeze
 
       def initialize(http: HttpClient.new, request: Request.new, parser: Parser.new,
-                     pacer: Pacer.shared, now: -> { Time.now })
+                     pacer: Pacer.shared, now: -> { Time.now.utc })
         @http = http
         @request = request
         @parser = parser

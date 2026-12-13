@@ -15,7 +15,7 @@ module NewsSuggestions
 
       module_function
 
-      def seconds(value, now: Time.now)
+      def seconds(value, now: Time.now.utc)
         text = value.to_s.strip
         return nil if text.empty?
         return text.to_f if text.match?(SECONDS)
@@ -27,7 +27,7 @@ module NewsSuggestions
 
       # The first Retry-After value among headers whose names may be in any
       # letter case and whose values may be strings or arrays of strings.
-      def from_headers(headers, now: Time.now)
+      def from_headers(headers, now: Time.now.utc)
         _, value = headers.to_h.find { |name, _| name.to_s.casecmp?('retry-after') }
         seconds(Array(value).first, now: now)
       end
