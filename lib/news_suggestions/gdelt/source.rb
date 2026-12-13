@@ -30,14 +30,21 @@ module NewsSuggestions
       # A cooldown this source set, and when (monotonic clock).
       Hold = Data.define(:seconds, :at)
 
+      # Wall time reads HTTP-date Retry-After values; monotonic time measures
+      # how much of a hold is left. Both are injectable for tests.
+      Clock = Data.define(:now, :monotonic) do
+        def self.system
+          new(now: -> { Time.now.utc },
+              monotonic: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
+        end
+      end
+
       def initialize(http: HttpClient.new, request: Request.new, parser: Parser.new,
-                     pacer: Pacer.shared, now: -> { Time.now.utc },
-                     clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
+                     pacer: Pacer.shared, clock: Clock.system)
         @http = http
         @request = request
         @parser = parser
         @pacer = pacer
-        @now = now
         @clock = clock
       end
 
@@ -88,15 +95,15 @@ module NewsSuggestions
       # least the pacer's interval when GDELT gives no readable Retry-After,
       # since its rate-limit text asks for 5 seconds.
       def hold(headers)
-        seconds = RetryAfter.from_headers(headers, now: @now.call) || Pacer::DEFAULT_INTERVAL
+        seconds = RetryAfter.from_headers(headers, now: @clock.now.call) || Pacer::DEFAULT_INTERVAL
         @pacer.cooldown(seconds)
-        Hold.new(seconds: seconds, at: @clock.call)
+        Hold.new(seconds: seconds, at: @clock.monotonic.call)
       end
 
       # The wait still left when the result is reported, so time spent
       # reading the body is not counted twice. Rounded to milliseconds.
       def remaining(held)
-        [held.seconds - (@clock.call - held.at), 0.0].max.round(3)
+        [held.seconds - (@clock.monotonic.call - held.at), 0.0].max.round(3)
       end
     end
   end

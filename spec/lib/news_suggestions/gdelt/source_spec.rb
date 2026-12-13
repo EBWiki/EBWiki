@@ -11,7 +11,8 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
   let(:now) { Time.utc(2026, 12, 13, 12, 0, 0) }
   let(:ticks) { [0.0] }
   let(:source) do
-    described_class.new(http: http, pacer: pacer, now: -> { now }, clock: -> { ticks.first })
+    described_class.new(http: http, pacer: pacer,
+                        clock: described_class::Clock.new(now: -> { now }, monotonic: -> { ticks.first }))
   end
   let(:article_body) do
     { articles: [{ url: 'https://a.example/1', title: 'Story', seendate: '20261201T000000Z' }] }.to_json
@@ -85,7 +86,8 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
       clock[0] += 5 # the reply takes 5 seconds to arrive
       reply(429, 'slow down', 'retry-after' => ['30'])
     end
-    paced = described_class.new(http: http, pacer: real_pacer, now: -> { now })
+    paced = described_class.new(http: http, pacer: real_pacer,
+                                clock: described_class::Clock.new(now: -> { now }, monotonic: -> { 0.0 }))
 
     paced.call('first')
     paced.call('second')
