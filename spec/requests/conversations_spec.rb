@@ -146,6 +146,24 @@ RSpec.describe 'Conversations', type: :request do
       end
     end
 
+    context 'when the reply is blank' do
+      before do
+        sign_in user
+        post "/conversations/#{conversation.id}/reply", params: { message: { body: '' } }
+      end
+
+      it 'shows the conversation again with the error instead of claiming it was sent' do
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include(ERB::Util.html_escape("Reply can't be blank"))
+        expect(response.body).not_to include('Your reply message was successfully sent!')
+        expect(response.body).to include(conversation.subject)
+      end
+
+      it 'adds no message' do
+        expect(conversation.count_messages).to eq 1
+      end
+    end
+
     context 'when not authenticated' do
       before { post "/conversations/#{conversation.id}/reply" }
 
