@@ -22,7 +22,7 @@ RSpec.describe FriendlyPhotos::ImageReportCli do
             'LicenseShortName' => { 'value' => 'CC BY 4.0' },
             'LicenseUrl' => { 'value' => 'https://creativecommons.org/licenses/by/4.0' },
             'Artist' => { 'value' => 'A. Photographer' },
-            'ImageDescription' => { 'value' => 'Jane Doe in Albany' }
+            'ImageDescription' => { 'value' => 'Jane Doe in Albany, killed by police in 2019' }
           }
         }]
       } } }

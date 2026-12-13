@@ -20,7 +20,7 @@ module PeopleReportHelpers
       image_url: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Jane_Doe.jpg',
       page_url: 'https://commons.wikimedia.org/wiki/File:Jane_Doe.jpg',
       license: 'CC BY-SA 4.0', license_url: 'https://creativecommons.org/licenses/by-sa/4.0/',
-      author: 'A. Photographer', description: 'Jane Doe at a community event', likely_mugshot: false,
+      author: 'A. Photographer', description: 'Jane Doe, killed by police in 2019', likely_mugshot: false,
       **overrides
     )
   end

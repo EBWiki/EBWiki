@@ -13,6 +13,13 @@ RSpec.describe FriendlyPhotos::PersonName do
     expect(name.found_in?('Janet Doerr')).to be(false)
   end
 
+  it 'needs the last name to follow the first within two words' do
+    name = described_class.new('Asia Williams')
+    expect(name.found_in?('Asia Marie Ann Williams')).to be(true)
+    expect(name.found_in?('Map of Asia, drawn by Samuel Williams')).to be(false)
+    expect(name.found_in?('Williams Asia')).to be(false)
+  end
+
   it 'never matches a single-word name' do
     expect(described_class.new('Jane').found_in?('Jane Jane')).to be(false)
   end

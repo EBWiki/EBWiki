@@ -29,12 +29,17 @@ module FriendlyPhotos
       tokens.empty?
     end
 
-    # True when the first and last name both appear as whole words in text.
+    # Most words allowed between the first and last name (a middle name and
+    # an initial), so "Jane A. Doe" matches but a list of names does not.
+    MAX_GAP = 2
+
+    # True when the first name is followed by the last name in text, with at
+    # most MAX_GAP words between them.
     def found_in?(text)
       return false if first.nil? || last.nil?
 
       words = PersonName.words(text)
-      words.include?(first) && words.include?(last)
+      words.each_index.any? { |index| words[index] == first && last_follows?(words, index) }
     end
 
     def self.words(text)
@@ -42,6 +47,10 @@ module FriendlyPhotos
     end
 
     private
+
+    def last_follows?(words, index)
+      words[(index + 1), MAX_GAP + 1].to_a.include?(last)
+    end
 
     def normalize(value)
       value.unicode_normalize(:nfkd).gsub(/\p{Mn}/, '').downcase
