@@ -271,4 +271,15 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
     expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 18.0)
     expect(pacer).to have_received(:cooldown).with(18.0).once
   end
+
+  it 'does not age the default hold when the Retry-After seconds are too large to read' do
+    allow(pacer).to receive(:interval).and_return(1.0)
+    allow(http).to receive(:get).and_raise(
+      NewsSuggestions::Gdelt::HttpClient::RateLimitedReply.new('broke off', status: 429, retry_after: '9' * 400,
+                                                               retry_after_age: 6.0)
+    )
+
+    expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 5.0)
+    expect(pacer).to have_received(:cooldown).with(5.0)
+  end
 end

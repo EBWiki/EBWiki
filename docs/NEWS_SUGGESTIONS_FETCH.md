@@ -43,8 +43,10 @@ Any object with `call(query)` returning a `FetchResult` can replace
 - A 429 whose headers break off (a limit, the deadline, a dropped
   connection) before they are handed over: throttled. The Retry-After
   already read sets the hold, or the default 5 seconds if none was read.
-  A Retry-After in seconds is counted from when that header line arrived,
-  so a stall after it does not lengthen the wait.
+  A Retry-After folded onto continuation lines is joined the way net-http
+  joins it. A readable Retry-After in seconds is counted from when that
+  header line arrived, so a stall after it does not lengthen the wait; the
+  default 5 seconds is never shortened.
 - A Transfer-Encoding other than a single `chunked` field (a second field,
   even an empty one, or a list counts as other): failed, before the body
   is read.

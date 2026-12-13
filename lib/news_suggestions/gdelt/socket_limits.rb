@@ -111,21 +111,34 @@ module NewsSuggestions
       def note_status(seen, status)
         seen.status = status&.to_i
         seen.retry_after = seen.retry_after_at = nil
+        @retry_after_open = false
         @reply_part = status ? :head : :body
       end
 
       # A 1xx block is followed by another reply; any other ends tracking.
+      # A line starting with a space or tab continues the header before it,
+      # joined the way net-http joins it, so a Retry-After folded onto the
+      # next line is still kept if the reply then breaks off.
       def note_header(seen, line)
         if line.strip.empty?
           @reply_part = (100..199).cover?(seen.status) ? :status : :body
-        elsif !seen.retry_after && (value = line[RETRY_AFTER_LINE, 1])
-          note_retry_after(seen, value.strip)
+        elsif line.start_with?(' ', "\t")
+          fold_retry_after(seen, line.strip) if @retry_after_open
+        else
+          @retry_after_open = false
+          value = line[RETRY_AFTER_LINE, 1] unless seen.retry_after
+          note_retry_after(seen, value.strip) if value
         end
       end
 
       def note_retry_after(seen, value)
         seen.retry_after = value
         seen.retry_after_at = @socket_limits.clock.call
+        @retry_after_open = true
+      end
+
+      def fold_retry_after(seen, more)
+        note_retry_after(seen, [seen.retry_after, more].reject(&:empty?).join(' '))
       end
 
       def check_line_buffer

@@ -115,15 +115,16 @@ module NewsSuggestions
         FetchResult.failed(query, e.message)
       end
 
-      # Sets the cooldown and returns it with the time it started. A
+      # Sets the cooldown and returns it with the time it started. A readable
       # Retry-After in seconds counts from when it arrived, `age` seconds ago,
       # so a stall after it is not added to the wait; an HTTP date is already
       # read against the current time. Holds at least the pacer's interval
       # when GDELT gives no readable Retry-After, since its rate-limit text
       # asks for 5 seconds.
       def hold(headers, age: nil)
-        seconds = RetryAfter.from_headers(headers, now: @clock.now.call) || Pacer::DEFAULT_INTERVAL
-        age = RetryAfter.in_seconds?(headers) ? [age.to_f, 0.0].max : 0.0
+        given = RetryAfter.from_headers(headers, now: @clock.now.call)
+        seconds = given || Pacer::DEFAULT_INTERVAL
+        age = given && RetryAfter.in_seconds?(headers) ? [age.to_f, 0.0].max : 0.0
         @pacer.cooldown([seconds - age, 0.0].max)
         Hold.new(seconds: seconds, at: @clock.monotonic.call - age)
       end

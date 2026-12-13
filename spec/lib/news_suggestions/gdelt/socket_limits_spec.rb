@@ -123,4 +123,21 @@ RSpec.describe NewsSuggestions::Gdelt::SocketLimits do
 
     expect(seen.status).to eq(200)
   end
+
+  it 'keeps a Retry-After folded onto continuation lines, joined as net-http joins it' do
+    { "Retry-After:\r\n 30\r\n" => '30', "Retry-After: 3\r\n\t0\r\n" => '3 0' }.each do |field, value|
+      seen.retry_after = nil
+      io = socket("HTTP/1.1 429 Too Many Requests\r\n#{field}")
+      3.times { io.readline }
+
+      expect(seen.retry_after).to eq(value)
+    end
+  end
+
+  it 'does not fold a continuation line into Retry-After after another header' do
+    io = socket("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\nX-Other: a\r\n b\r\n")
+    4.times { io.readline }
+
+    expect(seen.retry_after).to eq('30')
+  end
 end

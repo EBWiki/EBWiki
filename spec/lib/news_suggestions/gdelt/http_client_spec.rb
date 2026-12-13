@@ -324,6 +324,26 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       server&.close
     end
 
+    it 'lets Source hold for a folded Retry-After when the 429 breaks off mid-headers' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After:\r\n 30\r\n")
+        sleep 3
+      end
+      source = NewsSuggestions::Gdelt::Source.new(
+        http: described_class.new(deadline: 0.3),
+        request: instance_double(NewsSuggestions::Gdelt::Request, url: address(server)),
+        pacer: NewsSuggestions::Gdelt::Pacer.new(waiter: ->(*) {})
+      )
+
+      result = source.call('x')
+
+      expect(result.status).to eq(:throttled)
+      expect(result.retry_after).to be_between(29.0, 29.8)
+    ensure
+      thread&.kill
+      server&.close
+    end
+
     it 'lets Source hold for the Retry-After a stalled 429 sent, counted from its arrival' do
       server, thread = serve do |client|
         client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\n")
