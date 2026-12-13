@@ -18,13 +18,23 @@ module NewsSuggestions
 
       # Returns a Response with an Integer code, the body and lowercase header
       # names. Network failures raise; Source turns them into an error result.
+      # Net::HTTP's own retry of idempotent requests is off, so every request
+      # that reaches GDELT has gone through the pacer.
       def get(url)
         uri = URI.parse(url)
-        options = { use_ssl: uri.scheme == 'https', open_timeout: @timeout, read_timeout: @timeout }
-        reply = Net::HTTP.start(uri.host, uri.port, **options) do |http|
-          http.request(Net::HTTP::Get.new(uri))
-        end
+        reply = connection(uri).start { |http| http.request(Net::HTTP::Get.new(uri)) }
         Response.new(code: reply.code.to_i, body: reply.body.to_s, headers: reply.to_hash)
+      end
+
+      private
+
+      def connection(uri)
+        http = Net::HTTP.new(uri.host, uri.port)
+        http.use_ssl = uri.scheme == 'https'
+        http.open_timeout = @timeout
+        http.read_timeout = @timeout
+        http.max_retries = 0
+        http
       end
     end
   end

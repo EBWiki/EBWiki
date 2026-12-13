@@ -8,7 +8,8 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
   let(:calls) { [] }
   let(:pacer) { instance_double(NewsSuggestions::Gdelt::Pacer) }
   let(:http) { instance_double(NewsSuggestions::Gdelt::HttpClient) }
-  let(:source) { described_class.new(http: http, pacer: pacer) }
+  let(:now) { Time.utc(2026, 12, 13, 12, 0, 0) }
+  let(:source) { described_class.new(http: http, pacer: pacer, now: -> { now }) }
   let(:article_body) do
     { articles: [{ url: 'https://a.example/1', title: 'Story', seendate: '20261201T000000Z' }] }.to_json
   end
@@ -17,7 +18,10 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
     response_class.new(code: code, body: body, headers: headers)
   end
 
-  before { allow(pacer).to receive(:wait) { calls << :wait } }
+  before do
+    allow(pacer).to receive(:wait) { calls << :wait }
+    allow(pacer).to receive(:cooldown)
+  end
 
   it 'returns the candidates from a 200 reply, after waiting its turn' do
     allow(http).to receive(:get) do |url|
@@ -45,14 +49,42 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
 
     result = source.call('x')
 
-    expect(result).to have_attributes(status: :throttled, candidates: [], retry_after: 5)
+    expect(result).to have_attributes(status: :throttled, candidates: [], retry_after: 5.0)
     expect(result.ok?).to be(false)
+    expect(pacer).to have_received(:cooldown).with(5.0)
   end
 
-  it 'uses a Retry-After header when GDELT sends one' do
-    allow(http).to receive(:get).and_return(reply(429, 'slow down', 'retry-after' => ['30']))
+  {
+    ['30'] => 30.0, '010' => 10.0, '2.5' => 2.5, '0' => 0.0,
+    'Sun, 13 Dec 2026 12:00:45 GMT' => 45.0, 'Sun, 13 Dec 2026 11:00:00 GMT' => 0.0,
+    'soon' => 5.0, '-3' => 5.0
+  }.each do |header, seconds|
+    it "holds later requests #{seconds}s for Retry-After #{header.inspect}" do
+      allow(http).to receive(:get).and_return(reply(429, 'slow down', 'Retry-After' => header))
 
-    expect(source.call('x').retry_after).to eq(30)
+      expect(source.call('x').retry_after).to eq(seconds)
+      expect(pacer).to have_received(:cooldown).with(seconds)
+    end
+  end
+
+  it 'makes the next phrase wait out the whole Retry-After, counted from the 429' do
+    clock = [0.0]
+    sleeps = []
+    sleeper = lambda do |seconds|
+      sleeps << seconds
+      clock[0] += seconds
+    end
+    real_pacer = NewsSuggestions::Gdelt::Pacer.new(clock: -> { clock.first }, sleeper: sleeper)
+    allow(http).to receive(:get) do
+      clock[0] += 5 # the reply takes 5 seconds to arrive
+      reply(429, 'slow down', 'retry-after' => ['30'])
+    end
+    paced = described_class.new(http: http, pacer: real_pacer, now: -> { now })
+
+    paced.call('first')
+    paced.call('second')
+
+    expect(sleeps).to eq([30.0])
   end
 
   it 'reports other status codes as failed' do

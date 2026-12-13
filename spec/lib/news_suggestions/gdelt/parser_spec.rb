@@ -27,9 +27,18 @@ RSpec.describe NewsSuggestions::Gdelt::Parser do
     expect(parser.call('{}')).to eq([])
   end
 
-  it 'treats an empty or non-list articles value as no candidates' do
+  it 'treats an empty articles list as no candidates' do
     expect(parser.call(body([]))).to eq([])
-    expect(parser.call({ articles: 'none' }.to_json)).to eq([])
+  end
+
+  it 'refuses an articles value that is not a list' do
+    expect { parser.call({ articles: 'none' }.to_json) }
+      .to raise_error(described_class::Error, /articles list/)
+  end
+
+  it 'refuses an object with other keys and no articles, such as an error reply' do
+    expect { parser.call({ error: 'query too short' }.to_json) }
+      .to raise_error(described_class::Error, /articles list/)
   end
 
   it 'skips articles with no title, no web address, or that are not objects' do

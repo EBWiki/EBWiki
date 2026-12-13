@@ -13,8 +13,9 @@ writes to the database, and nothing runs on a schedule, a route or a job yet.
 | `NewsSuggestions::Gdelt::Source` | The GDELT source. Builds the request, waits its turn, reads the reply. |
 | `NewsSuggestions::Gdelt::Request` | The article-list search address (newest first, last 3 months, 25 records by default, 250 at most). |
 | `NewsSuggestions::Gdelt::Parser` | Reads `articles[].url`, `title` and `seendate`; ignores every other key. |
-| `NewsSuggestions::Gdelt::Pacer` | Keeps requests at least 5 seconds apart. |
-| `NewsSuggestions::Gdelt::HttpClient` | The only class that touches the network (Net::HTTP, 10 second timeouts). |
+| `NewsSuggestions::Gdelt::Pacer` | Keeps requests at least 5 seconds apart and holds them for a rate-limit cooldown. Synchronized; every Source shares `Pacer.shared` by default. |
+| `NewsSuggestions::Gdelt::RetryAfter` | Reads a Retry-After value: whole or decimal seconds, or an HTTP date. |
+| `NewsSuggestions::Gdelt::HttpClient` | The only class that touches the network (Net::HTTP, 10 second timeouts, no automatic retry). |
 
 Any object with `call(query)` returning a `FetchResult` can replace
 `Gdelt::Source`, so a second provider does not change the Fetcher or Ranker.
@@ -27,9 +28,13 @@ Any object with `call(query)` returning a `FetchResult` can replace
 - 200 with the body `{}`: GDELT found nothing. Recorded on 2026-12-04.
 - 429 with a plain-text body asking for one request every 5 seconds:
   throttled. It is never parsed and never counted as "nothing found".
-  Recorded on 2026-12-04.
-- Any other status, a body that is not a JSON object, or a network error:
-  failed, with the reason. One failed phrase does not stop the others.
+  Every later request in the process waits the Retry-After time (5 seconds
+  when the header is missing or unreadable), counted from when the 429
+  arrived. Recorded on 2026-12-04.
+- Any other status, a body that is not JSON, JSON that is not an object, an
+  `articles` value that is not a list, an object with other keys but no
+  `articles`, or a network error: failed, with the reason. One failed
+  phrase does not stop the others.
 
 Only `Report#complete?` being true means every phrase got an answer.
 
@@ -53,8 +58,13 @@ NewsSuggestions::Ranker.new.call(profile, report.candidates)
    rate limit, not an empty answer.
 4. Check that the ranked suggestions name the person and the place, and that
    `Case.find(id).links.count` has not changed.
-5. Paste one raw reply body (from `NewsSuggestions::Gdelt::HttpClient.new.get(url).body`)
-   into the ticket, so the made-up fixture can be replaced with a real one.
+5. Paste one raw reply body into the ticket, so the made-up fixture can be
+   replaced with a real one:
+
+   ```ruby
+   url = NewsSuggestions::Gdelt::Request.new.url('"Tamir Rice" Cleveland')
+   puts NewsSuggestions::Gdelt::HttpClient.new.get(url).body
+   ```
 
 ## Not yet proven
 

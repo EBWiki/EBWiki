@@ -1,0 +1,36 @@
+# frozen_string_literal: true
+
+require 'time'
+
+module NewsSuggestions
+  module Gdelt
+    # Reads a Retry-After header value as a number of seconds to wait.
+    #
+    # Accepts whole or decimal seconds ("30", "010", "2.5") and HTTP dates
+    # ("Sun, 13 Dec 2026 12:00:30 GMT"). A date in the past means 0. Returns
+    # nil when the value is missing or unreadable, so the caller picks its own
+    # default.
+    module RetryAfter
+      SECONDS = /\A\d+(?:\.\d+)?\z/
+
+      module_function
+
+      def seconds(value, now: Time.now)
+        text = value.to_s.strip
+        return nil if text.empty?
+        return text.to_f if text.match?(SECONDS)
+
+        [Time.httpdate(text) - now, 0.0].max
+      rescue ArgumentError
+        nil
+      end
+
+      # The first Retry-After value among headers whose names may be in any
+      # letter case and whose values may be strings or arrays of strings.
+      def from_headers(headers, now: Time.now)
+        _, value = headers.to_h.find { |name, _| name.to_s.casecmp?('retry-after') }
+        seconds(Array(value).first, now: now)
+      end
+    end
+  end
+end

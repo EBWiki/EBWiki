@@ -9,8 +9,11 @@ module NewsSuggestions
     # Only `articles[].url`, `title` and `seendate` are read; every other key
     # is optional and ignored. An article without a web address or a title is
     # skipped. GDELT answers a search with no results with the body `{}`, not
-    # `{"articles": []}`, so a missing list means none.
-    # Raises Parser::Error when the body is not a JSON object.
+    # `{"articles": []}`, so an empty object means none.
+    # Raises Parser::Error for anything else: a body that is not JSON, JSON
+    # that is not an object, an `articles` value that is not a list, or an
+    # object with other keys but no `articles` (an error reply, say). Those
+    # must never be read as a search that found nothing.
     class Parser
       class Error < StandardError; end
 
@@ -20,8 +23,10 @@ module NewsSuggestions
 
       def call(body)
         data = parse(body)
+        return [] if data.empty?
+
         articles = data['articles']
-        return [] unless articles.is_a?(Array)
+        raise Error, 'expected an articles list' unless articles.is_a?(Array)
 
         articles.filter_map { |article| candidate(article) }
       end

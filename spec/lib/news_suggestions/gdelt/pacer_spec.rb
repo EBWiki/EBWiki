@@ -41,4 +41,42 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
 
     expect(sleeps).to eq([5.0, 5.0])
   end
+
+  it 'holds the next request for a cooldown counted from when it was set' do
+    pacer.wait
+    now[0] += 1
+    pacer.cooldown(30)
+    pacer.wait
+
+    expect(sleeps).to eq([30.0])
+  end
+
+  it 'keeps the longer hold when a shorter cooldown follows' do
+    pacer.cooldown(30)
+    pacer.cooldown(2)
+    pacer.wait
+
+    expect(sleeps).to eq([30.0])
+  end
+
+  it 'still keeps the interval after a cooldown of zero' do
+    pacer.wait
+    pacer.cooldown(0)
+    pacer.wait
+
+    expect(sleeps).to eq([5.0])
+  end
+
+  it 'admits threads that share it one at a time' do
+    real = described_class.new(interval: 0.05)
+    admitted = Queue.new
+    Array.new(4) { Thread.new { admitted << real.wait } }.each(&:join)
+    sorted = Array.new(4) { admitted.pop }.sort
+
+    expect(sorted.each_cons(2).map { |a, b| b - a }).to all(be >= 0.0499)
+  end
+
+  it 'gives every caller the same shared pacer' do
+    expect(described_class.shared).to be(described_class.shared)
+  end
 end

@@ -10,19 +10,22 @@ module NewsSuggestions
     #
     # A 200 reply is parsed into Candidates (an empty list when GDELT found
     # nothing). A 429 reply is "throttled": GDELT sends it as plain text, so it
-    # is never parsed and never read as zero results. Any other reply, a body
-    # that is not a JSON object, or a network failure is "failed". Nothing is
-    # raised for those, so one bad phrase does not stop the others.
+    # is never parsed and never read as zero results, and the pacer holds
+    # every later request for the wait the server asked for. Any other reply,
+    # a body that is not a reply shape GDELT sends, or a network failure is
+    # "failed". Nothing is raised for those, so one bad phrase does not stop
+    # the others.
     class Source
       NETWORK_ERRORS = [IOError, SocketError, SystemCallError, Timeout::Error,
                         OpenSSL::SSL::SSLError, Net::HTTPBadResponse, URI::InvalidURIError].freeze
 
       def initialize(http: HttpClient.new, request: Request.new, parser: Parser.new,
-                     pacer: Pacer.new)
+                     pacer: Pacer.shared, now: -> { Time.now })
         @http = http
         @request = request
         @parser = parser
         @pacer = pacer
+        @now = now
       end
 
       def call(query)
@@ -38,19 +41,20 @@ module NewsSuggestions
       def result_for(query, response)
         case response.code
         when 200 then FetchResult.ok(query, @parser.call(response.body))
-        when 429 then FetchResult.throttled(query, retry_after(response.headers))
+        when 429 then throttled(query, response)
         else FetchResult.failed(query, "HTTP #{response.code}")
         end
       rescue Parser::Error => e
         FetchResult.failed(query, e.message)
       end
 
-      # Seconds from a Retry-After header, or the pacer's interval if GDELT
-      # sent none. Header values may be strings or arrays of strings.
-      def retry_after(headers)
-        value = Array(headers.to_h.find { |name, _| name.to_s.casecmp?('retry-after') }&.last).first
-        seconds = Integer(value.to_s, exception: false)
-        seconds&.positive? ? seconds : Pacer::DEFAULT_INTERVAL.to_i
+      # Waits at least the pacer's interval when GDELT gives no readable
+      # Retry-After, since its rate-limit text asks for 5 seconds.
+      def throttled(query, response)
+        seconds = RetryAfter.from_headers(response.headers, now: @now.call) ||
+                  Pacer::DEFAULT_INTERVAL
+        @pacer.cooldown(seconds)
+        FetchResult.throttled(query, seconds)
       end
     end
   end

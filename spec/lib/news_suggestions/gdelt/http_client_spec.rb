@@ -22,4 +22,11 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
 
     expect { described_class.new.get(url) }.to raise_error(Net::OpenTimeout)
   end
+
+  it 'turns off the automatic retry, so every request goes through the pacer' do
+    connection = described_class.new.send(:connection, URI.parse(url))
+
+    expect(connection.max_retries).to eq(0)
+    expect(connection).to have_attributes(open_timeout: 10, read_timeout: 10, use_ssl?: true)
+  end
 end
