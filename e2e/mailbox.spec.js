@@ -53,7 +53,6 @@ test.describe('compose message', () => {
   })
 
   test('error: blank subject and body are rejected', async ({ page }) => {
-    test.fail(true, 'App bug GKT-2024 item 4: a blank subject returns 500 (fix in #4657)')
     await login(page, ADMIN)
     await page.goto('/conversations/new')
     await page.getByRole('button', { name: 'Send Message' }).click()
@@ -86,7 +85,6 @@ test.describe('reply and trash', () => {
   })
 
   test('error: blank reply is rejected', async ({ page }) => {
-    test.fail(true, 'Fails on main today, cause not yet traced (GKT-2024): no "Reply cannot be blank." message')
     await login(page, ADMIN)
     await page.goto('/conversations/new')
     await page.locator('select[name="conversation[recipients][]"]').selectOption({ label: MEMBER.name })
