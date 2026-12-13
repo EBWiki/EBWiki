@@ -2,11 +2,9 @@
   "news_sure": {
     "title": "News and memorial photos: sure match",
     "people": 16,
-    "photos_shown": 7,
+    "photos_shown": 16,
     "not_shown": 0,
-    "failed": {
-      "not_image": 9
-    }
+    "failed": {}
   },
   "news_check": {
     "title": "News and memorial photos: to check",
