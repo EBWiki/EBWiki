@@ -88,6 +88,12 @@ RSpec.describe FriendlyPhotoReviewList do
     expect { described_class.call(limit: 51, finder: finder) }.to raise_error(ArgumentError)
   end
 
+  it 'refuses a count that is not a whole number' do
+    expect { described_class.call(limit: '10', finder: finder) }
+      .to raise_error(described_class::InvalidLimit, 'limit must be a whole number from 1 to 50')
+    expect { described_class.call(limit: nil, finder: finder) }.to raise_error(ArgumentError)
+  end
+
   it 'changes no case' do
     snapshot = Case.order(:id).pluck(:id, :updated_at, :avatar, :default_avatar_url)
     described_class.call(limit: 10, finder: finder)

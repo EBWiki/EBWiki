@@ -8,6 +8,9 @@ require Rails.root.join('lib/staging_railway_hosts')
 class FriendlyPhotoReviewList
   DEFAULT_LIMIT = 10
   MAX_LIMIT = 50
+  # Raised for a case count outside 1 to MAX_LIMIT; its message is meant for
+  # the person who typed the count.
+  class InvalidLimit < ArgumentError; end
   HOST_LABEL = /[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/i
   HOSTNAME = /\A#{HOST_LABEL}(?:\.#{HOST_LABEL})*\z/
   private_constant :HOST_LABEL
@@ -32,8 +35,8 @@ class FriendlyPhotoReviewList
   end
 
   def initialize(limit:, finder:)
-    unless limit.between?(1, MAX_LIMIT)
-      raise ArgumentError, "limit must be between 1 and #{MAX_LIMIT}"
+    unless limit.is_a?(Integer) && limit.between?(1, MAX_LIMIT)
+      raise InvalidLimit, "limit must be a whole number from 1 to #{MAX_LIMIT}"
     end
 
     @limit = limit
