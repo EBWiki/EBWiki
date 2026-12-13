@@ -18,7 +18,7 @@ module ShootingRecords
     end
 
     def counts
-      rows.map { |row| row['status'] }.tally
+      rows.pluck('status').tally
     end
 
     def to_csv
@@ -52,8 +52,8 @@ module ShootingRecords
 
     def records
       CSV.parse(@csv_text, headers: true).each_with_index.map do |row, i|
-        Record.new(row.to_h.transform_keys { |key| key.to_s.strip.downcase }, line: i + 2,
-                                                                                today: @today)
+        values = row.to_h.transform_keys { |key| key.to_s.strip.downcase }
+        Record.new(values, line: i + 2, today: @today)
       end
     end
   end

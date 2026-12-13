@@ -8,7 +8,7 @@ module ShootingRecords
     attr_reader :line, :date
 
     def initialize(row, line:, today: Date.current)
-      @values = COLUMNS.to_h { |column| [column, row[column].to_s.strip] }
+      @values = COLUMNS.index_with { |column| row[column].to_s.strip }
       @line = line
       @today = today
       @date = parse_date
@@ -23,7 +23,9 @@ module ShootingRecords
     end
 
     def state
-      @state ||= State.find_by(ansi_code: state_code)
+      return @state if defined?(@state)
+
+      @state = State.find_by(ansi_code: state_code)
     end
 
     def normalized_name
