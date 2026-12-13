@@ -25,9 +25,13 @@ class ConversationsController < ApplicationController
   end
 
   def reply
-    current_user.reply_to_conversation(conversation, message_params[:body])
-    flash[:notice] = 'Your reply message was successfully sent!'
-    redirect_to conversation_path(conversation)
+    receipt = current_user.reply_to_conversation(conversation, message_params[:body])
+    if receipt.persisted?
+      flash[:notice] = 'Your reply message was successfully sent!'
+      redirect_to conversation_path(conversation)
+    else
+      render_unsent_reply(receipt.notification)
+    end
   end
 
   def trash
@@ -67,6 +71,16 @@ class ConversationsController < ApplicationController
     @draft = conversation_params
     flash.now[:alert] = errors.excluding('Conversation is invalid').to_sentence
     render :new, status: :unprocessable_content
+  end
+
+  # The reply form has no "Body" label, so body errors are worded as "Reply ...".
+  def render_unsent_reply(message)
+    errors = message.errors.map do |error|
+      error.attribute == :body ? "Reply #{error.message}" : error.full_message
+    end
+    @receipts = conversation.receipts_for(current_user)
+    flash.now[:alert] = errors.to_sentence
+    render :show, status: :unprocessable_content
   end
 
   def mailbox
