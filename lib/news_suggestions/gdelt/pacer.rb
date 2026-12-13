@@ -7,7 +7,7 @@ module NewsSuggestions
     # - the previous request has finished, so a rate-limit reply it got has
     #   already set its cooldown;
     # - at least `interval` seconds have passed since the previous request
-    #   started (GDELT's rate-limit reply asks for one request every 5
+    #   finished (GDELT's rate-limit reply asks for one request every 5
     #   seconds); and
     # - any cooldown set by a rate-limit reply has passed.
     #
@@ -16,7 +16,7 @@ module NewsSuggestions
     # GDELT counts requests per outgoing address, so every Source in a
     # process shares Pacer.shared unless it is given its own.
     #
-    # A caller never waits longer than `max_wait` seconds for a timed delay.
+    # A caller never waits longer than `max_wait` seconds for admission.
     # When a cooldown would hold it longer, `run` raises Pacer::Busy at once
     # with the seconds left, and the request is not sent. The cooldown itself
     # stays in place, so nothing retries early.
@@ -26,8 +26,7 @@ module NewsSuggestions
     # pacer busy. Waiting and the request itself stay interruptible.
     #
     # The clock and the waiter are injectable so tests never wait. The waiter
-    # gets the condition variable, the lock and the seconds to wait (nil means
-    # until signalled).
+    # gets the condition variable, the lock and the seconds to wait.
     class Pacer
       # Raised by `run` when a cooldown has longer to go than `max_wait`.
       class Busy < StandardError
@@ -97,19 +96,23 @@ module NewsSuggestions
       # interrupted, and the slot is taken only after it.
       def admit
         @lock.synchronize do
+          deadline = @clock.call + @max_wait
           loop do
-            delay = ready_at - @clock.call
-            raise Busy, delay if delay > @max_wait
+            now = @clock.call
+            delay = ready_at - now
             break unless @busy || delay.positive?
 
-            wait_for_turn(@busy ? nil : delay)
+            wait_for_turn(delay, deadline - now)
           end
           @busy = true
-          @last_at = @clock.call
         end
       end
 
-      def wait_for_turn(delay)
+      def wait_for_turn(delay, remaining)
+        raise Busy, delay if delay > remaining && delay.positive?
+        raise Busy, @interval if remaining <= 0
+
+        delay = remaining if @busy
         Thread.handle_interrupt(Object => :immediate) { @waiter.call(@ready, @lock, delay) }
       end
 
@@ -117,6 +120,7 @@ module NewsSuggestions
         @lock.synchronize do
           @busy = false
           @ready.broadcast
+          @last_at = @clock.call
         end
       end
 

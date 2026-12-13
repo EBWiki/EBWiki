@@ -135,6 +135,11 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
     end
   end
 
+  it 'rejects a blank phrase without taking a turn' do
+    expect(source.call('  ')).to have_attributes(status: :failed, error: 'blank query')
+    expect(pacer).not_to have_received(:run)
+  end
+
   it 'keeps the 429 cooldown when the 429 body then fails to read' do
     allow(http).to receive(:get) do |_url, &on_headers|
       on_headers.call(429, 'retry-after' => ['30'])

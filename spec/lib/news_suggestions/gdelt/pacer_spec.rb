@@ -45,7 +45,7 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
     expect(sleeps).to eq([])
   end
 
-  it 'counts the interval from when the last request was allowed to start' do
+  it 'counts the interval from when the last request finished' do
     3.times { pacer.run { nil } }
 
     expect(sleeps).to eq([5.0, 5.0])
@@ -98,9 +98,9 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
     clock = [0.0]
     waiting = Queue.new
     waiter = lambda do |ready, lock, seconds|
-      if seconds.nil?
+      if seconds == 60.0
         waiting << true
-        ready.wait(lock)
+        ready.wait(lock, seconds)
       else
         clock[0] += seconds
       end
@@ -125,13 +125,13 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
     first.join
   end
 
-  it 'starts a waiting request the interval after the previous start' do
+  it 'starts a waiting request the interval after the previous finish' do
     clock = [0.0]
     waiting = Queue.new
     waiter = lambda do |ready, lock, seconds|
-      if seconds.nil?
+      if seconds == 60.0
         waiting << true
-        ready.wait(lock)
+        ready.wait(lock, seconds)
       else
         clock[0] += seconds
       end
@@ -151,8 +151,15 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
     waiting.pop # B waits while A is in flight
     done << :replied
 
-    expect(second.value).to eq(5.0)
+    expect(second.value).to eq(6.0)
     first.join
+  end
+
+  it 'limits the total wait behind an active request' do
+    pacer.run do
+      expect { pacer.run { raise 'unexpected request' } }.to raise_error(described_class::Busy)
+    end
+    expect(sleeps).to eq([60.0])
   end
 
   it 'gives every caller the same shared pacer' do
@@ -177,7 +184,7 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
     expect(sleeps).to eq([60.0])
   end
 
-  # The clock call that records the admission raises an asynchronous error on
+  # The clock call that checks admission raises an asynchronous error on
   # the caller itself, as Thread#raise or a timeout would. The error must be
   # held until the cleanup is in place, so the next caller is still admitted.
   it 'stays free when its caller is interrupted right after taking a slot' do

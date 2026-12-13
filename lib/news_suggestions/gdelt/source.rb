@@ -45,6 +45,8 @@ module NewsSuggestions
       # is read, so the phrase still comes back throttled, with the hold in
       # place, if the body then fails.
       def call(query)
+        return FetchResult.failed(query, 'blank query') if query.to_s.squish.empty?
+
         url = @request.url(query)
         @pacer.run { fetch(query, url) }
       rescue Pacer::Busy => e
