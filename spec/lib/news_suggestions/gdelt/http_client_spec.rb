@@ -294,21 +294,31 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       server&.close
     end
 
-    {
-      'a transfer coding other than chunked' => "Transfer-Encoding: gzip\r\n",
-      'chunked combined with another coding' => "Transfer-Encoding: gzip, chunked\r\n"
-    }.each do |label, framing|
-      it "refuses #{label}" do
-        server, thread = serve do |client|
-          client.write("HTTP/1.1 200 OK\r\n#{framing}\r\n{}")
-        end
-
-        expect { described_class.new.get(address(server)) }
-          .to raise_error(Net::HTTPBadResponse, /unsupported Transfer-Encoding/)
-      ensure
-        thread&.join(1)
-        server&.close
+    it 'refuses a transfer coding other than chunked' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip\r\n\r\n{}")
       end
+
+      expect { described_class.new.get(address(server)) }
+        .to raise_error(Net::HTTPBadResponse, /unsupported Transfer-Encoding/)
+    ensure
+      thread&.join(1)
+      server&.close
+    end
+
+    # Older net-http hands this reply over and the framing check refuses it;
+    # net-http 0.9 (Ruby 3.4) may already fail it while reading. Either way
+    # it must not come back as a success.
+    it 'refuses chunked combined with another coding' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n2\r\n{}\r\n0\r\n\r\n")
+      end
+
+      expect { described_class.new.get(address(server)) }
+        .to raise_error { |error| expect(error).to be_a(Net::HTTPBadResponse).or be_a(EOFError) }
+    ensure
+      thread&.join(1)
+      server&.close
     end
 
     it 'says the reply was a 429 when its headers break the limit' do
@@ -319,7 +329,9 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       end
 
       expect { described_class.new(max_header_bytes: 1000, deadline: 5).get(address(server)) }
-        .to raise_error(described_class::TooLarge) { |error| expect(error.status).to eq(429) }
+        .to raise_error(described_class::RateLimitedReply) { |error|
+          expect([error.status, error.cause]).to match([429, an_instance_of(described_class::TooLarge)])
+        }
     ensure
       thread&.kill
       server&.close
@@ -473,7 +485,9 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
 
       expect do
         described_class.new(max_bytes: 10).get(address(server)) { |code, h| seen << [code, h['retry-after']] }
-      end.to raise_error(described_class::TooLarge)
+      end.to raise_error(described_class::RateLimitedReply) { |error|
+        expect([error.retry_after, error.cause]).to match(['30', an_instance_of(described_class::TooLarge)])
+      }
       expect(seen).to eq([[429, ['30']]])
     ensure
       thread&.join(1)
