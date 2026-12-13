@@ -19,7 +19,10 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
   end
 
   before do
-    allow(pacer).to receive(:wait) { calls << :wait }
+    allow(pacer).to receive(:run) do |&request|
+      calls << :wait
+      request.call
+    end
     allow(pacer).to receive(:cooldown)
   end
 
@@ -57,9 +60,9 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
   {
     ['30'] => 30.0, '010' => 10.0, '2.5' => 2.5, '0' => 0.0,
     'Sun, 13 Dec 2026 12:00:45 GMT' => 45.0, 'Sun, 13 Dec 2026 11:00:00 GMT' => 0.0,
-    'soon' => 5.0, '-3' => 5.0
+    'soon' => 5.0, '-3' => 5.0, '9' * 400 => 5.0
   }.each do |header, seconds|
-    it "holds later requests #{seconds}s for Retry-After #{header.inspect}" do
+    it "holds later requests #{seconds}s for Retry-After #{header.inspect[0, 40]}" do
       allow(http).to receive(:get).and_return(reply(429, 'slow down', 'Retry-After' => header))
 
       expect(source.call('x').retry_after).to eq(seconds)
@@ -70,11 +73,11 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
   it 'makes the next phrase wait out the whole Retry-After, counted from the 429' do
     clock = [0.0]
     sleeps = []
-    sleeper = lambda do |seconds|
+    waiter = lambda do |_ready, _lock, seconds|
       sleeps << seconds
       clock[0] += seconds
     end
-    real_pacer = NewsSuggestions::Gdelt::Pacer.new(clock: -> { clock.first }, sleeper: sleeper)
+    real_pacer = NewsSuggestions::Gdelt::Pacer.new(clock: -> { clock.first }, waiter: waiter)
     allow(http).to receive(:get) do
       clock[0] += 5 # the reply takes 5 seconds to arrive
       reply(429, 'slow down', 'retry-after' => ['30'])

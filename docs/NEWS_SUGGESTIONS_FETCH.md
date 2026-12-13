@@ -13,8 +13,8 @@ writes to the database, and nothing runs on a schedule, a route or a job yet.
 | `NewsSuggestions::Gdelt::Source` | The GDELT source. Builds the request, waits its turn, reads the reply. |
 | `NewsSuggestions::Gdelt::Request` | The article-list search address (newest first, last 3 months, 25 records by default, 250 at most). |
 | `NewsSuggestions::Gdelt::Parser` | Reads `articles[].url`, `title` and `seendate`; ignores every other key. |
-| `NewsSuggestions::Gdelt::Pacer` | Keeps requests at least 5 seconds apart and holds them for a rate-limit cooldown. Synchronized; every Source shares `Pacer.shared` by default. |
-| `NewsSuggestions::Gdelt::RetryAfter` | Reads a Retry-After value: whole or decimal seconds, or an HTTP date. |
+| `NewsSuggestions::Gdelt::Pacer` | Admits one request at a time: the next starts only after the previous one finished (so its rate-limit cooldown is set), at least 5 seconds after the previous start, and after any cooldown. Every Source shares `Pacer.shared` by default. |
+| `NewsSuggestions::Gdelt::RetryAfter` | Reads a Retry-After value: whole or decimal seconds, or an HTTP date. A value too large to be finite counts as unreadable. |
 | `NewsSuggestions::Gdelt::HttpClient` | The only class that touches the network (Net::HTTP, 10 second timeouts, no automatic retry). |
 
 Any object with `call(query)` returning a `FetchResult` can replace

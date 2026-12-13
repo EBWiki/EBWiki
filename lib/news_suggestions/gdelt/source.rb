@@ -28,10 +28,11 @@ module NewsSuggestions
         @now = now
       end
 
+      # The request and its reply handling run inside the pacer's turn, so a
+      # 429's cooldown is in place before any other request starts.
       def call(query)
         url = @request.url(query)
-        @pacer.wait
-        result_for(query, @http.get(url))
+        @pacer.run { result_for(query, @http.get(url)) }
       rescue *NETWORK_ERRORS => e
         FetchResult.failed(query, "#{e.class}: #{e.message}")
       end

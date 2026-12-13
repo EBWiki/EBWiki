@@ -15,7 +15,7 @@ RSpec.describe 'News suggestions from GDELT for a saved case' do
   end
   let(:sample) { Rails.root.join('spec/fixtures/news_suggestions/gdelt_artlist_sample.json').read }
   let(:source) do
-    NewsSuggestions::Gdelt::Source.new(pacer: NewsSuggestions::Gdelt::Pacer.new(sleeper: ->(_) {}))
+    NewsSuggestions::Gdelt::Source.new(pacer: NewsSuggestions::Gdelt::Pacer.new(waiter: ->(*) {}))
   end
   let(:gdelt_search) do
     stub_request(:get, NewsSuggestions::Gdelt::Request::ENDPOINT)

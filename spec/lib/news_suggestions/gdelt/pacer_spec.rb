@@ -6,47 +6,53 @@ require 'news_suggestions'
 RSpec.describe NewsSuggestions::Gdelt::Pacer do
   let(:now) { [100.0] }
   let(:sleeps) { [] }
+  # Single-threaded tests never wait on another request, so the waiter only
+  # sees timed waits; it moves the simulated clock instead of sleeping.
   let(:pacer) do
     described_class.new(interval: 5, clock: -> { now.first },
-                        sleeper: lambda { |seconds|
+                        waiter: lambda { |_ready, _lock, seconds|
                           sleeps << seconds
                           now[0] += seconds
                         })
   end
 
-  it 'does not wait before the first request' do
-    pacer.wait
-
+  it 'does not wait before the first request and returns the block value' do
+    expect(pacer.run { :done }).to eq(:done)
     expect(sleeps).to eq([])
   end
 
   it 'waits out the rest of the interval before the next request' do
-    pacer.wait
+    pacer.run { nil }
     now[0] += 1.5
-    pacer.wait
+    pacer.run { nil }
 
     expect(sleeps).to eq([3.5])
   end
 
   it 'does not wait when the interval has already passed' do
-    pacer.wait
+    pacer.run { nil }
     now[0] += 9
-    pacer.wait
+    pacer.run { nil }
 
     expect(sleeps).to eq([])
   end
 
-  it 'counts the interval from when the last request was allowed to go' do
-    3.times { pacer.wait }
+  it 'counts the interval from when the last request was allowed to start' do
+    3.times { pacer.run { nil } }
 
     expect(sleeps).to eq([5.0, 5.0])
   end
 
+  it 'lets the next request in after a request raises' do
+    expect { pacer.run { raise IOError } }.to raise_error(IOError)
+    expect(pacer.run { :next }).to eq(:next)
+  end
+
   it 'holds the next request for a cooldown counted from when it was set' do
-    pacer.wait
+    pacer.run { nil }
     now[0] += 1
     pacer.cooldown(30)
-    pacer.wait
+    pacer.run { nil }
 
     expect(sleeps).to eq([30.0])
   end
@@ -54,26 +60,72 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
   it 'keeps the longer hold when a shorter cooldown follows' do
     pacer.cooldown(30)
     pacer.cooldown(2)
-    pacer.wait
+    pacer.run { nil }
 
     expect(sleeps).to eq([30.0])
   end
 
   it 'still keeps the interval after a cooldown of zero' do
-    pacer.wait
+    pacer.run { nil }
     pacer.cooldown(0)
-    pacer.wait
+    pacer.run { nil }
 
     expect(sleeps).to eq([5.0])
   end
 
-  it 'admits threads that share it one at a time' do
-    real = described_class.new(interval: 0.05)
-    admitted = Queue.new
-    Array.new(4) { Thread.new { admitted << real.wait } }.each(&:join)
-    sorted = Array.new(4) { admitted.pop }.sort
+  it 'ignores a cooldown that is not a finite, non-negative number' do
+    pacer.cooldown(Float::INFINITY)
+    pacer.cooldown(Float::NAN)
+    pacer.cooldown(-10)
+    pacer.run { nil }
 
-    expect(sorted.each_cons(2).map { |a, b| b - a }).to all(be >= 0.0499)
+    expect(sleeps).to eq([])
+  end
+
+  # Two real threads with a simulated clock. Request A gets a 429 while B
+  # waits for its turn; B must start only when the 30-second cooldown, counted
+  # from the 429 at t=6, has passed. With a pacer that only spaced request
+  # starts, B would start at t=5, before A's reply arrived.
+  it 'starts the next request only after a 429 in flight has set its cooldown' do
+    clock = [0.0]
+    waiting = Queue.new
+    waiter = lambda do |ready, lock, seconds|
+      if seconds.nil?
+        waiting << true
+        ready.wait(lock)
+      else
+        clock[0] += seconds
+      end
+    end
+    shared = described_class.new(interval: 5, clock: -> { clock.first }, waiter: waiter)
+    reply = Queue.new
+    in_flight = Queue.new
+    first = Thread.new do
+      shared.run do
+        in_flight << true
+        reply.pop
+        clock[0] = 6.0
+        shared.cooldown(30)
+      end
+    end
+    in_flight.pop # A has started and is waiting for its reply
+    second = Thread.new { shared.run { clock.first } }
+    waiting.pop # B is waiting while A's request is in flight
+    reply << :rate_limited
+
+    expect(second.value).to eq(36.0)
+    first.join
+  end
+
+  it 'admits real threads one at a time, at least the interval apart' do
+    real = described_class.new(interval: 0.05)
+    started = Queue.new
+    Array.new(4) do
+      Thread.new { real.run { started << Process.clock_gettime(Process::CLOCK_MONOTONIC) } }
+    end.each(&:join)
+    sorted = Array.new(4) { started.pop }.sort
+
+    expect(sorted.each_cons(2).map { |a, b| b - a }).to all(be >= 0.049)
   end
 
   it 'gives every caller the same shared pacer' do
