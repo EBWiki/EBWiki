@@ -66,11 +66,11 @@ module NewsSuggestions
       # returns its value. The next request is admitted when the block ends,
       # whether it returned, raised or was interrupted. Raises Busy without
       # running the block when a cooldown has more than `max_wait` to go.
-      def run(&request)
+      def run(&)
         Thread.handle_interrupt(Object => :never) do
           admit
           begin
-            Thread.handle_interrupt(Object => :immediate, &request)
+            Thread.handle_interrupt(Object => :immediate, &)
           ensure
             finish
           end
