@@ -10,6 +10,9 @@ module FriendlyPhotos
     API = 'https://commons.wikimedia.org/w/api.php'
     PROVIDER = 'wikimedia_commons'
     IMAGE_TYPES = %w[image/jpeg image/png image/gif image/webp].freeze
+    # Widest preview the finder asks Wikimedia for. Wikimedia only scales
+    # down, so a smaller original comes back at its own size.
+    PREVIEW_WIDTH = 640
 
     def self.provider_name
       PROVIDER
@@ -35,7 +38,8 @@ module FriendlyPhotos
         gsrnamespace: '6',
         gsrlimit: '8',
         prop: 'imageinfo',
-        iiprop: 'url|mime|extmetadata'
+        iiprop: 'url|mime|extmetadata',
+        iiurlwidth: PREVIEW_WIDTH.to_s
       }
     end
 
@@ -53,13 +57,18 @@ module FriendlyPhotos
       meta = info['extmetadata'] || {}
       Hit.new(
         source: PROVIDER, title: PlainText.strip(page['title']), image_url: info['url'],
-        page_url: page_url(page, info),
+        preview_url: preview_url(info), page_url: page_url(page, info),
         license: PlainText.strip(meta.dig('LicenseShortName', 'value')),
         license_url: meta.dig('LicenseUrl', 'value').to_s.strip,
         author: PlainText.strip(meta.dig('Artist', 'value')),
         description: PlainText.strip(meta.dig('ImageDescription', 'value')),
         likely_mugshot: false
       )
+    end
+
+    def preview_url(info)
+      thumb = info['thumburl'].to_s.strip
+      thumb unless thumb.empty?
     end
 
     def page_url(page, info)
