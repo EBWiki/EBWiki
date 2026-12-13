@@ -3,6 +3,7 @@
 require 'net/http'
 require 'openssl'
 require 'timeout'
+require 'zlib'
 
 module NewsSuggestions
   module Gdelt
@@ -17,7 +18,7 @@ module NewsSuggestions
     # the others.
     class Source
       NETWORK_ERRORS = [IOError, SocketError, SystemCallError, Timeout::Error,
-                        OpenSSL::SSL::SSLError, Net::HTTPBadResponse, URI::InvalidURIError].freeze
+                        Zlib::Error, OpenSSL::SSL::SSLError, Net::HTTPBadResponse, URI::InvalidURIError].freeze
 
       def initialize(http: HttpClient.new, request: Request.new, parser: Parser.new,
                      pacer: Pacer.shared, now: -> { Time.now.utc })
