@@ -196,11 +196,19 @@ required vs optional) are grouped in `.env.example`.
 
 | Variable | Purpose |
 | --- | --- |
-| `ROLLBAR_ACCESS_TOKEN` | Error reporting, including photo finder lookup failures |
-| `ROLLBAR_ENV` | Rollbar environment label |
+| `ROLLBAR_ACCESS_TOKEN` | Error reporting, including photo finder lookup failures. Without it the tracker stays off and reports nothing |
+| `ROLLBAR_ENV` | Rollbar environment label (falls back to the Rails env) |
+| `ROLLBAR_DEPLOY_TRACKING` | Set to `false` to stop boots from recording a deploy in Rollbar |
+| `DEPLOY_USER` | Deployer name shown in Rollbar (defaults to `railway`) |
 | `EBWIKI_SITEMAP_URL` | Sitemap URL reference |
 | `RECAPTCHA_SITE_KEY` | reCAPTCHA site key (if enabled) |
 | `RECAPTCHA_SECRET_KEY` | reCAPTCHA secret |
+
+Each boot writes two log lines. `error_tracker=rollbar enabled=… rev=…` states
+whether reports can be sent and for which commit, and `connections db=… redis=…
+s3=… smtp=…` lists the outside services the process is wired to. Both are safe
+to keep in logs: they name hosts and on/off flags, never credentials. When a
+crash needs explaining, read the last pair of lines before it.
 
 ### Railway-injected (read-only)
 
