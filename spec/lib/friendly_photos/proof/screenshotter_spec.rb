@@ -11,8 +11,9 @@ RSpec.describe FriendlyPhotos::Proof::Screenshotter do
 
     shooter.call(html_path: '/tmp/a/index.html', png_path: '/tmp/out/a.png', width: 1200, height: 800)
 
-    expect(calls.first).to include('google-chrome', '--headless=new', '--window-size=1200,800',
-                                   '--screenshot=/tmp/out/a.png', 'file:///tmp/a/index.html')
+    expect(calls.first).to include('google-chrome', '--headless=new', '--virtual-time-budget=20000',
+                                   '--window-size=1200,800', '--screenshot=/tmp/out/a.png',
+                                   'file:///tmp/a/index.html')
   end
 
   it 'fails loudly when the browser does' do

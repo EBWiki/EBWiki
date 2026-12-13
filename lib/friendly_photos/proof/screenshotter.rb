@@ -7,6 +7,9 @@ module FriendlyPhotos
     # for tests; the default runs the command with Kernel#system.
     class Screenshotter
       BROWSERS = %w[google-chrome chromium chromium-browser].freeze
+      # Milliseconds of page time Chrome lets pass before the screenshot, so
+      # very large photos finish drawing instead of showing half done.
+      WAIT_MS = 20_000
 
       def initialize(browser: nil, runner: ->(argv) { system(*argv) })
         @browser = browser || BROWSERS.find { |name| on_path?(name) } || BROWSERS.first
@@ -15,7 +18,8 @@ module FriendlyPhotos
 
       def call(html_path:, png_path:, width:, height:)
         argv = [@browser, '--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
-                '--allow-file-access-from-files', "--window-size=#{width},#{height}",
+                '--allow-file-access-from-files', "--virtual-time-budget=#{WAIT_MS}",
+                "--window-size=#{width},#{height}",
                 "--screenshot=#{File.expand_path(png_path)}",
                 "file://#{File.expand_path(html_path)}"]
         @runner.call(argv) || raise(ArgumentError, "screenshot failed for #{html_path}")
