@@ -208,4 +208,10 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
 
     expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 5.0)
   end
+
+  it 'rounds a fractional wait up, so the reported delay is never early' do
+    allow(http).to receive(:get).and_return(reply(429, 'slow down', 'retry-after' => ['30.0004']))
+
+    expect(source.call('x').retry_after).to eq(30.001)
+  end
 end

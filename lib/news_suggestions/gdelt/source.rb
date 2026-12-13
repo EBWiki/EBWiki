@@ -103,10 +103,10 @@ module NewsSuggestions
       # The shortest wait before this phrase can be tried again: what is left
       # of the hold once the body has been read (so body time is not counted
       # twice), and never less than the pacer's interval after a request
-      # finishes. Rounded to milliseconds.
+      # finishes. Rounded up to the millisecond, so it is never early.
       def remaining(held)
         left = held.seconds - (@clock.monotonic.call - held.at)
-        [left, @pacer.interval].max.round(3)
+        ([left, @pacer.interval].max * 1000).ceil / 1000.0
       end
     end
   end

@@ -107,6 +107,15 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       expect(seen).to eq([429])
     end
 
+    it 'refuses a late reply before handing its headers to the block, unless it is a 429' do
+      stub_request(:get, url).to_return(status: 200, body: '{}')
+      seen = []
+
+      expect { client_late_at(2).get(url) { |code, _| seen << code } }
+        .to raise_error(described_class::DeadlineExceeded)
+      expect(seen).to eq([])
+    end
+
     it 'returns a reply that finished in time' do
       stub_request(:get, url).to_return(status: 200, body: '{}')
 
@@ -116,6 +125,29 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
 
   # Socket-level: a real loopback server, so Net::HTTP's own reading,
   # framing and gzip decoding are exercised rather than WebMock's.
+  context 'with oversized response headers' do
+    let(:big) { { 'X-Padding' => 'x' * 2000 } }
+
+    it 'refuses them before the block sees a normal reply' do
+      stub_request(:get, url).to_return(status: 200, body: '{}', headers: big)
+      seen = []
+
+      expect { described_class.new(max_header_bytes: 1000).get(url) { |code, _| seen << code } }
+        .to raise_error(described_class::TooLarge, /headers larger than 1000 bytes/)
+      expect(seen).to eq([])
+    end
+
+    it 'still hands a 429 to the block first, so its hold is recorded' do
+      stub_request(:get, url).to_return(status: 429, body: 'slow down',
+                                        headers: big.merge('Retry-After' => '30'))
+      seen = []
+
+      expect { described_class.new(max_header_bytes: 1000).get(url) { |code, h| seen << [code, h['retry-after']] } }
+        .to raise_error(described_class::TooLarge)
+      expect(seen).to eq([[429, ['30']]])
+    end
+  end
+
   context 'with a loopback server' do
     around do |example|
       WebMock.allow_net_connect!
@@ -175,6 +207,35 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       end
 
       expect { described_class.new.get(address(server)) }.to raise_error(EOFError)
+    ensure
+      thread&.join(1)
+      server&.close
+    end
+
+    {
+      'a length with trailing junk' => "Content-Length: 2junk\r\n",
+      'two different lengths' => "Content-Length: 2\r\nContent-Length: 3\r\n",
+      'a length with chunked transfer encoding' => "Content-Length: 2\r\nTransfer-Encoding: chunked\r\n"
+    }.each do |label, framing|
+      it "refuses #{label}, even when the body is valid JSON" do
+        server, thread = serve do |client|
+          client.write("HTTP/1.1 200 OK\r\n#{framing}\r\n{}")
+        end
+
+        expect { described_class.new.get(address(server)) }
+          .to raise_error(Net::HTTPBadResponse, /invalid Content-Length/)
+      ensure
+        thread&.join(1)
+        server&.close
+      end
+    end
+
+    it 'accepts the same length repeated with the same value' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 2\r\n\r\n{}")
+      end
+
+      expect(described_class.new.get(address(server))).to have_attributes(code: 200, body: '{}')
     ensure
       thread&.join(1)
       server&.close

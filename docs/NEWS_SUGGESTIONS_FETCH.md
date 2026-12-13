@@ -32,6 +32,9 @@ Any object with `call(query)` returning a `FetchResult` can replace
   when the header is missing or unreadable), counted from when the 429
   headers arrived. The hold is set before the body is read, so it stands
   even if the body then fails. Recorded on 2026-12-04.
+- A Content-Length that is not a plain number, that repeats with different
+  values, or that comes with Transfer-Encoding, or response headers over
+  64 KB: failed, before any of the body is read.
 - Any other status, a body that is not JSON, JSON that is not an object, an
   `articles` value that is not a list, an object with other keys but no
   `articles`, a list with entries but no usable article, a body over 2 MB,
@@ -78,9 +81,20 @@ counts requests per outgoing address, so two web or job processes behind
 the same address would each keep their own 5-second spacing and cooldown and
 together break the limit. Before any job runs fetches, confirm how many
 processes will run them and whether they share an outgoing address. If more
-than one does, either run fetches from a single worker or move the pacer's
-state (last start and cooldown) into a shared store such as the database.
-Nothing schedules fetches yet, so this is not a problem today.
+than one does, either run fetches from a single worker or move all of the
+pacer's state into a shared store such as the database:
+
+- an in-flight slot taken atomically (for example a row lock or an advisory
+  lock held for the whole request), so a second request cannot start while
+  the first is still waiting for its reply and a possible 429;
+- the time the last request finished, since the next one may start only an
+  interval after that, not after the last start;
+- the cooldown deadline set by the last 429.
+
+Sharing only the last start time and the cooldown is not enough: a second
+process could start five seconds into a ten-second request, before that
+request's 429 has set its cooldown. Nothing schedules fetches yet, so this
+is not a problem today.
 
 ## Rollback
 

@@ -12,7 +12,11 @@ module NewsSuggestions
     # - One deadline (`deadline` seconds) covers the whole request:
     #   connecting, the headers and the body. A server that is slow at any
     #   step cannot hold the pacer past it.
-    # - The decoded body is read in chunks and may not exceed `max_bytes`.
+    # - The decoded body is read in chunks and may not exceed `max_bytes`;
+    #   the response headers together may not exceed `max_header_bytes`.
+    # - A Content-Length that is not a plain number, that repeats with
+    #   different values, or that comes with Transfer-Encoding is refused
+    #   before any of the body is read.
     # - Net::HTTP's own retry of idempotent requests is off, so every request
     #   that reaches GDELT has gone through the pacer.
     # - When the headers arrive, before any of the body is read, the status
@@ -30,13 +34,17 @@ module NewsSuggestions
       DEFAULT_TIMEOUT = 10
       DEFAULT_DEADLINE = 30
       DEFAULT_MAX_BYTES = 2_000_000
+      DEFAULT_MAX_HEADER_BYTES = 64 * 1024
+      RATE_LIMITED = 429
+      PLAIN_LENGTH = /\A\d+\z/
 
       def initialize(timeout: DEFAULT_TIMEOUT, deadline: DEFAULT_DEADLINE,
-                     max_bytes: DEFAULT_MAX_BYTES,
+                     max_bytes: DEFAULT_MAX_BYTES, max_header_bytes: DEFAULT_MAX_HEADER_BYTES,
                      clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
         @timeout = timeout
         @deadline = deadline
         @max_bytes = max_bytes
+        @max_header_bytes = max_header_bytes
         @clock = clock
       end
 
@@ -67,11 +75,40 @@ module NewsSuggestions
         response
       end
 
-      def handle(reply, stop_at)
+      def handle(reply, stop_at, &)
+        code = reply.code.to_i
         headers = reply.to_hash
-        yield reply.code.to_i, headers if block_given?
+        announce(code, headers, stop_at, &)
+        check_framing(headers)
+        Response.new(code: code, body: read_limited(reply), headers: headers)
+      end
+
+      # A 429 is handed over first, so its hold is recorded even when the
+      # header or deadline checks then fail. Any other reply is checked
+      # first, so a late or oversized reply never reaches the caller's block.
+      def announce(code, headers, stop_at)
+        yield code, headers if code == RATE_LIMITED && block_given?
+        check_header_size(headers)
         check_deadline(stop_at)
-        Response.new(code: reply.code.to_i, body: read_limited(reply), headers: headers)
+        yield code, headers if code != RATE_LIMITED && block_given?
+      end
+
+      def check_header_size(headers)
+        size = headers.sum do |name, values|
+          Array(values).sum { |value| name.bytesize + value.bytesize }
+        end
+        raise TooLarge, "headers larger than #{@max_header_bytes} bytes" if size > @max_header_bytes
+      end
+
+      # Net::HTTP reads only the first run of digits ("2junk" is 2) and joins
+      # repeated values, so the framing is checked here.
+      def check_framing(headers)
+        lengths = Array(headers['content-length']).map(&:strip)
+        return if lengths.empty?
+
+        valid = lengths.all? { |length| length.match?(PLAIN_LENGTH) } && lengths.uniq.size == 1 &&
+                !headers.key?('transfer-encoding')
+        raise Net::HTTPBadResponse, 'invalid Content-Length' unless valid
       end
 
       def check_deadline(stop_at)

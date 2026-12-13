@@ -78,6 +78,11 @@ RSpec.describe NewsSuggestions::Gdelt::Parser do
       .to raise_error(described_class::Error) { |error| expect(error.message).to eq('not JSON') }
   end
 
+  it 'keeps no JSON error as the cause, since it can quote the reply' do
+    expect { parser.call('{"articles": [secret-reply-text') }
+      .to raise_error(described_class::Error) { |error| expect(error.cause).to be_nil }
+  end
+
   it 'refuses JSON that is not an object' do
     expect { parser.call('[]') }.to raise_error(described_class::Error, /JSON object/)
   end
