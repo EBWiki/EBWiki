@@ -12,7 +12,10 @@ module NewsSuggestions
     # Transfer-Encoding. Transfer-Encoding itself may only be `chunked`, the
     # one coding Net::HTTP decodes; any other coding, or a list, could leave
     # coded bytes looking like a body. A compressed reply is refused, since
-    # HttpClient asks for the body uncompressed. Raises Net::HTTPBadResponse.
+    # HttpClient asks for the body uncompressed. Content-Range is refused:
+    # HttpClient never asks for a range, and without Content-Length
+    # Net::HTTP would read only the range's length, so a prefix of the body
+    # could pass as the whole reply. Raises Net::HTTPBadResponse.
     module Framing
       PLAIN_LENGTH = /\A\d+\z/
 
@@ -22,6 +25,7 @@ module NewsSuggestions
         raise Net::HTTPBadResponse, 'unexpected Content-Encoding' if compressed?(headers)
         raise Net::HTTPBadResponse, 'unsupported Transfer-Encoding' unless plain_transfer?(headers)
         raise Net::HTTPBadResponse, 'invalid Content-Length' unless valid_length?(headers)
+        raise Net::HTTPBadResponse, 'unexpected Content-Range' if headers.key?('content-range')
       end
 
       def compressed?(headers)

@@ -324,6 +324,19 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       server&.close
     end
 
+    it 'refuses a 200 framed only by Content-Range before reading its body' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nContent-Range: bytes 0-1/40\r\n\r\n{}, \"articles\": [1]}")
+        client.close
+      end
+
+      expect { described_class.new.get(address(server)) }
+        .to raise_error(Net::HTTPBadResponse, 'unexpected Content-Range')
+    ensure
+      thread&.kill
+      server&.close
+    end
+
     it 'lets Source hold for a folded Retry-After when the 429 breaks off mid-headers' do
       server, thread = serve do |client|
         client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After:\r\n 30\r\n")

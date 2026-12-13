@@ -50,6 +50,9 @@ Any object with `call(query)` returning a `FetchResult` can replace
 - A Transfer-Encoding other than a single `chunked` field (a second field,
   even an empty one, or a list counts as other): failed, before the body
   is read.
+- A reply with Content-Range: failed, before the body is read. The client
+  never asks for a range, and without Content-Length the HTTP library would
+  read only the range's length, so part of a body could pass as all of it.
 - A compressed reply: failed. The client asks for the body uncompressed
   (`Accept-Encoding: identity`), so no decompressor runs and a truncated
   compressed stream can never pass as a complete reply.

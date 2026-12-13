@@ -34,6 +34,11 @@ RSpec.describe NewsSuggestions::Gdelt::Framing do
     expect { check('content-length' => ['2junk']) }.to raise_error(Net::HTTPBadResponse, 'invalid Content-Length')
   end
 
+  it 'refuses a reply with Content-Range, since no range was asked for' do
+    expect { check('content-range' => ['bytes 0-1/10']) }
+      .to raise_error(Net::HTTPBadResponse, 'unexpected Content-Range')
+  end
+
   it 'refuses a compressed reply' do
     expect { check('content-encoding' => ['gzip']) }.to raise_error(Net::HTTPBadResponse, 'unexpected Content-Encoding')
   end
