@@ -27,9 +27,11 @@ test.describe('admin agency create', () => {
     expect(response.status()).toBe(200)
     const name = unique('Admin Agency')
     await page.getByLabel('Name').fill(name)
-    // Administrate lists states as "State #<id>" and hides the native select
-    // behind its picker, so choose the first real option directly.
-    await page.locator('select[name="agency[state_id]"]').selectOption({ index: 1 }, { force: true })
+    // Administrate turns the state select into a Selectize picker (which moves
+    // the options out of the native select) and lists states as "State #<id>",
+    // so open the picker and choose its first state.
+    await page.locator('#agency_state_id + .selectize-control .selectize-input').click()
+    await page.locator('.selectize-dropdown:visible .option').first().click()
     await page.getByRole('button', { name: /Create Agency/i }).click()
     await expect(page.getByText(/Agency was successfully created|successfully created/i)).toBeVisible()
     await expect(page.getByText(name)).toBeVisible()
