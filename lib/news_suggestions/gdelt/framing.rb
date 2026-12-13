@@ -28,6 +28,15 @@ module NewsSuggestions
         raise Net::HTTPBadResponse, 'unexpected Content-Range' if headers.key?('content-range')
       end
 
+      # The parsed headers, counted again after the wire-level limit in
+      # SocketLimits. Raises HttpClient::TooLarge.
+      def check_size!(headers, max_bytes)
+        size = headers.sum do |name, values|
+          Array(values).sum { |value| name.bytesize + value.bytesize }
+        end
+        raise HttpClient::TooLarge, "headers larger than #{max_bytes} bytes" if size > max_bytes
+      end
+
       def compressed?(headers)
         encodings = Array(headers['content-encoding']).map { |value| value.strip.downcase }
         (encodings - %w[identity]).any?

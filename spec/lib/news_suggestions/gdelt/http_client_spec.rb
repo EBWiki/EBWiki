@@ -35,11 +35,9 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
   end
 
   it 'gives a broken-off 429 the age of the Retry-After it had read' do
-    ticks = [100.0]
-    client = described_class.new(clock: -> { ticks.first })
     seen = NewsSuggestions::Gdelt::SocketLimits::ReplySeen.new(429, '30', 88.0)
 
-    error = client.send(:rate_limited, Net::ReadTimeout.new, seen)
+    error = NewsSuggestions::Gdelt::Handoff.broken(Net::ReadTimeout.new, seen, 100.0)
 
     expect(error).to have_attributes(retry_after: '30', retry_after_age: 12.0)
   end

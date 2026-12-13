@@ -93,26 +93,15 @@ module NewsSuggestions
       rescue Net::ReadTimeout => e
         # A read cut short by the deadline-capped read timeout.
         error = @clock.call >= stop_at ? DeadlineExceeded.new(deadline_message) : e
-        raise rate_limited(error, seen)
+        raise Handoff.broken(error, seen, @clock.call)
       rescue StandardError => e
-        raise rate_limited(e, seen)
+        raise Handoff.broken(e, seen, @clock.call)
       end
 
       def with_deadline(&)
         Thread.handle_interrupt(DeadlineExceeded => :on_blocking) do
           Timeout.timeout(@deadline, DeadlineExceeded, deadline_message, &)
         end
-      end
-
-      # An error after a 429's status line becomes RateLimitedReply, carrying
-      # the status and any Retry-After already read; anything else is
-      # raised as it is.
-      def rate_limited(error, seen)
-        return error unless seen.status == RATE_LIMITED && !error.is_a?(RateLimitedReply)
-
-        RateLimitedReply.new("rate-limited reply broke off (#{error.class})",
-                             status: RATE_LIMITED, retry_after: seen.retry_after,
-                             retry_after_age: seen.retry_after_age(@clock.call))
       end
 
       # The timeout only interrupts blocking reads, so CPU-only steps (the
@@ -141,16 +130,9 @@ module NewsSuggestions
       # oversized reply never reaches the caller's block.
       def announce(code, headers, stop_at, retry_after_age)
         yield code, headers, retry_after_age if code == RATE_LIMITED
-        check_header_size(headers)
+        Framing.check_size!(headers, @max_header_bytes)
         check_deadline(stop_at)
         yield code, headers if code != RATE_LIMITED
-      end
-
-      def check_header_size(headers)
-        size = headers.sum do |name, values|
-          Array(values).sum { |value| name.bytesize + value.bytesize }
-        end
-        raise TooLarge, "headers larger than #{@max_header_bytes} bytes" if size > @max_header_bytes
       end
 
       # Asking for the body as is means no decompressor runs, so a truncated

@@ -14,6 +14,18 @@ module NewsSuggestions
     class Handoff
       RATE_LIMITED = 429
 
+      # An error after a 429's status line becomes RateLimitedReply, carrying
+      # the status and any Retry-After already read; anything else is
+      # returned as it is.
+      def self.broken(error, seen, now)
+        rate_limited = HttpClient::RateLimitedReply
+        return error unless seen.status == RATE_LIMITED && !error.is_a?(rate_limited)
+
+        rate_limited.new("rate-limited reply broke off (#{error.class})",
+                         status: RATE_LIMITED, retry_after: seen.retry_after,
+                         retry_after_age: seen.retry_after_age(now))
+      end
+
       def initialize(block)
         @block = block
         @handed = false
