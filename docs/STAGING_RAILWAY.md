@@ -97,7 +97,10 @@ before relying on it. Roll it out per service, in this order, before its branch
 pulls in `main`:
 
 1. Land `railway.review.toml` on the branch the service deploys (cherry-pick or
-   merge this file only) and let that deploy finish.
+   merge this file only) and let that deploy finish. Check that it is healthy
+   and write down its commit SHA on the ticket as the **fallback revision**: it
+   has `railway.review.toml` and no root `railway.toml`. If no such deployment
+   is verified and recorded, stop here.
 2. On the service's settings page, set the custom config file to
    `/railway.review.toml` (Railway wants the absolute path in the repo). If the
    setting isn't offered, stop: the dashboard settings stay in charge and this
@@ -108,10 +111,12 @@ pulls in `main`:
    Dockerfile, so settle that before bringing in `main`.
 4. Only then merge `main` into the branch.
 
-Rollback: keep the custom path set while the deployed revision contains
-`railway.review.toml`; clearing it then would hand the service to the root
-`railway.toml`. Restore the previous saved settings and redeploy the last
-verified revision. Clear the custom path only when both hold: that rollback is
+Rollback: while the custom path is set, redeploy only a revision that contains
+`railway.review.toml`, normally the fallback revision from step 1. Never
+redeploy an older revision with the path still set: the file would be missing.
+Clearing the path while the deployed revision has the root `railway.toml` would
+hand the service to it, so restore the previous saved settings and redeploy the
+fallback revision first. Clear the custom path only when both hold: that rollback is
 verified, and the head of the branch the service watches (the revision Railway
 builds next) has no root `railway.toml`. Check the second in two steps, and
 stop on any error:
