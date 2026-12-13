@@ -56,7 +56,8 @@ test.describe('compose message', () => {
     await login(page, ADMIN)
     await page.goto('/conversations/new')
     await page.getByRole('button', { name: 'Send Message' }).click()
-    await expect(page.getByText('Subject and message are required.')).toBeVisible()
+    await expect(page.locator('.alert')).toContainText("Subject can't be blank")
+    await expect(page.locator('.alert')).toContainText("Body can't be blank")
   })
 })
 

@@ -27,12 +27,9 @@ test.describe('admin agency create', () => {
     expect(response.status()).toBe(200)
     const name = unique('Admin Agency')
     await page.getByLabel('Name').fill(name)
-    const state = page.getByLabel('State')
-    if (await state.count()) {
-      const options = await state.locator('option').allTextContents()
-      const texas = options.find((label) => label.includes('Texas'))
-      if (texas) await state.selectOption({ label: texas.trim() })
-    }
+    // Administrate lists states as "State #<id>" and hides the native select
+    // behind its picker, so choose the first real option directly.
+    await page.locator('select[name="agency[state_id]"]').selectOption({ index: 1 }, { force: true })
     await page.getByRole('button', { name: /Create Agency/i }).click()
     await expect(page.getByText(/Agency was successfully created|successfully created/i)).toBeVisible()
     await expect(page.getByText(name)).toBeVisible()
@@ -53,6 +50,6 @@ test.describe('admin agency create', () => {
       el.noValidate = true
     })
     await page.getByRole('button', { name: /Create Agency/i }).click()
-    await expect(page.getByText(/Please enter a name|can't be blank|prohibited/i)).toBeVisible()
+    await expect(page.getByText('Please enter a name.')).toBeVisible()
   })
 })
