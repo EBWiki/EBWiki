@@ -102,6 +102,15 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
     expect(source.call('x')).to have_attributes(status: :failed, error: /not JSON/)
   end
 
+  it 'keeps searching after a corrupt compressed reply' do
+    allow(http).to receive(:get).and_invoke(
+      ->(_) { raise Zlib::DataError }, ->(_) { reply(200, article_body) }
+    )
+
+    expect(source.call('first')).to have_attributes(status: :failed, error: /Zlib::DataError/)
+    expect(source.call('next').status).to eq(:ok)
+  end
+
   it 'reports network failures as failed instead of raising' do
     allow(http).to receive(:get).and_raise(Net::OpenTimeout, 'execution expired')
 

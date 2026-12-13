@@ -14,8 +14,8 @@ module NewsSuggestions
     # is never parsed and never read as zero results, and the pacer holds
     # every later request for the wait the server asked for. Any other reply,
     # a body that is not a reply shape GDELT sends, a body that is too large,
-    # too slow or badly compressed, or a network failure is "failed". Nothing is raised for those, so one bad phrase does not stop
-    # the others.
+    # too slow or badly compressed, or a network failure is "failed". Nothing
+    # is raised for those, so one bad phrase does not stop the others.
     class Source
       # Failures of one request that must not stop the other phrases,
       # including a corrupt compressed body (Zlib::Error) and HttpClient's
