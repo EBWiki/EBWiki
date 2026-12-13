@@ -4,9 +4,10 @@ require_relative '../../../lib/friendly_photos/news_photos'
 
 # Shared builders for the news photo report specs.
 module NewsPhotoHelpers
-  # A news page with share tags. Pass nil to leave a tag out.
+  # A news page with share tags. Pass nil to leave a tag out. By default the
+  # image caption names Jane Doe, so the page is a sure match for her.
   def article_html(title: 'Jane Doe killed by police in Albany', image: 'https://news.example.com/img/jane-doe.jpg',
-                   alt: nil, description: nil, site: 'Albany News', body: 'Story text.')
+                   alt: 'Jane Doe in 2018', description: nil, site: 'Albany News', body: 'Story text.')
     tags = { 'og:title' => title, 'og:image' => image, 'og:image:alt' => alt,
              'og:description' => description, 'og:site_name' => site }
     meta = tags.compact.map { |property, value| %(<meta property="#{property}" content="#{value}">) }.join

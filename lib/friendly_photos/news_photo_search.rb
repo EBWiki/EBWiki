@@ -22,7 +22,8 @@ module FriendlyPhotos
     end
 
     # failures: why pages couldn't be read, counted by reason (http_403 => 2)
-    Result = Struct.new(:findings, :tried, :reached, :failures, keyword_init: true)
+    # misses: why pages that were read gave no photo (no_image => 1)
+    Result = Struct.new(:findings, :tried, :reached, :failures, :misses, keyword_init: true)
 
     MAX_LINKS = 6
     GONE = %w[http_404 http_410 network_error].freeze
@@ -44,7 +45,8 @@ module FriendlyPhotos
     # page reads.
     def call(person)
       links = readable_links(person.source_urls).first(@max_links)
-      result = Result.new(findings: [], tried: links.size, reached: 0, failures: Hash.new(0))
+      result = Result.new(findings: [], tried: links.size, reached: 0, failures: Hash.new(0),
+                          misses: Hash.new(0))
       match = NewsMatch.new(person)
       links.each_with_index do |url, order|
         finding = visit(match, url, order, result)
@@ -70,7 +72,7 @@ module FriendlyPhotos
 
       result.reached += 1
       finding = finding_for(match, page, url, archive_url, order)
-      result.findings << finding if finding
+      finding ? result.findings << finding : result.misses[match.miss(page)] += 1
       finding
     end
 

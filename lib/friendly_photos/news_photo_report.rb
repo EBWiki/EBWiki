@@ -15,7 +15,7 @@ module FriendlyPhotos
     MAX_ALTERNATES = 2
 
     Row = Struct.new(:person, :status, :finding, :alternates, :tried, :reached, :failures,
-                     keyword_init: true)
+                     :misses, keyword_init: true)
 
     # search: callable(person) -> NewsPhotoSearch::Result
     def initialize(search:, workers: 1, on_row: nil)
@@ -40,10 +40,20 @@ module FriendlyPhotos
 
     # Why pages couldn't be read, across every row, most common first.
     def self.failure_reasons(rows)
+      add_up(rows.map(&:failures))
+    end
+
+    # Why pages that were read gave no photo, across every row.
+    def self.miss_reasons(rows)
+      add_up(rows.map(&:misses))
+    end
+
+    def self.add_up(tallies)
       totals = Hash.new(0)
-      rows.each { |row| row.failures.to_h.each { |reason, count| totals[reason] += count } }
+      tallies.each { |tally| tally.to_h.each { |reason, count| totals[reason] += count } }
       totals.sort_by { |reason, count| [-count, reason] }.to_h
     end
+    private_class_method :add_up
 
     private
 
@@ -79,7 +89,8 @@ module FriendlyPhotos
     def row(person, status, result = nil, finding = nil, others = [])
       Row.new(person: person, status: status, finding: finding,
               alternates: others.first(MAX_ALTERNATES), tried: result&.tried.to_i,
-              reached: result&.reached.to_i, failures: result&.failures.to_h)
+              reached: result&.reached.to_i, failures: result&.failures.to_h,
+              misses: result&.misses.to_h)
     end
 
     # Not a booking photo first, then the surer match, then a live page over

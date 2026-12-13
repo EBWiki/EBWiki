@@ -6,44 +6,60 @@ require_relative 'news_photo_helpers'
 RSpec.describe FriendlyPhotos::NewsMatch do
   include NewsPhotoHelpers
 
-  subject(:match) { described_class.new(news_person([])) }
+  subject(:match) { described_class.new(news_person([], name: 'Jane A. Doe')) }
 
   def page(**html)
     FriendlyPhotos::ArticlePage.parse('https://news.example.com/story', article_html(**html))
   end
 
-  it 'is sure when the name is in the headline' do
-    grade = match.grade(page)
+  it 'is sure when the image caption names the person' do
+    grade = match.grade(page(title: 'Albany protest', alt: 'Jane Doe at her graduation'))
 
-    expect([grade.level, grade.reason]).to eq(['high', 'name in headline, summary or caption'])
+    expect([grade.level, grade.reason]).to eq(['high', 'image caption names the person'])
     expect([grade.booking, grade.scene]).to eq([false, false])
   end
 
-  it 'is sure when the name is only in the image caption' do
-    grade = match.grade(page(title: 'Albany protest', alt: 'Jane A. Doe, 34'))
+  it 'is sure on a memorial or obituary page about the person' do
+    %w[Jane\ Doe,\ age\ 34 Jane\ Doe\ Obituary\ (1985\ -\ 2019) RIP\ Jane\ Doe].each do |title|
+      grade = match.grade(page(title: title, alt: nil))
 
-    expect(grade.level).to eq('high')
+      expect([grade.level, grade.reason]).to eq(['high', 'page is about the person (memorial or obituary)'])
+    end
   end
 
-  it 'is unsure when the name is only in the story text' do
-    grade = match.grade(page(title: 'Albany protest grows', body: 'Marchers remembered Jane Doe.'))
+  it 'is unsure when only the headline names the person' do
+    grade = match.grade(page(alt: nil))
 
-    expect([grade.level, grade.reason]).to eq(['medium', 'name only in page text'])
+    expect(grade.level).to eq('medium')
+    expect(grade.reason).to eq('headline names the person; check the photo is of them')
   end
 
-  it 'finds nothing when the name is not on the page' do
-    expect(match.grade(page(title: 'City council meets'))).to be_nil
+  it 'skips a story picture of the scene or the police when only the headline names the person' do
+    %w[police-line.jpg 0727_NWS_OIS.034.jpg crash-site.jpg officer-involved-shooting.jpg].each do |file|
+      story = page(alt: nil, image: "https://news.example.com/img/#{file}")
+
+      expect(match.grade(story)).to be_nil
+      expect(match.miss(story)).to eq('scene_or_police_image')
+    end
   end
 
-  it 'finds nothing when the first and last names are far apart' do
-    expect(match.grade(page(title: 'Jane Smith and Bob Lee speak to Doe family'))).to be_nil
+  it 'skips a page whose headline and caption leave the person out' do
+    story = page(title: 'Albany protest grows', alt: nil, body: 'Marchers remembered Jane Doe.')
+
+    expect(match.grade(story)).to be_nil
+    expect(match.miss(story)).to eq('name_not_in_headline')
   end
 
-  it 'skips pages with no image, or a logo or placeholder for one' do
-    expect(match.grade(page(image: nil))).to be_nil
-    expect(match.grade(page(image: 'https://news.example.com/assets/site-logo.png'))).to be_nil
-    expect(match.grade(page(image: 'https://news.example.com/img/default-share.jpg'))).to be_nil
-    expect(match.grade(page(image: 'https://news.example.com/img/jane.svg'))).to be_nil
+  it 'skips a headline where the first and last names are far apart' do
+    expect(match.grade(page(title: 'Jane Smith and Bob Lee speak to Doe family', alt: nil))).to be_nil
+  end
+
+  it 'skips pages with no image, or site artwork and stock pictures' do
+    expect(match.miss(page(image: nil))).to eq('no_image')
+    %w[assets/site-logo.png img/default-share.jpg img/jane.svg 2017/02/thinkstockphotos-513.jpg
+       uploads/WDD-Filler-Photo.png MNLA_FilePhotos_0016.jpg No-Photo-Available.jpg].each do |path|
+      expect(match.miss(page(image: "https://news.example.com/#{path}"))).to eq('site_or_stock_image')
+    end
   end
 
   it 'flags a booking photo' do
@@ -52,7 +68,7 @@ RSpec.describe FriendlyPhotos::NewsMatch do
   end
 
   it 'flags a crime scene or injury picture for a reviewer' do
-    expect(match.grade(page(alt: 'Crime scene tape on Main Street')).scene).to be(true)
+    expect(match.grade(page(alt: 'Jane Doe; crime scene tape on Main Street')).scene).to be(true)
     expect(match.grade(page(image: 'https://news.example.com/img/jane-doe-autopsy.jpg')).scene).to be(true)
   end
 end

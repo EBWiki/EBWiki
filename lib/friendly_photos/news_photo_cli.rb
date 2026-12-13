@@ -95,16 +95,20 @@ module FriendlyPhotos
       File.write(options[:out], NewsPhotoCsv.new(base_urls: options[:base_urls]).generate(rows),
                  encoding: Encoding::UTF_8)
       counts = NewsPhotoReport.counts(rows)
-      write_summary(options[:summary], counts, NewsPhotoReport.failure_reasons(rows))
+      write_summary(options[:summary], counts, rows)
       @out.puts(JSON.generate(counts))
     end
 
-    # The summary adds why pages couldn't be read, counted by reason.
-    def write_summary(path, counts, reasons)
-      reasons.first(10).each { |reason, total| @err.puts("page not read: #{reason} x#{total}") }
+    # The summary adds why pages couldn't be read, and why pages that were
+    # read gave no photo, each counted by reason.
+    def write_summary(path, counts, rows)
+      failures = NewsPhotoReport.failure_reasons(rows)
+      failures.first(10).each { |reason, total| @err.puts("page not read: #{reason} x#{total}") }
       return if path.nil?
 
-      summary = reasons.empty? ? counts : counts.merge('page_failure_reasons' => reasons)
+      extra = { 'page_failure_reasons' => failures,
+                'page_miss_reasons' => NewsPhotoReport.miss_reasons(rows) }
+      summary = counts.merge(extra.reject { |_, reasons| reasons.empty? })
       File.write(path, "#{JSON.pretty_generate(summary)}\n")
     end
   end

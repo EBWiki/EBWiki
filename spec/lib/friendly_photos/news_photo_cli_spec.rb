@@ -16,7 +16,8 @@ RSpec.describe FriendlyPhotos::NewsPhotoCli do
   let(:fetcher) do
     NewsPhotoHelpers::FakeFetcher.new(
       'https://a.example/jane' => article_html,
-      snapshot => article_html(title: 'John Roe remembered', image: 'https://gone.example/john.jpg', site: nil)
+      snapshot => article_html(title: 'John Roe remembered', image: 'https://gone.example/john.jpg', site: nil,
+                               alt: 'John Roe')
     )
   end
   let(:http) do
@@ -64,7 +65,7 @@ RSpec.describe FriendlyPhotos::NewsPhotoCli do
       summary = JSON.parse(File.read(File.join(dir, 'n.json')))
       expect(summary).to include('found' => 2, 'has_image' => 1, 'no_links' => 1, 'people' => 4,
                                  'page_failure_reasons' => { 'http_404' => 1 })
-      expect(JSON.parse(out.string)).to eq(summary.except('page_failure_reasons'))
+      expect(JSON.parse(out.string)).to eq(summary.except('page_failure_reasons', 'page_miss_reasons'))
     end
   end
 

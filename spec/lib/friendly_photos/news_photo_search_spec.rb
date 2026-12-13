@@ -93,4 +93,12 @@ RSpec.describe FriendlyPhotos::NewsPhotoSearch do
     expect(result.failures).to eq('unexpected_NoMethodError' => 1)
     expect(result.findings.size).to eq(1)
   end
+
+  it 'counts why pages that were read gave no photo' do
+    finder, = search({ 'https://a.example/1' => article_html(image: nil),
+                       'https://a.example/2' => article_html(title: 'Council meets', alt: nil) })
+    result = finder.call(news_person(['https://a.example/1', 'https://a.example/2']))
+
+    expect(result.misses).to eq('no_image' => 1, 'name_not_in_headline' => 1)
+  end
 end

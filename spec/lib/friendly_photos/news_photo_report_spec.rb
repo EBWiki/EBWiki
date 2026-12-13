@@ -18,7 +18,7 @@ RSpec.describe FriendlyPhotos::NewsPhotoReport do
   end
 
   it 'picks a sure photo over an unsure one and an archived copy over nothing' do
-    unsure = finding(order: 0, title: 'Protest', body: 'Jane Doe')
+    unsure = finding(order: 0, alt: nil)
     archived = finding(order: 1, archive: 'https://web.archive.org/web/1id_/x')
     live = finding(order: 2, image: 'https://news.example.com/img/jane-2.jpg')
     rows = report_for([news_person(['u'])], 'Jane Doe' => FriendlyPhotos::NewsPhotoSearch::Result.new(findings: [unsure, archived, live], tried: 3,
@@ -38,7 +38,7 @@ RSpec.describe FriendlyPhotos::NewsPhotoReport do
 
   it 'keeps an unsure match as unsure' do
     rows = report_for([news_person(['u'])], 'Jane Doe' => FriendlyPhotos::NewsPhotoSearch::Result.new(
-      findings: [finding(title: 'Protest', body: 'Jane Doe')], tried: 1, reached: 1
+      findings: [finding(alt: nil)], tried: 1, reached: 1
     ))
 
     expect(rows.first.status).to eq('unsure')
