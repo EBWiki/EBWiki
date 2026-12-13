@@ -34,19 +34,21 @@ module ProofHelpers
   # Returns a fixed image for any address, or raises the error code given
   # for that address.
   class FakeImageFetcher
-    attr_reader :asked, :bodies
+    attr_reader :asked, :bodies, :cut
 
     def initialize(errors = {})
       @errors = errors
       @asked = []
       @bodies = {}
+      @cut = []
     end
 
     def get(url)
       @asked << url
       raise FriendlyPhotos::RequestError, @errors[url] if @errors.key?(url)
 
-      FriendlyPhotos::ImageFetcher::Image.new(url: url, body: @bodies.fetch(url, "\x89PNG".b), extension: 'png')
+      FriendlyPhotos::ImageFetcher::Image.new(url: url, body: @bodies.fetch(url, "\x89PNG".b), extension: 'png',
+                                              cut_short: @cut.include?(url))
     end
   end
 

@@ -19,6 +19,25 @@ RSpec.describe FriendlyPhotos::ImageFetcher do
     expect(stub).to have_been_requested
   end
 
+  it 'keeps photos larger than a web page may be' do
+    body = "\xFF\xD8\xFF".b + ('a' * 3_000_000)
+    stub_request(:get, url).to_return(status: 200, body: body, headers: { 'Content-Type' => 'image/jpeg' })
+
+    image = fetcher.get(url)
+
+    expect([image.body.bytesize, image.cut_short]).to eq([body.bytesize, false])
+  end
+
+  it 'marks a photo cut short at the size limit, keeping its start' do
+    stub_const("#{described_class}::MAX_IMAGE_BYTES", 10)
+    stub_request(:get, url).to_return(status: 200, body: "\xFF\xD8\xFF".b + ('a' * 50),
+                                      headers: { 'Content-Type' => 'image/jpeg' })
+
+    image = fetcher.get(url)
+
+    expect([image.body.bytesize, image.cut_short]).to eq([10, true])
+  end
+
   it 'refuses a page that is not an image, saying what came instead' do
     stub_request(:get, url).to_return(status: 200, body: '<html>',
                                       headers: { 'Content-Type' => 'text/html; charset=utf-8' })

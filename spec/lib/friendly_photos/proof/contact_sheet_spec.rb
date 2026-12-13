@@ -45,6 +45,14 @@ RSpec.describe FriendlyPhotos::Proof::ContactSheet do
     expect(html).not_to include('<img')
   end
 
+  it 'says when a photo was too big to preview, with its size' do
+    huge = FriendlyPhotos::ImageSize.new(6149, 7621)
+    html = described_class.new(section([entry]), [result.new(error: 'too_large', image_size: huge)]).to_html
+
+    expect(html).to include('photo too big to preview here (6149x7621)')
+    expect(html).not_to include('<img')
+  end
+
   it 'sizes the page to fit every card, four to a row' do
     nine = described_class.new(section([entry] * 9), [result.new(file: 'a.png')] * 9)
     empty = described_class.new(section([]), [])

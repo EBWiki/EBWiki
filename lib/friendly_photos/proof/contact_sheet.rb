@@ -71,8 +71,15 @@ module FriendlyPhotos
       def photo(entry, image)
         return %(<img src="#{h(image.file)}" alt="">) if image&.file
 
-        message = entry.note || "photo didn't load (#{image&.error || 'no image'})"
-        %(<span class="missing">#{h(message)}</span>)
+        %(<span class="missing">#{h(entry.note || missing_message(image))}</span>)
+      end
+
+      def missing_message(image)
+        if image&.error == 'too_large'
+          return "photo too big to preview here (#{image.image_size || 'size unknown'})"
+        end
+
+        "photo didn't load (#{image&.error || 'no image'})"
       end
 
       def size_line(image)

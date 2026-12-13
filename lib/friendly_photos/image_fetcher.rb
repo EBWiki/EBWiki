@@ -3,11 +3,15 @@
 require_relative 'page_fetcher'
 
 module FriendlyPhotos
-  # Fetches an image with the same limits as PageFetcher (redirects, size
-  # cap, no private addresses), keeping the bytes as they are. Errors come
+  # Fetches an image with the same limits as PageFetcher (redirects, no
+  # private addresses) but a larger size cap, keeping the bytes as they are.
+  # A file bigger than the cap comes back with cut_short set: its header
+  # still gives the size, but the picture itself is incomplete. Errors come
   # back as RequestError: http_403, network_error, not_image:text/html and
   # so on.
   class ImageFetcher < PageFetcher
+    # Full-size museum scans on Wikimedia Commons run past 10 MB.
+    MAX_IMAGE_BYTES = 25_000_000
     IMAGE_TYPES = %r{\A\s*image/(jpeg|jpg|png|webp|gif)}i
     EXTENSIONS = { 'jpeg' => 'jpg', 'jpg' => 'jpg', 'png' => 'png', 'webp' => 'webp',
                    'gif' => 'gif' }.freeze
@@ -16,7 +20,7 @@ module FriendlyPhotos
     SIGNATURES = { "\x89PNG".b => 'png', "\xFF\xD8\xFF".b => 'jpg', 'GIF8'.b => 'gif' }.freeze
     UNTYPED = ['', 'application/octet-stream', 'binary/octet-stream'].freeze
 
-    Image = Struct.new(:url, :body, :extension, keyword_init: true)
+    Image = Struct.new(:url, :body, :extension, :cut_short, keyword_init: true)
 
     private
 
@@ -27,7 +31,15 @@ module FriendlyPhotos
       extension = extension_for(response['Content-Type'], body)
       raise RequestError, not_image(response['Content-Type']) unless extension
 
-      Image.new(url: url, body: body, extension: extension)
+      Image.new(url: url, body: body, extension: extension, cut_short: cut_short?(response))
+    end
+
+    def max_bytes = MAX_IMAGE_BYTES
+
+    # True when reading stopped at the size limit, so the body is probably
+    # only the start of the file.
+    def cut_short?(response)
+      response.body.to_s.bytesize >= max_bytes
     end
 
     # From the content type, or from the file's first bytes when the server

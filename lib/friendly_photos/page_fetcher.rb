@@ -99,14 +99,17 @@ module FriendlyPhotos
       raise RequestError, 'network_error'
     end
 
-    # Reads at most MAX_BYTES of the body, so a huge file can't fill memory.
+    # The most bytes of a body kept; ImageFetcher raises it.
+    def max_bytes = MAX_BYTES
+
+    # Reads at most max_bytes of the body, so a huge file can't fill memory.
     def read_capped(response)
       body = +''
       response.read_body do |chunk|
         body << chunk
-        break if body.bytesize >= MAX_BYTES
+        break if body.bytesize >= max_bytes
       end
-      response.instance_variable_set(:@body, body.byteslice(0, MAX_BYTES))
+      response.instance_variable_set(:@body, body.byteslice(0, max_bytes))
       response.instance_variable_set(:@read, true)
     end
 

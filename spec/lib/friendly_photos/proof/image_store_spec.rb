@@ -38,6 +38,19 @@ RSpec.describe FriendlyPhotos::Proof::ImageStore do
     expect(result.image_size).to be_nil
   end
 
+  it 'does not save a photo that was too big to download whole, but keeps its size' do
+    fetcher = ProofHelpers::FakeImageFetcher.new
+    fetcher.bodies['https://news.example.com/j.jpg'] = png_bytes(6149, 7621)
+    fetcher.cut << 'https://news.example.com/j.jpg'
+
+    Dir.mktmpdir do |dir|
+      result = described_class.new(fetcher: fetcher, dir: dir).fetch(entry, 0)
+
+      expect([result.file, result.error, result.image_size.to_s]).to eq([nil, 'too_large', '6149x7621'])
+      expect(Dir.children(dir)).to be_empty
+    end
+  end
+
   it 'keeps the reason a photo could not be fetched' do
     fetcher = ProofHelpers::FakeImageFetcher.new('https://news.example.com/j.jpg' => 'http_403')
 
