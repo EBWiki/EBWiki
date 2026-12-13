@@ -1,20 +1,20 @@
 {
   "has_image": 3124,
-  "found": 4,
-  "unsure": 50,
+  "found": 17,
+  "unsure": 48,
   "flagged_only": 0,
-  "unreachable": 75,
+  "unreachable": 56,
   "no_links": 14,
-  "not_found": 770,
+  "not_found": 778,
   "scene_flagged": 0,
   "people": 4037,
   "page_failure_reasons": {
-    "http_404": 284,
-    "http_403": 249,
-    "network_error": 205,
-    "no_archive_copy": 191,
-    "archive_network_error": 134,
-    "http_429": 74,
+    "http_404": 285,
+    "http_403": 246,
+    "network_error": 199,
+    "no_archive_copy": 189,
+    "http_429": 66,
+    "archive_network_error": 31,
     "http_410": 16,
     "http_503": 15,
     "too_many_redirects": 3,
@@ -32,9 +32,9 @@
     "not_html": 1
   },
   "page_miss_reasons": {
-    "name_not_in_headline": 654,
-    "no_image": 485,
-    "site_or_stock_image": 290,
-    "scene_or_police_image": 13
+    "name_not_in_headline": 687,
+    "no_image": 533,
+    "site_or_stock_image": 288,
+    "scene_or_police_image": 20
   }
 }
