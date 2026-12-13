@@ -22,18 +22,16 @@ test.describe('admin dashboard', () => {
 
 test.describe('admin agency create', () => {
   test('happy path: admin creates an agency', async ({ page }) => {
-    test.fail(true, 'App bug GKT-2024 item 1: /admin/agencies/new returns 500 (no PaperTrail::VersionDashboard)')
     await login(page, ADMIN)
     const response = await page.goto('/admin/agencies/new')
     expect(response.status()).toBe(200)
     const name = unique('Admin Agency')
     await page.getByLabel('Name').fill(name)
-    const state = page.getByLabel('State')
-    if (await state.count()) {
-      const options = await state.locator('option').allTextContents()
-      const texas = options.find((label) => label.includes('Texas'))
-      if (texas) await state.selectOption({ label: texas.trim() })
-    }
+    // Administrate turns the state select into a Selectize picker (which moves
+    // the options out of the native select) and lists states as "State #<id>",
+    // so open the picker and choose its first state.
+    await page.locator('#agency_state_id + .selectize-control .selectize-input').click()
+    await page.locator('.selectize-dropdown:visible .option').first().click()
     await page.getByRole('button', { name: /Create Agency/i }).click()
     await expect(page.getByText(/Agency was successfully created|successfully created/i)).toBeVisible()
     await expect(page.getByText(name)).toBeVisible()
@@ -46,7 +44,6 @@ test.describe('admin agency create', () => {
   })
 
   test('error: blank name is rejected', async ({ page }) => {
-    test.fail(true, 'App bug GKT-2024 item 1: /admin/agencies/new returns 500 (no PaperTrail::VersionDashboard)')
     await login(page, ADMIN)
     const response = await page.goto('/admin/agencies/new')
     expect(response.status()).toBe(200)
@@ -55,6 +52,6 @@ test.describe('admin agency create', () => {
       el.noValidate = true
     })
     await page.getByRole('button', { name: /Create Agency/i }).click()
-    await expect(page.getByText(/Please enter a name|can't be blank|prohibited/i)).toBeVisible()
+    await expect(page.getByText('Please enter a name.')).toBeVisible()
   })
 })
