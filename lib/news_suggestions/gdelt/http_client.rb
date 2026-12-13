@@ -21,6 +21,7 @@ module NewsSuggestions
     #   before any of the body is read.
     # - Net::HTTP's own retry of idempotent requests is off, so every request
     #   that reaches GDELT has gone through the pacer.
+    # - Connections are direct; proxies from the environment are ignored.
     # - When the headers arrive, before any of the body is read, the status
     #   and headers are yielded to the caller's block, so a rate-limit reply
     #   can act on its Retry-After even if its body later fails. The deadline
@@ -130,8 +131,12 @@ module NewsSuggestions
         body
       end
 
+      # Proxies from the environment (http_proxy, https_proxy) are ignored:
+      # the nil proxy address makes a direct connection. Net::HTTP reads a
+      # proxy's CONNECT reply before any socket wrapper can be installed, so
+      # that reply would escape the header limit. GDELT is a public host.
       def connection(uri)
-        http = Net::HTTP.new(uri.host, uri.port)
+        http = Net::HTTP.new(uri.host, uri.port, nil)
         http.extend(HeaderLimit::Connection)
         http.header_limit_bytes = @max_header_bytes
         http.use_ssl = uri.scheme == 'https'

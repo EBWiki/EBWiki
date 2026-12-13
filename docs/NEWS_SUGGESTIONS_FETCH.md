@@ -36,6 +36,8 @@ Any object with `call(query)` returning a `FetchResult` can replace
   values, or that comes with Transfer-Encoding, or response headers over
   64 KB (counted on the wire while they are read, so an oversized header
   block is never buffered whole): failed, before any of the body is read.
+  The same 64 KB budget covers every line the connection reads: an early
+  103 block, the final headers, chunk-size lines and chunked trailers.
 - Any other status, a body that is not JSON, JSON that is not an object, an
   `articles` value that is not a list, an object with other keys but no
   `articles`, a list with entries but no usable article, a body over 2 MB,
@@ -74,6 +76,14 @@ NewsSuggestions::Ranker.new.call(profile, report.candidates)
 - The exact fields of a populated reply. The parser uses URL and title.
 - Whether GDELT throttles EBWiki's Railway address the way it throttled
   shared cloud addresses on 2026-12-04.
+
+## Proxies
+
+The client connects to GDELT directly and ignores `http_proxy` and
+`https_proxy`. Net::HTTP reads a proxy's CONNECT reply before the header
+limit can be installed, so a proxy reply could not be bounded. GDELT is a
+public host, so no proxy is needed. If a deployment ever has to send this
+traffic through a proxy, that needs its own change with the same limits.
 
 ## Before running fetches from more than one process
 

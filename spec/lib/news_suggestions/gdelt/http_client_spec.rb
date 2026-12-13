@@ -23,6 +23,17 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
     expect { described_class.new.get(url) }.to raise_error(Net::OpenTimeout)
   end
 
+  it 'connects directly even when a proxy is set in the environment' do
+    saved = ENV.slice('http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY')
+    %w[http_proxy https_proxy HTTP_PROXY HTTPS_PROXY].each { |name| ENV[name] = 'http://proxy.example:3128' }
+
+    connection = described_class.new.send(:connection, URI.parse(url))
+
+    expect(connection.proxy?).to be(false)
+  ensure
+    %w[http_proxy https_proxy HTTP_PROXY HTTPS_PROXY].each { |name| ENV[name] = saved[name] }
+  end
+
   it 'turns off the automatic retry, so every request goes through the pacer' do
     connection = described_class.new.send(:connection, URI.parse(url))
 
@@ -285,6 +296,47 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 2
     ensure
       thread&.kill
+      server&.close
+    end
+
+    it 'keeps counting the final headers after a 103 Early Hints block' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 103 Early Hints\r\nLink: </style.css>; rel=preload\r\n\r\n")
+        client.write("HTTP/1.1 200 OK\r\n")
+        100.times { |i| client.write("X-Line-#{i}: #{'x' * 40}\r\n") }
+        sleep 3
+      end
+
+      expect { described_class.new(max_header_bytes: 1000, deadline: 5).get(address(server)) }
+        .to raise_error(described_class::TooLarge, /headers larger than 1000 bytes/)
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    it 'counts chunked trailers against the same limit' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n")
+        100.times { |i| client.write("X-Trailer-#{i}: #{'x' * 40}\r\n") }
+        client.write("\r\n")
+      end
+
+      expect { described_class.new(max_header_bytes: 1000).get(address(server)) }
+        .to raise_error(described_class::TooLarge)
+    ensure
+      thread&.join(1)
+      server&.close
+    end
+
+    it 'reads a chunked body with a few trailers within the limit' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" \
+                     "2\r\n{}\r\n0\r\nX-Checksum: abc\r\n\r\n")
+      end
+
+      expect(described_class.new(max_header_bytes: 1000).get(address(server)).body).to eq('{}')
+    ensure
+      thread&.join(1)
       server&.close
     end
 
