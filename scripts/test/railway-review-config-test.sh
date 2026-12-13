@@ -29,13 +29,22 @@ expect_rejected() {
   pass "rejects: $message"
 }
 
+START_MSG="review config (top level) must set startCommand to 'bundle exec puma -C config/puma.rb'"
+
 expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-uses-staging-dockerfile.toml" \
-  "review config must build Dockerfile.review"
+  "review config (top level) must build Dockerfile.review"
 expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-sets-predeploy.toml" \
-  "review config must not set preDeployCommand"
-expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-no-start.toml" \
-  "review config must set startCommand"
+  "review config (top level) must not set preDeployCommand"
+expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-no-start.toml" "$START_MSG"
+expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-boolean-start.toml" "$START_MSG"
+expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-blank-start.toml" "$START_MSG"
+expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-env-dockerfile-override.toml" \
+  "review config (environment production) must build Dockerfile.review"
+expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-env-predeploy-override.toml" \
+  "review config (environment production) must not set preDeployCommand"
 expect_rejected "$FIXTURES/staging-wrong-dockerfile.toml" "$ROOT/railway.review.toml" \
   "staging config must build Dockerfile.railway"
+expect_rejected "$FIXTURES/staging-env-dockerfile-override.toml" "$ROOT/railway.review.toml" \
+  "staging config (environment staging) must build Dockerfile.railway"
 
 echo "All railway review config tests passed."

@@ -3,12 +3,14 @@
 
 Usage: railway_config_check.py STAGING_TOML REVIEW_TOML
 Exits 0 when both files follow the rules below, 1 with one line per problem.
+Rules apply to the top level and to every [environments.<name>] override.
 """
 import sys
 import tomllib
 
 STAGING_DOCKERFILE = "Dockerfile.railway"
 REVIEW_DOCKERFILE = "Dockerfile.review"
+PUMA_START = "bundle exec puma -C config/puma.rb"
 
 
 def load(path):
@@ -16,23 +18,40 @@ def load(path):
         return tomllib.load(handle)
 
 
+def scopes(config):
+    """Yield (label, section) for the top level and each environment override."""
+    yield "top level", config
+    for name, override in config.get("environments", {}).items():
+        yield f"environment {name}", override
+
+
 def staging_problems(config):
     problems = []
     if config.get("build", {}).get("dockerfilePath") != STAGING_DOCKERFILE:
         problems.append(f"staging config must build {STAGING_DOCKERFILE}")
+    for label, section in list(scopes(config))[1:]:
+        path = section.get("build", {}).get("dockerfilePath")
+        if path is not None and path != STAGING_DOCKERFILE:
+            problems.append(f"staging config ({label}) must build {STAGING_DOCKERFILE}")
     return problems
 
 
 def review_problems(config):
     problems = []
-    build = config.get("build", {})
-    deploy = config.get("deploy", {})
-    if build.get("dockerfilePath") != REVIEW_DOCKERFILE:
-        problems.append(f"review config must build {REVIEW_DOCKERFILE}")
-    if "preDeployCommand" in deploy:
-        problems.append("review config must not set preDeployCommand (each service keeps its own)")
-    if not deploy.get("startCommand"):
-        problems.append("review config must set startCommand")
+    for label, section in scopes(config):
+        top = label == "top level"
+        build = section.get("build", {})
+        deploy = section.get("deploy", {})
+        path = build.get("dockerfilePath")
+        if (top or path is not None) and path != REVIEW_DOCKERFILE:
+            problems.append(f"review config ({label}) must build {REVIEW_DOCKERFILE}")
+        if "preDeployCommand" in deploy:
+            problems.append(
+                f"review config ({label}) must not set preDeployCommand (each service keeps its own)"
+            )
+        start = deploy.get("startCommand")
+        if (top or start is not None) and start != PUMA_START:
+            problems.append(f"review config ({label}) must set startCommand to '{PUMA_START}'")
     return problems
 
 

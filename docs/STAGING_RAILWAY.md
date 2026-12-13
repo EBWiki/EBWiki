@@ -71,14 +71,33 @@ The review services read **`railway.review.toml`** instead:
 deliberately has no `preDeployCommand`, so each review service keeps the one in
 its dashboard.
 
-To set it: on the review service's settings page in Railway, set the custom
-config file to `/railway.review.toml` (Railway wants the absolute path in the
-repo). Do this before the service's branch pulls in `main`.
+Neither review branch has `railway.review.toml` yet, and neither service has a
+custom config path set today. Railway says services that never used config as
+code can't start using it, so check that the setting is offered for each service
+before relying on it. Roll it out per service, in this order, before its branch
+pulls in `main`:
+
+1. Land `railway.review.toml` on the branch the service deploys (cherry-pick or
+   merge this file only) and let that deploy finish.
+2. On the service's settings page, set the custom config file to
+   `/railway.review.toml` (Railway wants the absolute path in the repo). If the
+   setting isn't offered, stop: the dashboard settings stay in charge and this
+   file does nothing for that service.
+3. Redeploy, then compare the active deployment's builder, Dockerfile, start
+   command, pre-deploy command and health check with the table above.
+   `ebwiki-web`'s last build used Railpack while its saved builder is
+   Dockerfile, so settle that before bringing in `main`.
+4. Only then merge `main` into the branch.
+
+Rollback: clear the custom config path, restore the previous saved settings,
+and redeploy the last verified revision.
 
 `scripts/test/railway-review-config-test.sh` (run by the Infra (staging)
-workflow) fails if the review file points at `Dockerfile.railway`, sets a
-pre-deploy command, or drops the start command, or if `railway.toml` stops
-building `Dockerfile.railway`.
+workflow) fails if the review file builds anything but `Dockerfile.review`,
+sets a pre-deploy command, or uses any start command other than the Puma one,
+at the top level or in any `[environments.<name>]` override. It also fails if
+`railway.toml` stops building `Dockerfile.railway`, including through an
+environment override.
 
 Railway stops reading config-as-code files on **2027-01-01**. After that, the
 dashboard settings (or `.railway/railway.ts` for staging) decide, and both files

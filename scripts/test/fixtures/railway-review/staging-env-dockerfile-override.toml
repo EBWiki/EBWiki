@@ -1,0 +1,6 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile.railway"
+
+[environments.staging.build]
+dockerfilePath = "Dockerfile.review"
