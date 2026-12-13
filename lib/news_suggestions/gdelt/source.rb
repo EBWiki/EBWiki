@@ -20,9 +20,12 @@ module NewsSuggestions
       # Failures of one request that must not stop the other phrases,
       # including a corrupt compressed body (Zlib::Error) and HttpClient's
       # size and deadline limits.
+      # Net::HTTPExceptions covers a proxy that refuses the HTTPS tunnel, and
+      # Net::HTTPHeaderSyntaxError a malformed response header.
       FETCH_ERRORS = [IOError, SocketError, SystemCallError, Timeout::Error,
-                      OpenSSL::SSL::SSLError, Net::HTTPBadResponse, URI::InvalidURIError,
-                      Zlib::Error, HttpClient::LimitError].freeze
+                      OpenSSL::SSL::SSLError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError,
+                      Net::ProtocolError, Net::HTTPExceptions, URI::InvalidURIError, Zlib::Error,
+                      HttpClient::LimitError].freeze
 
       def initialize(http: HttpClient.new, request: Request.new, parser: Parser.new,
                      pacer: Pacer.shared, now: -> { Time.now.utc })
@@ -37,34 +40,46 @@ module NewsSuggestions
       # 429's cooldown is in place before any other request starts. While a
       # long cooldown is still running, the phrase comes back throttled at
       # once, without a request.
+      #
+      # A 429's cooldown is set as soon as its headers arrive, before its body
+      # is read, so the phrase still comes back throttled, with the hold in
+      # place, if the body then fails.
       def call(query)
         url = @request.url(query)
-        @pacer.run { result_for(query, @http.get(url)) }
+        @pacer.run { fetch(query, url) }
       rescue Pacer::Busy => e
         FetchResult.throttled(query, e.seconds)
-      rescue *FETCH_ERRORS => e
-        FetchResult.failed(query, "#{e.class}: #{e.message}")
       end
 
       private
 
-      def result_for(query, response)
+      def fetch(query, url)
+        held = nil
+        response = @http.get(url) { |code, headers| held = hold(headers) if code == 429 }
+        result_for(query, response, held)
+      rescue *FETCH_ERRORS => e
+        return FetchResult.throttled(query, held) if held
+
+        FetchResult.failed(query, "#{e.class}: #{e.message}")
+      end
+
+      def result_for(query, response, held)
         case response.code
         when 200 then FetchResult.ok(query, @parser.call(response.body))
-        when 429 then throttled(query, response)
+        when 429 then FetchResult.throttled(query, held || hold(response.headers))
         else FetchResult.failed(query, "HTTP #{response.code}")
         end
       rescue Parser::Error => e
         FetchResult.failed(query, e.message)
       end
 
-      # Waits at least the pacer's interval when GDELT gives no readable
-      # Retry-After, since its rate-limit text asks for 5 seconds.
-      def throttled(query, response)
-        seconds = RetryAfter.from_headers(response.headers, now: @now.call) ||
-                  Pacer::DEFAULT_INTERVAL
+      # Sets the cooldown and returns its length. Holds at least the pacer's
+      # interval when GDELT gives no readable Retry-After, since its
+      # rate-limit text asks for 5 seconds.
+      def hold(headers)
+        seconds = RetryAfter.from_headers(headers, now: @now.call) || Pacer::DEFAULT_INTERVAL
         @pacer.cooldown(seconds)
-        FetchResult.throttled(query, seconds)
+        seconds
       end
     end
   end

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'net/http'
+require 'timeout'
 require 'uri'
 
 module NewsSuggestions
@@ -8,12 +9,15 @@ module NewsSuggestions
     # A small GET client with hard limits. Any object with the same `get`
     # method can stand in for it, which is how specs avoid the network.
     #
-    # - Each connect and read step times out after `timeout` seconds.
-    # - The whole request, body included, must finish within `deadline`
-    #   seconds, so a server that trickles bytes cannot hold the pacer.
+    # - One deadline (`deadline` seconds) covers the whole request:
+    #   connecting, the headers and the body. A server that is slow at any
+    #   step cannot hold the pacer past it.
     # - The decoded body is read in chunks and may not exceed `max_bytes`.
     # - Net::HTTP's own retry of idempotent requests is off, so every request
     #   that reaches GDELT has gone through the pacer.
+    # - When the headers arrive, before any of the body is read, the status
+    #   and headers are yielded to the caller's block, so a rate-limit reply
+    #   can act on its Retry-After even if its body later fails.
     class HttpClient
       Response = Data.define(:code, :body, :headers)
 
@@ -26,38 +30,42 @@ module NewsSuggestions
       DEFAULT_MAX_BYTES = 2_000_000
 
       def initialize(timeout: DEFAULT_TIMEOUT, deadline: DEFAULT_DEADLINE,
-                     max_bytes: DEFAULT_MAX_BYTES,
-                     clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
+                     max_bytes: DEFAULT_MAX_BYTES)
         @timeout = timeout
         @deadline = deadline
         @max_bytes = max_bytes
-        @clock = clock
       end
 
       # Returns a Response with an Integer code, the body and lowercase header
       # names. Network failures and LimitError raise; Source turns them into
       # a failed result.
-      def get(url)
+      def get(url, &)
         uri = URI.parse(url)
-        stop_at = @clock.call + @deadline
+        Timeout.timeout(@deadline, DeadlineExceeded, "request took longer than #{@deadline}s") do
+          fetch(uri, &)
+        end
+      end
+
+      private
+
+      def fetch(uri)
         response = nil
         connection(uri).start do |http|
           http.request(Net::HTTP::Get.new(uri)) do |reply|
-            body = read_limited(reply, stop_at)
-            response = Response.new(code: reply.code.to_i, body: body, headers: reply.to_hash)
+            headers = reply.to_hash
+            yield reply.code.to_i, headers if block_given?
+            body = read_limited(reply)
+            response = Response.new(code: reply.code.to_i, body: body, headers: headers)
           end
         end
         response
       end
 
-      private
-
-      def read_limited(reply, stop_at)
+      def read_limited(reply)
         body = +''
         reply.read_body do |chunk|
           body << chunk
           raise TooLarge, "reply larger than #{@max_bytes} bytes" if body.bytesize > @max_bytes
-          raise DeadlineExceeded, "reply took longer than #{@deadline}s" if @clock.call > stop_at
         end
         body
       end

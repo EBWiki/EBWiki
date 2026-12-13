@@ -37,12 +37,25 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       .to raise_error(described_class::TooLarge, /10 bytes/)
   end
 
-  it 'stops reading when the whole request runs past its deadline' do
-    stub_request(:get, url).to_return(status: 200, body: '{}')
-    times = [0.0, 31.0]
-    client = described_class.new(deadline: 30, clock: -> { times.shift || 31.0 })
+  it 'gives up on a server that is slow to send its headers, at the deadline' do
+    stub_request(:get, url).to_return do
+      sleep 2
+      { status: 200, body: '{}' }
+    end
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-    expect { client.get(url) }.to raise_error(described_class::DeadlineExceeded, /30s/)
+    expect { described_class.new(deadline: 0.2).get(url) }
+      .to raise_error(described_class::DeadlineExceeded, /0.2s/)
+    expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 1.5
+  end
+
+  it 'hands over the status and headers before reading the body' do
+    stub_request(:get, url).to_return(status: 429, body: 'x' * 50, headers: { 'Retry-After' => '30' })
+    seen = []
+
+    expect { described_class.new(max_bytes: 10).get(url) { |code, headers| seen << [code, headers['retry-after']] } }
+      .to raise_error(described_class::TooLarge)
+    expect(seen).to eq([[429, ['30']]])
   end
 
   it 'reads a reply within both limits' do

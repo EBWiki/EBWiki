@@ -117,15 +117,34 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
     first.join
   end
 
-  it 'admits real threads one at a time, at least the interval apart' do
-    real = described_class.new(interval: 0.05)
-    started = Queue.new
-    Array.new(4) do
-      Thread.new { real.run { started << Process.clock_gettime(Process::CLOCK_MONOTONIC) } }
-    end.each(&:join)
-    sorted = Array.new(4) { started.pop }.sort
+  it 'starts a waiting request the interval after the previous start' do
+    clock = [0.0]
+    waiting = Queue.new
+    waiter = lambda do |ready, lock, seconds|
+      if seconds.nil?
+        waiting << true
+        ready.wait(lock)
+      else
+        clock[0] += seconds
+      end
+    end
+    shared = described_class.new(interval: 5, clock: -> { clock.first }, waiter: waiter)
+    done = Queue.new
+    in_flight = Queue.new
+    first = Thread.new do
+      shared.run do
+        in_flight << true
+        done.pop
+        clock[0] = 1.0
+      end
+    end
+    in_flight.pop
+    second = Thread.new { shared.run { clock.first } }
+    waiting.pop # B waits while A is in flight
+    done << :replied
 
-    expect(sorted.each_cons(2).map { |a, b| b - a }).to all(be >= 0.049)
+    expect(second.value).to eq(5.0)
+    first.join
   end
 
   it 'gives every caller the same shared pacer' do

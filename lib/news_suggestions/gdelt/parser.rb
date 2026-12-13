@@ -33,13 +33,14 @@ module NewsSuggestions
 
       private
 
+      # JSON's own error message can quote the reply, so it is not kept.
       def parse(body)
         data = JSON.parse(body.to_s)
         raise Error, 'expected a JSON object' unless data.is_a?(Hash)
 
         data
-      rescue JSON::ParserError => e
-        raise Error, "not JSON: #{e.message}"
+      rescue JSON::ParserError
+        raise Error, 'not JSON'
       end
 
       def candidate(article)

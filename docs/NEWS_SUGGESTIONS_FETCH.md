@@ -15,7 +15,7 @@ writes to the database, and nothing runs on a schedule, a route or a job yet.
 | `NewsSuggestions::Gdelt::Parser` | Reads `articles[].url`, `title` and `seendate`; ignores every other key. |
 | `NewsSuggestions::Gdelt::Pacer` | Admits one request at a time: the next starts only after the previous one finished (so its rate-limit cooldown is set), at least 5 seconds after the previous start, and after any cooldown. A cooldown with more than 60 seconds left returns the phrase as throttled at once, without a request. A cancelled caller never leaves it busy. Every Source shares `Pacer.shared` by default. |
 | `NewsSuggestions::Gdelt::RetryAfter` | Reads a Retry-After value: whole or decimal seconds, or an HTTP date. A value too large to be finite counts as unreadable. |
-| `NewsSuggestions::Gdelt::HttpClient` | The only class that touches the network: Net::HTTP, 10 second connect and read timeouts, a 30 second deadline for the whole request, a 2 MB limit on the decoded body, no automatic retry. |
+| `NewsSuggestions::Gdelt::HttpClient` | The only class that touches the network: Net::HTTP, 10 second connect and read timeouts, one 30 second deadline across connecting, headers and body, a 2 MB limit on the decoded body, no automatic retry. It hands over the status and headers before reading the body. |
 
 Any object with `call(query)` returning a `FetchResult` can replace
 `Gdelt::Source`, so a second provider does not change the Fetcher or Ranker.
@@ -30,11 +30,14 @@ Any object with `call(query)` returning a `FetchResult` can replace
   throttled. It is never parsed and never counted as "nothing found".
   Every later request in the process waits the Retry-After time (5 seconds
   when the header is missing or unreadable), counted from when the 429
-  arrived. Recorded on 2026-12-04.
+  headers arrived. The hold is set before the body is read, so it stands
+  even if the body then fails. Recorded on 2026-12-04.
 - Any other status, a body that is not JSON, JSON that is not an object, an
   `articles` value that is not a list, an object with other keys but no
   `articles`, a body over 2 MB, past the 30 second deadline or badly
-  compressed, or a network error: failed, with the reason. One failed
+  compressed, a malformed header, a proxy that refuses the connection, or a
+  network error: failed, with the reason. A JSON error never copies reply
+  text into the reason. One failed
   phrase does not stop the others.
 
 Only `Report#complete?` being true means every phrase got an answer.

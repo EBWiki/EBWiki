@@ -134,4 +134,33 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
       expect(source.call('x')).to have_attributes(status: :failed, error: /#{error.message}/)
     end
   end
+
+  it 'keeps the 429 cooldown when the 429 body then fails to read' do
+    allow(http).to receive(:get) do |_url, &on_headers|
+      on_headers.call(429, 'retry-after' => ['30'])
+      raise NewsSuggestions::Gdelt::HttpClient::TooLarge, 'reply larger than 2000000 bytes'
+    end
+
+    expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 30.0)
+    expect(pacer).to have_received(:cooldown).with(30.0).once
+  end
+
+  it 'sets the 429 cooldown once when both the headers and the reply arrive' do
+    allow(http).to receive(:get) do |_url, &on_headers|
+      on_headers.call(429, 'retry-after' => ['30'])
+      reply(429, 'slow down', 'retry-after' => ['30'])
+    end
+
+    expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 30.0)
+    expect(pacer).to have_received(:cooldown).with(30.0).once
+  end
+
+  [Net::HTTPHeaderSyntaxError.new('wrong Content-Length format'),
+   Net::HTTPClientException.new('407 "Proxy Authentication Required"', nil)].each do |error|
+    it "reports #{error.class.name} as failed for that phrase only" do
+      allow(http).to receive(:get).and_raise(error)
+
+      expect(source.call('x')).to have_attributes(status: :failed, error: /#{error.class.name}/)
+    end
+  end
 end
