@@ -81,6 +81,39 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
     expect(handled).to eq([429])
   end
 
+  context 'when CPU-only steps run past the deadline' do
+    # The fake clock jumps past the deadline at the given call; the timeout
+    # itself never fires because nothing blocks.
+    def client_late_at(call_number)
+      calls = 0
+      described_class.new(deadline: 30, clock: lambda {
+        calls += 1
+        calls >= call_number ? 100.0 : 0.0
+      })
+    end
+
+    it 'refuses a buffered reply that finished after the deadline' do
+      stub_request(:get, url).to_return(status: 200, body: '{}')
+
+      expect { client_late_at(3).get(url) }.to raise_error(described_class::DeadlineExceeded)
+    end
+
+    it 'stops after a header block that ran past the deadline, once the block is done' do
+      stub_request(:get, url).to_return(status: 429, body: 'slow down', headers: { 'Retry-After' => '30' })
+      seen = []
+
+      expect { client_late_at(2).get(url) { |code, _| seen << code } }
+        .to raise_error(described_class::DeadlineExceeded)
+      expect(seen).to eq([429])
+    end
+
+    it 'returns a reply that finished in time' do
+      stub_request(:get, url).to_return(status: 200, body: '{}')
+
+      expect(client_late_at(99).get(url)).to have_attributes(code: 200, body: '{}')
+    end
+  end
+
   # Socket-level: a real loopback server, so Net::HTTP's own reading,
   # framing and gzip decoding are exercised rather than WebMock's.
   context 'with a loopback server' do

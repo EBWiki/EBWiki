@@ -32,10 +32,12 @@ module NewsSuggestions
       DEFAULT_MAX_BYTES = 2_000_000
 
       def initialize(timeout: DEFAULT_TIMEOUT, deadline: DEFAULT_DEADLINE,
-                     max_bytes: DEFAULT_MAX_BYTES)
+                     max_bytes: DEFAULT_MAX_BYTES,
+                     clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
         @timeout = timeout
         @deadline = deadline
         @max_bytes = max_bytes
+        @clock = clock
       end
 
       # Returns a Response with an Integer code, the body and lowercase header
@@ -43,26 +45,40 @@ module NewsSuggestions
       # a failed result.
       def get(url, &)
         uri = URI.parse(url)
+        stop_at = @clock.call + @deadline
         Thread.handle_interrupt(DeadlineExceeded => :on_blocking) do
-          Timeout.timeout(@deadline, DeadlineExceeded, "request took longer than #{@deadline}s") do
-            fetch(uri, &)
+          Timeout.timeout(@deadline, DeadlineExceeded, deadline_message) do
+            fetch(uri, stop_at, &)
           end
         end
       end
 
       private
 
-      def fetch(uri)
+      # The timeout only interrupts blocking reads, so CPU-only steps (the
+      # header block, an already buffered body) are checked against the same
+      # deadline here, and a late reply never comes back as a success.
+      def fetch(uri, stop_at)
         response = nil
         connection(uri).start do |http|
           http.request(Net::HTTP::Get.new(uri)) do |reply|
             headers = reply.to_hash
             yield reply.code.to_i, headers if block_given?
+            check_deadline(stop_at)
             body = read_limited(reply)
             response = Response.new(code: reply.code.to_i, body: body, headers: headers)
           end
         end
+        check_deadline(stop_at)
         response
+      end
+
+      def check_deadline(stop_at)
+        raise DeadlineExceeded, deadline_message if @clock.call > stop_at
+      end
+
+      def deadline_message
+        "request took longer than #{@deadline}s"
       end
 
       def read_limited(reply)

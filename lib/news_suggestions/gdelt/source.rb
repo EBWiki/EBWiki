@@ -100,10 +100,13 @@ module NewsSuggestions
         Hold.new(seconds: seconds, at: @clock.monotonic.call)
       end
 
-      # The wait still left when the result is reported, so time spent
-      # reading the body is not counted twice. Rounded to milliseconds.
+      # The shortest wait before this phrase can be tried again: what is left
+      # of the hold once the body has been read (so body time is not counted
+      # twice), and never less than the pacer's interval after a request
+      # finishes. Rounded to milliseconds.
       def remaining(held)
-        [held.seconds - (@clock.monotonic.call - held.at), 0.0].max.round(3)
+        left = held.seconds - (@clock.monotonic.call - held.at)
+        [left, @pacer.interval].max.round(3)
       end
     end
   end

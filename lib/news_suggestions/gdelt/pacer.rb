@@ -43,6 +43,8 @@ module NewsSuggestions
       SHARED_LOCK = Mutex.new
       WAIT = ->(ready, lock, seconds) { ready.wait(lock, seconds) }
 
+      attr_reader :interval
+
       def self.shared
         SHARED_LOCK.synchronize { @shared ||= new }
       end

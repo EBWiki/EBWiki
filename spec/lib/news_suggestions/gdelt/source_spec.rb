@@ -28,6 +28,7 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
       request.call
     end
     allow(pacer).to receive(:cooldown)
+    allow(pacer).to receive(:interval).and_return(5.0)
   end
 
   it 'returns the candidates from a 200 reply, after waiting its turn' do
@@ -61,16 +62,18 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
     expect(pacer).to have_received(:cooldown).with(5.0)
   end
 
+  # Header => [cooldown set, delay reported]. The reported delay is never
+  # below the 5-second interval the pacer keeps after a request finishes.
   {
-    ['30'] => 30.0, '010' => 10.0, '2.5' => 2.5, '0' => 0.0,
-    'Sun, 13 Dec 2026 12:00:45 GMT' => 45.0, 'Sun, 13 Dec 2026 11:00:00 GMT' => 0.0,
-    'soon' => 5.0, '-3' => 5.0, '9' * 400 => 5.0
-  }.each do |header, seconds|
-    it "holds later requests #{seconds}s for Retry-After #{header.inspect[0, 40]}" do
+    ['30'] => [30.0, 30.0], '010' => [10.0, 10.0], '2.5' => [2.5, 5.0], '0' => [0.0, 5.0],
+    'Sun, 13 Dec 2026 12:00:45 GMT' => [45.0, 45.0], 'Sun, 13 Dec 2026 11:00:00 GMT' => [0.0, 5.0],
+    'soon' => [5.0, 5.0], '-3' => [5.0, 5.0], '9' * 400 => [5.0, 5.0]
+  }.each do |header, (held, reported)|
+    it "holds later requests #{held}s for Retry-After #{header.inspect[0, 40]}" do
       allow(http).to receive(:get).and_return(reply(429, 'slow down', 'Retry-After' => header))
 
-      expect(source.call('x').retry_after).to eq(seconds)
-      expect(pacer).to have_received(:cooldown).with(seconds)
+      expect(source.call('x').retry_after).to eq(reported)
+      expect(pacer).to have_received(:cooldown).with(held)
     end
   end
 
@@ -194,5 +197,15 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
 
     expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 26.0)
     expect(pacer).to have_received(:cooldown).with(30.0).once
+  end
+
+  it 'reports at least the pacing interval when the body outlasts the hold' do
+    allow(http).to receive(:get) do |_url, &on_headers|
+      on_headers.call(429, 'retry-after' => ['5'])
+      ticks[0] += 6 # the body takes longer than the 5-second hold
+      reply(429, 'slow down', 'retry-after' => ['5'])
+    end
+
+    expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 5.0)
   end
 end

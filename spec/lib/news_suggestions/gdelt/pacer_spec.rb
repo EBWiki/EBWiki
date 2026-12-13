@@ -97,15 +97,19 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
   it 'starts the next request only after a 429 in flight has set its cooldown' do
     clock = [0.0]
     waiting = Queue.new
+    # A wait behind an active request gets the remaining max_wait budget (here
+    # close to 1000 s); a timed wait is at most the 30-second cooldown. An
+    # early wake, such as the broadcast from A's cooldown, just waits again
+    # without moving the simulated clock.
     waiter = lambda do |ready, lock, seconds|
-      if seconds == 60.0
+      if seconds > 100
         waiting << true
-        ready.wait(lock, seconds)
+        ready.wait(lock)
       else
         clock[0] += seconds
       end
     end
-    shared = described_class.new(interval: 5, clock: -> { clock.first }, waiter: waiter)
+    shared = described_class.new(interval: 5, max_wait: 1000, clock: -> { clock.first }, waiter: waiter)
     reply = Queue.new
     in_flight = Queue.new
     first = Thread.new do
@@ -128,15 +132,19 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
   it 'starts a waiting request the interval after the previous finish' do
     clock = [0.0]
     waiting = Queue.new
+    # A wait behind an active request gets the remaining max_wait budget (here
+    # close to 1000 s); a timed wait is at most the 30-second cooldown. An
+    # early wake, such as the broadcast from A's cooldown, just waits again
+    # without moving the simulated clock.
     waiter = lambda do |ready, lock, seconds|
-      if seconds == 60.0
+      if seconds > 100
         waiting << true
-        ready.wait(lock, seconds)
+        ready.wait(lock)
       else
         clock[0] += seconds
       end
     end
-    shared = described_class.new(interval: 5, clock: -> { clock.first }, waiter: waiter)
+    shared = described_class.new(interval: 5, max_wait: 1000, clock: -> { clock.first }, waiter: waiter)
     done = Queue.new
     in_flight = Queue.new
     first = Thread.new do
