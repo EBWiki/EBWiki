@@ -214,8 +214,7 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
 
     {
       'a length with trailing junk' => "Content-Length: 2junk\r\n",
-      'two different lengths' => "Content-Length: 2\r\nContent-Length: 3\r\n",
-      'a length with chunked transfer encoding' => "Content-Length: 2\r\nTransfer-Encoding: chunked\r\n"
+      'two different lengths' => "Content-Length: 2\r\nContent-Length: 3\r\n"
     }.each do |label, framing|
       it "refuses #{label}, even when the body is valid JSON" do
         server, thread = serve do |client|
@@ -228,6 +227,22 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
         thread&.join(1)
         server&.close
       end
+    end
+
+    # Older net-http hands this reply over and the framing check refuses it;
+    # net-http 0.9 (Ruby 3.4) already fails it while reading. Either way it
+    # must not come back as a success.
+    it 'refuses a length sent together with chunked transfer encoding' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nTransfer-Encoding: chunked\r\n\r\n" \
+                     "2\r\n{}\r\n0\r\n\r\n")
+      end
+
+      expect { described_class.new.get(address(server)) }
+        .to raise_error { |error| expect(error).to be_a(Net::HTTPBadResponse).or be_a(EOFError) }
+    ensure
+      thread&.join(1)
+      server&.close
     end
 
     it 'accepts the same length repeated with the same value' do
