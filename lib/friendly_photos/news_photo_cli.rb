@@ -17,16 +17,18 @@ module FriendlyPhotos
   class NewsPhotoCli
     USER_AGENT = 'EBWikiPhotos/1.0 (https://ebwiki.org; info@ebwiki.org)'
 
-    def self.call(argv, out: $stdout, err: $stderr, fetcher: nil, http: nil)
-      new(out: out, err: err, fetcher: fetcher, http: http).call(argv)
+    # collaborators: fetcher:, http: and image_fetcher:, each replaced in tests
+    def self.call(argv, out: $stdout, err: $stderr, **collaborators)
+      new(out: out, err: err, **collaborators).call(argv)
     end
 
-    def initialize(out:, err:, fetcher:, http:)
+    def initialize(out:, err:, fetcher: nil, http: nil, image_fetcher: nil)
       @out = out
       @err = err
       # Two retries: the Internet Archive often drops connections when busy.
       @fetcher = fetcher || PageFetcher.new(user_agent: USER_AGENT, retries: 2)
       @http = http || HttpClient.new(user_agent: USER_AGENT, retries: 2)
+      @image_fetcher = image_fetcher || ImageFetcher.new(user_agent: USER_AGENT, retries: 1)
     end
 
     def call(argv)
@@ -79,7 +81,8 @@ module FriendlyPhotos
     end
 
     def report(options)
-      search = NewsPhotoSearch.new(fetcher: @fetcher, wayback: WaybackLookup.new(http: @http))
+      search = NewsPhotoSearch.new(fetcher: @fetcher, wayback: WaybackLookup.new(http: @http),
+                                   sizer: ImageSizeProbe.new(fetcher: @image_fetcher))
       NewsPhotoReport.new(search: search, workers: options[:workers], on_row: progress)
     end
 

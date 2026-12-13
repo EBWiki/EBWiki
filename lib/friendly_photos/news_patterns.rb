@@ -4,16 +4,20 @@ module FriendlyPhotos
   # The words and address patterns NewsMatch uses to tell a photo of the
   # person from site artwork, story pictures and namesakes' pages.
   module NewsPatterns
-    # Site artwork and stock pictures rather than a photo of anyone.
+    # Site artwork and stock pictures rather than a photo of anyone. Also a
+    # news site's own artwork folder ("tncms/custom/image") and the share
+    # cards memorial sites draw from a template ("meta_img").
     NOT_A_PHOTO = /logo|placeholder|default|favicon|icon|sprite|blank|spacer|fallback|
                    share[-_]?image|social[-_]?share|generic|avatar[-_]?missing|no[-_]?image|
                    no[-_]?photo|filler|stock|thinkstock|getty|file[-_]?photos?|nameplate|
-                   tile|patch|facebook|fb[-_]share|twitter[-_]card/ix
-    # Pictures of the incident rather than of the person.
+                   tile|patch|facebook|fb[-_]share|twitter[-_]card|custom.image|meta[-_]?img/ix
+    # Pictures of the incident rather than of the person. A street block in
+    # the file name ("2400 block Elvans Rd") marks a picture of a place.
     STORY_PHOTO = /police|\bois\b|[-_]ois[-_.]|shooting|crash|scene|tape|cruiser|deputy|officer|
                    standoff|pursuit|sheriff|swat|squad|crime|lights|protest|rally|vigil|court|
                    gun|robbery|taser|\bchp\b|[-_]chp[-_.]|stabbing|freeway|highway|ambulance|
-                   hospital|[-_]file[-_.]|bodycam|body[-_]cam|weapon|knife/ix
+                   hospital|[-_]file[-_.]|bodycam|body[-_]cam|weapon|knife|
+                   \d+(?:\+|%20|[-_\s])block\b/ix
     # Words that point to a crime scene or injury picture. Reviewers check
     # these by eye; EBWiki doesn't show such pictures of people.
     SCENE = /\b(autopsy|crime[\s_-]?scene|blood\w*|injur\w*|wound\w*|corpse|dead[\s_-]?body|

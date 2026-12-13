@@ -16,8 +16,12 @@ module FriendlyPhotos
   #         alone (a memorial or obituary page whose title starts with the
   #         name)
   # medium: the headline or summary names the person and the image isn't
-  #         plainly a scene, police or stock picture
+  #         plainly a scene, police or stock picture; or a sure match whose
+  #         picture is wide (a news photo) or named like a scene
   # none:   anything else; #miss says why
+  #
+  # The image's size, when known, sharpens this: a banner-shaped image is
+  # a logo or an ad and gives no photo at all.
   class NewsMatch
     Grade = Struct.new(:level, :reason, :booking, :scene, keyword_init: true) do
       def high?
@@ -31,21 +35,25 @@ module FriendlyPhotos
 
     include NewsPatterns
 
+    WIDE_CAPTION = 'caption names the person on a wide picture, usually the scene; check the photo'
+    SCENE_MEMORIAL = "memorial page's picture is named like a scene; check it is of the person"
+
     def initialize(person)
       @person = person
     end
 
-    def grade(page)
-      return nil unless miss(page).nil?
+    # size: the image's ImageSize, or nil when unknown
+    def grade(page, size: nil)
+      return nil unless miss(page, size: size).nil?
 
-      level, reason = level_for(page)
+      level, reason = level_for(page, size)
       Grade.new(level: level, reason: reason, booking: booking?(page), scene: scene?(page))
     end
 
     # Why a page gives no photo of the person, or nil when it does.
-    def miss(page)
-      return 'no_image' unless page.image?
-      return 'site_or_stock_image' unless photo_address?(page.image_url)
+    def miss(page, size: nil)
+      unusable = image_miss(page, size)
+      return unusable if unusable
       return nil if caption_names?(page) || about_person?(page)
       return 'name_not_in_headline' unless name.found_in?(page.lead_text)
 
@@ -54,30 +62,42 @@ module FriendlyPhotos
 
     private
 
+    # Why the image itself can't be a photo of anyone, or nil.
+    def image_miss(page, size)
+      return 'no_image' unless page.image?
+      return 'site_or_stock_image' unless photo_address?(page.image_url)
+
+      'logo_or_banner_shape' if size&.banner?
+    end
+
     def name
       @person.name
     end
 
-    def level_for(page)
-      return caption_level(page) if caption_names?(page)
+    def level_for(page, size)
+      return caption_level(page, size) if caption_names?(page)
       return memorial_level(page) if about_person?(page)
 
       ['medium', 'headline names the person; check the photo is of them']
     end
 
     # A caption on a protest story or on a story picture can name the person
-    # while the photo shows the crowd or the police.
-    def caption_level(page)
+    # while the photo shows the crowd or the police. A wide news picture
+    # with the person named in it is usually the place or the scene.
+    def caption_level(page, size)
       if page.title.to_s.match?(CROWD_TITLE) || story_photo?(page.image_url)
         return ['medium', 'caption names the person on a protest or story picture; check the photo']
       end
+      return ['medium', WIDE_CAPTION] if size&.wide?
 
       ['high', 'image caption names the person']
     end
 
     # A memorial page whose death year doesn't fit the case is likely a
-    # namesake's.
+    # namesake's. One whose picture is named like a scene shows the place.
     def memorial_level(page)
+      return ['medium', SCENE_MEMORIAL] if story_photo?(page.image_url)
+
       death = page.title.to_s[LIFE_YEARS, 2]&.to_i
       year = @person.date.to_s[/\A\d{4}/]&.to_i
       if death && year && !(year..(year + 1)).cover?(death)

@@ -20,6 +20,13 @@ commits their output here. Nothing is written to any database.
   These photos are copyrighted. The `owner` and `rights` columns say who to
   ask; each one needs permission or a fair-use call before it goes on a case.
   Booking photos and possible scene or injury pictures are flagged.
+  It also checks each picked image's shape, read from the address
+  (`resize=600,180`, `width=1280&height=720`) or from the file's first bytes.
+  A strip wider than 5:2 or taller than 2:5, or anything under 64 pixels on a
+  side, is a logo or an ad and is skipped (`logo_or_banner_shape` in the
+  summary). A wide news picture (3:2 or wider) whose caption names the person
+  is marked unsure, because it's usually the place or the scene. Memorial
+  cards stay sure at any shape.
 
 ## Contact sheets (visual proof)
 

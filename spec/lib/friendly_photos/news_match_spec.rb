@@ -96,7 +96,8 @@ RSpec.describe FriendlyPhotos::NewsMatch do
     expect(match.miss(page(image: nil))).to eq('no_image')
     %w[assets/site-logo.png img/default-share.jpg img/jane.svg 2017/02/thinkstockphotos-513.jpg
        uploads/WDD-Filler-Photo.png MNLA_FilePhotos_0016.jpg No-Photo-Available.jpg
-       img/MNLA-Facebook.jpg].each do |path|
+       img/MNLA-Facebook.jpg content/tncms/custom/image/74.jpg?resize=600%2C180
+       storage-e/obituary_special_imgs/378/meta_img_10759378.jpg].each do |path|
       expect(match.miss(page(image: "https://news.example.com/#{path}"))).to eq('site_or_stock_image')
     end
   end
@@ -109,5 +110,67 @@ RSpec.describe FriendlyPhotos::NewsMatch do
   it 'flags a crime scene or injury picture for a reviewer' do
     expect(match.grade(page(alt: 'Jane Doe; crime scene tape on Main Street')).scene).to be(true)
     expect(match.grade(page(image: 'https://news.example.com/img/jane-doe-autopsy.jpg')).scene).to be(true)
+  end
+
+  describe 'with the image size' do
+    it 'skips a banner-shaped image, a logo or an ad' do
+      expect(match.miss(page, size: size(600, 180))).to eq('logo_or_banner_shape')
+      expect(match.grade(page, size: size(600, 180))).to be_nil
+      expect(match.grade(page, size: size(400, 500)).level).to eq('high')
+    end
+
+    it 'is unsure of a caption on a wide news picture, which is usually the scene' do
+      grade = match.grade(page(title: 'Albany news', alt: 'Jane Doe lived here'), size: size(1280, 720))
+
+      expect([grade.level, grade.reason])
+        .to eq(['medium', 'caption names the person on a wide picture, usually the scene; check the photo'])
+    end
+
+    it 'keeps a wide memorial card sure' do
+      grade = match.grade(page(title: 'Jane Doe', alt: nil, image: 'https://gunmemorial.org/og_image?victimId=1'),
+                          size: size(1200, 630))
+
+      expect(grade.level).to eq('high')
+    end
+
+    it 'grades as before when the size is unknown' do
+      expect(match.grade(page(title: 'Albany news', alt: 'Jane Doe lived here'), size: nil).level).to eq('high')
+    end
+  end
+
+  it 'is unsure of a memorial page whose picture is named like a street scene' do
+    image = 'https://blogger.googleusercontent.com/img/b/R29v/w1200-h630-p/Jane+Doe+2400+block+Elm+St+SE+002.jpg'
+    grade = match.grade(page(title: 'RIP Jane Doe / shot by police', alt: nil, image: image))
+
+    expect([grade.level, grade.reason])
+      .to eq(['medium', "memorial page's picture is named like a scene; check it is of the person"])
+  end
+
+  # The four sure picks a person rejected on the contact sheet (GKT-1404),
+  # each with its real address and size, renamed to the spec's person.
+  it 'no longer offers the rejected sure picks as sure' do
+    rejected = {
+      'a house' => [page(title: 'Ex-wife: Homeowner trying to ward off intruder', alt: 'Jane Doe home',
+                         image: 'https://www.post-gazette.com/resizer/v2/S3V5.jpg?auth=01&width=1280&height=720'),
+                    size(1280, 720)],
+      'a site background' => [page(title: 'Jane Doe Obituary (1979 - 2019) | Albany, New York', alt: nil,
+                                   image: 'https://www.echovita.com/storage-e/obituary_special_imgs/378/meta_img_1.jpg'),
+                              nil],
+      'a newspaper logo' => [page(title: 'Jane Doe', alt: nil,
+                                  image: 'https://bloximages.example.com/itemonline.com/content/tncms/custom/image/74.jpg?resize=600%2C180'),
+                             size(600, 180)],
+      'a street memorial' => [page(title: 'RIP Jane Doe / shot by police', alt: nil,
+                                   image: 'https://blogger.googleusercontent.com/img/b/R/w1200-h630-p/Jane+Doe+2400+block+Elvans+Rd+SE+002+sm.jpg'),
+                              size(1200, 630)]
+    }
+    rejected.each do |what, (shown, shape)|
+      grade = match.grade(shown, size: shape)
+
+      expect(grade.nil? || grade.level == 'medium').to be(true), "#{what}: #{grade&.reason}"
+    end
+  end
+
+  def size(width, height)
+    FriendlyPhotos::ImageSize.new(width, height)
   end
 end

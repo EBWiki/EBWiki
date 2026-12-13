@@ -3,6 +3,8 @@
 # The news and memorial photo report. Kept apart from friendly_photos.rb
 # because it needs Nokogiri, which the portrait search does not.
 require_relative 'page_fetcher'
+require_relative 'image_fetcher'
+require_relative 'image_size_probe'
 require_relative 'article_page'
 require_relative 'wayback_lookup'
 require_relative 'news_match'

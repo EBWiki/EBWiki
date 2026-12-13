@@ -45,7 +45,7 @@ module ProofHelpers
       @asked << url
       raise FriendlyPhotos::RequestError, @errors[url] if @errors.key?(url)
 
-      FriendlyPhotos::Proof::ImageFetcher::Image.new(url: url, body: "\x89PNG".b, extension: 'png')
+      FriendlyPhotos::ImageFetcher::Image.new(url: url, body: "\x89PNG".b, extension: 'png')
     end
   end
 

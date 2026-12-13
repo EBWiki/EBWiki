@@ -101,4 +101,38 @@ RSpec.describe FriendlyPhotos::NewsPhotoSearch do
 
     expect(result.misses).to eq('no_image' => 1, 'name_not_in_headline' => 1)
   end
+
+  describe 'with a sizer' do
+    def sizer(sizes)
+      asked = []
+      probe = lambda do |url|
+        asked << url
+        sizes[url]
+      end
+      [probe, asked]
+    end
+
+    it 'skips a banner-shaped image and keeps looking' do
+      banner = 'https://news.example.com/img/banner.jpg'
+      probe, = sizer(banner => FriendlyPhotos::ImageSize.new(600, 180),
+                     'https://news.example.com/img/jane-doe.jpg' => FriendlyPhotos::ImageSize.new(400, 500))
+      finder, = search({ 'https://a.example/1' => article_html(image: banner), 'https://b.example/2' => article_html },
+                       sizer: probe)
+      result = finder.call(news_person(['https://a.example/1', 'https://b.example/2']))
+
+      expect(result.findings.map(&:image_url)).to eq(['https://news.example.com/img/jane-doe.jpg'])
+      expect(result.misses).to eq('logo_or_banner_shape' => 1)
+    end
+
+    it 'asks the size only of images that pass every other check' do
+      probe, asked = sizer({})
+      finder, = search({ 'https://a.example/1' => article_html(image: 'https://news.example.com/site-logo.png'),
+                         'https://b.example/2' => article_html(title: 'Weather', alt: 'Clouds'),
+                         'https://c.example/3' => article_html },
+                       sizer: probe)
+      finder.call(news_person(['https://a.example/1', 'https://b.example/2', 'https://c.example/3']))
+
+      expect(asked).to eq(['https://news.example.com/img/jane-doe.jpg'])
+    end
+  end
 end

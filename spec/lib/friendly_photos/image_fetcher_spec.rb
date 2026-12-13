@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
-require_relative 'proof_helpers'
+require_relative '../../../lib/friendly_photos/image_fetcher'
 
-RSpec.describe FriendlyPhotos::Proof::ImageFetcher do
+RSpec.describe FriendlyPhotos::ImageFetcher do
   subject(:fetcher) { described_class.new(user_agent: 'EBWiki photo finder', retries: 0) }
 
   let(:url) { 'https://news.example.com/jane.jpg' }

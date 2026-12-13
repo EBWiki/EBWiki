@@ -35,10 +35,13 @@ module FriendlyPhotos
 
     # fetcher: #get(url) -> page with #url and #body, raising RequestError
     # wayback: callable(url) -> archived copy's address or nil
-    def initialize(fetcher:, wayback:, max_links: MAX_LINKS)
+    # sizer: callable(image_url) -> ImageSize or nil; asked only about images
+    #        that pass every other check
+    def initialize(fetcher:, wayback:, max_links: MAX_LINKS, sizer: nil)
       @fetcher = fetcher
       @wayback = wayback
       @max_links = max_links
+      @sizer = sizer
     end
 
     # Stops at the first sure, clean photo, so most people cost one or two
@@ -71,13 +74,20 @@ module FriendlyPhotos
       return nil if page.nil?
 
       result.reached += 1
-      finding = finding_for(match, page, url, archive_url, order)
-      finding ? result.findings << finding : result.misses[match.miss(page)] += 1
+      size = size_of(match, page)
+      finding = finding_for(match.grade(page, size: size), page, url, archive_url, order)
+      finding ? result.findings << finding : result.misses[match.miss(page, size: size)] += 1
       finding
     end
 
-    def finding_for(match, page, url, archive_url, order)
-      grade = match.grade(page)
+    # Downloads nothing for an image that fails on its address or the page.
+    def size_of(match, page)
+      return nil if @sizer.nil? || !match.miss(page).nil?
+
+      @sizer.call(page.image_url)
+    end
+
+    def finding_for(grade, page, url, archive_url, order)
       return nil if grade.nil?
 
       Finding.new(page: page, article_url: url, archive_url: archive_url, grade: grade,
