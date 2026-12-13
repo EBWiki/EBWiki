@@ -12,8 +12,12 @@ class FriendlyPhotoAttacher
     outcome = FriendlyPhotos::ApplyCandidate.new.call(hit: @hit)
     raise ArgumentError, outcome.error unless outcome.success
 
-    @record.transaction do
+    # Lock the case row so an overlapping edit can't commit its version between
+    # the two history reads, even when the portrait URL is already saved and
+    # update! changes nothing.
+    @record.with_lock do
       previous_id = newest_version_id
+      @record.portrait_attribution = FriendlyPhotos::Attribution.from_hit(@hit)
       @record.update!(default_avatar_url: @hit.image_url)
       rewrite_new_version(previous_id)
     end
@@ -43,11 +47,10 @@ class FriendlyPhotoAttacher
   end
 
   def version_rows
-    PaperTrail::Version.where(item_type: @record.class.base_class.name, item_id: @record.id)
-                       .order(id: :desc)
+    @record.versions.reorder(id: :desc)
   end
 
   def history_comment
-    FriendlyPhotos::RightsPath.attach_comment(title: @hit.title, hit: @hit)
+    FriendlyPhotos::RightsPath.attach_comment(@hit)
   end
 end

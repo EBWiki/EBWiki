@@ -10,6 +10,8 @@ require_relative 'wikipedia_source'
 
 module FriendlyPhotos
   class CandidateSearch
+    WIKIMEDIA_UPLOAD_HOST = 'upload.wikimedia.org'
+
     def initialize(name:, http:, reporter:, city: nil)
       @name = name.to_s.strip
       @city = city.to_s.strip
@@ -54,7 +56,21 @@ module FriendlyPhotos
     end
 
     def prepare(hits)
-      hits.group_by(&:image_url).filter_map { |_, group| combine(group) }
+      hits.group_by { |hit| file_identity(hit.image_url) }.filter_map { |_, group| combine(group) }
+    end
+
+    # Wikipedia and Commons can return the same upload with different utm_*
+    # tracking parameters. Drop those for Wikimedia uploads so the copies merge
+    # and share one booking flag; other providers' URLs are left as they are.
+    def file_identity(url)
+      uri = URI.parse(url.to_s)
+      return url unless uri.host == WIKIMEDIA_UPLOAD_HOST && uri.query
+
+      params = URI.decode_www_form(uri.query).reject { |key, _| key.start_with?('utm_') }
+      uri.query = params.empty? ? nil : URI.encode_www_form(params)
+      uri.to_s
+    rescue URI::InvalidURIError, ArgumentError
+      url
     end
 
     def combine(group)
@@ -66,15 +82,7 @@ module FriendlyPhotos
     end
 
     def rights_rank(hit)
-      return 0 if page_image_only?(hit)
-      return 1 if RightsPath.recorded?(hit)
-
-      0
-    end
-
-    def page_image_only?(hit)
-      hit.license == WikipediaSource::PAGE_IMAGE_LICENSE &&
-        RightsPath.sanitize_url(hit.license_url).nil?
+      RightsPath.recorded?(hit) ? 1 : 0
     end
   end
 end

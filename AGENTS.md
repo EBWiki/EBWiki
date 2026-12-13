@@ -28,7 +28,7 @@ Before committing Ruby changes, run `bundle exec rubocop -a` on the changed file
 
 ### 5. Review
 
-Request review when the named change is verified. Receive review by checking the codebase, not by performative agreement. Merge Approve is a human in CODEOWNERS (`@gktreviewer`). Cursor implements. Do not also request CodeRabbit, Copilot, or Factory Droid. Do not self-Approve.
+Request review when the named change is verified. Receive review by checking the codebase, not by performative agreement. Merge Approve is a human in CODEOWNERS (`@gktreviewer`). Cursor implements. CodeRabbit and Factory Droid review ready pull requests automatically and leave first-pass comments only. Those comments are not an Approve. You may type `@coderabbitai review` or `@droid` for a one-off review, including on a draft. Do not request Copilot as an Approver. Do not self-Approve.
 
 Subagent-driven development only when there is an implementation plan with mostly independent tasks in this session. Do not spawn subagents for a tightly coupled one-concern change.
 

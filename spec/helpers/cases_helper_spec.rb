@@ -22,4 +22,14 @@ RSpec.describe CasesHelper, type: :helper do
 
     expect(helper.case_portrait_url(this_case)).to eq('/uploads/large.png')
   end
+
+  it 'credits a reviewed portrait and not an upload' do
+    credited = build(:case, default_avatar_url: portrait, portrait_creator: 'Jane Photographer')
+    upload = build(:case, default_avatar_url: '/uploads/case/avatar/1/photo.jpg',
+                          portrait_creator: 'Jane Photographer')
+
+    expect(helper.case_portrait_attribution(credited).creator).to eq('Jane Photographer')
+    expect(helper.case_portrait_attribution(upload)).to be_nil
+    expect(helper.case_portrait_attribution(build(:case, default_avatar_url: portrait))).to be_nil
+  end
 end

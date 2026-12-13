@@ -54,7 +54,22 @@ RSpec.describe 'Friendly photos', type: :request do
       expect(response.body).to include(rights)
       expect(response.body).to include('No rights link available')
       expect(response.body).to include('Public domain')
-      expect(response.body).to include('name="license_url"')
+      expect(response.body).to include('name="candidate"')
+      expect(response.body).not_to include('name="license_url"')
+    end
+
+    it 'shows a Wikipedia portrait with unresolved rights but offers no way to apply it' do
+      sign_in user
+      stub_sources(rights_body: fixture('commons_rights_empty.json'))
+
+      get case_friendly_photo_path(this_case)
+
+      expect(response).to have_http_status(:ok)
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("img[src='#{portrait}']")).not_to be_nil
+      expect(response.body).to include('Wikipedia page image')
+      expect(response.body).to include('no recorded license or rights path')
+      expect(page.css('input[name="candidate"]')).to be_empty
     end
 
     it 'still lists other portraits when Wikipedia fails' do
@@ -78,19 +93,28 @@ RSpec.describe 'Friendly photos', type: :request do
 
     before { sign_in user }
 
-    def attach(license:, license_url:)
-      post case_friendly_photo_path(this_case), params: {
+    def candidate_fields(license:, license_url:, author: '', image_url: portrait)
+      {
         source: 'wikipedia',
         title: 'Jane Doe',
-        image_url: portrait,
+        image_url: image_url,
         page_url: 'https://en.wikipedia.org/wiki/Jane_Doe',
         license: license,
         license_url: license_url,
-        author: '',
+        author: author,
         description: 'Jane Doe',
         likely_mugshot: '0'
       }
     end
+
+    def signed(fields, record: this_case)
+      FriendlyPhotoCandidateSigner.for(record).token(fields)
+    end
+
+    def attach(**fields)
+      post case_friendly_photo_path(this_case), params: { candidate: signed(candidate_fields(**fields)) }
+    end
+
 
     it 'saves the portrait and records the label and rights link in case history' do
       attach(license: 'CC BY 4.0', license_url: rights)
@@ -106,6 +130,25 @@ RSpec.describe 'Friendly photos', type: :request do
       expect(response.body).to include(rights)
     end
 
+    it 'credits the creator, source page and license under the portrait' do
+      attach(license: 'CC BY 4.0', license_url: rights, author: 'Jane Photographer')
+      follow_redirect!
+
+      credit = Nokogiri::HTML(response.body).at_css('.portrait-credit')
+      expect(credit.text.squish).to eq('Photo by Jane Photographer · Source · CC BY 4.0')
+      expect(credit.at_css('a[rel~="license"]')['href']).to eq(rights)
+      source = credit.css('a').find { |link| link.text == 'Source' }
+      expect(source['href']).to eq('https://en.wikipedia.org/wiki/Jane_Doe')
+    end
+
+    it 'saves an image address without the spaces around it' do
+      attach(license: 'CC BY 4.0', license_url: rights, image_url: "  #{portrait}\n")
+      follow_redirect!
+
+      expect(this_case.reload.default_avatar_url).to eq(portrait)
+      expect(Nokogiri::HTML(response.body).at_css('img.articleImage')['src']).to eq(portrait)
+    end
+
     it 'records the rights link when the label is blank' do
       attach(license: '', license_url: rights)
 
@@ -116,6 +159,16 @@ RSpec.describe 'Friendly photos', type: :request do
       )
     end
 
+    it 'refuses a Wikipedia page image with unresolved rights and keeps the case photo' do
+      stub_sources
+      attach(license: 'Wikipedia page image', license_url: '')
+
+      expect(response).to redirect_to(case_friendly_photo_path(this_case))
+      follow_redirect!
+      expect(response.body).to include('no recorded license or rights path')
+      expect(this_case.reload.default_avatar_url).to be_nil
+    end
+
     it 'refuses an unsafe rights link and leaves the case photo unchanged' do
       stub_sources
       attach(license: '', license_url: 'javascript:alert(1)')
@@ -124,6 +177,66 @@ RSpec.describe 'Friendly photos', type: :request do
       follow_redirect!
       expect(response.body).to include('invalid rights path URL')
       expect(this_case.reload.default_avatar_url).to be_nil
+    end
+  end
+
+  describe 'POST /cases/:id/friendly_photo with an unverified choice' do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:fields) do
+      {
+        source: 'wikipedia', title: 'Jane Doe', image_url: portrait,
+        page_url: 'https://en.wikipedia.org/wiki/Jane_Doe', license: 'CC BY 4.0',
+        license_url: rights, author: 'Jane Photographer', description: 'Jane Doe',
+        likely_mugshot: '0'
+      }
+    end
+
+    before do
+      sign_in user
+      stub_sources
+    end
+
+    def expect_refused_unchanged
+      expect(response).to redirect_to(case_friendly_photo_path(this_case))
+      follow_redirect!
+      expect(response.body).to include('expired or was changed')
+      expect(this_case.reload.default_avatar_url).to be_nil
+    end
+
+    it 'refuses raw form fields sent without a signed choice' do
+      post case_friendly_photo_path(this_case), params: fields
+
+      expect_refused_unchanged
+    end
+
+    it 'refuses a signed choice whose contents were edited' do
+      signer = FriendlyPhotoCandidateSigner.for(this_case)
+      digest = signer.token(fields).split('--').last
+      edited_data = signer.token(fields.merge(author: 'Someone Else')).split('--').first
+
+      post case_friendly_photo_path(this_case), params: { candidate: "#{edited_data}--#{digest}" }
+
+      expect_refused_unchanged
+    end
+
+    it 'refuses a choice signed for a different case' do
+      other_case = create(:case, title: 'Other case')
+      token = FriendlyPhotoCandidateSigner.for(other_case).token(fields)
+
+      post case_friendly_photo_path(this_case), params: { candidate: token }
+
+      expect_refused_unchanged
+    end
+
+    it 'refuses a choice older than one hour' do
+      token = FriendlyPhotoCandidateSigner.for(this_case).token(fields)
+
+      travel 61.minutes do
+        post case_friendly_photo_path(this_case), params: { candidate: token }
+      end
+
+      expect_refused_unchanged
     end
   end
 

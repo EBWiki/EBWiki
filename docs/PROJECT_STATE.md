@@ -2,6 +2,10 @@
 
 _Snapshot as of 2026-09-19._
 
+**Update, 29 November 2026.** CodeRabbit automatic reviews are on
+again for ready pull requests. Comments are first-pass notes only.
+They are not an Approve. Required Approve is still `@gktreviewer`.
+
 ## Repo
 - `EBWiki/EBWiki`
 
@@ -14,9 +18,9 @@ _Snapshot as of 2026-09-19._
 
 ## Current Goal
 Leave the open source project in good working order: one required CI
-suite, GitHub Copilot as the only review bot (first-pass comments), a
-human Approve via `CODEOWNERS`, Dependabot for grouped patch/minor
-updates, and no leftover agent drafts. That is the design bar. Graphic
+suite, CodeRabbit (and Copilot) leaving first-pass comments, a human
+Approve via `CODEOWNERS`, Dependabot for grouped patch/minor updates,
+and no leftover agent drafts. That is the design bar. Graphic
 redesign, Hanami, and Harbor stay drafted until that path is quiet.
 
 ## Last Completed Step
@@ -51,13 +55,15 @@ queue until this review path is quiet.
 
 ## PR Review Workflow
 - **Required:** `CI` (RSpec, RuboCop, Brakeman, markdown links) and CodeQL
-- **Review bot:** GitHub Copilot. First-pass comments only. Does not
-  Approve. Leave it enabled. Do not request Copilot as an Approver.
+- **Review comments:** CodeRabbit reviews ready pull requests
+  automatically. GitHub Copilot may also comment. Comments are not an
+  Approve. Leave both enabled. You may type `@coderabbitai review` for
+  a one-off review. Do not request Copilot as an Approver.
 - **Reviewer:** a human from `.github/CODEOWNERS` (`@gktreviewer`). That
   Approve is the required review.
 - **Human:** product correctness and any semver-major (Dependabot will not
   auto-merge those)
-- Do not request CodeRabbit or Factory Droid
+- Do not request Factory Droid
 - Public GitHub titles and descriptions follow `docs/DESIGN.md`
 
 ## Exit Criteria for This Phase

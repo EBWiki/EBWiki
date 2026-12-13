@@ -98,6 +98,80 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(logger.lines.join).not_to include('Jane')
   end
 
+  def mediawiki_error(code)
+    {
+      'error' => {
+        'code' => code,
+        'info' => 'The search for Jane Doe Albany failed upstream.'
+      },
+      'servedby' => 'mw-api-ext'
+    }
+  end
+
+  it 'reports a Wikipedia error reply instead of treating it as an empty search' do
+    hits = search(
+      base_responses.merge(
+        wikipedia: mediawiki_error('cirrussearch-query-too-long'),
+        commons: fixture('commons_search_public_domain.json')
+      )
+    )
+
+    expect(hits.map(&:title)).to include('File:County_archive.jpg')
+    expect(events).to include(
+      hash_including(
+        'event' => 'friendly_photos_source_search_failed',
+        'provider' => 'wikipedia',
+        'error_class' => 'FriendlyPhotos::RequestError',
+        'error_message' => 'mediawiki_cirrussearch-query-too-long'
+      )
+    )
+    expect(logger.lines.join).not_to include('Jane', 'upstream')
+  end
+
+  it 'reports a Commons error reply instead of treating it as an empty search' do
+    search(base_responses.merge(commons: mediawiki_error('internal_api_error_DBQueryError')))
+
+    expect(events).to include(
+      hash_including(
+        'event' => 'friendly_photos_source_search_failed',
+        'provider' => 'wikimedia_commons',
+        'error_message' => 'mediawiki_internal_api_error_DBQueryError'
+      )
+    )
+    expect(logger.lines.join).not_to include('Jane', 'upstream')
+  end
+
+  def openverse_result(url, title)
+    {
+      'url' => url, 'title' => title, 'license' => 'by', 'creator' => 'A. Neighbor',
+      'license_url' => 'https://creativecommons.org/licenses/by/4.0/',
+      'foreign_landing_url' => 'https://www.flickr.com/photos/neighbor/1'
+    }
+  end
+
+  it 'keeps only Openverse results the finder can show, up to six' do
+    unusable = [
+      openverse_result('https://images.rawpixel.com/portrait.jpg', 'Rawpixel portrait'),
+      openverse_result('https://images.metmuseum.org/portrait.jpg', 'Museum portrait')
+    ]
+    usable = (1..7).map do |n|
+      url = "https://live.staticflickr.com/65535/#{n}_portrait.jpg"
+      openverse_result(url, "Flickr portrait #{n}")
+    end
+    http = FakeHttp.new do |url, params|
+      body_for(base_responses.merge(openverse: { 'results' => unusable + usable }), url, params)
+    end
+
+    hits = described_class.new(
+      name: 'Jane Doe', city: 'Albany', http: http, reporter: reporter
+    ).call
+    openverse = hits.select { |hit| hit.source == 'openverse' }
+
+    expect(openverse.map(&:title)).to eq((1..6).map { |n| "Flickr portrait #{n}" })
+    openverse_call = http.calls.find { |call| host_name(call[:url]) == 'api.openverse.org' }
+    expect(openverse_call[:params][:page_size]).to eq('20')
+  end
+
   it 'keeps other portraits when Wikipedia itself fails' do
     hits = search(
       base_responses.merge(
@@ -151,6 +225,33 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(portrait.likely_mugshot).to be(true)
   end
 
+  it 'merges Wikipedia and Commons copies whose URLs differ only in utm tracking parameters' do
+    portrait_url = 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg'
+    wikipedia = JSON.parse(
+      fixture('wikipedia_pageimages.json').to_json
+        .gsub(portrait_url, "#{portrait_url}?utm_source=en.wikipedia.org")
+    )
+    commons = same_portrait(
+      description: 'County jail booking photo',
+      url: "#{portrait_url}?utm_source=commons.wikimedia.org"
+    )
+
+    hits = search(base_responses.merge(wikipedia: wikipedia, commons: commons))
+    copies = hits.select { |hit| hit.image_url.start_with?(portrait_url) }
+
+    expect(copies.size).to eq(1)
+    expect(copies.first.likely_mugshot).to be(true)
+  end
+
+  it 'keeps other query parameters apart when grouping Wikimedia uploads' do
+    search_instance = described_class.new(name: 'Jane Doe', http: nil, reporter: reporter)
+    url = 'https://upload.wikimedia.org/a.jpg?page=2&utm_medium=x'
+    other = 'https://images.example.org/a.jpg?utm_source=x'
+
+    expect(search_instance.send(:file_identity, url)).to eq('https://upload.wikimedia.org/a.jpg?page=2')
+    expect(search_instance.send(:file_identity, other)).to eq(other)
+  end
+
   it 'keeps Commons rights when the Wikipedia copy of the same image has none' do
     hits = search(
       base_responses.merge(
@@ -172,12 +273,13 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(hits.map(&:title)).not_to include('File:County_archive.jpg')
   end
 
-  def same_portrait(description: 'Jane Doe', license: 'Public domain', license_url: nil)
+  def same_portrait(description: 'Jane Doe', license: 'Public domain', license_url: nil,
+                    url: 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg')
     commons = fixture('commons_search_public_domain.json')
     page = commons['query']['pages']['200']
     info = page['imageinfo'][0]
     page['title'] = 'File:Jane_Doe_portrait.jpg'
-    info['url'] = 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg'
+    info['url'] = url
     info['extmetadata']['ImageDescription'] = { 'value' => description }
     info['extmetadata']['LicenseShortName'] = { 'value' => license }
     info['extmetadata']['LicenseUrl'] = { 'value' => license_url } if license_url

@@ -7,10 +7,10 @@ require_relative 'request_error'
 
 module FriendlyPhotos
   class HttpClient
-    def initialize(user_agent:, timeout: 8, http_class: Net::HTTP)
+    TIMEOUT = 8
+
+    def initialize(user_agent:)
       @user_agent = user_agent
-      @timeout = timeout
-      @http_class = http_class
     end
 
     def get_json(url, params)
@@ -34,10 +34,10 @@ module FriendlyPhotos
 
     def perform(url, params)
       uri = build_uri(url, params)
-      http = @http_class.new(uri.host, uri.port)
+      http = Net::HTTP.new(uri.host, uri.port)
       http.use_ssl = uri.scheme == 'https'
-      http.open_timeout = @timeout
-      http.read_timeout = @timeout
+      http.open_timeout = TIMEOUT
+      http.read_timeout = TIMEOUT
       http.request(build_request(uri))
     end
 

@@ -14,6 +14,17 @@ RSpec.describe FriendlyPhotoAttacher, :versioning do
     )
   end
 
+  it 'saves the creator, source page and license with a named-creator CC BY portrait' do
+    credited = hit.dup.tap { |h| h.author = 'Jane Photographer' }
+    described_class.new(record: this_case, hit: credited).call
+    this_case.reload
+
+    expect(this_case.portrait_creator).to eq('Jane Photographer')
+    expect(this_case.portrait_source_url).to eq('https://en.wikipedia.org/wiki/Jane_Doe')
+    expect(this_case.portrait_license).to eq('CC BY 4.0')
+    expect(this_case.portrait_license_url).to eq(rights)
+  end
+
   it 'adds a rights sentence when the portrait address is already saved' do
     this_case.update!(default_avatar_url: portrait)
     described_class.new(record: this_case, hit: hit).call
@@ -23,11 +34,53 @@ RSpec.describe FriendlyPhotoAttacher, :versioning do
     expect(comments[0...-1]).to all(satisfy { |comment| comment.to_s.exclude?(rights) })
   end
 
+  it "leaves another case's history alone" do
+    other_case = create(:case)
+    other_case.update!(blurb: 'Other blurb', summary: 'Other summary')
+    described_class.new(record: this_case, hit: hit).call
+
+    other_comments = other_case.versions.pluck(:comment)
+
+    expect(other_comments).to include('Other summary')
+    expect(other_comments).to all(satisfy { |comment| comment.to_s.exclude?(rights) })
+    expect(this_case.versions.reorder(id: :desc).pick(:comment)).to include(rights)
+  end
+
   it 'rolls the portrait back when the history write fails' do
     attacher = described_class.new(record: this_case, hit: hit)
     allow(attacher).to receive(:rewrite_new_version).and_raise(ActiveRecord::ActiveRecordError)
 
     expect { attacher.call }.to raise_error(ActiveRecord::ActiveRecordError)
     expect(this_case.reload.default_avatar_url).to be_nil
+  end
+
+  # Two connections: the attacher pauses after its first history read while an
+  # editor saves an ordinary change. The editor's version must keep its own
+  # summary, and the rights sentence must go on a version of its own.
+  it 'keeps the summary of an edit that overlaps a portrait reapply' do
+    this_case.update!(default_avatar_url: portrait)
+    attacher = described_class.new(record: this_case, hit: hit)
+    paused = Queue.new
+    resume = Queue.new
+    allow(attacher).to receive(:newest_version_id).and_wrap_original do |original|
+      original.call.tap do
+        paused << true
+        resume.pop
+      end
+    end
+
+    photo = Thread.new { ActiveRecord::Base.connection_pool.with_connection { attacher.call } }
+    paused.pop
+    edit = Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do
+        Case.find(this_case.id).update!(blurb: 'Edited blurb', summary: 'Editor summary')
+      end
+    end
+    edit.join(0.5)
+    resume << true
+    [photo, edit].each(&:join)
+
+    comments = this_case.versions.reorder(id: :asc).pluck(:comment)
+    expect(comments.last(2)).to contain_exactly('Editor summary', include(rights))
   end
 end
