@@ -97,9 +97,16 @@ Rollback: keep the custom path set while the deployed revision contains
 `railway.toml`. Restore the previous saved settings and redeploy the last
 verified revision. Clear the custom path only when both hold: that rollback is
 verified, and the head of the branch the service watches (the revision Railway
-builds next) has no root `railway.toml`. Check the second with
-`git fetch origin <branch> && git show FETCH_HEAD:railway.toml`, which must fail.
-If the branch head still has the file, keep the custom path set.
+builds next) has no root `railway.toml`. Check the second in two steps, and
+stop on any error:
+
+```bash
+git fetch origin <branch>                          # must succeed
+git ls-tree --name-only FETCH_HEAD -- railway.toml # must succeed and print nothing
+```
+
+If the fetch fails, `ls-tree` fails, or it prints `railway.toml`, keep the custom
+path set.
 
 `scripts/test/railway-review-config-test.sh` (run by the Infra (staging)
 workflow) fails if either file uses a builder other than `DOCKERFILE`, if the
@@ -111,7 +118,11 @@ environment override.
 
 Railway stops reading config-as-code files on **2027-01-01**. After that, the
 dashboard settings (or `.railway/railway.ts` for staging) decide, and both files
-can be removed.
+can be removed. Remove them in the same change that retires
+`scripts/test/railway-review-config-test.sh`, `scripts/lib/railway_config_check.py`,
+its fixtures and the "Review services keep their own Railway config" step in
+`.github/workflows/infra-staging.yml`. The test opens both files, so removing
+only the files breaks that workflow.
 
 ## Hanami preview is not on main
 
