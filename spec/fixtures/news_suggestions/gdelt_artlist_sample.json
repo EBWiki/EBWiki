@@ -1,0 +1,23 @@
+{
+  "_fixture_note": "Design choice (GKT-560): a made-up GDELT article-list reply. No populated reply has been recorded yet. Field names follow the gdeltdoc client's docs (url, url_mobile, title, seendate, socialimage, domain, language, sourcecountry); seendate follows the YYYYMMDDTHHMMSSZ form those clients parse. Replace with a recorded reply when one exists.",
+  "articles": [
+    {
+      "url": "https://news.example/2026/12/jordan-example-inquest",
+      "url_mobile": "",
+      "title": "Jordan Example inquest opens in Houston",
+      "seendate": "20261210T143000Z",
+      "socialimage": "https://news.example/images/inquest.jpg",
+      "domain": "news.example",
+      "language": "English",
+      "sourcecountry": "United States"
+    },
+    {
+      "url": "https://other.example/story?id=7",
+      "title": "City council budget vote",
+      "seendate": "20261209T090000Z",
+      "domain": "other.example",
+      "language": "English",
+      "sourcecountry": "United States"
+    }
+  ]
+}
