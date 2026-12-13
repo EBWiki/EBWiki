@@ -1,0 +1,81 @@
+# frozen_string_literal: true
+
+module ShootingRecords
+  # One row of supplied shooting data, with the reasons it can't be used.
+  class Record
+    COLUMNS = %w[name date city state age source_url source_title].freeze
+
+    attr_reader :line, :date
+
+    def initialize(row, line:, today: Date.current)
+      @values = COLUMNS.to_h { |column| [column, row[column].to_s.strip] }
+      @line = line
+      @today = today
+      @date = parse_date
+    end
+
+    %w[name city age source_url source_title].each do |column|
+      define_method(column) { @values[column] }
+    end
+
+    def state_code
+      @values['state'].upcase
+    end
+
+    def state
+      @state ||= State.find_by(ansi_code: state_code)
+    end
+
+    def normalized_name
+      Name.normalize(name)
+    end
+
+    def errors
+      @errors ||= [*presence_errors, *date_errors, *state_errors, *age_errors, *url_errors]
+    end
+
+    def valid?
+      errors.empty?
+    end
+
+    def to_h
+      @values.merge('state' => state_code)
+    end
+
+    private
+
+    def parse_date
+      Date.iso8601(@values['date'])
+    rescue Date::Error
+      nil
+    end
+
+    def presence_errors
+      %w[name city source_url].filter_map do |field|
+        "#{field} is blank" if public_send(field).blank?
+      end
+    end
+
+    def date_errors
+      return ["date '#{@values['date']}' is not YYYY-MM-DD"] if date.nil?
+      return ["date #{date} is before #{EARLIEST_DATE}"] if date < EARLIEST_DATE
+      return ["date #{date} is in the future"] if date > @today
+
+      []
+    end
+
+    def state_errors
+      state ? [] : ["state '#{state_code}' is not a known two-letter code"]
+    end
+
+    def age_errors
+      age.blank? || age.match?(/\A\d{1,3}\z/) ? [] : ["age '#{age}' is not a whole number"]
+    end
+
+    def url_errors
+      return [] if source_url.blank? || source_url.match?(%r{\Ahttps?://[^\s/]+\.[^\s]+\z})
+
+      ["source_url '#{source_url}' is not an http(s) address"]
+    end
+  end
+end
