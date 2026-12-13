@@ -53,12 +53,23 @@ RSpec.describe NewsSuggestions::Gdelt::StrictChunks do
     expect(decode("2\r\n{}\r\n1;name=value\r\n \r\n0\r\nX-Trailer: y\r\n\r\n")).to eq('{} ')
   end
 
+  it 'accepts several extensions, spaces around them and quoted values' do
+    expect(decode("2 ; a ; b = \"x \\\" y\"\r\n{}\r\n0\r\n\r\n")).to eq('{}')
+  end
+
   {
     'junk after the size' => "2xyz\r\n{}\r\n0\r\n\r\n",
     'a size line ended by a bare LF' => "2\n{}\r\n0\r\n\r\n",
     'no size digits' => ";x\r\n{}\r\n0\r\n\r\n",
     'a missing delimiter after a chunk' => "2\r\n{}XX0\r\n\r\n",
-    'too many size digits' => "#{'0' * 17}2\r\n{}\r\n0\r\n\r\n"
+    'too many size digits' => "#{'0' * 17}2\r\n{}\r\n0\r\n\r\n",
+    'an empty extension' => "2;\r\n{}\r\n0\r\n\r\n",
+    'an extension with an empty value' => "2;a=\r\n{}\r\n0\r\n\r\n",
+    'an extension with an unclosed quote' => "2;a=\"x\r\n{}\r\n0\r\n\r\n",
+    'an extension name with a space in it' => "2;a b\r\n{}\r\n0\r\n\r\n",
+    'a trailer ended by a bare LF' => "2\r\n{}\r\n0\r\nX-T: y\n\r\n",
+    'a final empty line that is a bare LF' => "2\r\n{}\r\n0\r\n\n",
+    'a trailer that is not a header field' => "2\r\n{}\r\n0\r\njunk\r\n\r\n"
   }.each do |problem, wire|
     it "refuses #{problem}" do
       expect { decode(wire) }.to raise_error(Net::HTTPBadResponse)

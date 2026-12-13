@@ -55,8 +55,12 @@ Any object with `call(query)` returning a `FetchResult` can replace
   never asks for a range, and without Content-Length the HTTP library would
   read only the range's length, so part of a body could pass as all of it.
 - A malformed chunked body (a size line with anything but hex digits and
-  an optional extension, or a chunk not followed by CRLF): failed, even
-  if the bytes would still decode to valid JSON.
+  well-formed extensions, a chunk not followed by CRLF, or a trailer line
+  or final empty line not ending in CRLF): failed, even if the bytes would
+  still decode to valid JSON.
+- A header line cut off by the connection closing: never taken as a whole
+  header. A 429 cut off this way holds for the last complete Retry-After,
+  or the default 5 seconds.
 - A compressed reply: failed. The client asks for the body uncompressed
   (`Accept-Encoding: identity`), so no decompressor runs and a truncated
   compressed stream can never pass as a complete reply.

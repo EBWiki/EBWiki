@@ -55,10 +55,15 @@ module NewsSuggestions
 
       # Lines and body bytes already in the buffer are checked against the
       # deadline too, so a late reply stops even without another refill.
-      def readuntil(*)
+      # A line cut off by the connection closing is never taken as complete:
+      # net-http reads header lines with ignore_eof, so "Retry-After: 3" and
+      # then a close would otherwise count as a whole header.
+      def readuntil(terminator, *)
         check_deadline
         @reading_line = true
         line = super
+        raise EOFError, 'connection closed mid-line' unless line.end_with?(terminator)
+
         count_line(line)
         line
       ensure

@@ -140,4 +140,20 @@ RSpec.describe NewsSuggestions::Gdelt::SocketLimits do
 
     expect(seen.retry_after).to eq('30')
   end
+
+  it 'refuses a line cut off by the connection closing, without recording it' do
+    io = socket("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\nRetry-After: 3")
+    2.times { io.readline }
+
+    expect { io.readuntil("\n", true) }.to raise_error(EOFError)
+    expect(seen.retry_after).to eq('30')
+  end
+
+  it 'refuses a cut-off header line even when net-http asks to ignore EOF' do
+    io = socket("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 3")
+    io.readline
+
+    expect { io.readuntil("\n", true) }.to raise_error(EOFError)
+    expect(seen.retry_after).to be_nil
+  end
 end

@@ -174,11 +174,18 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
   end
 
   context 'with a loopback server' do
+    # WebMock's adapter reads a real request's body inside Net::HTTP#request
+    # even when network access is allowed, so it is switched off here and
+    # these examples run the real Net::HTTP path.
     around do |example|
-      WebMock.allow_net_connect!
+      WebMock.disable!
       example.run
     ensure
-      WebMock.disable_net_connect!
+      WebMock.enable!
+    end
+
+    it 'runs against the real Net::HTTP class' do
+      expect(Net::HTTP).to equal(WebMock::HttpLibAdapters::NetHttpAdapter::OriginalNetHTTP)
     end
 
     def serve(&handler)
@@ -369,6 +376,43 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       end
 
       expect(source_for(server).call('x')).to have_attributes(status: :ok, candidates: [])
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    it 'keeps the last complete Retry-After when the connection closes mid-line' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 3")
+        client.close
+      end
+
+      expect { described_class.new(deadline: 5).get(address(server)) }
+        .to raise_error(described_class::RateLimitedReply) { |error| expect(error.retry_after).to be_nil }
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    it 'fails the phrase for a malformed chunk extension' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2;\r\n{}\r\n0\r\n\r\n")
+        client.close
+      end
+
+      expect(source_for(server).call('x')).to have_attributes(status: :failed, error: 'Net::HTTPBadResponse')
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    it 'fails the phrase when the trailers end with a bare LF' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n\n")
+        client.close
+      end
+
+      expect(source_for(server).call('x')).to have_attributes(status: :failed, error: 'Net::HTTPBadResponse')
     ensure
       thread&.kill
       server&.close

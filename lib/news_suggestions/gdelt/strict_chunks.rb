@@ -9,10 +9,12 @@ module NewsSuggestions
     # Net::HTTP's own reader takes the first run of hex digits on a chunk-size
     # line ("2xyz" reads as 2) and drops the two bytes after each chunk
     # without checking them, so a malformed reply could still decode to valid
-    # JSON. Here a size line must be hex digits, optionally followed by a
-    # chunk extension, and end in CRLF, and each chunk must be followed by
-    # CRLF. Anything else raises Net::HTTPBadResponse. Trailer lines are read
-    # and ignored, as before.
+    # JSON. Here a size line must be hex digits, optionally followed by
+    # well-formed chunk extensions (`;name` or `;name=value`, the value a
+    # token or a quoted string), and end in CRLF; each chunk must be followed
+    # by CRLF; and each trailer line, and the empty line that ends them, must
+    # be a header field ending in CRLF. Anything else raises
+    # Net::HTTPBadResponse. Trailer fields are otherwise ignored.
     #
     # It is prepended to Net::HTTPResponse, because the body can be read
     # inside Net::HTTP#request before HttpClient sees the reply (WebMock does
@@ -20,7 +22,11 @@ module NewsSuggestions
     # SocketLimits installed, which only HttpClient does; every other
     # response is read by Net::HTTP as before.
     module StrictChunks
-      SIZE_LINE = /\A(\h{1,16})(?:[ \t]*;[^\r\n]*)?\r\n\z/
+      TOKEN = /[!$%&'*+.^_`|~0-9A-Za-z#-]+/
+      QUOTED = /"(?:[^"\\\r\n]|\\[^\r\n])*"/
+      EXTENSION = /[ \t]*;[ \t]*#{TOKEN}(?:[ \t]*=[ \t]*(?:#{TOKEN}|#{QUOTED}))?/
+      SIZE_LINE = /\A(\h{1,16})(?:#{EXTENSION})*\r\n\z/
+      TRAILER_LINE = /\A#{TOKEN}:[^\r\n]*\r\n\z/
       CRLF = "\r\n"
 
       private
@@ -35,7 +41,15 @@ module NewsSuggestions
           chunk_data_io.read(size, dest)
           raise Net::HTTPBadResponse, 'missing CRLF after chunk' unless @socket.read(2) == CRLF
         end
-        loop { break if @socket.readline.empty? }
+        read_trailers
+      end
+
+      def read_trailers
+        loop do
+          line = @socket.readuntil("\n")
+          break if line == CRLF
+          raise Net::HTTPBadResponse, 'malformed chunked trailer' unless line.match?(TRAILER_LINE)
+        end
       end
 
       def chunk_size(line)
