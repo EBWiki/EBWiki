@@ -1,15 +1,15 @@
 {
   "news_sure": {
     "title": "News and memorial photos: sure match",
-    "people": 16,
-    "photos_shown": 16,
+    "people": 12,
+    "photos_shown": 12,
     "not_shown": 0,
     "failed": {}
   },
   "news_check": {
     "title": "News and memorial photos: to check",
-    "people": 50,
-    "photos_shown": 39,
+    "people": 49,
+    "photos_shown": 38,
     "not_shown": 0,
     "failed": {
       "network_error": 4,
@@ -27,9 +27,9 @@
   },
   "review_only": {
     "title": "Listed for review only (photo not shown)",
-    "people": 3,
+    "people": 4,
     "photos_shown": 0,
-    "not_shown": 3,
+    "not_shown": 4,
     "failed": {}
   }
 }
