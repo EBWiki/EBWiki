@@ -58,7 +58,7 @@ jobs:
 
       - name: Run Cucumber
         run: |
-          bundle exec cucumber
+          bundle exec cucumber --backtrace
 
   brakeman:
     runs-on: ubuntu-24.04
