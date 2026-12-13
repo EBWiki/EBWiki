@@ -32,8 +32,17 @@ module NewsSuggestions
       # The first Retry-After value among headers whose names may be in any
       # letter case and whose values may be strings or arrays of strings.
       def from_headers(headers, now: Time.now.utc)
+        seconds(first_value(headers), now: now)
+      end
+
+      # Whether that value is a count of seconds rather than an HTTP date.
+      def in_seconds?(headers)
+        first_value(headers).to_s.strip.match?(SECONDS)
+      end
+
+      def first_value(headers)
         _, value = headers.to_h.find { |name, _| name.to_s.casecmp?('retry-after') }
-        seconds(Array(value).first, now: now)
+        Array(value).first
       end
     end
   end

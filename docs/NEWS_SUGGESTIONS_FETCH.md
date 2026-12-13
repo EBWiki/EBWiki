@@ -29,8 +29,10 @@ Any object with `call(query)` returning a `FetchResult` can replace
 - 429 with a plain-text body asking for one request every 5 seconds:
   throttled. It is never parsed and never counted as "nothing found".
   Every later request in the process waits the Retry-After time (5 seconds
-  when the header is missing or unreadable), counted from when the 429
-  headers arrived. The hold is set before the body is read, so it stands
+  when the header is missing or unreadable). A Retry-After in seconds is
+  counted from when that header line arrived; otherwise the wait counts
+  from when the 429 headers arrived. A chunked trailer is never read as a
+  status line. The hold is set before the body is read, so it stands
   even if the body then fails. Recorded on 2026-12-04.
 - A Content-Length that is not a plain number, that repeats with different
   values, or that comes with Transfer-Encoding, or response headers over

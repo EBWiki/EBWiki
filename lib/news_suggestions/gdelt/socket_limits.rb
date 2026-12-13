@@ -23,7 +23,9 @@ module NewsSuggestions
     # Reply seen: the status of the latest status line, and a Retry-After
     # read in that block's headers, are written to `seen` as they arrive, so
     # a 429 that breaks off before its headers are handed over can still be
-    # honoured.
+    # honoured. Only the line where a reply starts is read as a status line:
+    # after a 1xx block another reply follows, but once the final headers
+    # end, `seen` is frozen, so chunk sizes and trailers never change it.
     module SocketLimits
       Settings = Data.define(:header_bytes, :stop_at, :clock, :seen)
       # What the socket has read of the current reply's head so far.
@@ -99,13 +101,24 @@ module NewsSuggestions
 
       def note_reply(line)
         seen = @socket_limits.seen
-        if (status = line.chomp[STATUS_LINE, 1])
-          seen.status = status.to_i
-          seen.retry_after = seen.retry_after_at = nil
-          @in_head = true
-        elsif line.strip.empty?
-          @in_head = false
-        elsif @in_head && !seen.retry_after && (value = line[RETRY_AFTER_LINE, 1])
+        case @reply_part || :status
+        when :status then note_status(seen, line.chomp[STATUS_LINE, 1])
+        when :head then note_header(seen, line)
+        end
+      end
+
+      # A line net-http would refuse as a status line ends tracking too.
+      def note_status(seen, status)
+        seen.status = status&.to_i
+        seen.retry_after = seen.retry_after_at = nil
+        @reply_part = status ? :head : :body
+      end
+
+      # A 1xx block is followed by another reply; any other ends tracking.
+      def note_header(seen, line)
+        if line.strip.empty?
+          @reply_part = (100..199).cover?(seen.status) ? :status : :body
+        elsif !seen.retry_after && (value = line[RETRY_AFTER_LINE, 1])
           note_retry_after(seen, value.strip)
         end
       end

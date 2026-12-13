@@ -72,10 +72,10 @@ module NewsSuggestions
 
       def fetch(query, url)
         held = nil
-        response = @http.get(url) do |code, headers|
+        response = @http.get(url) do |code, headers, retry_after_age|
           # The hold must be assigned before a deferred deadline can fire.
           Thread.handle_interrupt(HttpClient::DeadlineExceeded => :never) do
-            held = hold(headers) if code == 429
+            held = hold(headers, age: retry_after_age) if code == 429
           end
         end
         result_for(query, response, held)
@@ -86,7 +86,9 @@ module NewsSuggestions
       # A request that broke after a 429 was seen still comes back throttled,
       # with its hold in place; anything else is a failed phrase.
       def failure(query, error, held)
-        held ||= hold(retry_after_headers(error), age: header_age(error)) if rate_limited?(error)
+        if rate_limited?(error)
+          held ||= hold(retry_after_headers(error), age: error.retry_after_age)
+        end
         return FetchResult.throttled(query, remaining(held)) if held
 
         FetchResult.failed(query, error.class.name)
@@ -103,15 +105,6 @@ module NewsSuggestions
         error.retry_after ? { 'retry-after' => [error.retry_after] } : {}
       end
 
-      # How long ago a Retry-After in seconds arrived, so a stall after it is
-      # not added to the wait. An HTTP date is already read against the
-      # current time, so it needs no correction.
-      def header_age(error)
-        return 0.0 unless error.retry_after.to_s.strip.match?(RetryAfter::SECONDS)
-
-        [error.retry_after_age.to_f, 0.0].max
-      end
-
       def result_for(query, response, held)
         case response.code
         when 200 then FetchResult.ok(query, @parser.call(response.body))
@@ -122,12 +115,15 @@ module NewsSuggestions
         FetchResult.failed(query, e.message)
       end
 
-      # Sets the cooldown and returns it with the time it started: `age`
-      # seconds ago when the Retry-After arrived that long before. Holds at
-      # least the pacer's interval when GDELT gives no readable Retry-After,
-      # since its rate-limit text asks for 5 seconds.
-      def hold(headers, age: 0.0)
+      # Sets the cooldown and returns it with the time it started. A
+      # Retry-After in seconds counts from when it arrived, `age` seconds ago,
+      # so a stall after it is not added to the wait; an HTTP date is already
+      # read against the current time. Holds at least the pacer's interval
+      # when GDELT gives no readable Retry-After, since its rate-limit text
+      # asks for 5 seconds.
+      def hold(headers, age: nil)
         seconds = RetryAfter.from_headers(headers, now: @clock.now.call) || Pacer::DEFAULT_INTERVAL
+        age = RetryAfter.in_seconds?(headers) ? [age.to_f, 0.0].max : 0.0
         @pacer.cooldown([seconds - age, 0.0].max)
         Hold.new(seconds: seconds, at: @clock.monotonic.call - age)
       end

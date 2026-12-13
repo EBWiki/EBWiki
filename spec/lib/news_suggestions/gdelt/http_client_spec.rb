@@ -292,6 +292,38 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       server&.close
     end
 
+    it 'hands a completed 429 to the block with the age of its Retry-After' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\n")
+        sleep 0.4
+        client.write("Content-Length: 0\r\n\r\n")
+      end
+      ages = []
+
+      described_class.new(deadline: 5).get(address(server)) { |_code, _headers, age| ages << age }
+
+      expect(ages.first).to be >= 0.3
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    it 'does not read a status-shaped chunked trailer as a 429' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n{}\r\n0\r\n")
+        client.write("HTTP/1.1 429 Slow\r\n")
+        client.close
+      end
+
+      expect { described_class.new(deadline: 5).get(address(server)) }
+        .to raise_error(StandardError) { |error|
+          expect(error).not_to be_a(described_class::RateLimitedReply)
+        }
+    ensure
+      thread&.kill
+      server&.close
+    end
+
     it 'lets Source hold for the Retry-After a stalled 429 sent, counted from its arrival' do
       server, thread = serve do |client|
         client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\n")

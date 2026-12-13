@@ -110,25 +110,26 @@ module NewsSuggestions
       def fetch(uri, stop_at, seen, &)
         response = nil
         connection(uri, stop_at, seen).start do |http|
-          http.request(uncompressed_get(uri)) { |reply| response = handle(reply, stop_at, &) }
+          http.request(uncompressed_get(uri)) { |reply| response = handle(reply, stop_at, seen, &) }
         end
         check_deadline(stop_at)
         response
       end
 
-      def handle(reply, stop_at, &)
+      def handle(reply, stop_at, seen, &)
         code = reply.code.to_i
         headers = reply.to_hash
-        announce(code, headers, stop_at, &)
+        announce(code, headers, stop_at, seen.retry_after_age(@clock.call), &)
         Framing.check!(headers)
         Response.new(code: code, body: read_limited(reply), headers: headers)
       end
 
       # A 429 is handed over first, so its hold is recorded even when the
-      # header or deadline checks then fail. Any other reply is checked
-      # first, so a late or oversized reply never reaches the caller's block.
-      def announce(code, headers, stop_at)
-        yield code, headers if code == RATE_LIMITED && block_given?
+      # header or deadline checks then fail, with the seconds since its
+      # Retry-After arrived. Any other reply is checked first, so a late or
+      # oversized reply never reaches the caller's block.
+      def announce(code, headers, stop_at, retry_after_age)
+        yield code, headers, retry_after_age if code == RATE_LIMITED && block_given?
         check_header_size(headers)
         check_deadline(stop_at)
         yield code, headers if code != RATE_LIMITED && block_given?

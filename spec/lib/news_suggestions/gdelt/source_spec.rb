@@ -261,4 +261,14 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
     expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 30.0)
     expect(pacer).to have_received(:cooldown).with(30.0)
   end
+
+  it 'counts a completed 429 hold from when its Retry-After seconds arrived' do
+    allow(http).to receive(:get) do |_url, &on_headers|
+      on_headers.call(429, { 'retry-after' => ['30'] }, 12.0)
+      reply(429, 'slow down', 'retry-after' => ['30'])
+    end
+
+    expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 18.0)
+    expect(pacer).to have_received(:cooldown).with(18.0).once
+  end
 end

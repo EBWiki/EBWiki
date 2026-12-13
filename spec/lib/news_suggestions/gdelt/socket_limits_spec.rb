@@ -109,4 +109,18 @@ RSpec.describe NewsSuggestions::Gdelt::SocketLimits do
 
     expect(seen.retry_after_at).to eq(4.0)
   end
+
+  it 'keeps the final status when a chunked trailer looks like a status line' do
+    io = socket("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\nHTTP/1.1 429 Slow\r\n\r\n")
+    6.times { io.readline }
+
+    expect(seen.to_h).to eq(status: 200, retry_after: nil, retry_after_at: nil)
+  end
+
+  it 'reads only the first line of a reply as its status line' do
+    io = socket("HTTP/1.1 200 OK\r\nHTTP/1.1 429 Slow\r\n\r\n")
+    3.times { io.readline }
+
+    expect(seen.status).to eq(200)
+  end
 end
