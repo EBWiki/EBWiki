@@ -86,7 +86,6 @@ test.describe('reply and trash', () => {
   })
 
   test('error: blank reply is rejected', async ({ page }) => {
-    test.fail(true, 'App gap GKT-2213: ConversationsController#reply has no blank check and always flashes success')
     await login(page, ADMIN)
     await page.goto('/conversations/new')
     await page.locator('select[name="conversation[recipients][]"]').selectOption({ label: MEMBER.name })
@@ -95,7 +94,7 @@ test.describe('reply and trash', () => {
     await page.getByRole('button', { name: 'Send Message' }).click()
     await expect(page).toHaveURL(/\/conversations\/\d+/)
     await page.getByRole('button', { name: 'Reply' }).click()
-    await expect(page.getByText('Reply cannot be blank.')).toBeVisible()
+    await expect(page.getByText("Reply can't be blank")).toBeVisible()
   })
 
   test('error: unknown conversation is not found', async ({ page }) => {
