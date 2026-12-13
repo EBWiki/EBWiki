@@ -56,8 +56,7 @@ module FriendlyPhotos
     # One Commons request for every file Wikipedia hosts on Commons. A failure
     # leaves every result listed without rights, as a missing record does.
     def rights_for(pages)
-      names = pages.select { |page| SourcePolicy.commons_file_url?(page_image(page)) }
-                   .map { |page| page['pageimage'] }
+      names = pages.filter_map { |page| page['pageimage'] if commons_hosted?(page) }
       return {} if names.empty?
 
       @rights.call_many(names)
@@ -70,10 +69,13 @@ module FriendlyPhotos
       {}
     end
 
+    def commons_hosted?(page)
+      SourcePolicy.commons_file_url?(page_image(page))
+    end
+
     def hit_for(page, rights)
-      image = page_image(page)
-      found = rights[CommonsRights.key(page['pageimage'])] if SourcePolicy.commons_file_url?(image)
-      build_hit(page, image, found)
+      found = rights[CommonsRights.key(page['pageimage'])] if commons_hosted?(page)
+      build_hit(page, page_image(page), found)
     end
 
     def build_hit(page, image, rights)
