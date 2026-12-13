@@ -19,8 +19,15 @@ RSpec.describe FriendlyPhotos::Proof::ImageFetcher do
     expect(stub).to have_been_requested
   end
 
-  it 'refuses a page that is not an image' do
-    stub_request(:get, url).to_return(status: 200, body: '<html>', headers: { 'Content-Type' => 'text/html' })
+  it 'refuses a page that is not an image, saying what came instead' do
+    stub_request(:get, url).to_return(status: 200, body: '<html>',
+                                      headers: { 'Content-Type' => 'text/html; charset=utf-8' })
+
+    expect { fetcher.get(url) }.to raise_error(FriendlyPhotos::RequestError, 'not_image:text/html')
+  end
+
+  it 'refuses a body with no content type' do
+    stub_request(:get, url).to_return(status: 200, body: 'x')
 
     expect { fetcher.get(url) }.to raise_error(FriendlyPhotos::RequestError, 'not_image')
   end
