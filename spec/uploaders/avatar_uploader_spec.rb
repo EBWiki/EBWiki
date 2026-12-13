@@ -76,5 +76,14 @@ RSpec.describe AvatarUploader, type: :uploader do
       expect(size_of(uploader.large_avatar.path).to_s).to eq('250x250')
       expect(size_of(uploader.medium_avatar.path).to_s).to eq('150x150')
     end
+
+    it 'makes every smaller copy without refusing it for being small' do
+      uploader.cache!(case_photo('square_250x250.png'))
+
+      sizes = %i[large_avatar medium_avatar small_avatar thumb].map do |version|
+        size_of(uploader.public_send(version).path).to_s
+      end
+      expect(sizes).to eq(%w[250x250 150x150 35x35 50x50])
+    end
   end
 end

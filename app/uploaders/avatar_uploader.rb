@@ -14,7 +14,9 @@ class AvatarUploader < CarrierWave::Uploader::Base
 
   # Refuse a photo before it is kept if it is not a readable image or is too
   # small to fill the case picture. Runs after CarrierWave's own file type
-  # check, and whether or not image processing is switched on.
+  # check, and whether or not image processing is switched on. Only the
+  # editor's upload is checked: the smaller copies made from it (150, 50 and
+  # 35 pixels) are meant to be small.
   before :cache, :check_photo_size!
 
   # Override the directory where uploaded files will be stored.
@@ -56,6 +58,8 @@ class AvatarUploader < CarrierWave::Uploader::Base
   private
 
   def check_photo_size!(new_file)
+    return if version_name
+
     size = FriendlyPhotos::ImageHeader.read(new_file.read.to_s.b)
     raise CarrierWave::IntegrityError, UNREADABLE unless size
     return if FriendlyPhotos::SiteAvatar.fits?(size)
