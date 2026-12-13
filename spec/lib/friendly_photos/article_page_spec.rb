@@ -55,4 +55,11 @@ RSpec.describe FriendlyPhotos::ArticlePage do
 
     expect([page.image_url, page.title, page.body_text]).to eq([nil, nil, ''])
   end
+
+  it 'reads a page with broken bytes' do
+    page = described_class.parse(url, article_html(body: "Jane Doe \xFF\xFE".dup.force_encoding('BINARY')))
+
+    expect(page.body_text).to start_with('Jane Doe')
+    expect(page.title).to eq('Jane Doe killed by police in Albany')
+  end
 end

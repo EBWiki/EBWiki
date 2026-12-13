@@ -15,7 +15,14 @@ module FriendlyPhotos
                 :published, :body_text
 
     def self.parse(url, html)
-      new(url, Nokogiri::HTML(html.to_s))
+      new(url, Nokogiri::HTML(valid_utf8(html.to_s)))
+    end
+
+    # Any text as UTF-8 with broken bytes replaced, so a badly encoded page
+    # can still be read.
+    def self.valid_utf8(text)
+      utf8 = text.encoding == Encoding::UTF_8 ? text : text.dup.force_encoding(Encoding::UTF_8)
+      utf8.valid_encoding? ? utf8 : utf8.scrub('?')
     end
 
     def initialize(url, document)
@@ -78,7 +85,7 @@ module FriendlyPhotos
       return '' if body.nil?
 
       body.css('script, style, noscript').each(&:remove)
-      body.text.split.join(' ')[0, BODY_LIMIT]
+      ArticlePage.valid_utf8(body.text).split.join(' ')[0, BODY_LIMIT]
     end
 
     def absolute(value)
@@ -91,7 +98,7 @@ module FriendlyPhotos
     end
 
     def clean(value)
-      text = value.to_s.split.join(' ')
+      text = ArticlePage.valid_utf8(value.to_s).split.join(' ')
       text.empty? ? nil : text
     end
   end

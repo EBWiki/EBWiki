@@ -62,8 +62,9 @@ RSpec.describe FriendlyPhotos::NewsPhotoCli do
       expect(rows['John Roe']['archive_url']).to eq(snapshot)
       expect(rows['John Roe']['owner']).to eq('gone.example')
       summary = JSON.parse(File.read(File.join(dir, 'n.json')))
-      expect(summary).to include('found' => 2, 'has_image' => 1, 'no_links' => 1, 'people' => 4)
-      expect(JSON.parse(out.string)).to eq(summary)
+      expect(summary).to include('found' => 2, 'has_image' => 1, 'no_links' => 1, 'people' => 4,
+                                 'page_failure_reasons' => { 'http_404' => 1 })
+      expect(JSON.parse(out.string)).to eq(summary.except('page_failure_reasons'))
     end
   end
 

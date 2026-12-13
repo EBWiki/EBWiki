@@ -14,7 +14,7 @@ module FriendlyPhotos
     SHARED_LIMIT = 3
     MAX_ALTERNATES = 2
 
-    Row = Struct.new(:person, :status, :finding, :alternates, :tried, :reached,
+    Row = Struct.new(:person, :status, :finding, :alternates, :tried, :reached, :failures,
                      keyword_init: true)
 
     # search: callable(person) -> NewsPhotoSearch::Result
@@ -36,6 +36,13 @@ module FriendlyPhotos
       STATUSES.to_h { |status| [status, tally.fetch(status, 0)] }
               .merge('scene_flagged' => rows.count { |row| row.finding&.grade&.scene },
                      'people' => rows.size)
+    end
+
+    # Why pages couldn't be read, across every row, most common first.
+    def self.failure_reasons(rows)
+      totals = Hash.new(0)
+      rows.each { |row| row.failures.to_h.each { |reason, count| totals[reason] += count } }
+      totals.sort_by { |reason, count| [-count, reason] }.to_h
     end
 
     private
@@ -72,7 +79,7 @@ module FriendlyPhotos
     def row(person, status, result = nil, finding = nil, others = [])
       Row.new(person: person, status: status, finding: finding,
               alternates: others.first(MAX_ALTERNATES), tried: result&.tried.to_i,
-              reached: result&.reached.to_i)
+              reached: result&.reached.to_i, failures: result&.failures.to_h)
     end
 
     # Not a booking photo first, then the surer match, then a live page over

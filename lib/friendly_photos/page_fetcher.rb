@@ -70,7 +70,21 @@ module FriendlyPhotos
       raise RequestError, "http_#{response.code}" unless response.is_a?(Net::HTTPSuccess)
       raise RequestError, 'not_html' unless response['Content-Type'].to_s.match?(HTML_TYPES)
 
-      Page.new(url: url, body: response.body.to_s)
+      Page.new(url: url, body: utf8(response.body.to_s, response['Content-Type']))
+    end
+
+    # The body as valid UTF-8: read in the charset the server named, with
+    # any byte that doesn't fit replaced.
+    def utf8(body, content_type)
+      charset = content_type.to_s[/charset=["']?([\w-]+)/i, 1]
+      text = body.dup.force_encoding(known_encoding(charset))
+      text.encode(Encoding::UTF_8, invalid: :replace, undef: :replace, replace: '?')
+    end
+
+    def known_encoding(name)
+      Encoding.find(name.to_s)
+    rescue ArgumentError
+      Encoding::UTF_8
     end
 
     def request(url)

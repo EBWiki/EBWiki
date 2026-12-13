@@ -64,4 +64,33 @@ RSpec.describe FriendlyPhotos::NewsPhotoSearch do
     expect(fetcher.calls).to eq(['https://a.example/1', 'https://a.example/2'])
     expect([result.tried, result.reached, result.findings]).to eq([2, 0, []])
   end
+
+  it 'counts why pages could not be read' do
+    finder, = search({ 'https://a.example/1' => 'http_403', 'https://a.example/2' => 'http_404' })
+    result = finder.call(news_person(['https://a.example/1', 'https://a.example/2']))
+
+    expect(result.failures).to eq('http_403' => 1, 'http_404' => 1, 'no_archive_copy' => 1)
+  end
+
+  it 'counts an archived copy that also fails' do
+    snapshot = 'https://web.archive.org/web/2019id_/https://a.example/1'
+    finder, = search({ snapshot => 'http_503' }, wayback: ->(_url) { snapshot })
+    result = finder.call(news_person(['https://a.example/1']))
+
+    expect(result.failures).to eq('http_404' => 1, 'archive_http_503' => 1)
+  end
+
+  it 'counts an unexpected error on one page and goes on to the next' do
+    broken = Object.new
+    def broken.get(url)
+      raise NoMethodError, 'boom' if url.end_with?('/1')
+
+      NewsPhotoHelpers::FakeFetcher::Page.new(url, NewsPhotoHelpers.instance_method(:article_html).bind_call(self))
+    end
+    result = described_class.new(fetcher: broken, wayback: no_archive)
+                            .call(news_person(['https://a.example/1', 'https://a.example/2']))
+
+    expect(result.failures).to eq('unexpected_NoMethodError' => 1)
+    expect(result.findings.size).to eq(1)
+  end
 end

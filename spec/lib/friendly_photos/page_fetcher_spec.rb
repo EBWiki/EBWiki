@@ -78,4 +78,18 @@ RSpec.describe FriendlyPhotos::PageFetcher do
 
     expect(fetcher.get(url).body.bytesize).to eq(described_class::MAX_BYTES)
   end
+
+  it 'reads the page in the charset the server names' do
+    stub_request(:get, url).to_return(status: 200, body: "Jos\xE9".b,
+                                      headers: { 'Content-Type' => 'text/html; charset=ISO-8859-1' })
+
+    expect(fetcher.get(url).body).to eq('José')
+  end
+
+  it 'replaces bytes that are not valid in the charset' do
+    stub_request(:get, url).to_return(status: 200, body: "ok \xFF".b, headers: html)
+
+    body = fetcher.get(url).body
+    expect([body, body.valid_encoding?]).to eq(['ok ?', true])
+  end
 end

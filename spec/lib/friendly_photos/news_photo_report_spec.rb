@@ -75,4 +75,15 @@ RSpec.describe FriendlyPhotos::NewsPhotoReport do
 
     expect(described_class.counts(rows)['scene_flagged']).to eq(1)
   end
+
+  it 'adds up why pages could not be read, most common first' do
+    answers = { 'Jane Doe' => FriendlyPhotos::NewsPhotoSearch::Result.new(
+      findings: [], tried: 2, reached: 0, failures: { 'http_403' => 1, 'http_404' => 1 }
+    ), 'John Roe' => FriendlyPhotos::NewsPhotoSearch::Result.new(
+      findings: [], tried: 1, reached: 0, failures: { 'http_403' => 1 }
+    ) }
+    rows = report_for([news_person(['u']), news_person(['u'], name: 'John Roe')], answers)
+
+    expect(described_class.failure_reasons(rows)).to eq('http_403' => 2, 'http_404' => 1)
+  end
 end

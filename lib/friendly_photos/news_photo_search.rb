@@ -21,7 +21,8 @@ module FriendlyPhotos
       end
     end
 
-    Result = Struct.new(:findings, :tried, :reached, keyword_init: true)
+    # failures: why pages couldn't be read, counted by reason (http_403 => 2)
+    Result = Struct.new(:findings, :tried, :reached, :failures, keyword_init: true)
 
     MAX_LINKS = 6
     GONE = %w[http_404 http_410 network_error].freeze
@@ -43,7 +44,7 @@ module FriendlyPhotos
     # page reads.
     def call(person)
       links = readable_links(person.source_urls).first(@max_links)
-      result = Result.new(findings: [], tried: links.size, reached: 0)
+      result = Result.new(findings: [], tried: links.size, reached: 0, failures: Hash.new(0))
       match = NewsMatch.new(person)
       links.each_with_index do |url, order|
         finding = visit(match, url, order, result)
@@ -64,7 +65,7 @@ module FriendlyPhotos
     end
 
     def visit(match, url, order, result)
-      page, archive_url = read(url)
+      page, archive_url = read(url, result.failures)
       return nil if page.nil?
 
       result.reached += 1
@@ -83,20 +84,27 @@ module FriendlyPhotos
 
     # [ArticlePage, archive address or nil], or nil when neither the page nor
     # an archived copy can be read.
-    def read(url)
+    def read(url, failures)
       [parse(url, @fetcher.get(url)), nil]
     rescue RequestError => e
-      return nil unless GONE.include?(e.message)
-
-      read_archived(url)
+      failures[e.message] += 1
+      GONE.include?(e.message) ? read_archived(url, failures) : nil
+    rescue StandardError => e
+      # One odd page shouldn't stop a run of thousands; the summary counts it.
+      failures["unexpected_#{e.class.name}"] += 1
+      nil
     end
 
-    def read_archived(url)
+    def read_archived(url, failures)
       snapshot = @wayback.call(url)
-      return nil if snapshot.nil?
+      if snapshot.nil?
+        failures['no_archive_copy'] += 1
+        return nil
+      end
 
       [parse(url, @fetcher.get(snapshot)), snapshot]
-    rescue RequestError
+    rescue RequestError => e
+      failures["archive_#{e.message}"] += 1
       nil
     end
 
@@ -104,6 +112,8 @@ module FriendlyPhotos
     # not the archive. The raw ("id_") copy keeps the page's own image address.
     def parse(url, fetched)
       ArticlePage.parse(url, fetched.body)
+    rescue ArgumentError, EncodingError
+      raise RequestError, 'unreadable_page'
     end
   end
 end
