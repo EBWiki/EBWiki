@@ -81,8 +81,11 @@ module FriendlyPhotos
       chosen
     end
 
+    # A copy with both a license name and a rights link beats one with only
+    # one of them, which beats one with neither.
     def rights_rank(hit)
-      RightsPath.recorded?(hit) ? 1 : 0
+      parts = [RightsPath.license_label(hit), RightsPath.sanitize_url(hit.license_url).to_s]
+      parts.count { |part| !part.empty? }
     end
   end
 end
