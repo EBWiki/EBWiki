@@ -86,7 +86,7 @@ test.describe('reply and trash', () => {
   })
 
   test('error: blank reply is rejected', async ({ page }) => {
-    test.fail(true, 'App gap: ConversationsController#reply has no blank check and always flashes success, so no "Reply cannot be blank." message')
+    test.fail(true, 'App gap GKT-2213: ConversationsController#reply has no blank check and always flashes success')
     await login(page, ADMIN)
     await page.goto('/conversations/new')
     await page.locator('select[name="conversation[recipients][]"]').selectOption({ label: MEMBER.name })
