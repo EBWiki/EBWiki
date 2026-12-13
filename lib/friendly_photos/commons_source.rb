@@ -13,6 +13,16 @@ module FriendlyPhotos
     # Widest preview the finder asks Wikimedia for. Wikimedia only scales
     # down, so a smaller original comes back at its own size.
     PREVIEW_WIDTH = 640
+    SEARCH_PARAMS = {
+      action: 'query',
+      format: 'json',
+      generator: 'search',
+      gsrnamespace: '6',
+      gsrlimit: '8',
+      prop: 'imageinfo',
+      iiprop: 'url|mime|extmetadata',
+      iiurlwidth: PREVIEW_WIDTH.to_s
+    }.freeze
 
     def self.provider_name
       PROVIDER
@@ -30,17 +40,7 @@ module FriendlyPhotos
     private
 
     def search_params(query)
-      {
-        action: 'query',
-        format: 'json',
-        generator: 'search',
-        gsrsearch: query,
-        gsrnamespace: '6',
-        gsrlimit: '8',
-        prop: 'imageinfo',
-        iiprop: 'url|mime|extmetadata',
-        iiurlwidth: PREVIEW_WIDTH.to_s
-      }
+      SEARCH_PARAMS.merge(gsrsearch: query)
     end
 
     def hit_for(page)
