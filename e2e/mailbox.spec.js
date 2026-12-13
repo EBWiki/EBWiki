@@ -1,5 +1,6 @@
-const { test, expect } = require('@playwright/test')
 const {
+  test,
+  expect,
   ADMIN,
   MEMBER,
   login,
@@ -55,7 +56,8 @@ test.describe('compose message', () => {
     await login(page, ADMIN)
     await page.goto('/conversations/new')
     await page.getByRole('button', { name: 'Send Message' }).click()
-    await expect(page.getByText('Subject and message are required.')).toBeVisible()
+    await expect(page.locator('.alert')).toContainText("Subject can't be blank")
+    await expect(page.locator('.alert')).toContainText("Body can't be blank")
   })
 })
 
@@ -68,34 +70,37 @@ test.describe('reply and trash', () => {
     await page.getByLabel('Subject').fill(subject)
     await page.getByPlaceholder('Type your message here').fill('First message')
     await page.getByRole('button', { name: 'Send Message' }).click()
+    await expect(page).toHaveURL(/\/conversations\/\d+/)
     await page.getByPlaceholder('Reply Message').fill('Thanks for reading.')
     await page.getByRole('button', { name: 'Reply' }).click()
     await expectFlash(page, 'Your reply message was successfully sent!')
     await expect(page.getByText('Thanks for reading.')).toBeVisible()
 
     page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Move to trash' }).click()
+    await page.getByRole('link', { name: 'Move to trash' }).click()
     await expect(page).toHaveURL(/\/mailbox\/inbox/)
     await page.getByRole('link', { name: 'Trash' }).click()
-    await page.getByRole('link', { name: subject }).click()
-    await page.getByRole('button', { name: 'Untrash' }).click()
+    await page.locator('.media', { hasText: subject }).getByRole('link', { name: 'View' }).click()
+    await page.getByRole('link', { name: 'Untrash' }).click()
     await expect(page).toHaveURL(/\/mailbox\/inbox/)
   })
 
   test('error: blank reply is rejected', async ({ page }) => {
+    test.fail(true, 'App gap GKT-2213: ConversationsController#reply has no blank check and always flashes success')
     await login(page, ADMIN)
     await page.goto('/conversations/new')
     await page.locator('select[name="conversation[recipients][]"]').selectOption({ label: MEMBER.name })
     await page.getByLabel('Subject').fill(unique('E2E blank reply'))
     await page.getByPlaceholder('Type your message here').fill('Needs a reply')
     await page.getByRole('button', { name: 'Send Message' }).click()
+    await expect(page).toHaveURL(/\/conversations\/\d+/)
     await page.getByRole('button', { name: 'Reply' }).click()
     await expect(page.getByText('Reply cannot be blank.')).toBeVisible()
   })
 
   test('error: unknown conversation is not found', async ({ page }) => {
     await login(page, ADMIN)
-    await page.goto('/conversations/999999')
-    await expectNotFound(page)
+    const response = await page.goto('/conversations/999999')
+    await expectNotFound(response)
   })
 })

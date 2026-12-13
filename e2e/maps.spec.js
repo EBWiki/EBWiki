@@ -1,5 +1,4 @@
-const { test, expect } = require('@playwright/test')
-const { login } = require('./helpers')
+const { test, expect, login } = require('./helpers')
 
 test.describe('maps', () => {
   test('happy path: map index explains the pins', async ({ page }) => {

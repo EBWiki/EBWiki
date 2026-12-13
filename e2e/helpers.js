@@ -1,4 +1,38 @@
-const { expect } = require('@playwright/test')
+const { test: base, expect } = require('@playwright/test')
+
+// Every spec uses this `test`. When a test fails it prints the page the
+// browser ended on (URL, HTTP status of the last page load, heading and the
+// start of the visible text), so a CI log shows what the app rendered
+// instead of only which locator timed out.
+const test = base.extend({
+  failureContext: [
+    async ({ page }, use, testInfo) => {
+      let lastStatus = null
+      page.on('response', (response) => {
+        if (response.request().isNavigationRequest() && response.frame() === page.mainFrame()) {
+          lastStatus = response.status()
+        }
+      })
+      await use()
+      if (testInfo.status === testInfo.expectedStatus) return
+      const text = await page
+        .locator('main')
+        .innerText({ timeout: 1000 })
+        .catch(() => '(no body)')
+      const heading = await page
+        .locator('h1')
+        .first()
+        .innerText({ timeout: 1000 })
+        .catch(() => '(no h1)')
+      console.log(
+        `[e2e failure context] ${testInfo.title}\n` +
+          `  url: ${page.url()}\n  last page status: ${lastStatus}\n  h1: ${heading}\n` +
+          `  text: ${text.replace(/\s+/g, ' ').slice(0, 300)}`
+      )
+    },
+    { auto: true }
+  ]
+})
 
 const ADMIN = {
   email: process.env.E2E_EMAIL || 'jdoe@example.com',
@@ -12,7 +46,6 @@ const MEMBER = {
 }
 
 const SIGN_IN_NOTICE = 'You need to sign in or sign up before continuing.'
-const NOT_FOUND = /Couldn't find|RecordNotFound|doesn't exist/i
 
 async function login(page, user = ADMIN) {
   await page.goto('/users/sign_in')
@@ -24,7 +57,7 @@ async function login(page, user = ADMIN) {
 
 async function logout(page, user = ADMIN) {
   await page.locator('a.dropdown-toggle', { hasText: user.email }).click()
-  await page.getByRole('button', { name: 'Log Out' }).click()
+  await page.getByRole('link', { name: 'Log Out' }).click()
   await expectSignedOut(page)
 }
 
@@ -38,8 +71,16 @@ async function expectAuthRequired(page) {
   await expect(page.getByText(SIGN_IN_NOTICE)).toBeVisible()
 }
 
-async function expectNotFound(page) {
-  await expect(page.getByText(NOT_FOUND)).toBeVisible()
+// Pass the response from page.goto. Checks the status code rather than the
+// error page's wording, which differs between development and production.
+async function expectNotFound(response) {
+  expect(response.status()).toBe(404)
+}
+
+async function searchFor(page, query) {
+  const search = page.locator('#ebwiki-site-header')
+  await search.getByRole('textbox', { name: 'Search' }).fill(query)
+  await search.getByRole('button', { name: 'Search' }).click()
 }
 
 async function expectFlash(page, text) {
@@ -52,27 +93,37 @@ async function disableHtml5(form) {
   })
 }
 
-async function fillTrix(page, inputId, text) {
-  const editor = page.locator(`trix-editor[input="${inputId}"]`)
-  await editor.waitFor()
+// The case form's rich text fields are CKEditor 4 instances (loaded from
+// its CDN). Set the text through CKEditor so it is what the form submits.
+// The instance exists before it is ready, and setData finishes
+// asynchronously, so wait for both.
+async function fillRichText(page, textareaId, text) {
+  await page.waitForFunction(
+    (id) => window.CKEDITOR && window.CKEDITOR.instances[id] && window.CKEDITOR.instances[id].status === 'ready',
+    textareaId
+  )
   await page.evaluate(
-    ({ id, value }) => {
-      document.querySelector(`trix-editor[input="${id}"]`).editor.loadHTML(value)
-    },
-    { id: inputId, value: text }
+    ({ id, value }) =>
+      new Promise((resolve) => {
+        window.CKEDITOR.instances[id].setData(value, { callback: resolve })
+      }),
+    { id: textareaId, value: text }
   )
 }
 
 async function fillNewCase(page, overrides = {}) {
   const title = overrides.title || `E2E Case ${Date.now()}`
-  await page.getByLabel('Title').fill(title)
-  await page.locator('#case_date').fill(overrides.date || '2018-06-15')
+  await page.locator('#case_title').fill(title)
+  // The date picker uses DD/MM/YYYY (DatePickerInput#picker_pattern) and
+  // clears a value it can't parse, so pass ISO dates and type them its way.
+  const [year, month, day] = (overrides.date || '2018-06-15').split('-')
+  await page.locator('#case_date').fill(`${day}/${month}/${year}`)
   await page.locator('#case_cause_of_death').selectOption(overrides.cause || 'shooting')
   await page.getByRole('link', { name: 'Add a Subject' }).click()
   await page.locator('.nested-fields input[name*="[name]"]').first().fill(overrides.subject || 'E2E Victim')
   await page.getByLabel('City').fill(overrides.city || 'Houston')
   await page.locator('#case_state_id').selectOption({ label: overrides.state || 'Texas' })
-  await fillTrix(page, 'case_overview', overrides.overview || 'Overview of the incident for e2e.')
+  await fillRichText(page, 'case_overview', overrides.overview || 'Overview of the incident for e2e.')
   await page.getByLabel('Blurb').fill(overrides.blurb || 'A short blurb about the case.')
   await page.getByLabel('Summary').fill(overrides.summary || 'Created via Playwright e2e.')
   return title
@@ -83,6 +134,8 @@ function unique(prefix) {
 }
 
 module.exports = {
+  test,
+  expect,
   ADMIN,
   MEMBER,
   SIGN_IN_NOTICE,
@@ -93,7 +146,8 @@ module.exports = {
   expectFlash,
   expectSignedOut,
   disableHtml5,
-  fillTrix,
+  fillRichText,
   fillNewCase,
+  searchFor,
   unique
 }

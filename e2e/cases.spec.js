@@ -1,5 +1,6 @@
-const { test, expect } = require('@playwright/test')
 const {
+  test,
+  expect,
   login,
   expectAuthRequired,
   expectNotFound,
@@ -13,17 +14,18 @@ test.describe('browse cases', () => {
     await page.goto('/')
     await expect(page.getByRole('heading', { name: /cases of people killed by police/i })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Recently Updated' })).toBeVisible()
-    await expect(page.getByRole('link', { name: /Sven Svensson/ })).toBeVisible()
+    await expect(page.locator('#front-gallery').getByRole('link', { name: /Sven Svensson/ })).toBeVisible()
   })
 
   test('error: unknown case slug is not found', async ({ page }) => {
-    await page.goto('/cases/this-case-does-not-exist')
-    await expectNotFound(page)
+    const response = await page.goto('/cases/this-case-does-not-exist')
+    await expectNotFound(response)
   })
 
   test('error: empty high pagination page has no cases', async ({ page }) => {
-    await page.goto('/?page=999')
-    await expect(page.getByText(/No (entries|cases) found|Displaying .* 0/i)).toBeVisible()
+    const response = await page.goto('/?page=999')
+    expect(response.status()).toBe(200)
+    await expect(page.locator('#front-gallery li')).toHaveCount(0)
   })
 })
 
@@ -37,13 +39,13 @@ test.describe('view case', () => {
   })
 
   test('error: unknown slug is not found', async ({ page }) => {
-    await page.goto('/cases/missing-person-case')
-    await expectNotFound(page)
+    const response = await page.goto('/cases/missing-person-case')
+    await expectNotFound(response)
   })
 
   test('error: numeric id that does not exist is not found', async ({ page }) => {
-    await page.goto('/cases/999999')
-    await expectNotFound(page)
+    const response = await page.goto('/cases/999999')
+    await expectNotFound(response)
   })
 })
 
@@ -93,7 +95,7 @@ test.describe('edit case', () => {
     await page.goto('/cases/sven-svensson/edit')
     const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Update Case' }) })
     await disableHtml5(form)
-    await page.getByLabel('Title').fill('')
+    await page.locator('#case_title').fill('')
     await page.getByLabel('Summary').fill('Tried to clear the title')
     await page.getByRole('button', { name: 'Update Case' }).click()
     await expect(page.locator('#error_explanation')).toContainText('Please specify a title')
@@ -103,8 +105,8 @@ test.describe('edit case', () => {
 test.describe('case history', () => {
   test('happy path: history lists versions', async ({ page }) => {
     await page.goto('/cases/sven-svensson/history')
-    await expect(page.getByRole('heading', { name: 'History' })).toBeVisible()
-    await expect(page.getByText('Description of changes:')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'History', exact: true })).toBeVisible()
+    await expect(page.getByText('Description of changes:').first()).toBeVisible()
   })
 
   test('error: unknown slug has no history', async ({ page }) => {
@@ -114,7 +116,7 @@ test.describe('case history', () => {
 
   test('error: legacy article history still resolves or reports missing', async ({ page }) => {
     await page.goto('/articles/not-a-real-case/history')
-    await expect(page.getByRole('heading', { name: /History|There is no history for this case/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /History|There is no history for this case/ }).first()).toBeVisible()
   })
 })
 
@@ -127,13 +129,13 @@ test.describe('case followers', () => {
   })
 
   test('error: unknown slug is not found', async ({ page }) => {
-    await page.goto('/cases/missing-case/followers')
-    await expectNotFound(page)
+    const response = await page.goto('/cases/missing-case/followers')
+    await expectNotFound(response)
   })
 
   test('error: follow from the followers page still requires a real case', async ({ page }) => {
-    await page.goto('/cases/999999/followers')
-    await expectNotFound(page)
+    const response = await page.goto('/cases/999999/followers')
+    await expectNotFound(response)
   })
 })
 
@@ -160,7 +162,7 @@ test.describe('follow case', () => {
 
   test('error: follow on an unknown case is not found', async ({ page }) => {
     await login(page)
-    await page.goto('/cases/999999')
-    await expectNotFound(page)
+    const response = await page.goto('/cases/999999')
+    await expectNotFound(response)
   })
 })
