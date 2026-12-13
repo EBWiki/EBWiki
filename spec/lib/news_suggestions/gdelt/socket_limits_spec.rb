@@ -91,4 +91,22 @@ RSpec.describe NewsSuggestions::Gdelt::SocketLimits do
 
     expect(io.read(2)).to eq('{}')
   end
+
+  it 'records no status from a line net-http would refuse' do
+    ['HTTP/1.1 4290 Slow', 'HTTP/1.1 429x', 'HTTP/1.1 42'].each do |status_line|
+      seen.status = nil
+      socket("#{status_line}\r\n").readline
+
+      expect(seen.status).to be_nil, status_line
+    end
+  end
+
+  it 'records when the Retry-After arrived' do
+    io = socket("HTTP/1.1 429 Too Many Requests\r\nX-Other: y\r\nRetry-After: 30\r\n")
+    io.readline
+    now[0] = 4.0
+    2.times { io.readline }
+
+    expect(seen.retry_after_at).to eq(4.0)
+  end
 end

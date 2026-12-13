@@ -29,14 +29,14 @@ module NewsSuggestions
         (encodings - %w[identity]).any?
       end
 
-      # When present, Transfer-Encoding must be exactly one `chunked` once case
-      # and surrounding spaces are ignored. Empty fields and empty list
-      # entries count, so "" and "chunked, " are refused.
+      # When present, Transfer-Encoding must be a single header field whose
+      # value, trimmed, is `chunked` in any letter case. A second field, even
+      # an empty one, or a list in one field is refused.
       def plain_transfer?(headers)
         return true unless headers.key?('transfer-encoding')
 
-        codings = Array(headers['transfer-encoding']).flat_map { |value| value.split(',', -1) }
-        codings.map { |coding| coding.strip.downcase } == %w[chunked]
+        fields = Array(headers['transfer-encoding'])
+        fields.size == 1 && fields.first.strip.casecmp?('chunked')
       end
 
       def valid_length?(headers)

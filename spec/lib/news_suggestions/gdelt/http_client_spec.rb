@@ -34,6 +34,16 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
     %w[http_proxy https_proxy HTTP_PROXY HTTPS_PROXY].each { |name| ENV[name] = saved[name] }
   end
 
+  it 'gives a broken-off 429 the age of the Retry-After it had read' do
+    ticks = [100.0]
+    client = described_class.new(clock: -> { ticks.first })
+    seen = NewsSuggestions::Gdelt::SocketLimits::ReplySeen.new(429, '30', 88.0)
+
+    error = client.send(:rate_limited, Net::ReadTimeout.new, seen)
+
+    expect(error).to have_attributes(retry_after: '30', retry_after_age: 12.0)
+  end
+
   it 'raises a bad URL as such, not as an error from its own cleanup' do
     expect { described_class.new.get('http://bad host/') }.to raise_error(URI::InvalidURIError)
   end
@@ -275,13 +285,14 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       expect { described_class.new(deadline: 0.3).get(address(server)) }
         .to raise_error(described_class::RateLimitedReply) { |error|
           expect([error.status, error.retry_after]).to eq([429, '30'])
+          expect(error.retry_after_age).to be >= 0.25
         }
     ensure
       thread&.kill
       server&.close
     end
 
-    it 'lets Source hold for the Retry-After a stalled 429 already sent' do
+    it 'lets Source hold for the Retry-After a stalled 429 sent, counted from its arrival' do
       server, thread = serve do |client|
         client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\n")
         sleep 3
@@ -292,7 +303,10 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
         pacer: NewsSuggestions::Gdelt::Pacer.new(waiter: ->(*) {})
       )
 
-      expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 30.0)
+      result = source.call('x')
+
+      expect(result.status).to eq(:throttled)
+      expect(result.retry_after).to be_between(29.0, 29.8)
     ensure
       thread&.kill
       server&.close

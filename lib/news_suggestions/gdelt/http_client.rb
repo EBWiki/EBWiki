@@ -33,14 +33,16 @@ module NewsSuggestions
       Response = Data.define(:code, :body, :headers)
 
       # `status` is the reply's status code when it was known before the
-      # request broke off, and `retry_after` the raw Retry-After value read by
-      # then, so a 429 can still be honoured.
+      # request broke off, `retry_after` the raw Retry-After value read by
+      # then, so a 429 can still be honoured, and `retry_after_age` how many
+      # seconds before this error that value arrived.
       class LimitError < StandardError
-        attr_reader :status, :retry_after
+        attr_reader :status, :retry_after, :retry_after_age
 
-        def initialize(message = nil, status: nil, retry_after: nil)
+        def initialize(message = nil, status: nil, retry_after: nil, retry_after_age: nil)
           @status = status
           @retry_after = retry_after
+          @retry_after_age = retry_after_age
           super(message)
         end
       end
@@ -98,7 +100,12 @@ module NewsSuggestions
         return error unless seen.status == RATE_LIMITED && !error.is_a?(RateLimitedReply)
 
         RateLimitedReply.new("rate-limited reply broke off (#{error.class})",
-                             status: RATE_LIMITED, retry_after: seen.retry_after)
+                             status: RATE_LIMITED, retry_after: seen.retry_after,
+                             retry_after_age: age_of(seen.retry_after_at))
+      end
+
+      def age_of(at)
+        at && (@clock.call - at)
       end
 
       # The timeout only interrupts blocking reads, so CPU-only steps (the

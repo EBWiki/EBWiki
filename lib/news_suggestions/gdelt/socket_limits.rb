@@ -27,13 +27,15 @@ module NewsSuggestions
     module SocketLimits
       Settings = Data.define(:header_bytes, :stop_at, :clock, :seen)
       # What the socket has read of the current reply's head so far.
-      ReplySeen = Struct.new(:status, :retry_after)
+      # `retry_after_at` is when (on the settings clock) Retry-After arrived.
+      ReplySeen = Struct.new(:status, :retry_after, :retry_after_at)
 
       # A buffer fill reads at most this many bytes past the current line.
       READ_SLACK = Net::BufferedIO::BUFSIZE
-      # The same shape Net::HTTPResponse accepts: the version is optional and
-      # any whitespace may follow it.
-      STATUS_LINE = %r{\AHTTP(?:/\d+\.\d+)?\s+(\d\d\d)}i
+      # The whole line must have the shape Net::HTTPResponse accepts: an
+      # optional version, whitespace, exactly three digits, then the end or
+      # whitespace and a reason. "HTTP/1.1 4290" records no status.
+      STATUS_LINE = %r{\AHTTP(?:/\d+\.\d+)?\s+(\d\d\d)(?:\s+.*)?\z}i
       RETRY_AFTER_LINE = /\Aretry-after[ \t]*:(.*)\z/im
 
       def self.install(socket, settings)
@@ -92,15 +94,20 @@ module NewsSuggestions
 
       def note_reply(line)
         seen = @socket_limits.seen
-        if (status = line[STATUS_LINE, 1])
+        if (status = line.chomp[STATUS_LINE, 1])
           seen.status = status.to_i
-          seen.retry_after = nil
+          seen.retry_after = seen.retry_after_at = nil
           @in_head = true
         elsif line.strip.empty?
           @in_head = false
-        elsif @in_head && (value = line[RETRY_AFTER_LINE, 1])
-          seen.retry_after ||= value.strip
+        elsif @in_head && !seen.retry_after && (value = line[RETRY_AFTER_LINE, 1])
+          note_retry_after(seen, value.strip)
         end
+      end
+
+      def note_retry_after(seen, value)
+        seen.retry_after = value
+        seen.retry_after_at = @socket_limits.clock.call
       end
 
       def check_line_buffer

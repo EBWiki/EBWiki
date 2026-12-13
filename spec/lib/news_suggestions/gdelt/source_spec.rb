@@ -240,4 +240,25 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
     expect(source.call('x')).to have_attributes(status: :failed)
     expect(pacer).not_to have_received(:cooldown)
   end
+
+  it 'counts a stalled 429 hold from when its Retry-After seconds arrived' do
+    allow(http).to receive(:get).and_raise(
+      NewsSuggestions::Gdelt::HttpClient::RateLimitedReply.new('broke off', status: 429, retry_after: '30',
+                                                               retry_after_age: 12.0)
+    )
+
+    expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 18.0)
+    expect(pacer).to have_received(:cooldown).with(18.0)
+  end
+
+  it 'does not shorten a stalled 429 hold given as an HTTP date' do
+    allow(http).to receive(:get).and_raise(
+      NewsSuggestions::Gdelt::HttpClient::RateLimitedReply.new('broke off', status: 429,
+                                                               retry_after: (now + 30).httpdate,
+                                                               retry_after_age: 12.0)
+    )
+
+    expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 30.0)
+    expect(pacer).to have_received(:cooldown).with(30.0)
+  end
 end

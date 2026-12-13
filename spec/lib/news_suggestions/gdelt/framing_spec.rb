@@ -17,7 +17,8 @@ RSpec.describe NewsSuggestions::Gdelt::Framing do
     expect { check('transfer-encoding' => [' Chunked ']) }.not_to raise_error
   end
 
-  [[''], ['chunked, '], [',chunked'], %w[chunked chunked], ['gzip, chunked'], ['identity']].each do |value|
+  [[''], ['', 'chunked'], ['chunked', ''], ['chunked, '], [',chunked'], %w[chunked chunked],
+   ['gzip, chunked'], ['identity']].each do |value|
     it "refuses Transfer-Encoding #{value.inspect}" do
       expect { check('transfer-encoding' => value) }
         .to raise_error(Net::HTTPBadResponse, 'unsupported Transfer-Encoding')
