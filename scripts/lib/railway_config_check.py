@@ -11,6 +11,7 @@ import tomllib
 STAGING_DOCKERFILE = "Dockerfile.railway"
 REVIEW_DOCKERFILE = "Dockerfile.review"
 PUMA_START = "bundle exec puma -C config/puma.rb"
+BUILDER = "DOCKERFILE"
 
 
 def load(path):
@@ -25,8 +26,18 @@ def scopes(config):
         yield f"environment {name}", override
 
 
-def staging_problems(config):
+def builder_problems(kind, config):
+    """Both files must use the Dockerfile builder, top level and in every override."""
     problems = []
+    for label, section in scopes(config):
+        builder = section.get("build", {}).get("builder")
+        if (label == "top level" or builder is not None) and builder != BUILDER:
+            problems.append(f"{kind} config ({label}) must use builder {BUILDER}")
+    return problems
+
+
+def staging_problems(config):
+    problems = builder_problems("staging", config)
     if config.get("build", {}).get("dockerfilePath") != STAGING_DOCKERFILE:
         problems.append(f"staging config must build {STAGING_DOCKERFILE}")
     for label, section in list(scopes(config))[1:]:
@@ -37,7 +48,7 @@ def staging_problems(config):
 
 
 def review_problems(config):
-    problems = []
+    problems = builder_problems("review", config)
     for label, section in scopes(config):
         top = label == "top level"
         build = section.get("build", {})

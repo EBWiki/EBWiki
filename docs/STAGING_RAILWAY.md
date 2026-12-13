@@ -89,11 +89,15 @@ pulls in `main`:
    Dockerfile, so settle that before bringing in `main`.
 4. Only then merge `main` into the branch.
 
-Rollback: clear the custom config path, restore the previous saved settings,
-and redeploy the last verified revision.
+Rollback: keep the custom path set while the deployed revision contains
+`railway.review.toml`; clearing it then would hand the service to the root
+`railway.toml`. Restore the previous saved settings and redeploy the last
+verified revision. Clear the custom path only after that rollback is verified
+and the deployed revision predates the root `railway.toml`.
 
 `scripts/test/railway-review-config-test.sh` (run by the Infra (staging)
-workflow) fails if the review file builds anything but `Dockerfile.review`,
+workflow) fails if either file uses a builder other than `DOCKERFILE`, if the
+review file builds anything but `Dockerfile.review`,
 sets a pre-deploy command, or uses any start command other than the Puma one,
 at the top level or in any `[environments.<name>]` override. It also fails if
 `railway.toml` stops building `Dockerfile.railway`, including through an

@@ -46,5 +46,13 @@ expect_rejected "$FIXTURES/staging-wrong-dockerfile.toml" "$ROOT/railway.review.
   "staging config must build Dockerfile.railway"
 expect_rejected "$FIXTURES/staging-env-dockerfile-override.toml" "$ROOT/railway.review.toml" \
   "staging config (environment staging) must build Dockerfile.railway"
+expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-railpack-builder.toml" \
+  "review config (top level) must use builder DOCKERFILE"
+expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-env-railpack-builder.toml" \
+  "review config (environment production) must use builder DOCKERFILE"
+expect_rejected "$FIXTURES/staging-railpack-builder.toml" "$ROOT/railway.review.toml" \
+  "staging config (top level) must use builder DOCKERFILE"
+expect_rejected "$FIXTURES/staging-env-railpack-builder.toml" "$ROOT/railway.review.toml" \
+  "staging config (environment staging) must use builder DOCKERFILE"
 
 echo "All railway review config tests passed."
