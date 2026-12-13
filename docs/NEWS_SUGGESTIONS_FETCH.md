@@ -34,7 +34,8 @@ Any object with `call(query)` returning a `FetchResult` can replace
   even if the body then fails. Recorded on 2026-12-04.
 - A Content-Length that is not a plain number, that repeats with different
   values, or that comes with Transfer-Encoding, or response headers over
-  64 KB: failed, before any of the body is read.
+  64 KB (counted on the wire while they are read, so an oversized header
+  block is never buffered whole): failed, before any of the body is read.
 - Any other status, a body that is not JSON, JSON that is not an object, an
   `articles` value that is not a list, an object with other keys but no
   `articles`, a list with entries but no usable article, a body over 2 MB,

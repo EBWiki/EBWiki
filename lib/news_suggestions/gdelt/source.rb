@@ -27,6 +27,9 @@ module NewsSuggestions
                       Net::ProtocolError, Net::HTTPExceptions, URI::InvalidURIError, Zlib::Error,
                       HttpClient::LimitError].freeze
 
+      # Floats count whole milliseconds exactly up to 2**53.
+      MAX_EXACT_MILLISECONDS = 2**53
+
       # A cooldown this source set, and when (monotonic clock).
       Hold = Data.define(:seconds, :at)
 
@@ -104,9 +107,18 @@ module NewsSuggestions
       # of the hold once the body has been read (so body time is not counted
       # twice), and never less than the pacer's interval after a request
       # finishes. Rounded up to the millisecond, so it is never early.
+      # A delay too large to scale (or so large that a millisecond is below
+      # its precision) is returned as it is.
+      def round_up_to_millisecond(seconds)
+        scaled = seconds * 1000
+        return seconds unless scaled.finite? && scaled < MAX_EXACT_MILLISECONDS
+
+        scaled.ceil / 1000.0
+      end
+
       def remaining(held)
         left = held.seconds - (@clock.monotonic.call - held.at)
-        ([left, @pacer.interval].max * 1000).ceil / 1000.0
+        round_up_to_millisecond([left, @pacer.interval].max)
       end
     end
   end

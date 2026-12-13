@@ -12,8 +12,10 @@ module NewsSuggestions
     # - One deadline (`deadline` seconds) covers the whole request:
     #   connecting, the headers and the body. A server that is slow at any
     #   step cannot hold the pacer past it.
-    # - The decoded body is read in chunks and may not exceed `max_bytes`;
-    #   the response headers together may not exceed `max_header_bytes`.
+    # - The decoded body is read in chunks and may not exceed `max_bytes`.
+    #   The status line and headers may not exceed `max_header_bytes`; that
+    #   is counted on the wire as they are read (HeaderLimit), and checked
+    #   again on the parsed headers.
     # - A Content-Length that is not a plain number, that repeats with
     #   different values, or that comes with Transfer-Encoding is refused
     #   before any of the body is read.
@@ -129,7 +131,8 @@ module NewsSuggestions
       end
 
       def connection(uri)
-        http = Net::HTTP.new(uri.host, uri.port)
+        http = LimitedHTTP.new(uri.host, uri.port)
+        http.header_limit_bytes = @max_header_bytes
         http.use_ssl = uri.scheme == 'https'
         http.open_timeout = @timeout
         http.read_timeout = @timeout

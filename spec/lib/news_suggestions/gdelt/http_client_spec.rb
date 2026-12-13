@@ -256,6 +256,49 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       server&.close
     end
 
+    it 'refuses a header block over the limit while reading it, not at the deadline' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\n")
+        100.times { |i| client.write("X-Line-#{i}: #{'x' * 40}\r\n") }
+        sleep 3 # never finishes the headers
+      end
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      expect { described_class.new(max_header_bytes: 1000, deadline: 5).get(address(server)) }
+        .to raise_error(described_class::TooLarge, /headers larger than 1000 bytes/)
+      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 2
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    it 'refuses a single endless header line before buffering all of it' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nX-Endless: ")
+        20.times { client.write('x' * 10_000) }
+        sleep 3
+      end
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      expect { described_class.new(max_header_bytes: 1000, deadline: 5).get(address(server)) }
+        .to raise_error(described_class::TooLarge)
+      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 2
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    it 'does not count the body against the header limit' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nContent-Length: 5000\r\n\r\n#{'x' * 5000}")
+      end
+
+      expect(described_class.new(max_header_bytes: 1000).get(address(server)).body.bytesize).to eq(5000)
+    ensure
+      thread&.join(1)
+      server&.close
+    end
+
     it 'hands a real 429 its headers before an oversized body fails' do
       server, thread = serve do |client|
         client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\n" \

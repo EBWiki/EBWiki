@@ -214,4 +214,14 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
 
     expect(source.call('x').retry_after).to eq(30.001)
   end
+
+  it 'reports a huge finite Retry-After as it is, instead of failing to round it' do
+    huge = "1#{'0' * 307}" # 1e307 seconds; times 1000 is past Float::MAX
+    allow(http).to receive(:get).and_return(reply(429, 'slow down', 'retry-after' => [huge]))
+
+    result = source.call('x')
+
+    expect(result).to have_attributes(status: :throttled, retry_after: 1e307)
+    expect(pacer).to have_received(:cooldown).with(1e307)
+  end
 end
