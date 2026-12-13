@@ -224,4 +224,20 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
     expect(result).to have_attributes(status: :throttled, retry_after: 1e307)
     expect(pacer).to have_received(:cooldown).with(1e307)
   end
+
+  it 'holds for the default wait when a 429 broke the header limit before it was handed over' do
+    allow(http).to receive(:get)
+      .and_raise(NewsSuggestions::Gdelt::HttpClient::TooLarge.new('headers larger than 65536 bytes', status: 429))
+
+    expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 5.0)
+    expect(pacer).to have_received(:cooldown).with(5.0).once
+  end
+
+  it 'still reports other limit failures as failed' do
+    allow(http).to receive(:get)
+      .and_raise(NewsSuggestions::Gdelt::HttpClient::TooLarge.new('headers larger than 65536 bytes', status: 200))
+
+    expect(source.call('x')).to have_attributes(status: :failed)
+    expect(pacer).not_to have_received(:cooldown)
+  end
 end

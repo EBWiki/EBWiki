@@ -79,9 +79,16 @@ module NewsSuggestions
         end
         result_for(query, response, held)
       rescue *FETCH_ERRORS => e
+        held ||= hold({}) if rate_limited?(e)
         return FetchResult.throttled(query, remaining(held)) if held
 
         FetchResult.failed(query, e.class.name)
+      end
+
+      # A 429 whose headers broke a limit before they could be handed over:
+      # its Retry-After is unknown, so the default hold applies.
+      def rate_limited?(error)
+        error.is_a?(HttpClient::LimitError) && error.status == 429
       end
 
       def result_for(query, response, held)

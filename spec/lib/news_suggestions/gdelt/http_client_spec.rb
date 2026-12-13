@@ -171,8 +171,8 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       server = TCPServer.new('127.0.0.1', 0)
       thread = Thread.new do
         client = server.accept
-        client.gets("\r\n\r\n")
-        handler.call(client)
+        request = client.gets("\r\n\r\n")
+        handler.arity == 2 ? handler.call(client, request) : handler.call(client)
       rescue IOError, SystemCallError
         nil
       ensure
@@ -197,18 +197,82 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       server&.close
     end
 
-    it 'limits the decoded size of a gzip body, not its compressed size' do
-      gzipped = ActiveSupport::Gzip.compress('x' * 8192)
-      server, thread = serve do |client|
-        client.write("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n" \
-                     "Content-Length: #{gzipped.bytesize}\r\n\r\n#{gzipped}")
+    it 'asks for the body uncompressed' do
+      request = nil
+      server, thread = serve do |client, raw|
+        request = raw
+        client.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}")
       end
 
-      expect(gzipped.bytesize).to be < 128
-      expect { described_class.new(max_bytes: 128).get(address(server)) }
-        .to raise_error(described_class::TooLarge)
+      described_class.new.get(address(server))
+      thread.join(1)
+      expect(request).to match(/^accept-encoding: identity\r$/i)
     ensure
-      thread&.join(1)
+      server&.close
+    end
+
+    {
+      'a complete gzip body' => ActiveSupport::Gzip.compress('{"articles":[]}'),
+      'a gzip body cut short inside complete framing' => ActiveSupport::Gzip.compress('{"articles":[]}')[0...-8]
+    }.each do |label, gzipped|
+      it "refuses #{label}, since no compression was asked for" do
+        server, thread = serve do |client|
+          client.write("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n" \
+                       "Content-Length: #{gzipped.bytesize}\r\n\r\n#{gzipped}")
+        end
+
+        expect { described_class.new.get(address(server)) }
+          .to raise_error(Net::HTTPBadResponse, /unexpected Content-Encoding/)
+      ensure
+        thread&.join(1)
+        server&.close
+      end
+    end
+
+    it 'gives up on a stalled chunk at the deadline, cleanup included' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nab")
+        sleep 6
+      end
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      expect { described_class.new(deadline: 0.3, timeout: 3).get(address(server)) }
+        .to raise_error(described_class::DeadlineExceeded)
+      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 1.5
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    it 'lets Source hold a 429 whose headers broke the limit before they were handed over' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 429 Too Many Requests\r\n")
+        100.times { |i| client.write("X-Line-#{i}: #{'x' * 40}\r\n") }
+        sleep 3
+      end
+      source = NewsSuggestions::Gdelt::Source.new(
+        http: described_class.new(max_header_bytes: 1000, deadline: 5),
+        request: instance_double(NewsSuggestions::Gdelt::Request, url: address(server)),
+        pacer: NewsSuggestions::Gdelt::Pacer.new(waiter: ->(*) {})
+      )
+
+      expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 5.0)
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    it 'says the reply was a 429 when its headers break the limit' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 429 Too Many Requests\r\n")
+        100.times { |i| client.write("X-Line-#{i}: #{'x' * 40}\r\n") }
+        sleep 3
+      end
+
+      expect { described_class.new(max_header_bytes: 1000, deadline: 5).get(address(server)) }
+        .to raise_error(described_class::TooLarge) { |error| expect(error.status).to eq(429) }
+    ensure
+      thread&.kill
       server&.close
     end
 

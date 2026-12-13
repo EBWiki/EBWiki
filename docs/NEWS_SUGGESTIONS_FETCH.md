@@ -15,7 +15,7 @@ writes to the database, and nothing runs on a schedule, a route or a job yet.
 | `NewsSuggestions::Gdelt::Parser` | Reads `articles[].url` and `title`. Discovery time is not a publication date. |
 | `NewsSuggestions::Gdelt::Pacer` | Admits one request at a time: the next starts only after the previous one finished (so its rate-limit cooldown is set), at least 5 seconds after the previous finish, and after any cooldown. Waiting is bounded to 60 seconds. A cooldown exceeding the remaining budget returns the phrase as throttled at once, without a request. A cancelled caller never leaves it busy. Every Source shares `Pacer.shared` by default. |
 | `NewsSuggestions::Gdelt::RetryAfter` | Reads a Retry-After value: whole or decimal seconds, or an HTTP date. A value too large to be finite counts as unreadable. |
-| `NewsSuggestions::Gdelt::HttpClient` | The only class that touches the network: Net::HTTP, 10 second connect and read timeouts, one 30 second deadline across connecting, headers and body, a 2 MB limit on the decoded body, no automatic retry. It hands over the status and headers before reading the body. |
+| `NewsSuggestions::Gdelt::HttpClient` | The only class that touches the network: Net::HTTP, 10 second connect and read timeouts, one 30 second deadline across connecting, headers and body (each socket read's timeout is cut to the time left, so net-http's own cleanup reads stop at the deadline too), a 2 MB limit on the decoded body, no automatic retry. It hands over the status and headers before reading the body. |
 
 Any object with `call(query)` returning a `FetchResult` can replace
 `Gdelt::Source`, so a second provider does not change the Fetcher or Ranker.
@@ -37,7 +37,12 @@ Any object with `call(query)` returning a `FetchResult` can replace
   64 KB (counted on the wire while they are read, so an oversized header
   block is never buffered whole): failed, before any of the body is read.
   The same 64 KB budget covers every line the connection reads: an early
-  103 block, the final headers, chunk-size lines and chunked trailers.
+  103 block, the final headers, chunk-size lines and chunked trailers. If
+  a 429's headers break the limit before its Retry-After is read, the
+  default 5-second hold still applies.
+- A compressed reply: failed. The client asks for the body uncompressed
+  (`Accept-Encoding: identity`), so no decompressor runs and a truncated
+  compressed stream can never pass as a complete reply.
 - Any other status, a body that is not JSON, JSON that is not an object, an
   `articles` value that is not a list, an object with other keys but no
   `articles`, a list with entries but no usable article, a body over 2 MB,

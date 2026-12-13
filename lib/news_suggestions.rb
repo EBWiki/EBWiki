@@ -17,7 +17,7 @@ require_relative 'news_suggestions/gdelt/request'
 require_relative 'news_suggestions/gdelt/parser'
 require_relative 'news_suggestions/gdelt/pacer'
 require_relative 'news_suggestions/gdelt/retry_after'
-require_relative 'news_suggestions/gdelt/header_limit'
+require_relative 'news_suggestions/gdelt/socket_limits'
 require_relative 'news_suggestions/gdelt/http_client'
 require_relative 'news_suggestions/gdelt/source'
 

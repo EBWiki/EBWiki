@@ -14,8 +14,10 @@ module NewsSuggestions
     #   step cannot hold the pacer past it.
     # - The decoded body is read in chunks and may not exceed `max_bytes`.
     #   The status line and headers may not exceed `max_header_bytes`; that
-    #   is counted on the wire as they are read (HeaderLimit), and checked
+    #   is counted on the wire as they are read (SocketLimits), and checked
     #   again on the parsed headers.
+    # - The body is asked for uncompressed (Accept-Encoding: identity), and a
+    #   compressed reply is refused.
     # - A Content-Length that is not a plain number, that repeats with
     #   different values, or that comes with Transfer-Encoding is refused
     #   before any of the body is read.
@@ -30,7 +32,16 @@ module NewsSuggestions
     class HttpClient
       Response = Data.define(:code, :body, :headers)
 
-      class LimitError < StandardError; end
+      # `status` is the reply's status code when the headers broke a limit
+      # after the status line was read (so a 429 can still be honoured).
+      class LimitError < StandardError
+        attr_reader :status
+
+        def initialize(message = nil, status: nil)
+          @status = status
+          super(message)
+        end
+      end
       class TooLarge < LimitError; end
       class DeadlineExceeded < LimitError; end
 
@@ -62,6 +73,11 @@ module NewsSuggestions
             fetch(uri, stop_at, &)
           end
         end
+      rescue Net::ReadTimeout
+        # A read cut short by the deadline-capped read timeout.
+        raise DeadlineExceeded, deadline_message if @clock.call >= stop_at
+
+        raise
       end
 
       private
@@ -71,8 +87,8 @@ module NewsSuggestions
       # deadline here, and a late reply never comes back as a success.
       def fetch(uri, stop_at, &)
         response = nil
-        connection(uri).start do |http|
-          http.request(Net::HTTP::Get.new(uri)) { |reply| response = handle(reply, stop_at, &) }
+        connection(uri, stop_at).start do |http|
+          http.request(uncompressed_get(uri)) { |reply| response = handle(reply, stop_at, &) }
         end
         check_deadline(stop_at)
         response
@@ -103,9 +119,21 @@ module NewsSuggestions
         raise TooLarge, "headers larger than #{@max_header_bytes} bytes" if size > @max_header_bytes
       end
 
+      # Asking for the body as is means no decompressor runs, so a truncated
+      # compressed stream can never pass as a complete reply.
+      def uncompressed_get(uri)
+        request = Net::HTTP::Get.new(uri)
+        request['Accept-Encoding'] = 'identity'
+        request
+      end
+
       # Net::HTTP reads only the first run of digits ("2junk" is 2) and joins
-      # repeated values, so the framing is checked here.
+      # repeated values, so the framing is checked here. A compressed reply
+      # is refused, since none was asked for.
       def check_framing(headers)
+        encodings = Array(headers['content-encoding']).map { |value| value.strip.downcase }
+        raise Net::HTTPBadResponse, 'unexpected Content-Encoding' if (encodings - %w[identity]).any?
+
         lengths = Array(headers['content-length']).map(&:strip)
         return if lengths.empty?
 
@@ -135,10 +163,11 @@ module NewsSuggestions
       # the nil proxy address makes a direct connection. Net::HTTP reads a
       # proxy's CONNECT reply before any socket wrapper can be installed, so
       # that reply would escape the header limit. GDELT is a public host.
-      def connection(uri)
+      def connection(uri, stop_at = @clock.call + @deadline)
         http = Net::HTTP.new(uri.host, uri.port, nil)
-        http.extend(HeaderLimit::Connection)
-        http.header_limit_bytes = @max_header_bytes
+        http.extend(SocketLimits::Connection)
+        http.socket_limits = SocketLimits::Settings.new(header_bytes: @max_header_bytes,
+                                                        stop_at: stop_at, clock: @clock)
         http.use_ssl = uri.scheme == 'https'
         http.open_timeout = @timeout
         http.read_timeout = @timeout
