@@ -60,7 +60,6 @@ gem 'rollout', '~> 2.5'
 gem 'rubyzip', '>= 3.4.0'
 gem 'sassc-rails', '~> 2.1'
 gem 'select2-rails', '~> 4.0'
-gem 'sentry-ruby', '~> 5.22', require: false
 gem 'simplecov', '~> 0.22.0'
 gem 'simple_form', '5.4.1'
 gem 'sitemap_generator', '~> 6.1'
@@ -89,7 +88,7 @@ group :development do
   gem 'brakeman', '~> 8.1', require: false
   gem 'derailed_benchmarks', '~> 1.8'
   gem 'listen', '~> 3.10'
-  gem 'web-console', '~> 3.7'
+  gem 'web-console', '~> 4.3'
 end
 
 group :test do

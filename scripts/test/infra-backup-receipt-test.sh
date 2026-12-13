@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# Offline tests for the backup receipt gate, using made-up receipts only.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+# shellcheck source=../lib/infra-backup-receipt.sh
+source "$ROOT/scripts/lib/infra-backup-receipt.sh"
+
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
+
+pass() {
+  echo "PASS: $*"
+}
+
+tmpdir="$(mktemp -d)"
+trap 'rm -rf "$tmpdir"' EXIT
+
+export BACKUP_EXPECTED_PROVIDER="railway"
+export BACKUP_EXPECTED_PROJECT_ID="project-test"
+export BACKUP_EXPECTED_ENVIRONMENT_ID="environment-test"
+export BACKUP_EXPECTED_SERVICE_ID="postgres-test"
+export BACKUP_EXPECTED_DATABASE="ebwiki"
+export BACKUP_EXPECTED_REVISION="0123456789abcdef0123456789abcdef01234567"
+export BACKUP_MAX_AGE_SECONDS=3600
+export BACKUP_NOW=1796009600 # fixed clock: 2026-11-30T03:33:20Z
+
+printf 'made-up pg_dump bytes\n' >"$tmpdir/archive.dump"
+archive_size="$(wc -c <"$tmpdir/archive.dump" | tr -d ' ')"
+archive_sha="$(sha256sum "$tmpdir/archive.dump" | cut -d ' ' -f 1)"
+
+jq -n --arg size "$archive_size" --arg sha "$archive_sha" '{
+  schema: "ebwiki-backup-receipt/v1",
+  status: "complete",
+  provider: "railway",
+  project_id: "project-test",
+  environment_id: "environment-test",
+  service_id: "postgres-test",
+  database: "ebwiki",
+  candidate_revision: "0123456789abcdef0123456789abcdef01234567",
+  previous_image: "ebwiki/ebwiki:184",
+  previous_schema_version: "20260428201731",
+  created_at: "2026-11-30T03:03:20Z",
+  storage: {
+    bucket: "test-bucket",
+    object_key: "staging/db-snapshots/20261130T030320Z.dump",
+    object_version: "v1",
+    size_bytes: ($size | tonumber),
+    sha256: $sha,
+    encryption: "R2 default encryption at rest",
+    retention_days: 30,
+    access: "ebwiki/infra R2 credentials only"
+  },
+  archive_check: { tool: "pg_restore --list", ok: true, table_count: 42 }
+}' >"$tmpdir/valid.json"
+
+# variant NAME JQ_FILTER: write a receipt derived from the valid one.
+variant() {
+  jq "$2" "$tmpdir/valid.json" >"$tmpdir/$1.json"
+}
+
+expect_pass() {
+  local label="$1"
+  shift
+  "$@" 2>/dev/null || fail "$label: gate should pass"
+  pass "$label"
+}
+
+expect_refusal() {
+  local label="$1" needle="$2" output
+  shift 2
+  if output="$("$@" 2>&1)"; then
+    fail "$label: gate should refuse"
+  fi
+  grep -q -- "$needle" <<<"$output" || fail "$label: expected '$needle' in: $output"
+  pass "$label"
+}
+
+expect_pass "accepts a fresh, complete receipt for the expected target" \
+  infra_backup_receipt_assert "$tmpdir/valid.json"
+expect_pass "accepts an archive that matches the receipt" \
+  infra_backup_receipt_verify_archive "$tmpdir/valid.json" "$tmpdir/archive.dump"
+
+# Missing or unreadable evidence
+expect_refusal "refuses when no receipt path is given" "no backup receipt" \
+  infra_backup_receipt_assert ""
+expect_refusal "refuses a missing receipt file" "no backup receipt" \
+  infra_backup_receipt_assert "$tmpdir/does-not-exist.json"
+: >"$tmpdir/empty-file.json"
+expect_refusal "refuses an empty receipt file" "no backup receipt" \
+  infra_backup_receipt_assert "$tmpdir/empty-file.json"
+printf 'not json' >"$tmpdir/garbage.json"
+expect_refusal "refuses a receipt that is not JSON" "not a JSON object" \
+  infra_backup_receipt_assert "$tmpdir/garbage.json"
+variant wrong-schema '.schema = "something-else/v9"'
+expect_refusal "refuses an unknown receipt schema" "schema is not" \
+  infra_backup_receipt_assert "$tmpdir/wrong-schema.json"
+
+# Failed or interrupted backups
+variant failed '.status = "failed"'
+expect_refusal "refuses a failed backup" "status is failed" \
+  infra_backup_receipt_assert "$tmpdir/failed.json"
+variant interrupted '.status = "interrupted"'
+expect_refusal "refuses an interrupted backup" "status is interrupted" \
+  infra_backup_receipt_assert "$tmpdir/interrupted.json"
+variant no-status 'del(.status)'
+expect_refusal "refuses a receipt with no status" "status is missing" \
+  infra_backup_receipt_assert "$tmpdir/no-status.json"
+variant archive-check-failed '.archive_check.ok = false'
+expect_refusal "refuses when pg_restore --list did not pass" "archive check" \
+  infra_backup_receipt_assert "$tmpdir/archive-check-failed.json"
+variant no-tables '.archive_check.table_count = 0'
+expect_refusal "refuses an archive with no tables" "found no tables" \
+  infra_backup_receipt_assert "$tmpdir/no-tables.json"
+
+# Empty or corrupt archives
+variant zero-bytes '.storage.size_bytes = 0'
+expect_refusal "refuses a zero-byte backup" "size_bytes must be a positive" \
+  infra_backup_receipt_assert "$tmpdir/zero-bytes.json"
+variant bad-digest '.storage.sha256 = "not-a-digest"'
+expect_refusal "refuses a malformed checksum" "64-character hex" \
+  infra_backup_receipt_assert "$tmpdir/bad-digest.json"
+printf 'tampered bytes!!!!!!!\n' >"$tmpdir/corrupt.dump"
+expect_refusal "refuses an archive whose checksum differs" "checksum does not match" \
+  infra_backup_receipt_verify_archive "$tmpdir/valid.json" "$tmpdir/corrupt.dump"
+printf 'short\n' >"$tmpdir/truncated.dump"
+expect_refusal "refuses a truncated archive" "receipt says" \
+  infra_backup_receipt_verify_archive "$tmpdir/valid.json" "$tmpdir/truncated.dump"
+: >"$tmpdir/empty.dump"
+expect_refusal "refuses an empty archive file" "missing or empty" \
+  infra_backup_receipt_verify_archive "$tmpdir/valid.json" "$tmpdir/empty.dump"
+
+# Wrong target
+variant wrong-project '.project_id = "some-other-project"'
+expect_refusal "refuses a receipt for another project" "project_id 'some-other-project'" \
+  infra_backup_receipt_assert "$tmpdir/wrong-project.json"
+variant wrong-environment '.environment_id = "production-env"'
+expect_refusal "refuses a receipt for another environment" "environment_id" \
+  infra_backup_receipt_assert "$tmpdir/wrong-environment.json"
+variant wrong-service '.service_id = "redis-test"'
+expect_refusal "refuses a receipt for another service" "service_id" \
+  infra_backup_receipt_assert "$tmpdir/wrong-service.json"
+variant wrong-database '.database = "ebwiki_neon_copy"'
+expect_refusal "refuses a receipt for another database" "database 'ebwiki_neon_copy'" \
+  infra_backup_receipt_assert "$tmpdir/wrong-database.json"
+variant wrong-provider '.provider = "neon"'
+expect_refusal "refuses a receipt from another provider" "provider 'neon'" \
+  infra_backup_receipt_assert "$tmpdir/wrong-provider.json"
+variant wrong-revision '.candidate_revision = "ffffffffffffffffffffffffffffffffffffffff"'
+expect_refusal "refuses a receipt taken for another revision" "taken for revision" \
+  infra_backup_receipt_assert "$tmpdir/wrong-revision.json"
+
+# Freshness
+variant stale '.created_at = "2026-11-30T01:00:00Z"'
+expect_refusal "refuses a stale backup" "older than 3600s" \
+  infra_backup_receipt_assert "$tmpdir/stale.json"
+variant future '.created_at = "2026-11-30T05:00:00Z"'
+expect_refusal "refuses a backup dated in the future" "in the future" \
+  infra_backup_receipt_assert "$tmpdir/future.json"
+variant bad-time '.created_at = "yesterday"'
+expect_refusal "refuses an unreadable created_at" "ISO 8601" \
+  infra_backup_receipt_assert "$tmpdir/bad-time.json"
+
+# Required fields and policy
+variant no-object-version 'del(.storage.object_version)'
+expect_refusal "refuses a receipt with no object version" "storage.object_version is missing" \
+  infra_backup_receipt_assert "$tmpdir/no-object-version.json"
+variant no-previous-image '.previous_image = ""'
+expect_refusal "refuses a receipt with no previous image" "previous_image is missing" \
+  infra_backup_receipt_assert "$tmpdir/no-previous-image.json"
+variant no-encryption 'del(.storage.encryption)'
+expect_refusal "refuses a receipt that does not state encryption" "storage.encryption" \
+  infra_backup_receipt_assert "$tmpdir/no-encryption.json"
+variant no-retention '.storage.retention_days = 0'
+expect_refusal "refuses a receipt with no retention" "retention_days" \
+  infra_backup_receipt_assert "$tmpdir/no-retention.json"
+
+# Fail closed when the caller does not say what the target is
+expect_refusal "refuses when the expected target is not set" "BACKUP_EXPECTED_SERVICE_ID is not set" \
+  env -u BACKUP_EXPECTED_SERVICE_ID bash -c \
+  "source '$ROOT/scripts/lib/infra-backup-receipt.sh'; infra_backup_receipt_assert '$tmpdir/valid.json'"
+
+echo "All infra-backup-receipt tests passed."

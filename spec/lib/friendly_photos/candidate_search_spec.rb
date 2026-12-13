@@ -275,6 +275,20 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(portrait.license_url).to eq('https://creativecommons.org/licenses/by/4.0/')
   end
 
+  it 'prefers a copy with a rights link over one with only a license name' do
+    search_instance = described_class.new(name: 'Jane Doe', http: nil, reporter: reporter)
+    url = 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg'
+    label_only = FriendlyPhotos::Hit.new(source: 'Wikimedia Commons', image_url: url, license: 'CC BY 4.0')
+    linked = FriendlyPhotos::Hit.new(
+      source: 'Openverse', image_url: url, license: 'CC BY 4.0',
+      license_url: 'https://creativecommons.org/licenses/by/4.0/'
+    )
+
+    [[label_only, linked], [linked, label_only]].each do |order|
+      expect(search_instance.send(:prepare, order).map(&:source)).to eq(['Openverse'])
+    end
+  end
+
   it 'drops a Commons audio file' do
     commons = fixture('commons_search_public_domain.json')
     commons['query']['pages']['200']['imageinfo'][0]['mime'] = 'audio/ogg'

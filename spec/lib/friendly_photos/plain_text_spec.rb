@@ -19,4 +19,20 @@ RSpec.describe FriendlyPhotos::PlainText do
 
     expect(described_class.strip("#{marks}portrait")).to eq("#{marks}portrait")
   end
+
+  it 'keeps angle brackets that do not form a tag' do
+    expect(described_class.strip('Ratio < 2 > 1')).to eq('Ratio < 2 > 1')
+    expect(described_class.strip('Ratio &lt; 2 &gt; 1')).to eq('Ratio < 2 > 1')
+    expect(described_class.strip('Ages <18> only')).to eq('Ages <18> only')
+  end
+
+  it 'still removes encoded tags, tags with attributes and comments' do
+    text = described_class.strip('&lt;b&gt;Jane&lt;/b&gt; <a href="/x">portrait</a><br/><!-- note -->')
+
+    expect(text).to eq('Jane portrait')
+  end
+
+  it 'leaves an unclosed comment as text' do
+    expect(described_class.strip('Jane <!-- portrait')).to eq('Jane <!-- portrait')
+  end
 end

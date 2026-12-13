@@ -10,40 +10,38 @@
 # For full documentation of agent configuration options, please refer to
 # https://docs.newrelic.com/docs/agents/ruby-agent/installation-configuration/ruby-agent-configuration
 
-common: &default_settings
-  # Required license key associated with your New Relic account.
-  license_key: ENV['NEW_RELIC_LICENSE_KEY']
-
-  # Your application name. Renaming here affects where data displays in New
-  # Relic.  For more details, see https://docs.newrelic.com/docs/apm/new-relic-apm/maintenance/renaming-applications
-  app_name: EBWiki
-
-  # To disable the agent regardless of other settings, uncomment the following:
-  # agent_enabled: false
-
-  # Logging level for log/newrelic_agent.log
-  log_level: info
-
-
-# Environment-specific settings are in this section.
-# RAILS_ENV or RACK_ENV (as appropriate) is used to determine the environment.
-# If your application has other named environments, configure them here.
+# Each environment lists its settings in full. newrelic_rpm 7.x reads this file
+# with YAML.load, which under Psych 4 rejects YAML anchors and merge keys,
+# so the agent would ignore the whole file.
+#
+# license_key: the agent reads the NEW_RELIC_LICENSE_KEY environment variable.
+# app_name: renaming it changes where data displays in New Relic. See
+# https://docs.newrelic.com/docs/apm/new-relic-apm/maintenance/renaming-applications
+# log_level: for log/newrelic_agent.log.
+# To disable the agent regardless of other settings, add `agent_enabled: false`.
+#
+# RAILS_ENV or RACK_ENV (as appropriate) picks the section.
 development:
-  <<: *default_settings
+  license_key: ENV['NEW_RELIC_LICENSE_KEY']
   app_name: EBWiki (Development)
-
+  log_level: info
   # NOTE: There is substantial overhead when running in developer mode.
   # Do not use for production or load testing.
   developer_mode: true
 
 test:
-  <<: *default_settings
+  license_key: ENV['NEW_RELIC_LICENSE_KEY']
+  app_name: EBWiki
+  log_level: info
   # It doesn't make sense to report to New Relic from automated test runs.
   monitor_mode: false
 
 staging:
-  <<: *default_settings
+  license_key: ENV['NEW_RELIC_LICENSE_KEY']
   app_name: EBWiki (Staging)
+  log_level: info
 
 production:
-  <<: *default_settings
+  license_key: ENV['NEW_RELIC_LICENSE_KEY']
+  app_name: EBWiki
+  log_level: info

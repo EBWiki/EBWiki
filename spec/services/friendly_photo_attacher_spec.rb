@@ -3,6 +3,8 @@
 require 'rails_helper'
 
 RSpec.describe FriendlyPhotoAttacher, :versioning do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:this_case) { create(:case) }
   let(:portrait) { 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg' }
   let(:rights) { 'https://creativecommons.org/licenses/by/4.0/' }
@@ -32,6 +34,29 @@ RSpec.describe FriendlyPhotoAttacher, :versioning do
 
     expect(comments.last).to include(rights)
     expect(comments[0...-1]).to all(satisfy { |comment| comment.to_s.exclude?(rights) })
+  end
+
+  it 'adds a new history row each time the same portrait is chosen again' do
+    described_class.new(record: this_case, hit: hit).call
+    first = this_case.versions.reorder(id: :desc).first
+
+    described_class.new(record: this_case, hit: hit).call
+    rows = this_case.versions.reorder(id: :desc).to_a
+
+    expect(rows.first.id).not_to eq(first.id)
+    expect(rows.first.comment).to include(rights)
+    expect(rows.find { |row| row.id == first.id }.comment).to eq(first.comment)
+  end
+
+  it 'dates a history row for an already-saved portrait at the time it is chosen' do
+    travel_to(Time.zone.local(2026, 1, 5, 9, 0, 0)) { this_case.update!(default_avatar_url: portrait) }
+    chosen_at = Time.zone.local(2026, 3, 2, 14, 30, 0)
+
+    travel_to(chosen_at) { described_class.new(record: this_case, hit: hit).call }
+    newest = this_case.versions.reorder(id: :desc).first
+
+    expect(newest.comment).to include(rights)
+    expect(newest.created_at).to be_within(1.second).of(chosen_at)
   end
 
   it "leaves another case's history alone" do

@@ -35,7 +35,7 @@ module FriendlyPhotos
     end
 
     def self.reviewed_portrait_url(value)
-      url = value.to_s
+      url = value.to_s.strip
       url if allowed_image_url?(url)
     end
 
