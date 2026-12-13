@@ -61,7 +61,7 @@ RSpec.describe NewsSuggestions::Gdelt::SocketLimits do
   end
 
   it 'recognizes the status line shapes net-http accepts' do
-    ['HTTP 429 Slow', "HTTP/1.1  429 Slow", 'http/1.0\t429'].each do |status_line|
+    ['HTTP 429 Slow', "HTTP/1.1  429 Slow", "http/1.0\t429"].each do |status_line|
       seen.status = nil
       socket("#{status_line}\r\n").readline
 
