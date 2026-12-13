@@ -598,9 +598,6 @@ GEM
       logger (~> 1.4)
       rubyzip (>= 1.2.2, < 4.0)
       websocket (~> 1.0)
-    sentry-ruby (5.28.1)
-      bigdecimal
-      concurrent-ruby (~> 1.0, >= 1.0.2)
     shoulda-matchers (4.5.1)
       activesupport (>= 4.2.0)
     simple_form (5.4.1)
@@ -667,11 +664,10 @@ GEM
     vcr (6.4.1)
     warden (1.2.9)
       rack (>= 2.0.9)
-    web-console (3.7.0)
-      actionview (>= 5.0)
-      activemodel (>= 5.0)
+    web-console (4.3.0)
+      actionview (>= 8.0.0)
       bindex (>= 0.4.0)
-      railties (>= 5.0)
+      railties (>= 8.0.0)
     webmock (3.42.0)
       addressable (>= 2.8.0)
       crack (>= 0.3.2)
@@ -772,7 +768,6 @@ DEPENDENCIES
   sassc-rails (~> 2.1)
   select2-rails (~> 4.0)
   selenium-webdriver (~> 4.54)
-  sentry-ruby (~> 5.22)
   shoulda-matchers (~> 4.4, >= 4.4.1)
   simple_form (= 5.4.1)
   simplecov (~> 0.22.0)
@@ -783,7 +778,7 @@ DEPENDENCIES
   statistics
   twitter (~> 7.0)
   vcr (~> 6.4)
-  web-console (~> 3.7)
+  web-console (~> 4.3)
   webmock (~> 3.42)
 
 RUBY VERSION
