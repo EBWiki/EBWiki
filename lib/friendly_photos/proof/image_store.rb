@@ -2,13 +2,15 @@
 
 require 'fileutils'
 require_relative '../request_error'
+require_relative '../image_header'
 
 module FriendlyPhotos
   module Proof
     # Downloads each entry's photo into a folder so the contact sheet can
-    # show it, and remembers why any photo could not be fetched.
+    # show it, reads its width and height, and remembers why any photo could
+    # not be fetched.
     class ImageStore
-      Result = Struct.new(:file, :error, keyword_init: true)
+      Result = Struct.new(:file, :error, :image_size, keyword_init: true)
 
       # fetcher: anything with #get(url) returning an object with #body and
       # #extension, raising RequestError on failure.
@@ -20,13 +22,18 @@ module FriendlyPhotos
       def fetch(entry, index)
         return Result.new(error: 'not_shown') unless entry.show_image?
 
-        image = @fetcher.get(entry.image_url)
+        save(@fetcher.get(entry.image_url), index)
+      rescue RequestError => e
+        Result.new(error: e.message)
+      end
+
+      private
+
+      def save(image, index)
         FileUtils.mkdir_p(@dir)
         name = format('%<index>03d.%<ext>s', index: index, ext: image.extension)
         File.binwrite(File.join(@dir, name), image.body)
-        Result.new(file: name)
-      rescue RequestError => e
-        Result.new(error: e.message)
+        Result.new(file: name, image_size: ImageHeader.read(image.body.to_s.b))
       end
     end
   end

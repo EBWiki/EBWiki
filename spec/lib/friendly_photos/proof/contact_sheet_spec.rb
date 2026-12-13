@@ -23,6 +23,19 @@ RSpec.describe FriendlyPhotos::Proof::ContactSheet do
     expect(html).not_to include('<b>Doe</b>')
   end
 
+  it 'draws every photo as the same 250x250 square and says how each will come out' do
+    big = FriendlyPhotos::ImageSize.new(640, 480)
+    small = FriendlyPhotos::ImageSize.new(120, 160)
+    html = described_class.new(section([entry, entry, entry]),
+                               [result.new(file: '000.jpg', image_size: big), result.new(file: '001.jpg', image_size: small),
+                                result.new(file: '002.jpg')]).to_html
+
+    expect(html).to include('width: 250px; height: 250px; object-fit: cover;', 'object-position: center;')
+    expect(html).to include('<div class="size">640x480 cut to 250x250</div>')
+    expect(html).to include('<div class="size small">120x160, too small for the 250x250 case photo</div>')
+    expect(html).to include('<div class="size small">no size</div>')
+  end
+
   it 'says why a photo is missing' do
     hidden = entry.dup.tap { |e| e.note = 'booking photo' }
     html = described_class.new(section([entry, hidden]),
@@ -37,8 +50,8 @@ RSpec.describe FriendlyPhotos::Proof::ContactSheet do
     empty = described_class.new(section([]), [])
 
     expect(nine.width).to eq((4 * 280) + (5 * 16))
-    expect(nine.height).to eq(90 + (3 * (330 + 16)) + 16)
-    expect(empty.height).to eq(90 + 330 + 16 + 16)
+    expect(nine.height).to eq(90 + (3 * (430 + 16)) + 16)
+    expect(empty.height).to eq(90 + 430 + 16 + 16)
     expect(empty.to_html).to include('No one in this group.')
   end
 end

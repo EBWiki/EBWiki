@@ -3,9 +3,11 @@
 require 'rails_helper'
 require 'tmpdir'
 require_relative 'proof_helpers'
+require_relative '../image_bytes_helpers'
 
 RSpec.describe FriendlyPhotos::Proof::ImageStore do
   include ProofHelpers
+  include ImageBytesHelpers
 
   let(:entry) do
     FriendlyPhotos::Proof::Entry.new(person: 'Jane Doe', image_url: 'https://news.example.com/j.jpg',
@@ -19,6 +21,21 @@ RSpec.describe FriendlyPhotos::Proof::ImageStore do
       expect(result.file).to eq('007.png')
       expect(File.binread(File.join(dir, '007.png'))).to eq("\x89PNG".b)
     end
+  end
+
+  it 'reads the size of the photo it saved' do
+    fetcher = ProofHelpers::FakeImageFetcher.new
+    fetcher.bodies['https://news.example.com/j.jpg'] = png_bytes(320, 240)
+
+    result = described_class.new(fetcher: fetcher, dir: Dir.mktmpdir).fetch(entry, 0)
+
+    expect(result.image_size.to_s).to eq('320x240')
+  end
+
+  it 'leaves the size empty when the saved file is not a readable image' do
+    result = described_class.new(fetcher: ProofHelpers::FakeImageFetcher.new, dir: Dir.mktmpdir).fetch(entry, 0)
+
+    expect(result.image_size).to be_nil
   end
 
   it 'keeps the reason a photo could not be fetched' do

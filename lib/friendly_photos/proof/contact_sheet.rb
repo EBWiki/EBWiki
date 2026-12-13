@@ -1,21 +1,25 @@
 # frozen_string_literal: true
 
 require 'cgi'
+require_relative '../site_avatar'
 
 module FriendlyPhotos
   module Proof
     # Lays out one section as an HTML page: a grid of cards, each with the
     # photo (or why it isn't shown) beside the person's name, case, place,
-    # source and how sure the match is. The page has a fixed width and a
+    # source and how sure the match is. Every photo is drawn as the same
+    # 250x250 square cut from its middle, the way the case page will show
+    # it, with its original size underneath and a warning when it is too
+    # small to fill the square. The page has a fixed width and a
     # height worked out from the number of cards, so a headless browser can
     # take one screenshot of all of it.
     class ContactSheet
       COLUMNS = 4
       CARD_WIDTH = 280
-      CARD_HEIGHT = 330
+      CARD_HEIGHT = 430
       GAP = 16
       HEADER_HEIGHT = 90
-      PHOTO_SIZE = 180
+      PHOTO_SIZE = SiteAvatar::SIDE
 
       # images: one ImageStore::Result per entry, in the same order.
       def initialize(section, images)
@@ -54,6 +58,7 @@ module FriendlyPhotos
         <<~HTML
           <div class="card">
             <div class="photo">#{photo(entry, image)}</div>
+            #{size_line(image)}
             <div class="name">#{h(entry.person)}</div>
             <div class="line">#{h(entry.case_slug)}</div>
             <div class="line">#{h(entry.place)}</div>
@@ -70,6 +75,13 @@ module FriendlyPhotos
         %(<span class="missing">#{h(message)}</span>)
       end
 
+      def size_line(image)
+        return '' unless image&.file
+
+        css = image.image_size && SiteAvatar.fits?(image.image_size) ? 'size' : 'size small'
+        %(<div class="#{css}">#{h(SiteAvatar.note(image.image_size))}</div>)
+      end
+
       def styles
         <<~CSS
           body { margin: 0; padding: #{GAP}px; width: #{width - (2 * GAP)}px;
@@ -80,9 +92,13 @@ module FriendlyPhotos
                   gap: #{GAP}px; }
           .card { height: #{CARD_HEIGHT - 18}px; border: 1px solid #ccc; border-radius: 6px;
                   padding: 8px; overflow: hidden; }
-          .photo { height: #{PHOTO_SIZE}px; display: flex; align-items: center;
-                   justify-content: center; background: #f2f2f2; margin-bottom: 6px; }
-          .photo img { max-width: 100%; max-height: #{PHOTO_SIZE}px; }
+          .photo { width: #{PHOTO_SIZE}px; height: #{PHOTO_SIZE}px; margin: 0 auto 4px;
+                   display: flex; align-items: center; justify-content: center;
+                   background: #f2f2f2; overflow: hidden; }
+          .photo img { width: #{PHOTO_SIZE}px; height: #{PHOTO_SIZE}px; object-fit: cover;
+                       object-position: center; }
+          .size { color: #555; font-size: 12px; text-align: center; }
+          .size.small { color: #a33; font-weight: bold; }
           .missing { color: #a33; padding: 8px; text-align: center; }
           .name { font-weight: bold; font-size: 14px; }
           .line { color: #444; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

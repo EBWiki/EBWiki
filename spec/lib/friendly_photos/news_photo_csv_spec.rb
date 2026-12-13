@@ -12,11 +12,11 @@ RSpec.describe FriendlyPhotos::NewsPhotoCsv do
               headers: true)
   end
 
-  def row_with(url, html)
+  def row_with(url, html, size: nil)
     page = FriendlyPhotos::ArticlePage.parse(url, html)
     grade = FriendlyPhotos::NewsMatch.new(news_person([])).grade(page)
     finding = FriendlyPhotos::NewsPhotoSearch::Finding.new(page: page, article_url: url, archive_url: nil,
-                                                           grade: grade, order: 0)
+                                                           grade: grade, order: 0, image_size: size)
     FriendlyPhotos::NewsPhotoReport::Row.new(person: news_person([url]), status: 'found', finding: finding,
                                              alternates: [], tried: 1, reached: 1)
   end
@@ -32,6 +32,17 @@ RSpec.describe FriendlyPhotos::NewsPhotoCsv do
     expect(line['flagged_booking_photo']).to eq('no')
     expect(line['rights']).to eq('copyrighted; owner: Albany News; needs permission or a fair-use call')
     expect(line.headers).to eq(described_class::HEADERS)
+  end
+
+  it 'gives the photo size and whether it fills the 250x250 case photo' do
+    big = FriendlyPhotos::ImageSize.new(600, 400)
+    small = FriendlyPhotos::ImageSize.new(200, 240)
+    lines = csv_for([row_with('https://a.example/1', article_html, size: big),
+                     row_with('https://a.example/2', article_html, size: small),
+                     row_with('https://a.example/3', article_html)])
+
+    expect(lines.map { |line| [line['image_size'], line['fits_case_photo']] })
+      .to eq([%w[600x400 yes], %w[200x240 no], ['', 'unknown']])
   end
 
   it 'points to the file page for a Wikipedia image' do

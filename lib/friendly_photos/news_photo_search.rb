@@ -11,7 +11,8 @@ module FriendlyPhotos
   # longer answering) is read from the Internet Archive's copy instead.
   # Reads only.
   class NewsPhotoSearch
-    Finding = Struct.new(:page, :article_url, :archive_url, :grade, :order, keyword_init: true) do
+    Finding = Struct.new(:page, :article_url, :archive_url, :grade, :order, :image_size,
+                         keyword_init: true) do
       def image_url
         page.image_url
       end
@@ -76,6 +77,7 @@ module FriendlyPhotos
       result.reached += 1
       size = size_of(match, page)
       finding = finding_for(match.grade(page, size: size), page, url, archive_url, order)
+      finding&.image_size = size
       finding ? result.findings << finding : result.misses[match.miss(page, size: size)] += 1
       finding
     end

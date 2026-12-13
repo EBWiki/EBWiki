@@ -3,9 +3,11 @@
 require 'rails_helper'
 require 'tmpdir'
 require_relative 'proof_helpers'
+require_relative '../image_bytes_helpers'
 
 RSpec.describe FriendlyPhotos::Proof::Cli do
   include ProofHelpers
+  include ImageBytesHelpers
 
   let(:out) { StringIO.new }
   let(:err) { StringIO.new }
@@ -36,6 +38,19 @@ RSpec.describe FriendlyPhotos::Proof::Cli do
       expect(summary['review_only']).to include('people' => 1, 'photos_shown' => 0, 'not_shown' => 1)
       expect(shooter.calls.map { |call| call[:width] }.uniq).to eq([1200])
       expect(fetcher.asked).not_to include(a_string_matching(/K\.jpg/))
+    end
+  end
+
+  it 'counts shown photos too small for the 250x250 case photo' do
+    Dir.mktmpdir do |dir|
+      fetcher = ProofHelpers::FakeImageFetcher.new
+      fetcher.bodies['https://news.example.com/A.jpg'] = png_bytes(180, 220)
+      fetcher.bodies['https://live.staticflickr.com/1/a.jpg'] = png_bytes(800, 600)
+      run_cli(dir, fetcher: fetcher)
+      summary = JSON.parse(File.read(File.join(dir, 'proof', 'summary.json')))
+
+      expect(summary['news_sure']).to include('photos_shown' => 1, 'too_small' => 1)
+      expect(summary['free_check']).to include('photos_shown' => 1, 'too_small' => 0)
     end
   end
 

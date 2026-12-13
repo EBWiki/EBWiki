@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'csv'
+require_relative 'site_avatar'
 
 module FriendlyPhotos
   # Writes NewsPhotoReport rows as CSV, one person per line, with each
@@ -8,7 +9,8 @@ module FriendlyPhotos
   class NewsPhotoCsv
     HEADERS = %w[
       person_name status match_confidence match_reason databases case_slugs case_urls incident_date
-      city state image_url article_url archive_url owner page_title author published
+      city state image_url image_size fits_case_photo article_url archive_url owner page_title
+      author published
       flagged_booking_photo flagged_scene_or_injury rights alternate_image_urls links_tried
       links_read
     ].freeze
@@ -50,11 +52,19 @@ module FriendlyPhotos
 
     # image_url .. rights
     def photo_cells(finding)
-      return Array.new(10) if finding.nil?
+      return Array.new(12) if finding.nil?
 
       page = finding.page
-      [page.image_url, finding.article_url, finding.archive_url, page.owner, page.title,
-       page.author, page.published, *flags(finding.grade), rights(page)]
+      [page.image_url, *size_cells(finding.image_size), finding.article_url, finding.archive_url,
+       page.owner, page.title, page.author, page.published, *flags(finding.grade), rights(page)]
+    end
+
+    # The photo's width x height, and whether it fills the 250x250 case
+    # picture: yes, no (too small) or unknown when its size couldn't be read.
+    def size_cells(size)
+      return [nil, 'unknown'] if size.nil?
+
+      [size.to_s, SiteAvatar.fits?(size) ? 'yes' : 'no']
     end
 
     def flags(grade)

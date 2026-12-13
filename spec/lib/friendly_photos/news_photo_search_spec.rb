@@ -124,6 +124,14 @@ RSpec.describe FriendlyPhotos::NewsPhotoSearch do
       expect(result.misses).to eq('logo_or_banner_shape' => 1)
     end
 
+    it 'keeps the size of the photo it picked, for the report' do
+      probe, = sizer('https://news.example.com/img/jane-doe.jpg' => FriendlyPhotos::ImageSize.new(400, 500))
+      finder, = search({ 'https://a.example/1' => article_html }, sizer: probe)
+      result = finder.call(news_person(['https://a.example/1']))
+
+      expect(result.findings.map { |finding| finding.image_size.to_s }).to eq(['400x500'])
+    end
+
     it 'asks the size only of images that pass every other check' do
       probe, asked = sizer({})
       finder, = search({ 'https://a.example/1' => article_html(image: 'https://news.example.com/site-logo.png'),

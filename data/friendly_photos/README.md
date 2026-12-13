@@ -72,3 +72,14 @@ Then export each case as JSON (`case_id`, `slug`, `title`, `city`,
 `state_name`, `date`, `avatar`, `default_avatar_url`, `subject_names`, and
 `source_urls` from `links` where `linkable_type = 'Case'`, ordered by id) and
 wrap each one with `FriendlyPhotos::CaseExport.line`.
+
+## One size for every photo
+
+A case page shows its photo as a 250 x 250 pixel square cut from the middle
+of the upload. The contact sheets draw every proposed photo that way, with
+its original size underneath, and mark in red any photo with a side under
+250 pixels, because it would be blurred when blown up to fill the square.
+`summary.json` counts those as `too_small`, and `news_photos.csv` has
+`image_size` and `fits_case_photo` (yes, no, or unknown when the size could
+not be read). EBWiki itself now refuses an uploaded photo smaller than
+250 x 250; see `docs/use-cases/case-photos.md`.

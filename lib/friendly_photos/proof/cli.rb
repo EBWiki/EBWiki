@@ -8,6 +8,7 @@ require_relative '../image_fetcher'
 require_relative 'image_store'
 require_relative 'contact_sheet'
 require_relative 'screenshotter'
+require_relative '../site_avatar'
 
 module FriendlyPhotos
   module Proof
@@ -76,11 +77,20 @@ module FriendlyPhotos
         section.people.each_with_index.map { |entry, index| store.fetch(entry, index) }
       end
 
+      # Shown photos that can't fill the 250x250 case picture, or whose size
+      # couldn't be read.
+      def too_small(images)
+        images.count do |image|
+          image.file && !(image.image_size && SiteAvatar.fits?(image.image_size))
+        end
+      end
+
       def counts(section, images)
         hidden = images.count { |image| image.error == 'not_shown' }
         failed = images.filter_map(&:error).reject { |error| error == 'not_shown' }
         { 'title' => section.title, 'people' => section.people.size,
-          'photos_shown' => images.count(&:file), 'not_shown' => hidden, 'failed' => failed.tally }
+          'photos_shown' => images.count(&:file), 'too_small' => too_small(images),
+          'not_shown' => hidden, 'failed' => failed.tally }
       end
     end
   end
