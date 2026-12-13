@@ -51,6 +51,39 @@ boots from **`DATABASE_URL`** only. The image installs **PostgreSQL client 17**
 (PGDG) so `pg_dump` matches Postgres 17 features in `db/structure.sql` (for
 example `SET transaction_timeout`).
 
+## Review services
+
+Railway reads `railway.toml` at the repo root for every service that builds
+from this repo, unless the service names another file. Config in that file
+overrides the dashboard. So once a review branch pulls in `main`, the root file
+would switch its review service to `Dockerfile.railway` and staging's
+pre-deploy command.
+
+The review services read **`railway.review.toml`** instead:
+
+| Service (project `ebwiki-friendly-photos-review`) | Config file | Pre-deploy (dashboard) |
+| --- | --- | --- |
+| `ebwiki-web` | `/railway.review.toml` | `bash release-tasks.sh` |
+| `ebwiki-maps` | `/railway.review.toml` | `echo skip-migrate` |
+| staging `ebwiki` (project `ebwiki`) | `/railway.toml` (default) | from `railway.toml` |
+
+`railway.review.toml` sets `Dockerfile.review` and the Puma start command, and
+deliberately has no `preDeployCommand`, so each review service keeps the one in
+its dashboard.
+
+To set it: on the review service's settings page in Railway, set the custom
+config file to `/railway.review.toml` (Railway wants the absolute path in the
+repo). Do this before the service's branch pulls in `main`.
+
+`scripts/test/railway-review-config-test.sh` (run by the Infra (staging)
+workflow) fails if the review file points at `Dockerfile.railway`, sets a
+pre-deploy command, or drops the start command, or if `railway.toml` stops
+building `Dockerfile.railway`.
+
+Railway stops reading config-as-code files on **2027-01-01**. After that, the
+dashboard settings (or `.railway/railway.ts` for staging) decide, and both files
+can be removed.
+
 ## Hanami preview is not on main
 
 This Railway service is the Rails archive. It builds `Dockerfile.railway` from
