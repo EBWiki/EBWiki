@@ -41,6 +41,11 @@ RSpec.describe NewsSuggestions::Gdelt::Parser do
       .to raise_error(described_class::Error, /articles list/)
   end
 
+  it 'distinguishes a wholly unusable list from a search with no matches' do
+    expect { parser.call(body([{ title: 'Missing link' }, nil])) }
+      .to raise_error(described_class::Error, /no usable articles/)
+  end
+
   it 'skips articles with no title, no web address, or that are not objects' do
     candidates = parser.call(body([
       { url: 'https://a.example/1', title: '' },

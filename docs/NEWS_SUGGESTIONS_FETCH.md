@@ -34,7 +34,7 @@ Any object with `call(query)` returning a `FetchResult` can replace
   even if the body then fails. Recorded on 2026-12-04.
 - Any other status, a body that is not JSON, JSON that is not an object, an
   `articles` value that is not a list, an object with other keys but no
-  `articles`, a body over 2 MB, past the 30 second deadline or badly
+  `articles`, a nonempty list with no usable articles, a body over 2 MB, past the 30 second deadline or badly
   compressed, a malformed header, a proxy that refuses the connection, or a
   network error: failed, with a category. Transport and JSON errors never copy reply
   text into the reason. One failed

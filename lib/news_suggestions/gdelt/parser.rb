@@ -26,7 +26,10 @@ module NewsSuggestions
         articles = data['articles']
         raise Error, 'expected an articles list' unless articles.is_a?(Array)
 
-        articles.filter_map { |article| candidate(article) }
+        candidates = articles.filter_map { |article| candidate(article) }
+        raise Error, 'no usable articles' if !articles.empty? && candidates.empty?
+
+        candidates
       end
 
       private
