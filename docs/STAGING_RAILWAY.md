@@ -70,6 +70,22 @@ rollout; a probe that disappears or changes is a regression):
 | `ebwiki-maps` | `ebwiki-friendly-photos-review` | `/railway.review.toml` | Dockerfile | `Dockerfile.review` | `bundle exec puma -C config/puma.rb` | `echo skip-migrate` (dashboard) | `/up` |
 | `ebwiki` (staging) | `ebwiki` | `/railway.toml` (default) | Dockerfile | `Dockerfile.railway` | `bundle exec puma -C config/puma.rb` | `bash release-tasks.sh` | `/up` |
 
+For staging, `railway.toml` overrides what is saved in the dashboard, and the
+two differ (read from Railway's saved settings on 2026-12-13):
+
+| Staging setting | Effective now (from `railway.toml`) | Saved in Railway (used after 2027-01-01) |
+| --- | --- | --- |
+| Start | `bundle exec puma -C config/puma.rb` | `doppler run --project ebwiki --config stg -- bundle exec puma -C config/puma.rb` |
+| Pre-deploy | `bash release-tasks.sh` | `doppler run --project ebwiki --config stg -- bash release-tasks.sh` (900 s timeout) |
+| Restart policy | `ON_FAILURE`, 3 retries | 3 retries, no type set |
+| Builder, Dockerfile, health check | Dockerfile, `Dockerfile.railway`, `/up` (300 s) | same |
+
+So on 2027-01-01 staging switches to the Doppler-wrapped commands with no code
+change. Before then, either confirm those commands work on a staging deploy, or
+change the saved settings (or `.railway/railway.ts`) to match. Rollback either
+way: put back the saved values in this table and redeploy the last verified
+revision.
+
 `railway.review.toml` sets `Dockerfile.review` and the Puma start command, and
 deliberately has no `preDeployCommand`, so each review service keeps the one in
 its dashboard.
