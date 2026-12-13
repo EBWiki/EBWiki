@@ -51,7 +51,6 @@ module NewsSuggestions
       DEFAULT_MAX_BYTES = 2_000_000
       DEFAULT_MAX_HEADER_BYTES = 64 * 1024
       RATE_LIMITED = 429
-      PLAIN_LENGTH = /\A\d+\z/
 
       def initialize(timeout: DEFAULT_TIMEOUT, deadline: DEFAULT_DEADLINE,
                      max_bytes: DEFAULT_MAX_BYTES, max_header_bytes: DEFAULT_MAX_HEADER_BYTES,
@@ -99,7 +98,7 @@ module NewsSuggestions
         code = reply.code.to_i
         headers = reply.to_hash
         announce(code, headers, stop_at, &)
-        check_framing(headers)
+        Framing.check!(headers)
         Response.new(code: code, body: read_limited(reply), headers: headers)
       end
 
@@ -126,27 +125,6 @@ module NewsSuggestions
         request = Net::HTTP::Get.new(uri)
         request['Accept-Encoding'] = 'identity'
         request
-      end
-
-      # Net::HTTP reads only the first run of digits ("2junk" is 2) and joins
-      # repeated values, so the framing is checked here. A compressed reply
-      # is refused, since none was asked for.
-      def check_framing(headers)
-        raise Net::HTTPBadResponse, 'unexpected Content-Encoding' if compressed?(headers)
-        raise Net::HTTPBadResponse, 'invalid Content-Length' unless valid_length?(headers)
-      end
-
-      def compressed?(headers)
-        encodings = Array(headers['content-encoding']).map { |value| value.strip.downcase }
-        (encodings - %w[identity]).any?
-      end
-
-      def valid_length?(headers)
-        lengths = Array(headers['content-length']).map(&:strip)
-        return true if lengths.empty?
-
-        lengths.all? { |length| length.match?(PLAIN_LENGTH) } && lengths.uniq.size == 1 &&
-          !headers.key?('transfer-encoding')
       end
 
       def check_deadline(stop_at)
