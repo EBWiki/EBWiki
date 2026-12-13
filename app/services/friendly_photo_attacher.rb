@@ -36,14 +36,15 @@ class FriendlyPhotoAttacher
     version.update!(comment: history_comment)
   end
 
+  # Choosing a portrait that is already saved changes no case field, so
+  # PaperTrail would copy the last edit's time onto the forced version. Each
+  # choice gets its own row, dated when the editor made it.
   def note_unchanged_portrait
-    return if version_rows.pick(:comment) == history_comment
-
     @record.paper_trail.save_with_version
     fresh = version_rows.first
     return if fresh.nil?
 
-    fresh.update!(comment: history_comment)
+    fresh.update!(comment: history_comment, created_at: Time.current)
   end
 
   def version_rows

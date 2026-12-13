@@ -4,10 +4,10 @@ require 'rails_helper'
 
 RSpec.describe FriendlyPhotos::ErrorReporter do
   let(:logger) { MemoryLogger.new }
-  let(:sentry) { SpySentry.new }
+  let(:notifier) { SpyNotifier.new }
 
   def report(**kwargs)
-    described_class.new(logger: logger, sentry: sentry).report(**kwargs)
+    described_class.new(logger: logger, notifier: notifier).report(**kwargs)
   end
 
   it 'writes a structured log line without the search text or a web address' do
@@ -46,8 +46,8 @@ RSpec.describe FriendlyPhotos::ErrorReporter do
   it 'sends the event to the hook when one is configured' do
     report(event: 'commons_rights_empty_response', provider: 'wikimedia_commons')
 
-    expect(sentry.events.first[:event]).to eq('commons_rights_empty_response')
-    expect(sentry.events.first[:context][:provider]).to eq('wikimedia_commons')
+    expect(notifier.events.first[:event]).to eq('commons_rights_empty_response')
+    expect(notifier.events.first[:context][:provider]).to eq('wikimedia_commons')
   end
 
   it 'logs a hook failure and keeps the original event' do
@@ -58,7 +58,7 @@ RSpec.describe FriendlyPhotos::ErrorReporter do
     end.new
 
     expect do
-      described_class.new(logger: logger, sentry: failing).report(
+      described_class.new(logger: logger, notifier: failing).report(
         event: 'commons_rights_empty_response',
         provider: 'wikimedia_commons'
       )
@@ -66,7 +66,7 @@ RSpec.describe FriendlyPhotos::ErrorReporter do
 
     payloads = logger.lines.map { |line| JSON.parse(line) }
     expect(payloads.map { |payload| payload['event'] }).to eq(
-      ['commons_rights_empty_response', 'friendly_photos_sentry_failed']
+      ['commons_rights_empty_response', 'friendly_photos_notifier_failed']
     )
   end
 end
@@ -83,7 +83,7 @@ class MemoryLogger
   end
 end
 
-class SpySentry
+class SpyNotifier
   attr_reader :events
 
   def initialize

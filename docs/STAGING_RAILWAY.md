@@ -132,6 +132,10 @@ newer schema version. Options:
 - **Manual down (rare):** run `rails db:migrate:down` (or a targeted rollback)
   from a one-off shell against staging only when you know the exact migration to
   reverse and accept the data risk.
+- **Restore the database from a snapshot:** follow "Restore from R2 (inside
+  Railway)" in [`infra/staging/MIGRATIONS_ROLLBACK.md`](../infra/staging/MIGRATIONS_ROLLBACK.md).
+  The restore replaces the staging data and needs `railway ssh` on the Postgres
+  service. Get Mark's OK before running it.
 
 **Confirm what is live:** `GET /up` and `GET /health` with `Accept:
 application/json`. Check `deploy_rev` (from `DEPLOY_REV` or
@@ -192,9 +196,8 @@ required vs optional) are grouped in `.env.example`.
 
 | Variable | Purpose |
 | --- | --- |
-| `ROLLBAR_ACCESS_TOKEN` | Error reporting |
+| `ROLLBAR_ACCESS_TOKEN` | Error reporting, including photo finder lookup failures |
 | `ROLLBAR_ENV` | Rollbar environment label |
-| `SENTRY_DSN` | Optional. Photo finder lookup failures. Leave blank to log them only. |
 | `EBWIKI_SITEMAP_URL` | Sitemap URL reference |
 | `RECAPTCHA_SITE_KEY` | reCAPTCHA site key (if enabled) |
 | `RECAPTCHA_SECRET_KEY` | reCAPTCHA secret |
