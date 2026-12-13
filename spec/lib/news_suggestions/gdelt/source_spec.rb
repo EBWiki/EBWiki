@@ -9,7 +9,10 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
   let(:pacer) { instance_double(NewsSuggestions::Gdelt::Pacer) }
   let(:http) { instance_double(NewsSuggestions::Gdelt::HttpClient) }
   let(:now) { Time.utc(2026, 12, 13, 12, 0, 0) }
-  let(:source) { described_class.new(http: http, pacer: pacer, now: -> { now }) }
+  let(:ticks) { [0.0] }
+  let(:source) do
+    described_class.new(http: http, pacer: pacer, now: -> { now }, clock: -> { ticks.first })
+  end
   let(:article_body) do
     { articles: [{ url: 'https://a.example/1', title: 'Story', seendate: '20261201T000000Z' }] }.to_json
   end
@@ -178,5 +181,16 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
 
       expect(source.call('x')).to have_attributes(status: :failed, error: /#{error.class.name}/)
     end
+  end
+
+  it 'reports the wait still left after the 429 body took time to read' do
+    allow(http).to receive(:get) do |_url, &on_headers|
+      on_headers.call(429, 'retry-after' => ['30'])
+      ticks[0] += 4 # reading the body takes 4 seconds
+      reply(429, 'slow down', 'retry-after' => ['30'])
+    end
+
+    expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 26.0)
+    expect(pacer).to have_received(:cooldown).with(30.0).once
   end
 end

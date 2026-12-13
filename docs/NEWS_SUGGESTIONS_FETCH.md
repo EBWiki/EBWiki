@@ -34,7 +34,7 @@ Any object with `call(query)` returning a `FetchResult` can replace
   even if the body then fails. Recorded on 2026-12-04.
 - Any other status, a body that is not JSON, JSON that is not an object, an
   `articles` value that is not a list, an object with other keys but no
-  `articles`, a body over 2 MB, past the 30 second deadline or badly
+  `articles`, a list with entries but no usable article, a body over 2 MB, past the 30 second deadline or badly
   compressed, a malformed header, a proxy that refuses the connection, or a
   network error: failed, with a category. Transport and JSON errors never copy reply
   text into the reason. One failed
@@ -70,6 +70,17 @@ NewsSuggestions::Ranker.new.call(profile, report.candidates)
 - The exact fields of a populated reply. The parser uses URL and title.
 - Whether GDELT throttles EBWiki's Railway address the way it throttled
   shared cloud addresses on 2026-12-04.
+
+## Before running fetches from more than one process
+
+`Pacer.shared` coordinates the threads of one Ruby process only. GDELT
+counts requests per outgoing address, so two web or job processes behind
+the same address would each keep their own 5-second spacing and cooldown and
+together break the limit. Before any job runs fetches, confirm how many
+processes will run them and whether they share an outgoing address. If more
+than one does, either run fetches from a single worker or move the pacer's
+state (last start and cooldown) into a shared store such as the database.
+Nothing schedules fetches yet, so this is not a problem today.
 
 ## Rollback
 

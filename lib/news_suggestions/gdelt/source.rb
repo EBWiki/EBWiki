@@ -27,13 +27,18 @@ module NewsSuggestions
                       Net::ProtocolError, Net::HTTPExceptions, URI::InvalidURIError, Zlib::Error,
                       HttpClient::LimitError].freeze
 
+      # A cooldown this source set, and when (monotonic clock).
+      Hold = Data.define(:seconds, :at)
+
       def initialize(http: HttpClient.new, request: Request.new, parser: Parser.new,
-                     pacer: Pacer.shared, now: -> { Time.now.utc })
+                     pacer: Pacer.shared, now: -> { Time.now.utc },
+                     clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) })
         @http = http
         @request = request
         @parser = parser
         @pacer = pacer
         @now = now
+        @clock = clock
       end
 
       # The request and its reply handling run inside the pacer's turn, so a
@@ -64,7 +69,7 @@ module NewsSuggestions
         end
         result_for(query, response, held)
       rescue *FETCH_ERRORS => e
-        return FetchResult.throttled(query, held) if held
+        return FetchResult.throttled(query, remaining(held)) if held
 
         FetchResult.failed(query, e.class.name)
       end
@@ -72,20 +77,26 @@ module NewsSuggestions
       def result_for(query, response, held)
         case response.code
         when 200 then FetchResult.ok(query, @parser.call(response.body))
-        when 429 then FetchResult.throttled(query, held || hold(response.headers))
+        when 429 then FetchResult.throttled(query, remaining(held || hold(response.headers)))
         else FetchResult.failed(query, "HTTP #{response.code}")
         end
       rescue Parser::Error => e
         FetchResult.failed(query, e.message)
       end
 
-      # Sets the cooldown and returns its length. Holds at least the pacer's
-      # interval when GDELT gives no readable Retry-After, since its
-      # rate-limit text asks for 5 seconds.
+      # Sets the cooldown and returns it with the time it was set. Holds at
+      # least the pacer's interval when GDELT gives no readable Retry-After,
+      # since its rate-limit text asks for 5 seconds.
       def hold(headers)
         seconds = RetryAfter.from_headers(headers, now: @now.call) || Pacer::DEFAULT_INTERVAL
         @pacer.cooldown(seconds)
-        seconds
+        Hold.new(seconds: seconds, at: @clock.call)
+      end
+
+      # The wait still left when the result is reported, so time spent
+      # reading the body is not counted twice. Rounded to milliseconds.
+      def remaining(held)
+        [held.seconds - (@clock.call - held.at), 0.0].max.round(3)
       end
     end
   end

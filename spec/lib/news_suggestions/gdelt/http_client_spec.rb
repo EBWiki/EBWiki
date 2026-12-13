@@ -64,4 +64,103 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
 
     expect(described_class.new(max_bytes: 10).get(url)).to have_attributes(code: 200, body: '{}')
   end
+
+  it 'lets the header block finish even when the deadline passes during it' do
+    stub_request(:get, url).to_return(status: 429, body: 'slow down', headers: { 'Retry-After' => '30' })
+    handled = []
+    begin
+      described_class.new(deadline: 0.1).get(url) do |code, _headers|
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        nil while Process.clock_gettime(Process::CLOCK_MONOTONIC) - started < 0.3
+        handled << code
+      end
+    rescue described_class::DeadlineExceeded
+      nil # the deadline may land on the next blocking read; the block still finished
+    end
+
+    expect(handled).to eq([429])
+  end
+
+  # Socket-level: a real loopback server, so Net::HTTP's own reading,
+  # framing and gzip decoding are exercised rather than WebMock's.
+  context 'with a loopback server' do
+    around do |example|
+      WebMock.allow_net_connect!
+      example.run
+    ensure
+      WebMock.disable_net_connect!
+    end
+
+    def serve(&handler)
+      server = TCPServer.new('127.0.0.1', 0)
+      thread = Thread.new do
+        client = server.accept
+        client.gets("\r\n\r\n")
+        handler.call(client)
+      rescue IOError, SystemCallError
+        nil
+      ensure
+        client&.close
+      end
+      [server, thread]
+    end
+
+    def address(server)
+      "http://127.0.0.1:#{server.addr[1]}/api"
+    end
+
+    it 'gives up on a server that never sends its headers, at the deadline' do
+      server, thread = serve { sleep 3 }
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+      expect { described_class.new(deadline: 0.3).get(address(server)) }
+        .to raise_error(described_class::DeadlineExceeded)
+      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 1.5
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    it 'limits the decoded size of a gzip body, not its compressed size' do
+      gzipped = ActiveSupport::Gzip.compress('x' * 8192)
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n" \
+                     "Content-Length: #{gzipped.bytesize}\r\n\r\n#{gzipped}")
+      end
+
+      expect(gzipped.bytesize).to be < 128
+      expect { described_class.new(max_bytes: 128).get(address(server)) }
+        .to raise_error(described_class::TooLarge)
+    ensure
+      thread&.join(1)
+      server&.close
+    end
+
+    it 'refuses a body shorter than its Content-Length, even if it is valid JSON' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{}")
+      end
+
+      expect { described_class.new.get(address(server)) }.to raise_error(EOFError)
+    ensure
+      thread&.join(1)
+      server&.close
+    end
+
+    it 'hands a real 429 its headers before an oversized body fails' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\n" \
+                     "Content-Length: 50\r\n\r\n#{'x' * 50}")
+      end
+      seen = []
+
+      expect do
+        described_class.new(max_bytes: 10).get(address(server)) { |code, h| seen << [code, h['retry-after']] }
+      end.to raise_error(described_class::TooLarge)
+      expect(seen).to eq([[429, ['30']]])
+    ensure
+      thread&.join(1)
+      server&.close
+    end
+  end
 end

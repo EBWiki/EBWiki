@@ -17,7 +17,9 @@ module NewsSuggestions
     #   that reaches GDELT has gone through the pacer.
     # - When the headers arrive, before any of the body is read, the status
     #   and headers are yielded to the caller's block, so a rate-limit reply
-    #   can act on its Retry-After even if its body later fails.
+    #   can act on its Retry-After even if its body later fails. The deadline
+    #   only interrupts blocking I/O (connecting and reading), so it can never
+    #   fire between a reply arriving and the block handling its headers.
     class HttpClient
       Response = Data.define(:code, :body, :headers)
 
@@ -41,8 +43,10 @@ module NewsSuggestions
       # a failed result.
       def get(url, &)
         uri = URI.parse(url)
-        Timeout.timeout(@deadline, DeadlineExceeded, "request took longer than #{@deadline}s") do
-          fetch(uri, &)
+        Thread.handle_interrupt(DeadlineExceeded => :on_blocking) do
+          Timeout.timeout(@deadline, DeadlineExceeded, "request took longer than #{@deadline}s") do
+            fetch(uri, &)
+          end
         end
       end
 

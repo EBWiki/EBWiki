@@ -31,6 +31,11 @@ RSpec.describe NewsSuggestions::Gdelt::Parser do
     expect(parser.call(body([]))).to eq([])
   end
 
+  it 'refuses a list that has entries but no usable article' do
+    expect { parser.call(body([{ title: 'No address' }, 'just a string'])) }
+      .to raise_error(described_class::Error, /no usable articles/)
+  end
+
   it 'refuses an articles value that is not a list' do
     expect { parser.call({ articles: 'none' }.to_json) }
       .to raise_error(described_class::Error, /articles list/)

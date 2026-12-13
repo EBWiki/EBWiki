@@ -12,8 +12,9 @@ module NewsSuggestions
     # `{"articles": []}`, so an empty object means none.
     # Raises Parser::Error for anything else: a body that is not JSON, JSON
     # that is not an object, an `articles` value that is not a list, or an
-    # object with other keys but no `articles` (an error reply, say). Those
-    # must never be read as a search that found nothing.
+    # object with other keys but no `articles` (an error reply, say), or a
+    # list that has entries but no usable article. Those must never be read
+    # as a search that found nothing.
     class Parser
       class Error < StandardError; end
 
@@ -26,7 +27,10 @@ module NewsSuggestions
         articles = data['articles']
         raise Error, 'expected an articles list' unless articles.is_a?(Array)
 
-        articles.filter_map { |article| candidate(article) }
+        candidates = articles.filter_map { |article| candidate(article) }
+        raise Error, 'no usable articles in the list' if candidates.empty? && articles.any?
+
+        candidates
       end
 
       private
