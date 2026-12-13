@@ -40,6 +40,11 @@ module NewsSuggestions
 
       DEFAULT_INTERVAL = 5.0
       DEFAULT_MAX_WAIT = 60.0
+      # The longest hold kept for one rate-limit reply. A longer Retry-After
+      # (a misconfigured or hostile server) would otherwise stop every fetch
+      # for the life of the process. Callers still see the server's value in
+      # FetchResult#retry_after.
+      MAX_COOLDOWN = 86_400.0
       SHARED_LOCK = Mutex.new
       WAIT = ->(ready, lock, seconds) { ready.wait(lock, seconds) }
 
@@ -81,10 +86,12 @@ module NewsSuggestions
       # Holds every later request until `seconds` from now, counted from when
       # the rate-limit reply arrived. A shorter hold never shortens a longer
       # one already in place. A delay that is not a finite, non-negative
-      # number is ignored.
+      # number is ignored, and one over MAX_COOLDOWN is held for one day.
       def cooldown(seconds)
         seconds = seconds.to_f
         return unless seconds.finite? && !seconds.negative?
+
+        seconds = [seconds, MAX_COOLDOWN].min
 
         @lock.synchronize do
           @not_before = [@not_before, @clock.call + seconds].compact.max

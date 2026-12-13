@@ -14,20 +14,24 @@ module NewsSuggestions
     # without bound either. Body data is read with `read`, so it is never
     # counted. Net::HTTP itself has no such limit.
     #
-    # Deadline: before each fill the read timeout is cut to the time left
-    # before `stop_at`, so no read, including net-http's own cleanup reads
-    # after an error, can outlast the request's deadline.
+    # Deadline: once `stop_at` has passed, the next fill raises
+    # DeadlineExceeded at once, even if more input is ready, so no read can
+    # run past the deadline, net-http's own cleanup reads included. Before
+    # that, each fill's read timeout is cut to the time left.
     #
-    # The last status line seen is kept, so a limit error can say whether the
-    # reply was a 429 (its Retry-After may never have been read).
+    # Reply seen: the status of the latest status line, and a Retry-After
+    # read in that block's headers, are written to `seen` as they arrive, so
+    # a 429 that breaks off before its headers are handed over can still be
+    # honoured.
     module SocketLimits
-      Settings = Data.define(:header_bytes, :stop_at, :clock)
+      Settings = Data.define(:header_bytes, :stop_at, :clock, :seen)
+      # What the socket has read of the current reply's head so far.
+      ReplySeen = Struct.new(:status, :retry_after)
 
       # A buffer fill reads at most this many bytes past the current line.
       READ_SLACK = Net::BufferedIO::BUFSIZE
-      # The shortest read timeout once the deadline has passed.
-      MIN_READ_SECONDS = 0.001
       STATUS_LINE = %r{\AHTTP/\S+ (\d{3})}
+      RETRY_AFTER_LINE = /\Aretry-after[ \t]*:(.*)\z/im
 
       def self.install(socket, settings)
         socket.extend(self)
@@ -58,14 +62,28 @@ module NewsSuggestions
       def cap_read_timeout
         @uncapped_read_timeout ||= @read_timeout
         left = @socket_limits.stop_at - @socket_limits.clock.call
-        @read_timeout = left.clamp(MIN_READ_SECONDS, @uncapped_read_timeout)
+        refuse(HttpClient::DeadlineExceeded, 'request deadline passed') unless left.positive?
+
+        @read_timeout = [left, @uncapped_read_timeout].min
       end
 
       def count_line(line)
-        status = line[STATUS_LINE, 1]
-        @last_status = status.to_i if status
+        note_reply(line)
         @line_bytes_read = line_bytes_read + line.bytesize
         refuse_headers if line_bytes_read > @socket_limits.header_bytes
+      end
+
+      def note_reply(line)
+        seen = @socket_limits.seen
+        if (status = line[STATUS_LINE, 1])
+          seen.status = status.to_i
+          seen.retry_after = nil
+          @in_head = true
+        elsif line.strip.empty?
+          @in_head = false
+        elsif @in_head && (value = line[RETRY_AFTER_LINE, 1])
+          seen.retry_after ||= value.strip
+        end
       end
 
       def check_line_buffer
@@ -78,8 +96,11 @@ module NewsSuggestions
       end
 
       def refuse_headers
-        raise HttpClient::TooLarge.new("headers larger than #{@socket_limits.header_bytes} bytes",
-                                       status: @last_status)
+        refuse(HttpClient::TooLarge, "headers larger than #{@socket_limits.header_bytes} bytes")
+      end
+
+      def refuse(error_class, message)
+        raise error_class.new(message, status: @socket_limits.seen.status)
       end
 
       # Extends one Net::HTTP object, so every connection it opens, plain or

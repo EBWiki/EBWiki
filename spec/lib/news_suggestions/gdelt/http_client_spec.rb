@@ -262,6 +262,55 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
       server&.close
     end
 
+    it 'keeps a 429 and its Retry-After when the headers stall before they end' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\n")
+        sleep 3
+      end
+
+      expect { described_class.new(deadline: 0.3).get(address(server)) }
+        .to raise_error(described_class::RateLimitedReply) { |error|
+          expect([error.status, error.retry_after]).to eq([429, '30'])
+        }
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    it 'lets Source hold for the Retry-After a stalled 429 already sent' do
+      server, thread = serve do |client|
+        client.write("HTTP/1.1 429 Too Many Requests\r\nRetry-After: 30\r\n")
+        sleep 3
+      end
+      source = NewsSuggestions::Gdelt::Source.new(
+        http: described_class.new(deadline: 0.3),
+        request: instance_double(NewsSuggestions::Gdelt::Request, url: address(server)),
+        pacer: NewsSuggestions::Gdelt::Pacer.new(waiter: ->(*) {})
+      )
+
+      expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 30.0)
+    ensure
+      thread&.kill
+      server&.close
+    end
+
+    {
+      'a transfer coding other than chunked' => "Transfer-Encoding: gzip\r\n",
+      'chunked combined with another coding' => "Transfer-Encoding: gzip, chunked\r\n"
+    }.each do |label, framing|
+      it "refuses #{label}" do
+        server, thread = serve do |client|
+          client.write("HTTP/1.1 200 OK\r\n#{framing}\r\n{}")
+        end
+
+        expect { described_class.new.get(address(server)) }
+          .to raise_error(Net::HTTPBadResponse, /unsupported Transfer-Encoding/)
+      ensure
+        thread&.join(1)
+        server&.close
+      end
+    end
+
     it 'says the reply was a 429 when its headers break the limit' do
       server, thread = serve do |client|
         client.write("HTTP/1.1 429 Too Many Requests\r\n")

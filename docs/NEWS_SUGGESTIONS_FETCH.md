@@ -37,9 +37,12 @@ Any object with `call(query)` returning a `FetchResult` can replace
   64 KB (counted on the wire while they are read, so an oversized header
   block is never buffered whole): failed, before any of the body is read.
   The same 64 KB budget covers every line the connection reads: an early
-  103 block, the final headers, chunk-size lines and chunked trailers. If
-  a 429's headers break the limit before its Retry-After is read, the
-  default 5-second hold still applies.
+  103 block, the final headers, chunk-size lines and chunked trailers.
+- A 429 whose headers break off (a limit, the deadline, a dropped
+  connection) before they are handed over: throttled. The Retry-After
+  already read sets the hold, or the default 5 seconds if none was read.
+- A Transfer-Encoding other than plain `chunked`: failed, before the body
+  is read.
 - A compressed reply: failed. The client asks for the body uncompressed
   (`Accept-Encoding: identity`), so no decompressor runs and a truncated
   compressed stream can never pass as a complete reply.
@@ -81,6 +84,14 @@ NewsSuggestions::Ranker.new.call(profile, report.candidates)
 - The exact fields of a populated reply. The parser uses URL and title.
 - Whether GDELT throttles EBWiki's Railway address the way it throttled
   shared cloud addresses on 2026-12-04.
+
+## Very long waits
+
+A Retry-After longer than one day holds this process's fetches for one day
+only (`Pacer::MAX_COOLDOWN`). A longer value usually means a misconfigured
+or hostile reply, and honouring it would stop every fetch until a restart.
+`FetchResult#retry_after` still reports the server's value, so a caller or
+a later job can decide to wait longer.
 
 ## Proxies
 

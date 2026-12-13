@@ -211,4 +211,11 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
     interrupted = true
     expect(shared.run { :next }).to eq(:next)
   end
+
+  it 'keeps at most a one-day hold for an out-of-policy Retry-After' do
+    pacer.cooldown(1e9)
+
+    expect { pacer.run { nil } }
+      .to raise_error(described_class::Busy) { |busy| expect(busy.seconds).to eq(86_400.0) }
+  end
 end

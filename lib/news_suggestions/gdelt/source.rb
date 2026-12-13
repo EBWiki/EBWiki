@@ -86,16 +86,21 @@ module NewsSuggestions
       # A request that broke after a 429 was seen still comes back throttled,
       # with its hold in place; anything else is a failed phrase.
       def failure(query, error, held)
-        held ||= hold({}) if rate_limited?(error)
+        held ||= hold(retry_after_headers(error)) if rate_limited?(error)
         return FetchResult.throttled(query, remaining(held)) if held
 
         FetchResult.failed(query, error.class.name)
       end
 
-      # A 429 whose headers broke a limit before they could be handed over:
-      # its Retry-After is unknown, so the default hold applies.
+      # A 429 that broke off before its headers could be handed over. The
+      # Retry-After read by then, if any, sets the hold; otherwise the default
+      # hold applies.
       def rate_limited?(error)
         error.is_a?(HttpClient::LimitError) && error.status == 429
+      end
+
+      def retry_after_headers(error)
+        error.retry_after ? { 'retry-after' => [error.retry_after] } : {}
       end
 
       def result_for(query, response, held)

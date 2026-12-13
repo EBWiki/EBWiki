@@ -32,19 +32,24 @@ module NewsSuggestions
     class HttpClient
       Response = Data.define(:code, :body, :headers)
 
-      # `status` is the reply's status code when the headers broke a limit
-      # after the status line was read (so a 429 can still be honoured).
+      # `status` is the reply's status code when it was known before the
+      # request broke off, and `retry_after` the raw Retry-After value read by
+      # then, so a 429 can still be honoured.
       class LimitError < StandardError
-        attr_reader :status
+        attr_reader :status, :retry_after
 
-        def initialize(message = nil, status: nil)
+        def initialize(message = nil, status: nil, retry_after: nil)
           @status = status
+          @retry_after = retry_after
           super(message)
         end
       end
 
       class TooLarge < LimitError; end
       class DeadlineExceeded < LimitError; end
+      # A 429 reply whose head was read only in part: the request then broke
+      # off (the original error is the cause).
+      class RateLimitedReply < LimitError; end
 
       DEFAULT_TIMEOUT = 10
       DEFAULT_DEADLINE = 30
@@ -68,26 +73,40 @@ module NewsSuggestions
       def get(url, &)
         uri = URI.parse(url)
         stop_at = @clock.call + @deadline
-        Thread.handle_interrupt(DeadlineExceeded => :on_blocking) do
-          Timeout.timeout(@deadline, DeadlineExceeded, deadline_message) do
-            fetch(uri, stop_at, &)
-          end
-        end
-      rescue Net::ReadTimeout
+        seen = SocketLimits::ReplySeen.new
+        with_deadline { fetch(uri, stop_at, seen, &) }
+      rescue Net::ReadTimeout => e
         # A read cut short by the deadline-capped read timeout.
-        raise DeadlineExceeded, deadline_message if @clock.call >= stop_at
-
-        raise
+        error = @clock.call >= stop_at ? DeadlineExceeded.new(deadline_message) : e
+        raise rate_limited(error, seen)
+      rescue StandardError => e
+        raise rate_limited(e, seen)
       end
 
       private
 
+      def with_deadline(&)
+        Thread.handle_interrupt(DeadlineExceeded => :on_blocking) do
+          Timeout.timeout(@deadline, DeadlineExceeded, deadline_message, &)
+        end
+      end
+
+      # An error after a 429's status line becomes RateLimitedReply, carrying
+      # the status and any Retry-After already read; anything else is
+      # raised as it is.
+      def rate_limited(error, seen)
+        return error unless seen.status == RATE_LIMITED && !error.is_a?(RateLimitedReply)
+
+        RateLimitedReply.new("rate-limited reply broke off (#{error.class})",
+                             status: RATE_LIMITED, retry_after: seen.retry_after)
+      end
+
       # The timeout only interrupts blocking reads, so CPU-only steps (the
       # header block, an already buffered body) are checked against the same
       # deadline here, and a late reply never comes back as a success.
-      def fetch(uri, stop_at, &)
+      def fetch(uri, stop_at, seen, &)
         response = nil
-        connection(uri, stop_at).start do |http|
+        connection(uri, stop_at, seen).start do |http|
           http.request(uncompressed_get(uri)) { |reply| response = handle(reply, stop_at, &) }
         end
         check_deadline(stop_at)
@@ -148,11 +167,11 @@ module NewsSuggestions
       # the nil proxy address makes a direct connection. Net::HTTP reads a
       # proxy's CONNECT reply before any socket wrapper can be installed, so
       # that reply would escape the header limit. GDELT is a public host.
-      def connection(uri, stop_at = @clock.call + @deadline)
+      def connection(uri, stop_at = @clock.call + @deadline, seen = SocketLimits::ReplySeen.new)
         http = Net::HTTP.new(uri.host, uri.port, nil)
         http.extend(SocketLimits::Connection)
         http.socket_limits = SocketLimits::Settings.new(header_bytes: @max_header_bytes,
-                                                        stop_at: stop_at, clock: @clock)
+                                                        stop_at: stop_at, clock: @clock, seen: seen)
         http.use_ssl = uri.scheme == 'https'
         http.open_timeout = @timeout
         http.read_timeout = @timeout
