@@ -43,7 +43,7 @@ RSpec.describe FriendlyPhotos::ImageReportCli do
   def export(dir, name, records)
     path = File.join(dir, "#{name}.log")
     lines = records.map { |record| FriendlyPhotos::CaseExport.line(record) }
-    File.write(path, "#{lines.join("\n")}\n#{FriendlyPhotos::CaseExport.done_line(records.size)}\n")
+    File.write(path, "#{lines.join("\n")}\n#{FriendlyPhotos::CaseExport.done_line(records.size)}\n", encoding: Encoding::UTF_8)
     path
   end
 
