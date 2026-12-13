@@ -59,4 +59,36 @@ RSpec.describe NewsSuggestions::Gdelt::SocketLimits do
       expect(error.status).to eq(429)
     end
   end
+
+  it 'recognizes the status line shapes net-http accepts' do
+    ['HTTP 429 Slow', "HTTP/1.1  429 Slow", 'http/1.0\t429'].each do |status_line|
+      seen.status = nil
+      socket("#{status_line}\r\n").readline
+
+      expect(seen.status).to eq(429), status_line
+    end
+  end
+
+  it 'stops a line read from the buffer once the deadline passes' do
+    io = socket("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}")
+    io.readline
+    now[0] = 30.0
+
+    expect { io.readline }.to raise_error(NewsSuggestions::Gdelt::HttpClient::DeadlineExceeded)
+  end
+
+  it 'stops a body read from the buffer once the deadline passes' do
+    io = socket("HTTP/1.1 200 OK\r\n\r\n{}")
+    2.times { io.readline }
+    now[0] = 30.0
+
+    expect { io.read(2) }.to raise_error(NewsSuggestions::Gdelt::HttpClient::DeadlineExceeded)
+  end
+
+  it 'reads buffered body bytes before the deadline' do
+    io = socket("HTTP/1.1 200 OK\r\n\r\n{}")
+    2.times { io.readline }
+
+    expect(io.read(2)).to eq('{}')
+  end
 end

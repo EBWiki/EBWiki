@@ -71,9 +71,9 @@ module NewsSuggestions
       # names. Network failures and LimitError raise; Source turns them into
       # a failed result.
       def get(url, &)
-        uri = URI.parse(url)
-        stop_at = @clock.call + @deadline
         seen = SocketLimits::ReplySeen.new
+        stop_at = @clock.call + @deadline
+        uri = URI.parse(url)
         with_deadline { fetch(uri, stop_at, seen, &) }
       rescue Net::ReadTimeout => e
         # A read cut short by the deadline-capped read timeout.

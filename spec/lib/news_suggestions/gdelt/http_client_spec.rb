@@ -34,6 +34,10 @@ RSpec.describe NewsSuggestions::Gdelt::HttpClient do
     %w[http_proxy https_proxy HTTP_PROXY HTTPS_PROXY].each { |name| ENV[name] = saved[name] }
   end
 
+  it 'raises a bad URL as such, not as an error from its own cleanup' do
+    expect { described_class.new.get('http://bad host/') }.to raise_error(URI::InvalidURIError)
+  end
+
   it 'turns off the automatic retry, so every request goes through the pacer' do
     connection = described_class.new.send(:connection, URI.parse(url))
 

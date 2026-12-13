@@ -14,10 +14,11 @@ module NewsSuggestions
     # without bound either. Body data is read with `read`, so it is never
     # counted. Net::HTTP itself has no such limit.
     #
-    # Deadline: once `stop_at` has passed, the next fill raises
-    # DeadlineExceeded at once, even if more input is ready, so no read can
-    # run past the deadline, net-http's own cleanup reads included. Before
-    # that, each fill's read timeout is cut to the time left.
+    # Deadline: once `stop_at` has passed, the next line read, body read or
+    # fill raises DeadlineExceeded at once, even if input is ready or already
+    # buffered, so no read can run past the deadline, net-http's own cleanup
+    # reads included. Before that, each fill's read timeout is cut to the
+    # time left.
     #
     # Reply seen: the status of the latest status line, and a Retry-After
     # read in that block's headers, are written to `seen` as they arrive, so
@@ -30,7 +31,9 @@ module NewsSuggestions
 
       # A buffer fill reads at most this many bytes past the current line.
       READ_SLACK = Net::BufferedIO::BUFSIZE
-      STATUS_LINE = %r{\AHTTP/\S+ (\d{3})}
+      # The same shape Net::HTTPResponse accepts: the version is optional and
+      # any whitespace may follow it.
+      STATUS_LINE = %r{\AHTTP(?:/\d+\.\d+)?\s+(\d\d\d)}i
       RETRY_AFTER_LINE = /\Aretry-after[ \t]*:(.*)\z/im
 
       def self.install(socket, settings)
@@ -41,13 +44,21 @@ module NewsSuggestions
 
       attr_writer :socket_limits
 
+      # Lines and body bytes already in the buffer are checked against the
+      # deadline too, so a late reply stops even without another refill.
       def readuntil(*)
+        check_deadline
         @reading_line = true
         line = super
         count_line(line)
         line
       ensure
         @reading_line = false
+      end
+
+      def read(*)
+        check_deadline
+        super
       end
 
       private
@@ -61,10 +72,16 @@ module NewsSuggestions
 
       def cap_read_timeout
         @uncapped_read_timeout ||= @read_timeout
+        @read_timeout = [check_deadline, @uncapped_read_timeout].min
+      end
+
+      # Raises DeadlineExceeded once the deadline has passed; otherwise
+      # returns the seconds left.
+      def check_deadline
         left = @socket_limits.stop_at - @socket_limits.clock.call
         refuse(HttpClient::DeadlineExceeded, 'request deadline passed') unless left.positive?
 
-        @read_timeout = [left, @uncapped_read_timeout].min
+        left
       end
 
       def count_line(line)
