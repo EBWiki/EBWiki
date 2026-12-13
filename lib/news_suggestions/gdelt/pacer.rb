@@ -96,15 +96,21 @@ module NewsSuggestions
       # interrupted, and the slot is taken only after it.
       def admit
         @lock.synchronize do
-          deadline = @clock.call + @max_wait
-          loop do
-            now = @clock.call
-            delay = ready_at - now
-            break unless @busy || delay.positive?
-
-            wait_for_turn(delay, deadline - now)
-          end
+          await_slot
           @busy = true
+        end
+      end
+
+      def await_slot
+        now = @clock.call
+        deadline = now + @max_wait
+        loop do
+          delay = ready_at - now
+          break unless @busy || delay.positive?
+
+          wait_for_turn(delay, deadline - now)
+          now = @clock.call
+          raise Busy, [ready_at - now, @interval].max if now > deadline
         end
       end
 

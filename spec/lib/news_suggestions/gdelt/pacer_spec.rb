@@ -184,21 +184,23 @@ RSpec.describe NewsSuggestions::Gdelt::Pacer do
     expect(sleeps).to eq([60.0])
   end
 
-  # The clock call that checks admission raises an asynchronous error on
-  # the caller itself, as Thread#raise or a timeout would. The error must be
-  # held until the cleanup is in place, so the next caller is still admitted.
-  it 'stays free when its caller is interrupted right after taking a slot' do
-    cancelled = Class.new(StandardError)
-    calls = 0
-    clock = lambda do
-      calls += 1
-      Thread.current.raise(cancelled, 'cancelled') if calls == 2
-      100.0
-    end
-    cancellable = described_class.new(interval: 0, clock: clock,
-                                      waiter: ->(*) { raise 'the pacer was left busy' })
+  it 'defers a caller that wakes after the admission deadline' do
+    slow = described_class.new(clock: -> { now.first }, waiter: ->(*) { now[0] += 61 })
+    slow.run { nil }
+    expect { slow.run { raise 'late request' } }.to raise_error(described_class::Busy)
+  end
 
-    expect { cancellable.run { nil } }.to raise_error(cancelled)
-    expect(cancellable.run { :next }).to eq(:next)
+  it 'releases the slot when cancellation arrives just after admission' do
+    cancelled = Class.new(StandardError)
+    shared = described_class.new(interval: 0, waiter: ->(*) { raise 'slot still busy' })
+    interrupted = false
+    allow(shared).to receive(:admit).and_wrap_original do |original|
+      original.call
+      Thread.current.raise(cancelled) unless interrupted
+    end
+
+    expect { shared.run { nil } }.to raise_error(cancelled)
+    interrupted = true
+    expect(shared.run { :next }).to eq(:next)
   end
 end

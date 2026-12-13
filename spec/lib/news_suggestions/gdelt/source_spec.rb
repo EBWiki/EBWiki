@@ -140,6 +140,17 @@ RSpec.describe NewsSuggestions::Gdelt::Source do
     expect(pacer).not_to have_received(:run)
   end
 
+  it 'records the hold even if the request deadline interrupts the callback' do
+    allow(pacer).to receive(:cooldown) do
+      Thread.current.raise(NewsSuggestions::Gdelt::HttpClient::DeadlineExceeded)
+    end
+    allow(http).to receive(:get) do |_url, &on_headers|
+      on_headers.call(429, 'retry-after' => ['30'])
+    end
+
+    expect(source.call('x')).to have_attributes(status: :throttled, retry_after: 30.0)
+  end
+
   it 'keeps the 429 cooldown when the 429 body then fails to read' do
     allow(http).to receive(:get) do |_url, &on_headers|
       on_headers.call(429, 'retry-after' => ['30'])

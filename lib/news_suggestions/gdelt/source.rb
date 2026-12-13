@@ -57,7 +57,11 @@ module NewsSuggestions
 
       def fetch(query, url)
         held = nil
-        response = @http.get(url) { |code, headers| held = hold(headers) if code == 429 }
+        response = @http.get(url) do |code, headers|
+          Thread.handle_interrupt(HttpClient::DeadlineExceeded => :never) do
+            held = hold(headers) if code == 429
+          end
+        end
         result_for(query, response, held)
       rescue *FETCH_ERRORS => e
         return FetchResult.throttled(query, held) if held
