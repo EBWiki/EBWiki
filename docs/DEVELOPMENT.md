@@ -100,4 +100,12 @@ Brakeman warnings must match `config/brakeman.baseline.json` or a reviewed entry
 
 Bypass the hook for exceptional work-in-progress commits with `git commit -n`. CI still runs when the hook is skipped.
 
+To have the hook fix what RuboCop can fix safely before it checks, opt in once per clone:
+
+```bash
+git config ebwiki.autocorrect true
+```
+
+The hook then runs `rubocop --autocorrect` on each staged Ruby file and stages the corrected file. A file with unstaged edits is left alone so those edits stay out of the commit, and the check still reports it. Offenses RuboCop can't fix safely still block the commit. `EBWIKI_PRE_COMMIT_AUTOCORRECT=1` or `=0` overrides the setting for one run. Commits that change RuboCop config or the Gemfile run the full-tree check without autocorrect.
+
 Pull requests that change RuboCop or Brakeman configuration must fill in the **Style/security rule changes** section in the pull request template. So must pull requests whose `Gemfile` or `Gemfile.lock` changes add, remove or re-version RuboCop, a RuboCop plugin, Brakeman or the pre-commit gem; other gem updates don't need it. CI fails when rule files change and the section is missing or still `None`.
