@@ -22,6 +22,14 @@ RSpec.describe MpvPhotoImport::Importer do
     create(:case, title: 'Paula Review Date', date: Date.new(2021, 8, 23), state: new_york)
   end
 
+  it 'refuses a direct call in production' do
+    allow(Rails.env).to receive(:production?).and_return(true)
+
+    expect { described_class.new(csv_path: csv_path).call }
+      .to raise_error(RuntimeError, /staging only/)
+    expect(Case.find_by(title: 'Maria Lopez').photo_url).to be_nil
+  end
+
   it 'imports the fixture with auto matches, review rows, and mugshot rejections' do
     report = described_class.new(csv_path: csv_path).call
 

@@ -90,6 +90,20 @@ RSpec.describe MpvPhotoImport::RowProcessor do
     expect(report.to_h).to include(review_queue: 1, kept: 1)
   end
 
+  it 'reviews instead of writing when the case date changes before the lock' do
+    alice = create_case
+    allow_any_instance_of(Case).to receive(:with_lock).and_wrap_original do |method, *args, &block|
+      alice.update!(date: Date.new(2020, 8, 11))
+      method.call(*args, &block)
+    end
+
+    process
+
+    expect(alice.reload.photo_url).to be_nil
+    expect(CaseMpvPhotoReview.count).to eq(1)
+    expect(report.to_h).to include(auto_matched: 0, review_queue: 1)
+  end
+
   it 'skips a row whose image is not an http url' do
     alice = create_case
 

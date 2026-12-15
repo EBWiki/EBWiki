@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'cgi'
 require 'uri'
 
 require_relative 'text_fragments'
@@ -47,10 +48,19 @@ module MpvPhotoImport
       return '' if url.blank?
 
       uri = URI.parse(url.to_s)
-      [uri.path, uri.query].compact.join(' ').downcase
+      [decoded(uri.path), decoded(uri.query)].compact.join(' ').downcase
     rescue URI::InvalidURIError
-      url.to_s.downcase
+      decoded(url.to_s).downcase
     end
+
+    def decoded(value)
+      return '' if value.blank?
+
+      CGI.unescape(value.to_s)
+    rescue ArgumentError
+      value.to_s
+    end
+    private_class_method :decoded
     private_class_method :url_text
 
     def host_fragment(url)

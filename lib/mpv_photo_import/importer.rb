@@ -19,6 +19,8 @@ module MpvPhotoImport
     end
 
     def call
+      raise 'MPV photo import runs on staging only' if Rails.env.production?
+
       report = Report.new
       logger.info('[MpvPhotoImport] starting import')
 

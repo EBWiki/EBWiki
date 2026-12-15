@@ -11,6 +11,8 @@ RSpec.describe MpvPhotoImport::MugshotUrlRejector do
 
   it 'rejects mugshot text in the image path' do
     expect(described_class.rejected?('https://example.com/mugshot/x.jpg')).to be(true)
+    expect(described_class.rejected?('https://example.com/mug%73hot/a.jpg')).to be(true)
+    expect(described_class.rejected?('https://example.com/booking%20photo.jpg')).to be(true)
   end
 
   it 'allows ordinary news and archive URLs' do

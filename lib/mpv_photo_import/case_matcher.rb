@@ -18,6 +18,10 @@ module MpvPhotoImport
       @row = row
     end
 
+    def scorer_for(case_record)
+      build_scorer(case_record)
+    end
+
     def best_match
       exact = auto_accept_pairs
       return Match.new(exact) if exact.any?

@@ -48,20 +48,27 @@ module MpvPhotoImport
       if match.ambiguous?
         enqueue_reviews(match.candidates, row, ambiguous: true)
       elsif match.scorer.auto_accept?
-        route_auto_match(match.case_record, match.scorer, row)
+        route_auto_match(match.case_record, row)
       else
         enqueue_reviews(match.candidates, row)
       end
     end
 
-    def route_auto_match(case_record, scorer, row)
+    def route_auto_match(case_record, row)
       case_record.with_lock do
         case_record.reload
-        record_locked_auto_match(case_record, scorer, row)
+        record_locked_auto_match(case_record, row)
       end
     end
 
-    def record_locked_auto_match(case_record, scorer, row)
+    def record_locked_auto_match(case_record, row)
+      current = CaseMatcher.new(row).scorer_for(case_record)
+      return enqueue_reviews([[case_record, current]], row) unless current.auto_accept?
+
+      write_current_photo(case_record, current, row)
+    end
+
+    def write_current_photo(case_record, scorer, row)
       if photo_decided?(case_record, row)
         report.record_kept!
       elsif case_record.photo_url.present?
