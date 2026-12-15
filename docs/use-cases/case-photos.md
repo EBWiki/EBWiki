@@ -66,4 +66,4 @@ Making the square needs ImageMagick on the server. The Railway staging image
 does. Steps 3 and 4 do not need it.
 
 The same features, plus a role-play rehearsal scenario for each use case,
-are in the rehearsals repository under `ebwiki/case-photos/features/`.
+are in the rehearsals repository under `ebwiki/case-photos/scenarios/`.
