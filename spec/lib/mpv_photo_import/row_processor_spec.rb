@@ -90,6 +90,28 @@ RSpec.describe MpvPhotoImport::RowProcessor do
     expect(report.to_h).to include(review_queue: 1, kept: 1)
   end
 
+  it 'skips a row whose image is not an http url' do
+    alice = create_case
+
+    process(mpv_row(image: 'not-a-url'))
+
+    expect(alice.reload.photo_url).to be_nil
+    expect(CaseMpvPhotoReview.count).to eq(0)
+    expect(report.to_h).to include(skipped: 1, auto_matched: 0, review_queue: 0)
+  end
+
+  it 'counts a concurrent duplicate review as kept' do
+    create_case
+    create_case
+    allow(CaseMpvPhotoReview).to receive(:exists?).and_return(false)
+    allow(CaseMpvPhotoReview).to receive(:create!).and_raise(ActiveRecord::RecordNotUnique)
+
+    process
+
+    expect(CaseMpvPhotoReview.count).to eq(0)
+    expect(report.to_h).to include(review_queue: 0, kept: 1)
+  end
+
   it 'does not requeue a photo a reviewer already rejected' do
     alice = create_case(photo_url: 'https://example.com/old.jpg', photo_status: 'shown')
     process

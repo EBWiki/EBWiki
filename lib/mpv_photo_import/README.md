@@ -13,9 +13,8 @@ Link-only case photos from Mapping Police Violence (MPV) CSV exports. The import
 
 - A photo a person set to `hidden` or `removed` stays as it is.
 - A case that already shows a different photo keeps it; the new photo goes to the review queue.
-- A review row for the same case and image is not added again on a rerun, whatever its status.
-
-These rows count as `kept` in the report.
+- A row that creates a new `case_mpv_photo_reviews` entry counts as `review_queue`.
+- A rerun that finds that review already stored for the same case and image adds nothing. That rerun counts as `kept`, whatever the existing row's status.
 
 Washington Post sources are out of scope for this importer.
 

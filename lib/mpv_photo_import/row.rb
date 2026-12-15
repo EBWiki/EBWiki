@@ -15,6 +15,7 @@ module MpvPhotoImport
     DEFAULT_CREDIT = 'Mapping Police Violence'
     DEFAULT_SOURCE = 'https://mappingpoliceviolence.org/'
     US_SLASH_DATE = %r{\A\d{1,2}/\d{1,2}/\d{4}\z}
+    ISO_DATE = /\A\d{4}-\d{2}-\d{2}\z/
 
     attr_reader :line_number, :raw
 
@@ -32,10 +33,10 @@ module MpvPhotoImport
       return nil if value.blank?
 
       string = value.to_s.strip
-      if string.match?(US_SLASH_DATE)
+      if string.match?(ISO_DATE)
+        Date.strptime(string, '%Y-%m-%d')
+      elsif string.match?(US_SLASH_DATE)
         Date.strptime(string, '%m/%d/%Y')
-      else
-        Date.parse(string)
       end
     rescue ArgumentError
       nil

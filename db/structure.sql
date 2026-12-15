@@ -1558,6 +1558,13 @@ CREATE INDEX index_calendar_events_on_owner_id ON public.calendar_events USING b
 
 
 --
+-- Name: index_case_mpv_photo_reviews_on_case_and_image; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_case_mpv_photo_reviews_on_case_and_image ON public.case_mpv_photo_reviews USING btree (case_id, victim_image_url);
+
+
+--
 -- Name: index_case_mpv_photo_reviews_on_case_id; Type: INDEX; Schema: public; Owner: -
 --
 

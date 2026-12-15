@@ -29,6 +29,20 @@ RSpec.describe MpvPhotoImport::MatchScorer do
     expect(scorer.review?).to be(false)
   end
 
+  it 'does not treat two empty normalized names as an exact match' do
+    scorer = build_scorer(
+      mpv_name: '---',
+      mpv_date: Date.new(2020, 5, 15),
+      mpv_state: 'CA',
+      case_title: '???',
+      case_date: Date.new(2020, 5, 15),
+      case_state: 'CA'
+    )
+
+    expect(scorer.exact_name?).to be(false)
+    expect(scorer.auto_accept?).to be(false)
+  end
+
   it 'does not auto-accept when the name is only a near match' do
     scorer = build_scorer(
       mpv_name: 'Jon Smith',

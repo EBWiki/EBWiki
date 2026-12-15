@@ -25,7 +25,9 @@ module MpvPhotoImport
     end
 
     def exact_name?
-      normalized_mpv_name == normalized_case_name
+      normalized_mpv_name.present? &&
+        normalized_case_name.present? &&
+        normalized_mpv_name == normalized_case_name
     end
 
     def exact_date?

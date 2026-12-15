@@ -17,5 +17,9 @@ class CreateCaseMpvPhotoReviews < ActiveRecord::Migration[8.1]
     end
 
     add_index :case_mpv_photo_reviews, :status
+    add_index :case_mpv_photo_reviews,
+              %i[case_id victim_image_url],
+              unique: true,
+              name: 'index_case_mpv_photo_reviews_on_case_and_image'
   end
 end

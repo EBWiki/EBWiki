@@ -36,12 +36,22 @@ module MpvPhotoImport
     module_function
 
     def rejected?(image_url, source_page_url: nil, context_text: '')
-      haystack = context_text.to_s.downcase
+      haystack = [context_text, url_text(image_url), url_text(source_page_url)].join(' ').downcase
       uri_host = host_fragment(image_url) + host_fragment(source_page_url)
 
       TextFragments.haystack_includes_any?(uri_host, BLOCKED_HOST_FRAGMENTS) ||
         TextFragments.haystack_includes_any?(haystack, BLOCKED_TEXT_FRAGMENTS)
     end
+
+    def url_text(url)
+      return '' if url.blank?
+
+      uri = URI.parse(url.to_s)
+      [uri.path, uri.query].compact.join(' ').downcase
+    rescue URI::InvalidURIError
+      url.to_s.downcase
+    end
+    private_class_method :url_text
 
     def host_fragment(url)
       return '' if url.blank?

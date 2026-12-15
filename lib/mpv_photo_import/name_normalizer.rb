@@ -9,9 +9,9 @@ module MpvPhotoImport
     def normalize(name)
       return '' if name.blank?
 
-      cleaned = name.to_s.downcase
+      cleaned = name.to_s.strip.downcase
       cleaned = cleaned.gsub(SUFFIX_PATTERN, '')
-      cleaned = cleaned.gsub(/[^a-z0-9\s]/, ' ')
+      cleaned = cleaned.gsub(/[^\p{L}\p{N}\s]/, ' ')
       cleaned.split.join(' ')
     end
   end

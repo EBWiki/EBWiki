@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'uri'
+
 require_relative 'case_matcher'
 require_relative 'mugshot_url_rejector'
 
@@ -18,6 +20,7 @@ module MpvPhotoImport
 
     def call(row)
       return report.record_skipped! unless row.valid_for_matching?
+      return report.record_skipped! unless http_image_url?(row.victim_image_url)
       return report.record_rejected! if mugshot_url?(row)
 
       match = CaseMatcher.new(row).best_match
@@ -34,6 +37,13 @@ module MpvPhotoImport
       MugshotUrlRejector.rejected?(row.victim_image_url, source_page_url: row.photo_source_url)
     end
 
+    def http_image_url?(value)
+      uri = URI.parse(value.to_s)
+      uri.is_a?(URI::HTTP) && uri.host.present?
+    rescue URI::InvalidURIError
+      false
+    end
+
     def route_row(match, row)
       if match.ambiguous?
         enqueue_reviews(match.candidates, row, ambiguous: true)
@@ -45,6 +55,13 @@ module MpvPhotoImport
     end
 
     def route_auto_match(case_record, scorer, row)
+      case_record.with_lock do
+        case_record.reload
+        record_locked_auto_match(case_record, scorer, row)
+      end
+    end
+
+    def record_locked_auto_match(case_record, scorer, row)
       if photo_decided?(case_record, row)
         report.record_kept!
       elsif case_record.photo_url.present?
@@ -86,6 +103,16 @@ module MpvPhotoImport
       CaseMpvPhotoReview.create!(
         review_attributes(row).merge(case: case_record, match_detail: match_detail.to_json)
       )
+    rescue ActiveRecord::RecordNotUnique
+      nil
+    rescue ActiveRecord::RecordInvalid => e
+      raise unless taken_image?(e)
+
+      nil
+    end
+
+    def taken_image?(error)
+      error.record.errors.details[:victim_image_url]&.any? { |detail| detail[:error] == :taken }
     end
 
     def review_attributes(row)

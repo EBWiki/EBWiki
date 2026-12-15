@@ -22,6 +22,14 @@ describe 'mpv_photo_import:run' do
     ENV['CSV_PATH'] = original
   end
 
+  it 'refuses to run in production' do
+    allow(Rails.env).to receive(:production?).and_return(true)
+
+    expect { rake['mpv_photo_import:run'].invoke }
+      .to raise_error(SystemExit, /staging only/)
+    expect(MpvPhotoImport::Importer).not_to have_received(:new)
+  end
+
   it 'prints the counts and succeeds when no row failed' do
     expect { rake['mpv_photo_import:run'].invoke }.to output(/"error_count":0/).to_stdout
   end
