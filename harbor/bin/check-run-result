@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Gate one `harbor run` result read from stdin.
+
+A run counts only when at least one trial finished and none raised. Harbor
+prints `Mean: 0.000` for a run whose trial crashed before it started, so the
+mean alone cannot tell a nop agent scoring 0 from a broken environment.
+
+Usage: harbor run ... 2>&1 | check-run-result --gate oracle|nop --task NAME
+Exit codes: 0 pass, 1 gate failed, 2 no result table in the output.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from dataclasses import dataclass
+
+ROW = re.compile(r"│\s*(\d+)\s*│\s*(\d+)\s*│\s*([0-9]+(?:\.[0-9]+)?)\s*│")
+HEADER = re.compile(r"Trials\s*┃\s*Exceptions\s*┃\s*Mean")
+
+
+@dataclass(frozen=True)
+class RunResult:
+    trials: int
+    exceptions: int
+    mean: float
+
+
+def parse(output: str) -> RunResult | None:
+    """Return the summary row that follows the last Trials/Exceptions/Mean header."""
+    result = None
+    lines = output.splitlines()
+    for index, line in enumerate(lines):
+        if not HEADER.search(line):
+            continue
+        for candidate in lines[index + 1 : index + 4]:
+            match = ROW.search(candidate)
+            if match:
+                result = RunResult(int(match[1]), int(match[2]), float(match[3]))
+                break
+    return result
+
+
+def failures(result: RunResult, gate: str) -> list[str]:
+    reasons = []
+    if result.trials < 1:
+        reasons.append("no trial finished (Trials 0)")
+    if result.exceptions > 0:
+        reasons.append(f"{result.exceptions} trial(s) raised an exception")
+    if gate == "oracle" and result.mean < 1.0:
+        reasons.append(f"oracle mean {result.mean:.3f} is below 1.0")
+    if gate == "nop" and result.mean != 0.0:
+        reasons.append(f"nop mean {result.mean:.3f} is not 0.0")
+    return reasons
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--gate", choices=("oracle", "nop"), required=True)
+    parser.add_argument("--task", default="unknown")
+    args = parser.parse_args(argv)
+
+    result = parse(sys.stdin.read())
+    if result is None:
+        print(f"{args.gate} task={args.task}: FAIL, no Harbor result table found")
+        return 2
+
+    summary = (
+        f"{args.gate} task={args.task} trials={result.trials} "
+        f"exceptions={result.exceptions} mean={result.mean:.3f}"
+    )
+    reasons = failures(result, args.gate)
+    if reasons:
+        print(f"{summary}: FAIL, {'; '.join(reasons)}")
+        return 1
+    print(f"{summary}: PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

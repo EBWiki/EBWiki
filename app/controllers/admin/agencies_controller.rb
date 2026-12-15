@@ -10,13 +10,16 @@ module Admin
     #   send_foo_updated_email(requested_resource)
     # end
 
-    # Override this method to specify custom lookup behavior.
-    # This will be used to set the resource for the `show`, `edit`, and `update`
-    # actions.
-    #
-    # def find_resource(param)
-    #   Foo.find_by!(slug: param)
-    # end
+    # FriendlyId slugs appear in admin URLs after create and update redirects.
+    # Prefer a numeric primary key when the param is all digits and that id exists,
+    # so id-based admin URLs do not collide with another agency's numeric slug.
+    def find_resource(param)
+      if param.to_s.match?(/\A\d+\z/) && Agency.exists?(id: param)
+        Agency.find(param)
+      else
+        Agency.friendly.find(param)
+      end
+    end
 
     # The result of this lookup will be available as `requested_resource`
 

@@ -18,6 +18,12 @@ module EBWiki
     config.active_record.schema_format = :sql
     config.autoload_lib(ignore: %w[assets tasks])
 
+    # Destructive database tasks (db:drop, db:reset, db:purge, db:schema:load,
+    # db:structure:load) refuse to run against these environments unless
+    # DISABLE_DATABASE_ENVIRONMENT_CHECK=1 is set on purpose. Staging holds a
+    # copy of real case data, so it is protected like production.
+    config.active_record.protected_environments = %w[production staging]
+
     # Settings in config/environments/* take precedence over those specified here.
     # Application configuration can go into files in config/initializers
     # -- all .rb files in that directory are automatically loaded after loading
