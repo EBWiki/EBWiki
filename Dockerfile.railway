@@ -8,6 +8,8 @@ ENV BUNDLE_WITHOUT="development:test"
 ENV RAILS_SERVE_STATIC_FILES=true
 ENV RAILS_LOG_TO_STDOUT=true
 
+# Debian's nodejs package ships without npm. npm is needed for the globe
+# bundle build below (npm ci && npm run build in frontend/globe).
 RUN apt-get update -qq && apt-get install -y \
     build-essential \
     libpq-dev \
