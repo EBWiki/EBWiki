@@ -26,6 +26,8 @@ report.to_h
 # => { auto_matched:, review_queue:, rejected:, skipped:, kept:, error_count: }
 ```
 
+Both entry points run only when `Rails.env` is `staging` (`MpvPhotoImport::EnvironmentGuard`). Production, development, test and any other environment are refused: the rake task aborts before it reads `CSV_PATH`, and `Importer#call` raises `MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError` before it reads the CSV. The Railway staging image sets `RAILS_ENV=staging` (`Dockerfile.railway`).
+
 Rake task (staging):
 
 ```bash

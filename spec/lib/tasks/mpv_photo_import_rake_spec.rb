@@ -12,6 +12,11 @@ describe 'mpv_photo_import:run' do
     load Rails.root.join('lib/tasks/mpv_photo_import.rake')
     importer = instance_double(MpvPhotoImport::Importer, call: report)
     allow(MpvPhotoImport::Importer).to receive(:new).and_return(importer)
+    stub_rails_env('staging')
+  end
+
+  def stub_rails_env(name)
+    allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new(name))
   end
 
   around do |example|
@@ -22,12 +27,21 @@ describe 'mpv_photo_import:run' do
     ENV['CSV_PATH'] = original
   end
 
-  it 'refuses to run in production' do
-    allow(Rails.env).to receive(:production?).and_return(true)
+  %w[production development test review].each do |environment|
+    it "refuses to run in #{environment} before reading CSV_PATH" do
+      stub_rails_env(environment)
+      allow(ENV).to receive(:fetch).and_call_original
 
-    expect { rake['mpv_photo_import:run'].invoke }
-      .to raise_error(SystemExit, /staging only/)
-    expect(MpvPhotoImport::Importer).not_to have_received(:new)
+      expect { rake['mpv_photo_import:run'].invoke }
+        .to raise_error(SystemExit, /staging only \(current environment: #{environment}\)/)
+      expect(ENV).not_to have_received(:fetch).with('CSV_PATH', anything)
+      expect(MpvPhotoImport::Importer).not_to have_received(:new)
+    end
+  end
+
+  it 'runs the importer in staging with the CSV_PATH file' do
+    expect { rake['mpv_photo_import:run'].invoke }.to output.to_stdout
+    expect(MpvPhotoImport::Importer).to have_received(:new).with(csv_path: '/tmp/mpv.csv')
   end
 
   it 'prints the counts and succeeds when no row failed' do

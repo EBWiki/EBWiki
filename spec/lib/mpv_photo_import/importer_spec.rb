@@ -22,16 +22,29 @@ RSpec.describe MpvPhotoImport::Importer do
     create(:case, title: 'Paula Review Date', date: Date.new(2021, 8, 23), state: new_york)
   end
 
-  it 'refuses a direct call in production' do
-    allow(Rails.env).to receive(:production?).and_return(true)
+  %w[production development test review].each do |environment|
+    it "refuses a direct call in #{environment} before reading the CSV" do
+      allow(CSV).to receive(:foreach)
+      importer = described_class.new(csv_path: csv_path, environment: environment)
+
+      expect { importer.call }
+        .to raise_error(MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError,
+                        /staging only \(current environment: #{environment}\)/)
+      expect(CSV).not_to have_received(:foreach)
+      expect(Case.where.not(photo_url: nil)).not_to exist
+      expect(CaseMpvPhotoReview.count).to eq(0)
+    end
+  end
+
+  it 'checks Rails.env when no environment is given' do
+    allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new('development'))
 
     expect { described_class.new(csv_path: csv_path).call }
-      .to raise_error(RuntimeError, /staging only/)
-    expect(Case.find_by(title: 'Maria Lopez').photo_url).to be_nil
+      .to raise_error(MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError)
   end
 
   it 'imports the fixture with auto matches, review rows, and mugshot rejections' do
-    report = described_class.new(csv_path: csv_path).call
+    report = described_class.new(csv_path: csv_path, environment: 'staging').call
 
     maria = Case.find_by(title: 'Maria Lopez')
     expect(maria.photo_url).to eq('https://example.com/photos/maria-lopez.jpg')
@@ -45,11 +58,11 @@ RSpec.describe MpvPhotoImport::Importer do
   end
 
   it 'changes nothing when the same file is imported twice' do
-    first = described_class.new(csv_path: csv_path).call
+    first = described_class.new(csv_path: csv_path, environment: 'staging').call
     photos = Case.order(:id).pluck(:photo_url, :photo_status)
     review_count = CaseMpvPhotoReview.count
 
-    second = described_class.new(csv_path: csv_path).call
+    second = described_class.new(csv_path: csv_path, environment: 'staging').call
 
     expect(Case.order(:id).pluck(:photo_url, :photo_status)).to eq(photos)
     expect(CaseMpvPhotoReview.count).to eq(review_count)
@@ -58,7 +71,7 @@ RSpec.describe MpvPhotoImport::Importer do
   end
 
   it 'does not auto-accept when only the name is slightly off' do
-    described_class.new(csv_path: csv_path).call
+    described_class.new(csv_path: csv_path, environment: 'staging').call
 
     john_case = Case.find_by(title: 'John Smith')
     expect(john_case.photo_url).to be_nil
