@@ -4,7 +4,12 @@ module MpvPhotoImport
   # Decides whether the MPV photo import may run in a Rails environment.
   #
   # Only +staging+ is allowed. Production, development, test and any custom
-  # environment are refused, so photo links are written to the staging database only.
+  # environment are refused.
+  #
+  # This checks the Rails environment name, not the connected database. A
+  # process started with RAILS_ENV=staging but a DATABASE_URL that points
+  # somewhere else would pass. Confirm the target database before a run
+  # (see the importer README).
   module EnvironmentGuard
     ALLOWED_ENVIRONMENT = 'staging'
     DENIED_MESSAGE = 'MPV photo import runs on staging only'
