@@ -6,7 +6,7 @@
 # still be unreadable when CSS sets opacity to 0, shrinks it to nothing, moves it off
 # the page, or when another element is drawn on top of it. This check scrolls the
 # element into view, walks its ancestors' computed styles, measures it, and asks the
-# browser which element is on top at the element's centre.
+# browser which element is on top at the centre of each of its painted leaves.
 module OnScreenVisibility
   Report = Struct.new(:found, :visible, :reason, keyword_init: true) do
     def to_s
@@ -48,10 +48,24 @@ module OnScreenVisibility
         return { found: true, visible: false, reason: 'outside the ' + viewportWidth + 'x' + viewportHeight + ' viewport' };
       }
 
-      const x = Math.min(Math.max(rect.left + rect.width / 2, 0), viewportWidth - 1);
-      const y = Math.min(Math.max(rect.top + rect.height / 2, 0), viewportHeight - 1);
-      const topmost = document.elementFromPoint(x, y);
-      if (!topmost || (topmost !== element && !element.contains(topmost))) {
+      // An inline element's centre can fall in a gap between its children, where
+      // the browser reports the parent. So hit-test the centre of each painted
+      // leaf (the element itself when it has no child elements) and pass when the
+      // browser puts at least one of them on top.
+      const paintedLeaves = [element, ...element.querySelectorAll('*')].filter((node) => {
+        const box = node.getBoundingClientRect();
+        return node.childElementCount === 0 && box.width >= 1 && box.height >= 1;
+      });
+      const leaves = paintedLeaves.length > 0 ? paintedLeaves : [element];
+      let topmost = null;
+      const anyLeafOnTop = leaves.some((leaf) => {
+        const box = leaf.getBoundingClientRect();
+        const x = Math.min(Math.max(box.left + box.width / 2, 0), viewportWidth - 1);
+        const y = Math.min(Math.max(box.top + box.height / 2, 0), viewportHeight - 1);
+        topmost = document.elementFromPoint(x, y);
+        return topmost !== null && (topmost === leaf || leaf.contains(topmost));
+      });
+      if (!anyLeafOnTop) {
         return { found: true, visible: false, reason: 'covered by ' + describe(topmost) };
       }
 

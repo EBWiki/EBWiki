@@ -53,7 +53,7 @@ RSpec.describe 'Globe attribution', type: :system do
       use_screen(screen)
       load_globe_with_credits
 
-      expect(page.evaluate_script('document.documentElement.clientWidth')).to eq(screen[:width])
+      expect(page.evaluate_script('window.innerWidth')).to eq(screen[:width])
       credit_text = page.find(credit_area).text
       expect(credit_text).to include('Esri')
       expect(credit_text).to include('OpenStreetMap')
