@@ -6,10 +6,11 @@ module Maps
   # The scope, cache and route helpers are passed in, so tests can use an in-memory cache and a
   # plain relation without stubbing globals.
   #
-  # The payload is stored under a key that carries a generation number. {.expire} moves the
-  # generation on instead of deleting the payload. A request that read the cases before an edit
-  # and writes its payload after the edit then writes under the old generation, which no later
-  # request reads, so it cannot bring the old pins back.
+  # The payload lives under one key, next to the generation number it was built for. {.expire}
+  # moves the generation on. A read serves the stored pins only when their generation is the
+  # current one, and otherwise rebuilds them. A request that read the cases before an edit and
+  # writes after it stores the old generation, so the next read rebuilds instead of serving it.
+  # Using one key means retired payloads are overwritten, not left behind in a file cache.
   #
   # @example
   #   Maps::CasePinSource.new.payload # => [{ lat:, lng:, title:, city:, url: }, ...]
@@ -24,28 +25,24 @@ module Maps
     # @param cache [ActiveSupport::Cache::Store]
     # @return [void]
     def self.expire(cache: Rails.cache)
-      generation(cache)
+      generation(cache:)
       cache.increment(GENERATION_KEY)
     end
 
-    # The key the current payload is stored under.
+    # The generation the cached payload must match to be served. A missing generation starts
+    # from the current time in microseconds, not zero, so a counter the cache evicted never comes
+    # back to a number an old payload used.
     #
     # @param cache [ActiveSupport::Cache::Store]
-    # @return [String]
-    def self.cache_key(cache: Rails.cache)
-      "#{CACHE_KEY}/g#{generation(cache)}"
-    end
+    # @return [Integer]
+    def self.generation(cache: Rails.cache)
+      current = cache.read(GENERATION_KEY, raw: true)
+      return current.to_i if current
 
-    # A missing generation starts from the current time in microseconds, not zero, so a
-    # generation counter the cache evicted never comes back to a number an old payload used.
-    def self.generation(cache)
-      cache.read(GENERATION_KEY, raw: true) || begin
-        start = Process.clock_gettime(Process::CLOCK_REALTIME, :microsecond)
-        cache.write(GENERATION_KEY, start, raw: true, unless_exist: true)
-        cache.read(GENERATION_KEY, raw: true)
-      end
+      start = Process.clock_gettime(Process::CLOCK_REALTIME, :microsecond)
+      cache.write(GENERATION_KEY, start, raw: true, unless_exist: true)
+      cache.read(GENERATION_KEY, raw: true).to_i
     end
-    private_class_method :generation
 
     # @param scope [#find_each] the cases to draw; defaults to cases with coordinates
     # @param cache [ActiveSupport::Cache::Store]
@@ -59,7 +56,13 @@ module Maps
 
     # @return [Array<Hash{Symbol => Object}>] one hash per mappable case, cached for CACHE_TTL
     def payload
-      @cache.fetch(self.class.cache_key(cache: @cache), expires_in: CACHE_TTL) { pins.map(&:to_h) }
+      generation = self.class.generation(cache: @cache)
+      stored = @cache.read(CACHE_KEY)
+      return stored[:pins] if stored.is_a?(Hash) && stored[:generation] == generation
+
+      pins.map(&:to_h).tap do |fresh|
+        @cache.write(CACHE_KEY, { generation:, pins: fresh }, expires_in: CACHE_TTL)
+      end
     end
 
     # Retires the cached payload, so the next {#payload} call reads the database.

@@ -1,7 +1,7 @@
 'use strict';
 
 // Unit tests for lib/assets/javascripts/case_map/case_map.js.
-// Run with: node --test spec/javascript/
+// Run with: node --test spec/javascript/*.test.js
 // They use a fake Leaflet and a fake document, so they need no browser and no npm packages.
 
 const test = require('node:test');
@@ -45,7 +45,7 @@ function fakeDocument(elements = {}) {
 
 // Records what the map code asks Leaflet to do.
 function fakeLeaflet({ withClusters = true } = {}) {
-  const calls = { views: [], tileLayers: [], markers: [], groups: [], iconOptions: null };
+  const calls = { views: [], tileLayers: [], markers: [], groups: [], iconOptions: null, mapOptions: [] };
 
   const layerGroup = (kind) => {
     const group = { kind, layers: [], addLayer(layer) { this.layers.push(layer); return this; } };
@@ -56,7 +56,8 @@ function fakeLeaflet({ withClusters = true } = {}) {
   const leaflet = {
     calls,
     Icon: { Default: { imagePath: undefined, mergeOptions(options) { calls.iconOptions = options; } } },
-    map(container) {
+    map(container, options) {
+      calls.mapOptions.push(options);
       const map = {
         container,
         layers: [],
@@ -224,6 +225,27 @@ test('CaseLocationView centres on the one pin and draws nothing without one', ()
     null
   );
   assert.equal(empty.getAttribute('data-case-map-state'), null);
+});
+
+test('CaseLocationView leaves the mouse wheel to scroll the page and keeps the zoom buttons', () => {
+  const leaflet = fakeLeaflet();
+  const container = mapContainer();
+  const settings = CaseMap.MapSettings.fromElement(container);
+
+  new CaseMap.CaseLocationView({ leaflet, container, pin: albany, settings, document: fakeDocument() }).render();
+
+  assert.deepEqual(leaflet.calls.mapOptions, [{ scrollWheelZoom: false, zoomControl: true }]);
+});
+
+test('CaseMapView keeps Leaflet\'s wheel zoom on the full map page', () => {
+  const leaflet = fakeLeaflet();
+  const container = mapContainer();
+  const settings = CaseMap.MapSettings.fromElement(container);
+
+  new CaseMap.CaseMapView({ leaflet, container, pins: [albany], settings, document: fakeDocument() }).render();
+
+  const options = leaflet.calls.mapOptions[0] || {};
+  assert.notEqual(options.scrollWheelZoom, false);
 });
 
 test('boot draws every case map and case location map in the page', () => {

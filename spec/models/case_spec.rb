@@ -34,28 +34,28 @@ RSpec.describe Case do
     before { allow(Rails).to receive(:cache).and_return(cache) }
 
     let!(:this_case) { create(:case, title: 'Mapped case') }
-    let!(:key_before) { Maps::CasePinSource.cache_key(cache:) }
+    let!(:generation_before) { Maps::CasePinSource.generation(cache:) }
 
-    def current_key
-      Maps::CasePinSource.cache_key(cache:)
+    def current_generation
+      Maps::CasePinSource.generation(cache:)
     end
 
     it 'retires the cached pins when the case is removed' do
       this_case.destroy
 
-      expect(current_key).not_to eq(key_before)
+      expect(current_generation).not_to eq(generation_before)
     end
 
     it 'retires the cached pins when a field shown on the pin changes' do
       this_case.update!(title: 'Renamed case', summary: 'Renamed')
 
-      expect(current_key).not_to eq(key_before)
+      expect(current_generation).not_to eq(generation_before)
     end
 
     it 'keeps the cached pins when only other fields change' do
       this_case.update!(overview: 'A longer overview of the case.', summary: 'Overview')
 
-      expect(current_key).to eq(key_before)
+      expect(current_generation).to eq(generation_before)
     end
   end
 

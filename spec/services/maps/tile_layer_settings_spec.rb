@@ -82,6 +82,24 @@ RSpec.describe Maps::TileLayerSettings do
       expect(described_class.new(url_template: template, attribution_html: '').url_template).to eq(template)
     end
 
+    it 'rejects a template that expands to an address with no host' do
+      expect do
+        described_class.new(url_template: 'https://:443/{z}/{x}/{y}.png', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate, /host/)
+    end
+
+    it 'rejects credentials before the host' do
+      expect do
+        described_class.new(url_template: 'https://user:secret@tiles.example/{z}/{x}/{y}.png', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate, /host/)
+    end
+
+    it 'rejects a template that is not a valid address once expanded' do
+      expect do
+        described_class.new(url_template: 'https://tiles.example/{z}/{x}/{y}.png#a#b', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate, /host/)
+    end
+
     it 'is an ArgumentError, so callers can rescue it generally' do
       expect(described_class::InvalidTemplate.ancestors).to include(ArgumentError)
     end
@@ -104,6 +122,14 @@ RSpec.describe Maps::TileLayerSettings do
                                                      logger: logger, error_reporter: error_reporter)
 
       expect(settings).to eq(described_class.default)
+    end
+
+    it 'falls back to OpenStreetMap for a template with no host' do
+      settings = described_class.from_env_or_default({ 'CASE_MAP_TILE_URL' => 'https://:443/{z}/{x}/{y}.png' },
+                                                     logger: logger, error_reporter: error_reporter)
+
+      expect(settings).to eq(described_class.default)
+      expect(logger).to have_received(:warn).with(/host/)
     end
 
     it 'falls back to OpenStreetMap and reports an unusable setting' do

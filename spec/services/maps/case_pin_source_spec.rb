@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'tmpdir'
 
 RSpec.describe Maps::CasePinSource do
   subject(:source) { described_class.new(cache:) }
@@ -21,14 +22,39 @@ RSpec.describe Maps::CasePinSource do
       expect(payload.first.keys).to eq(%i[lat lng title city url])
     end
 
-    it 'caches the payload under a versioned key' do
+    it 'caches the payload under one versioned key, tagged with the current generation' do
       create(:case, title: 'Cached case')
 
       first_read = source.payload
       create(:case, title: 'Added later')
 
       expect(source.payload).to eq(first_read)
-      expect(cache.read(described_class.cache_key(cache:))).to eq(first_read)
+      expect(cache.read(described_class::CACHE_KEY))
+        .to eq(generation: described_class.generation(cache:), pins: first_read)
+    end
+
+    it 'keeps one payload file in a file cache however many edits come in' do
+      create(:case, title: 'Cached case')
+
+      Dir.mktmpdir do |dir|
+        file_cache = ActiveSupport::Cache::FileStore.new(dir)
+        file_source = described_class.new(cache: file_cache)
+        3.times do
+          file_source.payload
+          file_source.expire
+        end
+        file_source.payload
+
+        expect(Dir.glob(File.join(dir, '**', '*')).count { |path| File.file?(path) }).to eq(2)
+      end
+    end
+
+    it 'rebuilds a payload stored for an older generation' do
+      create(:case, title: 'Current')
+      cache.write(described_class::CACHE_KEY,
+                  { generation: described_class.generation(cache:) - 1, pins: [{ title: 'Stale' }] })
+
+      expect(source.payload.pluck(:title)).to eq(['Current'])
     end
 
     it 'uses the scope it is given' do
@@ -52,12 +78,12 @@ RSpec.describe Maps::CasePinSource do
       expect(source.payload.pluck(:title)).to contain_exactly('Before', 'After')
     end
 
-    it 'moves the cache key on, so later reads ignore the old payload' do
-      old_key = described_class.cache_key(cache:)
+    it 'moves the generation on, so later reads ignore the old payload' do
+      old_generation = described_class.generation(cache:)
 
       source.expire
 
-      expect(described_class.cache_key(cache:)).not_to eq(old_key)
+      expect(described_class.generation(cache:)).to eq(old_generation + 1)
     end
 
     it 'stops a read that started before an edit from writing the old pins back' do
@@ -74,13 +100,13 @@ RSpec.describe Maps::CasePinSource do
     end
   end
 
-  describe '.cache_key' do
-    it 'starts the generation from the clock, not zero, when the cache has none' do
-      expect(described_class.cache_key(cache:)).to match(%r{\Amaps/case_pins/v1/g\d{16,}\z})
+  describe '.generation' do
+    it 'starts from the clock, not zero, when the cache has none' do
+      expect(described_class.generation(cache:)).to be > 10**15
     end
 
-    it 'keeps the same key until something expires it' do
-      expect(described_class.cache_key(cache:)).to eq(described_class.cache_key(cache:))
+    it 'stays the same until something expires it' do
+      expect(described_class.generation(cache:)).to eq(described_class.generation(cache:))
     end
   end
 end

@@ -31,6 +31,9 @@ module Maps
     # Browsers read a backslash as a slash and drop tabs and newlines, so "/\host/..." would
     # load tiles from another host. Spaces and control characters are never needed in a template.
     UNSAFE_CHARACTERS = /[\\\s[:cntrl:]]/
+    # Tile numbers used to expand a template into one real address before accepting it.
+    SAMPLE_VALUES = { '{z}' => '1', '{x}' => '1', '{y}' => '1', '{-y}' => '1', '{s}' => 'a',
+                      '{r}' => '' }.freeze
 
     # @param env [#[]] where to read CASE_MAP_TILE_URL and CASE_MAP_TILE_ATTRIBUTION
     # @return [Maps::TileLayerSettings]
@@ -74,6 +77,7 @@ module Maps
       check_characters!(template)
       check_host!(template)
       check_placeholders!(template)
+      check_sample_address!(template)
     end
 
     def check_characters!(template)
@@ -99,9 +103,25 @@ module Maps
             "tile URL has placeholders Leaflet cannot fill: #{unsupported.join(', ')}"
     end
 
-    def secure_or_local?(template)
-      return true if template.start_with?('https://')
+    # The prefix checks allow "https://:443/{z}/{x}/{y}.png", which expands to an address with no
+    # host. Expanding the template with sample tile numbers catches that and anything else that
+    # is not a real https address, such as credentials before the host.
+    def check_sample_address!(template)
+      return if local_path?(template)
 
+      address = URI.parse(template.gsub(/\{[^}]*\}/, SAMPLE_VALUES))
+      return if address.is_a?(URI::HTTPS) && address.host.present? && address.userinfo.nil?
+
+      raise InvalidTemplate, 'tile URL must expand to an https address with a host'
+    rescue URI::InvalidURIError
+      raise InvalidTemplate, 'tile URL must expand to an https address with a host'
+    end
+
+    def secure_or_local?(template)
+      template.start_with?('https://') || local_path?(template)
+    end
+
+    def local_path?(template)
       template.start_with?('/') && !template.start_with?('//')
     end
   end

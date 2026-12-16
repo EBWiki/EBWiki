@@ -32,12 +32,16 @@ into the app, so the page loads nothing from a third-party script host.
   `maps/case_pins/v1`. Bump the version in the key when the pin shape changes. Removing a
   case, or changing its title, slug, city or coordinates, retires that cache straight away
   (an `after_commit` callback on `Case`), so a removed case drops off the map at once. The
-  payload key carries a generation number that `expire` moves on, so a request that read the
-  cases just before an edit cannot write the old pins back.
+  payload is stored with the generation number it was built for, and `expire` moves the
+  generation on. A read serves the stored pins only when their generation is current, so a
+  request that read the cases just before an edit cannot bring the old pins back. There is one
+  payload key, so retired payloads are overwritten rather than left behind in a file cache.
 - `Maps::TileLayerSettings` (`app/services/maps/tile_layer_settings.rb`) says where tiles
   come from and what credit the map shows. It refuses `http://` URLs, URLs with spaces,
   backslashes or control characters, URLs without `{z}`, `{x}` and `{y}`, and URLs with any
-  placeholder Leaflet cannot fill (only `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}` are allowed). Pages use
+  placeholder Leaflet cannot fill (only `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}` are
+  allowed). It also fills in sample tile numbers and refuses the URL unless the result is an
+  https address with a host and no user name or password. Pages use
   `from_env_or_default`, which logs and reports a refused setting and falls back to
   OpenStreetMap, so a bad setting never takes a case page down.
 - `MapsController#index` puts the pins in `@case_pins`. `MapsHelper` turns the tile settings
@@ -109,7 +113,8 @@ server.
 3. Click a single pin. A popup shows the case title as a link and the city under it.
 4. Click the title in the popup. The case page opens.
 5. On that case page, a small map below the city and date shows one pin at the case's
-   location.
+   location. With the pointer over that map, turn the mouse wheel: the page scrolls and the
+   map does not zoom. The + and − buttons still zoom it.
 6. Open a case that has no location (find one in the console with
    `Case.where(latitude: nil).first`). It shows no map, and the page source has no
    `case_map` script.
