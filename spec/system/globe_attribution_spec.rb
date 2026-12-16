@@ -134,6 +134,75 @@ RSpec.describe 'Globe attribution', type: :system do
     expect(osm).to be_painted_on_screen
   end
 
+  # The logo container passes its own style walk, so a transparent image inside it
+  # must be caught on the image itself.
+  it 'reports the Cesium logo as hidden when only its image or link is transparent' do
+    use_screen(desktop)
+    load_globe_with_credits
+    logo = '.cesium-credit-logoContainer'
+    expect(page).to have_css("#{logo} a img", visible: :all)
+    expect(logo).to be_painted_on_screen
+
+    ["#{logo} img { opacity: 0 !important; }", "#{logo} a { opacity: 0 !important; }"].each do |rule|
+      hide_with_css(rule)
+      expect(logo).not_to be_painted_on_screen, "#{rule} was not detected"
+      remove_hiding_css
+    end
+
+    expect(logo).to be_painted_on_screen
+  end
+
+  # A wrapped credit whose first line shows but whose second line is clipped away
+  # must fail: every line of a credit has to be on screen.
+  it 'reports a wrapped credit as hidden when its second line is clipped' do
+    use_screen(desktop)
+    load_globe_with_credits
+    osm = imagery_credit_selector('osm', imagery_credits['osm'])
+
+    first_line_shows = page.evaluate_script(<<~JS, osm)
+      (function (selector) {
+        const credit = document.querySelector(selector);
+        const bottom = document.querySelector('.cesium-viewer-bottom');
+        for (let width = 400; width >= 60 && credit.getClientRects().length < 2; width -= 5) {
+          bottom.style.width = width + 'px';
+        }
+        if (credit.getClientRects().length < 2) return false;
+        credit.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const firstLine = credit.getClientRects()[0];
+        bottom.style.height = (firstLine.bottom - bottom.getBoundingClientRect().top) + 'px';
+        bottom.style.overflow = 'hidden';
+        const line = credit.getClientRects()[0];
+        const hit = document.elementFromPoint(line.left + line.width / 2, line.top + line.height / 2);
+        return hit === credit || credit.contains(hit);
+      })(arguments[0])
+    JS
+
+    expect(first_line_shows).to be(true), 'could not wrap the credit and clip all but its first line'
+    expect(osm).not_to be_painted_on_screen
+  end
+
+  # elementFromPoint looks through anything with pointer-events: none. An opaque
+  # cover like that still hides the credits, and the check must say so.
+  it 'reports the credits as covered by an opaque cover that ignores the pointer' do
+    use_screen(desktop)
+    load_globe_with_credits
+
+    hide_with_css(<<~CSS)
+      body::after {
+        content: ''; position: fixed; inset: 0; background: #fff; z-index: 2147483647;
+        pointer-events: none;
+      }
+    CSS
+
+    ['.globe-attribution', credit_area].each do |selector|
+      report = OnScreenVisibility.report(page, selector)
+      expect(report.visible).to be(false), "#{selector} was reported painted under the cover"
+      expect(report.reason).to start_with('covered by')
+    end
+    remove_hiding_css
+    expect(credit_area).to be_painted_on_screen
+  end
+
   # Proves the check above can fail: CSS alone, with no JavaScript change, hides
   # the credit area, and the check must report it.
   it 'reports the credit area as hidden when CSS alone hides it' do

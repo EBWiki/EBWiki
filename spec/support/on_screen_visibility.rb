@@ -6,7 +6,8 @@
 # still be unreadable when CSS sets opacity to 0, shrinks it to nothing, moves it off
 # the page, clips it, or when another element is drawn on top of it. This check scrolls
 # the window to the element, walks its ancestors' computed styles, measures it, and asks the
-# browser which element is on top at the centre of each line box of its painted leaves.
+# browser which element is on top at the centre of each line box of its painted leaves,
+# with pointer events turned on so a cover that ignores the pointer still counts.
 module OnScreenVisibility
   Report = Struct.new(:found, :visible, :reason, keyword_init: true) do
     def to_s
@@ -51,30 +52,62 @@ module OnScreenVisibility
         return { found: true, visible: false, reason: 'outside the ' + viewportWidth + 'x' + viewportHeight + ' viewport' };
       }
 
+      // Hidden-by-style check for a leaf, from the leaf up to the element. The walk
+      // above covers the element and its ancestors; this covers what is inside it,
+      // such as a fully transparent logo image inside a visible container.
+      function hiddenInside(leaf) {
+        for (let node = leaf; node && node !== element; node = node.parentElement) {
+          const style = window.getComputedStyle(node);
+          if (style.display === 'none') return 'display: none on ' + describe(node);
+          if (style.visibility === 'hidden' || style.visibility === 'collapse') {
+            return 'visibility: ' + style.visibility + ' on ' + describe(node);
+          }
+          if (parseFloat(style.opacity) === 0) return 'opacity: 0 on ' + describe(node);
+        }
+        return null;
+      }
+
       // An inline element's centre can fall in a gap between its children, or,
-      // when it wraps onto a second line, in the empty space beside its two line
-      // boxes. The browser reports the parent at that point. So hit-test the
-      // centre of each line box (getClientRects) of each painted leaf (the element
-      // itself when it has no child elements) and pass when the browser puts at
-      // least one of them on top.
+      // when it wraps, beside its line boxes, where the browser reports the parent.
+      // So the check works per painted leaf (the element itself when it has no
+      // child elements) and per line box (getClientRects). A leaf counts as painted
+      // only when every one of its line boxes is on top, so a credit whose second
+      // line is clipped fails. The element passes when at least one leaf is painted.
       const lineBoxes = (node) => Array.from(node.getClientRects()).filter((box) => box.width >= 1 && box.height >= 1);
       const paintedLeaves = [element, ...element.querySelectorAll('*')].filter((node) => {
         return node.childElementCount === 0 && lineBoxes(node).length > 0;
       });
       const leaves = paintedLeaves.length > 0 ? paintedLeaves : [element];
-      let topmost = null;
-      const anyLeafOnTop = leaves.some((leaf) => {
-        const boxes = lineBoxes(leaf);
-        return (boxes.length > 0 ? boxes : [leaf.getBoundingClientRect()]).some((box) => {
-          const x = Math.min(Math.max(box.left + box.width / 2, 0), viewportWidth - 1);
-          const y = Math.min(Math.max(box.top + box.height / 2, 0), viewportHeight - 1);
-          topmost = document.elementFromPoint(x, y);
-          return topmost !== null && (topmost === leaf || leaf.contains(topmost));
+
+      // elementFromPoint skips anything with pointer-events: none, so an opaque
+      // cover that ignores the pointer would be looked through. Turn pointer
+      // events on everywhere while hit-testing, so the test goes by what is drawn.
+      const forcePointer = document.createElement('style');
+      forcePointer.textContent = '*, *::before, *::after { pointer-events: auto !important; }';
+      document.head.appendChild(forcePointer);
+      let reason = '';
+      let anyLeafPainted = false;
+      try {
+        anyLeafPainted = leaves.some((leaf) => {
+          const hidden = hiddenInside(leaf);
+          if (hidden) {
+            reason = hidden;
+            return false;
+          }
+          const boxes = lineBoxes(leaf);
+          return (boxes.length > 0 ? boxes : [leaf.getBoundingClientRect()]).every((box) => {
+            const x = Math.min(Math.max(box.left + box.width / 2, 0), viewportWidth - 1);
+            const y = Math.min(Math.max(box.top + box.height / 2, 0), viewportHeight - 1);
+            const topmost = document.elementFromPoint(x, y);
+            if (topmost !== null && (topmost === leaf || leaf.contains(topmost))) return true;
+            reason = 'covered by ' + describe(topmost);
+            return false;
+          });
         });
-      });
-      if (!anyLeafOnTop) {
-        return { found: true, visible: false, reason: 'covered by ' + describe(topmost) };
+      } finally {
+        forcePointer.remove();
       }
+      if (!anyLeafPainted) return { found: true, visible: false, reason: reason };
 
       return { found: true, visible: true, reason: '' };
     })(arguments[0])
