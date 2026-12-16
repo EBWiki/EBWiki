@@ -63,6 +63,54 @@ RSpec.describe 'Maps', type: :request do
     end
   end
 
+  # The pins are cached for hours. An edit that moves or removes a case must
+  # reach the next map request, not wait for the cache to run out.
+  describe 'cached pins after a case changes' do
+    let(:cache) { ActiveSupport::Cache::MemoryStore.new }
+    let!(:moved_case) { create(:case, title: 'Moved case') }
+    let!(:removed_case) { create(:case, title: 'Removed case') }
+
+    before do
+      allow(Rails).to receive(:cache).and_return(cache)
+      get '/maps'
+    end
+
+    def pin_titled(title)
+      embedded_pins(response.body).find { |pin| pin['title'] == title }
+    end
+
+    it 'warms the cache on the first request' do
+      expect(cache.exist?(Maps::CasePinSource::CACHE_KEY)).to be(true)
+      expect(pin_titled('Moved case')).to be_present
+    end
+
+    it 'shows the new position after a case is moved' do
+      moved_case.update!(latitude: 40.7128, longitude: -74.006, summary: 'Moved')
+
+      get '/maps'
+
+      expect(pin_titled('Moved case')).to include('lat' => 40.7128, 'lng' => -74.006)
+    end
+
+    it 'drops the pin after a case loses its coordinates' do
+      moved_case.update!(latitude: nil, longitude: nil, summary: 'No location')
+
+      get '/maps'
+
+      expect(pin_titled('Moved case')).to be_nil
+      expect(pin_titled('Removed case')).to be_present
+    end
+
+    it 'drops the pin after a case is removed' do
+      removed_case.destroy!
+
+      get '/maps'
+
+      expect(pin_titled('Removed case')).to be_nil
+      expect(pin_titled('Moved case')).to be_present
+    end
+  end
+
   describe 'GET /maps/:id' do
     it 'shows the full map instead of an error' do
       create(:case, title: 'Mapped case')
