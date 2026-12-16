@@ -3,3 +3,10 @@
 //= link application.js
 //= link favicon/browserconfig.xml
 //= link favicon/site.webmanifest
+//= link case_map.js
+//= link case_map.css
+//= link leaflet/layers.png
+//= link leaflet/layers-2x.png
+//= link leaflet/marker-icon.png
+//= link leaflet/marker-icon-2x.png
+//= link leaflet/marker-shadow.png

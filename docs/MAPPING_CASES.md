@@ -1,67 +1,112 @@
-# EBWiki Maps:
+# EBWiki case map
 
-## Purpose
+## What it does
 
-The purpose of this document is to describe the re-implementation of 
-mapping cases on [EBWIki.org](https://ebwiki.org). We'll discuss the
-considerations behind the decisions made for the current implementation. The next
-section outlines all parts of the maps deliverable, in order to help people who
-wants to understand how all parts of the solution fit together. Finally, notable
-information and gotchas are reviewed.
+`/maps` shows every case that has a location as a pin on a map of the United States. Pins
+that sit close together are grouped into a numbered cluster, which splits apart as you zoom
+in. Clicking a pin opens a popup with the case title, the city and a link to the case page.
 
-### Motivations
+A case page shows a small map with one pin when the case has a location, and no map when it
+does not.
 
-EBWiki once used Google Maps for a mapping solution, but the Gmaps4Rails plugin
-we had been using was no longer being maintained. While looking at mapping
-solutions, we decided to try [HERE Maps](https://developer.here.com) as a
-provider of mapping services. We also wanted to remove the reliance on a gem as 
-an interface to mapping solutions, having been affected by the lack of 
-maintenance on the [Gmaps4Rails](https://github.com/apneadiving/Google-Maps-for-Rails).
-While there does exist a viable alternative in [google-maps-services-ruby](https://github.com/edwardsamuel/google-maps-services-ruby) for those who want to use Google Maps, the exploration of 
-alternate mapping providers does fulfill other reqirements.
+`/maps/:id` has no page of its own. Older links to it show the full map.
 
-### Mapping Solution
+## Why Leaflet and OpenStreetMap
 
-#### HERE Maps
+EBWiki used Google Maps through the Gmaps4Rails gem until that gem stopped being maintained,
+then the HERE JavaScript SDK, which needed a paid API key. The map now uses
+[Leaflet](https://leafletjs.com) with the
+[Leaflet.markercluster](https://github.com/Leaflet/Leaflet.markercluster) plugin and
+OpenStreetMap tiles. All three are free and open source, need no API key, and are vendored
+into the app, so the page loads nothing from a third-party script host.
 
-We incorporated the [HERE JavaScript SDK](https://developer.here.com/documentation/maps/3.1.19.0/dev_guide/index.html)
-mapping, ui and marker clustering libraries. HERE Technologies has a suite of
-mapping and geo services available that we can use if needed.
+## How the parts fit together
 
-#### Maps Cache
+### Server side
 
-The Cases cache is a JSON of latitude & longitude for all cases that had
-coordinate information. Cases without that data won't be included in the JSON
-document, with a 2 hour [Time To Live (TTL)](https://en.wikipedia.org/wiki/Time_to_live). 
+- `Maps::CasePin` (`app/services/maps/case_pin.rb`) is one case as the map sees it:
+  latitude, longitude, title, city and the path to the case page. `CasePin.for_case`
+  returns nil for a case without usable coordinates.
+- `Maps::CasePinSource` (`app/services/maps/case_pin_source.rb`) builds a pin for every case
+  in `Case.with_location` and caches the list for 12 hours under the key
+  `maps/case_pins/v1`. Bump the version in the key when the pin shape changes.
+- `Maps::TileLayerSettings` (`app/services/maps/tile_layer_settings.rb`) says where tiles
+  come from and what credit the map shows. It refuses `http://` URLs and URLs without
+  `{z}`, `{x}` and `{y}`.
+- `MapsController#index` puts the pins in `@case_pins`. `MapsHelper` turns the tile settings
+  and the marker image paths into data attributes.
+- `app/views/maps/index.html.erb` writes the pins into a
+  `<script type="application/json" data-case-map-pins>` block, escaped with `json_escape`
+  so a case title cannot close the script tag.
+- `app/views/maps/_case_location.html.erb` draws the one-pin map on case pages.
+- `app/views/maps/_assets.html.erb` adds the map's script and stylesheet to the page head
+  through `content_for :head`. Pages without a map load neither.
 
-#### Maps Controller
+### Browser side
 
-The controller gets cases from either the database or cache and then sends
-a string of coordinates that is interpreted in maps.js in order to
-display a map centered on the United States with cases clustered and numbered. The
-map also has a zoom control that changes and updates the number in the
-cluster based upon how many cases fit in the area.
+- `lib/assets/javascripts/case_map.js` is the bundle: Leaflet, the cluster plugin and
+  `case_map/case_map.js`.
+- `lib/assets/javascripts/case_map/case_map.js` reads the data attributes and the pin JSON,
+  checks every pin, builds popups from DOM text nodes (never from HTML strings) and draws the
+  maps. When a map is drawn, its container gets `data-case-map-state="ready"` and
+  `data-marker-count`.
+- `lib/assets/stylesheets/case_map.scss` bundles the Leaflet styles and points Leaflet's
+  image rules at the fingerprinted images.
+- The vendored files and their licences are in `vendor/assets/*/leaflet`. See
+  `vendor/assets/javascripts/leaflet/README.md` for versions and how to upgrade.
 
-#### Maps Helper
+## Tile server
 
-Contains `fetch_cases`, the method to get cases from the db or cache and
-creates a JSON of the case latitude & longitude. 
+By default the map loads tiles from `https://tile.openstreetmap.org/{z}/{x}/{y}.png` and
+shows "© OpenStreetMap contributors" linked to the copyright page, as the
+[OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/) asks.
+That server is run by volunteers for light use. If traffic grows, point the map at another
+provider with two environment variables:
 
-#### maps.js
+| Variable | Meaning |
+| --- | --- |
+| `CASE_MAP_TILE_URL` | Tile URL template. Must start with `https://` or `/` and contain `{z}`, `{x}` and `{y}`. |
+| `CASE_MAP_TILE_ATTRIBUTION` | HTML credit shown in the map corner. Defaults to the OpenStreetMap credit. |
 
-This contains code that gets the list of case coordinates from the cases index
-template as well as the HERE Maps API Key. The coordinates are turned into
-DataPoints which can be put into a Cluster which is then used in the Layer
-that is added to the map.
+The policy forbids automated clients from loading its tiles, so tests never call it.
 
-### Notes & Gotchas
+## Tests
 
-- The MAPS API Key is stored in a Rails ENV Variable ("HERE_MAPS_API_KEY") that
-  is attached to the window object when the application template is rendered.
+| Level | Where | What it covers |
+| --- | --- | --- |
+| Unit (Ruby) | `spec/services/maps/` | Pin building, range checks, caching, tile URL rules |
+| Unit (JavaScript) | `spec/javascript/case_map.test.js` | Pin parsing, popup escaping, map drawing with a fake Leaflet |
+| Helper and view | `spec/helpers/maps_helper_spec.rb`, `spec/views/maps/` | Data attributes and embedded JSON |
+| Request | `spec/requests/maps_spec.rb` | `/maps`, `/maps/:id`, case pages with and without a location, no map assets elsewhere, a hostile title |
+| End to end | `spec/system/case_map_spec.rb` | Headless Chrome draws tiles, markers and popups; screenshots go to `tmp/screenshots` |
 
-- The logic for parsing JSON sent from the controller could be improved, and 
-  I am looking into making improvements to that.
+Run them with:
 
-- We should define a cache purging strategy and figure out whether the TTL
-  should be improved. A dyno restart will suffice to empty the cache, so 
-  the barrier to reset the cache is not high.
+```sh
+bundle exec rspec spec/services/maps spec/helpers/maps_helper_spec.rb spec/views/maps spec/requests/maps_spec.rb spec/system/case_map_spec.rb
+node --test spec/javascript/*.test.js
+```
+
+The system specs need Chrome. They are skipped on a machine without it and fail in CI
+without it. They serve blank tiles from `/tiles` (`spec/support/case_map_tile_stub.rb`).
+
+## Manual test steps
+
+Use a browser on staging (sign in with the staging basic auth when asked) or on a local
+server.
+
+1. Open `/maps`. Map tiles of the United States appear within a few seconds, and the corner
+   shows "© OpenStreetMap contributors".
+2. Look for numbered clusters. Zoom in on one; it splits into smaller clusters and then
+   single pins.
+3. Click a single pin. A popup shows the case title as a link and the city under it.
+4. Click the title in the popup. The case page opens.
+5. On that case page, a small map below the city and date shows one pin at the case's
+   location.
+6. Open a case that has no location (find one in the console with
+   `Case.where(latitude: nil).first`). It shows no map, and the page source has no
+   `case_map` script.
+7. Open the home page. The page source has no `case_map` script or stylesheet.
+8. Open `/maps/1`. The full map appears, not an error page.
+9. Narrow the browser to phone width. The map fills the width and the page does not scroll
+   sideways.

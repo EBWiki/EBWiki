@@ -1,0 +1,64 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe Maps::TileLayerSettings do
+  describe '.from_env' do
+    it 'defaults to the OpenStreetMap tile server and credit' do
+      settings = described_class.from_env({})
+
+      expect(settings.url_template).to eq('https://tile.openstreetmap.org/{z}/{x}/{y}.png')
+      expect(settings.attribution_html).to include('https://www.openstreetmap.org/copyright')
+      expect(settings.attribution_html).to include('OpenStreetMap</a> contributors')
+    end
+
+    it 'uses CASE_MAP_TILE_URL and CASE_MAP_TILE_ATTRIBUTION when set' do
+      settings = described_class.from_env(
+        'CASE_MAP_TILE_URL' => 'https://tiles.example.com/{z}/{x}/{y}.png',
+        'CASE_MAP_TILE_ATTRIBUTION' => 'Example tiles'
+      )
+
+      expect(settings.url_template).to eq('https://tiles.example.com/{z}/{x}/{y}.png')
+      expect(settings.attribution_html).to eq('Example tiles')
+    end
+
+    it 'keeps the OpenStreetMap credit when only the URL is set' do
+      settings = described_class.from_env('CASE_MAP_TILE_URL' => '/tiles/{z}/{x}/{y}.png')
+
+      expect(settings.attribution_html).to eq(described_class::DEFAULT_ATTRIBUTION)
+    end
+
+    it 'treats a blank CASE_MAP_TILE_URL as unset' do
+      expect(described_class.from_env('CASE_MAP_TILE_URL' => ' ')).to eq(described_class.default)
+    end
+  end
+
+  describe '.new' do
+    it 'accepts a path on this site' do
+      expect(described_class.new(url_template: '/tiles/{z}/{x}/{y}.png', attribution_html: ''))
+        .to have_attributes(url_template: '/tiles/{z}/{x}/{y}.png')
+    end
+
+    it 'refuses an http:// template' do
+      expect do
+        described_class.new(url_template: 'http://tile.example.com/{z}/{x}/{y}.png', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate, /https/)
+    end
+
+    it 'refuses a protocol-relative template' do
+      expect do
+        described_class.new(url_template: '//tile.example.com/{z}/{x}/{y}.png', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate)
+    end
+
+    it 'refuses a template missing a placeholder' do
+      expect do
+        described_class.new(url_template: 'https://tile.example.com/{z}/{x}.png', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate, /\{y\}/)
+    end
+
+    it 'is an ArgumentError, so callers can rescue it generally' do
+      expect(described_class::InvalidTemplate.ancestors).to include(ArgumentError)
+    end
+  end
+end
