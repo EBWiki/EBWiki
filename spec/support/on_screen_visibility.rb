@@ -42,8 +42,8 @@ module OnScreenVisibility
         return { found: true, visible: false, reason: 'size ' + rect.width + 'x' + rect.height };
       }
 
-      const viewportWidth = document.documentElement.clientWidth;
-      const viewportHeight = document.documentElement.clientHeight;
+      const viewportWidth = Math.min(document.documentElement.clientWidth, window.innerWidth);
+      const viewportHeight = Math.min(document.documentElement.clientHeight, window.innerHeight);
       if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= viewportWidth || rect.top >= viewportHeight) {
         return { found: true, visible: false, reason: 'outside the ' + viewportWidth + 'x' + viewportHeight + ' viewport' };
       }
