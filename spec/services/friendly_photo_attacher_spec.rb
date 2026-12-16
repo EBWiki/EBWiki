@@ -73,7 +73,7 @@ RSpec.describe FriendlyPhotoAttacher, :versioning do
 
   it 'rolls the portrait back when the history write fails' do
     attacher = described_class.new(record: this_case, hit: hit)
-    allow(attacher).to receive(:rewrite_new_version).and_raise(ActiveRecord::ActiveRecordError)
+    allow(attacher).to receive(:record_history_row).and_raise(ActiveRecord::ActiveRecordError)
 
     expect { attacher.call }.to raise_error(ActiveRecord::ActiveRecordError)
     expect(this_case.reload.default_avatar_url).to be_nil

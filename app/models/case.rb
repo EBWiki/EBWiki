@@ -34,7 +34,12 @@ class Case < ApplicationRecord
   has_many :agencies, through: :case_agencies
   accepts_nested_attributes_for :case_agencies, reject_if: :all_blank, allow_destroy: true
   # Paper Trail
-  has_paper_trail ignore: [:summary], meta: { comment: :edit_summary }
+  has_paper_trail ignore: [:summary], meta: { comment: :edit_summary },
+                  versions: { class_name: 'CaseVersion' }
+
+  # Set for one save to give its history row a comment other than the
+  # editor's summary, such as a reviewed-photo choice. Never stored on the case.
+  attr_accessor :history_comment
 
   # Acts as Follows, for follower functionality
   acts_as_followable
@@ -125,7 +130,7 @@ class Case < ApplicationRecord
   end
 
   def edit_summary
-    summary
+    history_comment.presence || summary
   end
 
   # Try building a slug based on the following fields in

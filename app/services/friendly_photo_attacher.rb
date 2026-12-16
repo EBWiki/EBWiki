@@ -18,8 +18,13 @@ class FriendlyPhotoAttacher
     @record.with_lock do
       previous_id = newest_version_id
       @record.portrait_attribution = FriendlyPhotos::Attribution.from_hit(@hit)
+      # The row is written with its photo comment, so CaseVersion files it as
+      # a photo choice and leaves the case's ordinary edits alone.
+      @record.history_comment = history_comment
       @record.update!(default_avatar_url: @hit.image_url)
-      rewrite_new_version(previous_id)
+      record_history_row(previous_id)
+    ensure
+      @record.history_comment = nil
     end
   end
 
@@ -29,11 +34,8 @@ class FriendlyPhotoAttacher
     version_rows.pick(:id)
   end
 
-  def rewrite_new_version(previous_id)
-    version = version_rows.first
-    return note_unchanged_portrait if version.nil? || version.id == previous_id
-
-    version.update!(comment: history_comment)
+  def record_history_row(previous_id)
+    note_unchanged_portrait if version_rows.pick(:id) == previous_id
   end
 
   # Choosing a portrait that is already saved changes no case field, so
@@ -44,7 +46,7 @@ class FriendlyPhotoAttacher
     fresh = version_rows.first
     return if fresh.nil?
 
-    fresh.update!(comment: history_comment, created_at: Time.current)
+    fresh.update!(created_at: Time.current)
   end
 
   def version_rows
