@@ -16,20 +16,4 @@ RSpec.describe MapsHelper, type: :helper do
       expect(data[:marker_shadow_url]).to match(%r{\A/assets/leaflet/marker-shadow.*\.png\z})
     end
   end
-
-  describe '#case_location_pin' do
-    it 'returns a pin for a case with coordinates' do
-      this_case = create(:case, title: 'Located')
-
-      expect(helper.case_location_pin(this_case)).to have_attributes(title: 'Located',
-                                                                     url: "/cases/#{this_case.slug}")
-    end
-
-    it 'returns nil for a case without coordinates' do
-      this_case = create(:case)
-      this_case.update_columns(latitude: nil, longitude: nil)
-
-      expect(helper.case_location_pin(this_case)).to be_nil
-    end
-  end
 end

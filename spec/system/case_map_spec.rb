@@ -77,13 +77,4 @@ RSpec.describe 'Case map', type: :system do
     click_link 'New York case'
     expect(page).to have_current_path("/cases/#{new_york_case.slug}")
   end
-
-  it 'draws a one-pin location map on a case page' do
-    visit "/cases/#{new_york_case.slug}"
-
-    map = find('#case-location-map[data-case-map-state="ready"]')
-    expect(map['data-marker-count']).to eq('1')
-    expect(page).to have_css('#case-location-map .leaflet-marker-icon[title="New York case"]')
-    save_evidence('case_location_map')
-  end
 end

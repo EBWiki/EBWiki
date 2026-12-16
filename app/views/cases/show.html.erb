@@ -41,7 +41,6 @@
           <%= @this_case.date.to_formatted_s(:long) %>
         </p>
       </h1>
-      <%= render "maps/case_location", this_case: @this_case %>
       <% if @this_case.agencies.present? %>
         <p class="h5">Agencies:
           <% @this_case.agencies.each_with_index do |agency, index| %>

@@ -6,9 +6,6 @@
 that sit close together are grouped into a numbered cluster, which splits apart as you zoom
 in. Clicking a pin opens a popup with the case title, the city and a link to the case page.
 
-A case page shows a small map with one pin when the case has a location, and no map when it
-does not.
-
 `/maps/:id` has no page of its own. Older links to it show the full map.
 
 ## Why Leaflet and OpenStreetMap
@@ -43,13 +40,12 @@ into the app, so the page loads nothing from a third-party script host.
   allowed). It also fills in sample tile numbers and refuses the URL unless the result is an
   https address with a host and no user name or password. Pages use
   `from_env_or_default`, which logs and reports a refused setting and falls back to
-  OpenStreetMap, so a bad setting never takes a case page down.
+  OpenStreetMap, so a bad setting never takes the map page down.
 - `MapsController#index` puts the pins in `@case_pins`. `MapsHelper` turns the tile settings
   and the marker image paths into data attributes.
 - `app/views/maps/index.html.erb` writes the pins into a
   `<script type="application/json" data-case-map-pins>` block, escaped with `json_escape`
   so a case title cannot close the script tag.
-- `app/views/maps/_case_location.html.erb` draws the one-pin map on case pages.
 - `app/views/maps/_assets.html.erb` adds the map's script and stylesheet to the page head
   through `content_for :head`. Pages without a map load neither.
 
@@ -88,7 +84,7 @@ The policy forbids automated clients from loading its tiles, so tests never call
 | Unit (Ruby) | `spec/services/maps/` | Pin building, range checks, caching, tile URL rules |
 | Unit (JavaScript) | `spec/javascript/case_map.test.js` | Pin parsing, popup escaping, map drawing with a fake Leaflet |
 | Helper and view | `spec/helpers/maps_helper_spec.rb`, `spec/views/maps/` | Data attributes and embedded JSON |
-| Request | `spec/requests/maps_spec.rb` | `/maps`, `/maps/:id`, case pages with and without a location, no map assets elsewhere, a hostile title |
+| Request | `spec/requests/maps_spec.rb` | `/maps`, `/maps/:id`, a bad tile setting, no map assets on other pages, a hostile title |
 | End to end | `spec/system/case_map_spec.rb` | Headless Chrome draws tiles, markers and popups; screenshots go to `tmp/screenshots` |
 
 Run them with:
@@ -112,13 +108,8 @@ server.
    single pins.
 3. Click a single pin. A popup shows the case title as a link and the city under it.
 4. Click the title in the popup. The case page opens.
-5. On that case page, a small map below the city and date shows one pin at the case's
-   location. With the pointer over that map, turn the mouse wheel: the page scrolls and the
-   map does not zoom. The + and − buttons still zoom it.
-6. Open a case that has no location (find one in the console with
-   `Case.where(latitude: nil).first`). It shows no map, and the page source has no
-   `case_map` script.
-7. Open the home page. The page source has no `case_map` script or stylesheet.
-8. Open `/maps/1`. The full map appears, not an error page.
-9. Narrow the browser to phone width. The map fills the width and the page does not scroll
+5. On that case page, the page source has no `case_map` script or stylesheet.
+6. Open the home page. The page source has no `case_map` script or stylesheet.
+7. Open `/maps/1`. The full map appears, not an error page.
+8. Narrow the browser to phone width. The map fills the width and the page does not scroll
    sideways.
