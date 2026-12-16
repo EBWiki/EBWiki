@@ -4,7 +4,7 @@ require 'rails_helper'
 
 RSpec.describe CaseVersion, :versioning do
   let(:this_case) { create(:case) }
-  let(:photo_comment) { "#{described_class::PHOTO_CHOICE_PREFIX} 'Jane Doe' (CC BY 4.0)." }
+  let(:photo_comment) { "Applied reviewed profile picture 'Jane Doe' (CC BY 4.0)." }
 
   def edit!(summary)
     this_case.reload.update!(blurb: "Blurb for #{summary}", summary: summary)
