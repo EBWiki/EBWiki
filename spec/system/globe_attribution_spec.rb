@@ -28,10 +28,38 @@ RSpec.describe 'Globe attribution', type: :system do
     )
   end
 
+  # The globe waits on two outside services before it is ready: keyless terrain and
+  # Esri's imagery service (frontend/globe/terrain.js and imagery.js). A slow answer
+  # from either would fail an example before it looks at a credit, so the browser
+  # refuses them at once. The globe then takes its own fallbacks (an ellipsoid and
+  # OpenStreetMap imagery) and still adds both static credits in mapStack.js, so the
+  # credits checked here are Cesium's real ones.
+  def refuse_outside_globe_services
+    browser = page.driver.browser
+    browser.execute_cdp('Network.enable')
+    browser.execute_cdp('Network.setBlockedURLs',
+                        urls: ['*terrain.reearth.land*', '*services.arcgisonline.com*'])
+  end
+
   def load_globe_with_credits
+    refuse_outside_globe_services
     visit globe_maps_path
     expect(page).to have_css('#globe-viewport[data-case-count]', wait: 20)
     expect(page).to have_css('.cesium-widget-credits', text: 'OpenStreetMap', wait: 20)
+  end
+
+  # Which fallbacks the globe took, read from the live viewer.
+  def globe_fallbacks
+    page.evaluate_script(<<~JS)
+      (function () {
+        const viewer = window.__ebwikiGlobeViewer;
+        const layer = viewer.imageryLayers.get(0);
+        return {
+          ellipsoidTerrain: viewer.terrainProvider.getTileDataAvailable(0, 0, 0) === undefined,
+          imageryUrl: layer ? String(layer.imageryProvider.url) : ''
+        };
+      })()
+    JS
   end
 
   # Cesium gives a credit no class of its own, so this marks the innermost element
@@ -76,6 +104,9 @@ RSpec.describe 'Globe attribution', type: :system do
        "(#{screen[:width]}x#{screen[:height]})" do
       use_screen(screen)
       load_globe_with_credits
+      fallbacks = globe_fallbacks
+      expect(fallbacks['ellipsoidTerrain']).to be(true), 'the globe kept the outside terrain'
+      expect(fallbacks['imageryUrl']).to include('tile.openstreetmap.org')
 
       # Confirms the screen size took effect. The phone layout is 393px wide on a 390px
       # screen (a separate 3px overflow), so the browser zooms out slightly.
@@ -181,26 +212,95 @@ RSpec.describe 'Globe attribution', type: :system do
     expect(osm).not_to be_painted_on_screen
   end
 
-  # elementFromPoint looks through anything with pointer-events: none. An opaque
-  # cover like that still hides the credits, and the check must say so.
-  it 'reports the credits as covered by an opaque cover that ignores the pointer' do
+  # elementFromPoint looks through anything with pointer-events: none, so the check
+  # turns pointer events on while it hit-tests. The same cover must then block the
+  # credits when it is opaque, and must not when it is fully transparent.
+  it 'reports a cover that ignores the pointer as blocking when opaque and not when transparent' do
     use_screen(desktop)
     load_globe_with_credits
-
-    hide_with_css(<<~CSS)
+    cover = <<~CSS
       body::after {
         content: ''; position: fixed; inset: 0; background: #fff; z-index: 2147483647;
-        pointer-events: none;
+        pointer-events: none; opacity: %<opacity>s;
       }
     CSS
 
+    hide_with_css(format(cover, opacity: 1))
     ['.globe-attribution', credit_area].each do |selector|
       report = OnScreenVisibility.report(page, selector)
-      expect(report.visible).to be(false), "#{selector} was reported painted under the cover"
-      expect(report.reason).to start_with('covered by')
+      expect(report.visible).to be(false), "#{selector} was reported painted under the opaque cover"
+      expect(report.reason).to include('covered by body')
     end
     remove_hiding_css
-    expect(credit_area).to be_painted_on_screen
+
+    hide_with_css(format(cover, opacity: 0))
+    ['.globe-attribution', credit_area].each do |selector|
+      expect(selector).to be_painted_on_screen
+    end
+    remove_hiding_css
+  end
+
+  # The attribution line's credit words are plain text beside its one link. If a
+  # narrow screen clips the text after the link, the line must fail even though
+  # the link itself is still painted.
+  it 'reports the attribution line as hidden when only its link stays visible' do
+    use_screen(desktop)
+    load_globe_with_credits
+    expect('.globe-attribution').to be_painted_on_screen
+
+    clipped = page.evaluate_script(<<~JS)
+      (function () {
+        const line = document.querySelector('.globe-attribution');
+        const link = line.querySelector('a');
+        line.style.whiteSpace = 'nowrap';
+        line.style.overflow = 'hidden';
+        line.style.boxSizing = 'content-box';
+        line.style.paddingRight = '0';
+        const linkEnd = link.getBoundingClientRect().right;
+        line.style.width = (linkEnd - line.getBoundingClientRect().left + 1) + 'px';
+        return line.scrollWidth > line.clientWidth;
+      })()
+    JS
+
+    expect(clipped).to be(true), 'the text after the link was not clipped'
+    expect('.globe-attribution a').to be_painted_on_screen
+    report = OnScreenVisibility.report(page, '.globe-attribution')
+    expect(report.visible).to be(false), 'the attribution line passed with only its link visible'
+    expect(report.reason).to include('clipped by p.globe-attribution')
+  end
+
+  # A one-line credit whose right end is cut off by a clipping box must fail, even
+  # though the middle of the line is still on top.
+  it 'reports a credit as hidden when a clipping box cuts off the end of its line' do
+    use_screen(desktop)
+    load_globe_with_credits
+    osm = imagery_credit_selector('osm', imagery_credits['osm'])
+
+    middle_on_top = page.evaluate_script(<<~JS, osm)
+      (function (selector) {
+        const credit = document.querySelector(selector);
+        const bottom = document.querySelector('.cesium-viewer-bottom');
+        credit.scrollIntoView({ block: 'center', behavior: 'instant' });
+        bottom.style.whiteSpace = 'nowrap';
+        const line = credit.getBoundingClientRect();
+        const edge = line.left + line.width * 0.7;
+        bottom.style.boxSizing = 'border-box';
+        bottom.style.paddingRight = '0';
+        bottom.style.overflow = 'hidden';
+        bottom.style.width = (edge - bottom.getBoundingClientRect().left) + 'px';
+        const after = credit.getClientRects();
+        if (after.length !== 1) return false;
+        const box = after[0];
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        const middleHit = hit === credit || credit.contains(hit);
+        return middleHit && bottom.getBoundingClientRect().right < box.right;
+      })(arguments[0])
+    JS
+
+    expect(middle_on_top).to be(true), 'could not clip the end of the credit and keep its middle'
+    report = OnScreenVisibility.report(page, osm)
+    expect(report.visible).to be(false), 'a credit with its end clipped was reported painted'
+    expect(report.reason).to include('clipped by div.cesium-viewer-bottom')
   end
 
   # Proves the check above can fail: CSS alone, with no JavaScript change, hides
@@ -237,6 +337,6 @@ RSpec.describe 'Globe attribution', type: :system do
 
     report = OnScreenVisibility.report(page, '.globe-attribution')
     expect(report.visible).to be(false)
-    expect(report.reason).to start_with('covered by')
+    expect(report.reason).to include('covered by')
   end
 end
