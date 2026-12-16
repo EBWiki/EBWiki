@@ -44,8 +44,8 @@ suffixes Jr, Sr, II, III and IV.
 ## Step 2: review
 
 Open `report.csv`. For each row that should become a case, type `import` in the
-`review` column. Leave everything else blank. Only `missing` rows can be imported;
-the importer skips any other row even if it is marked.
+`review` column. Leave everything else blank. Only rows whose report status is `missing` can
+be imported; the importer skips any other row even if it is marked.
 
 ## Step 3: import (dry run first)
 
@@ -59,7 +59,7 @@ if the row is still `missing`, so a second run of the same report creates nothin
 Each new case gets one subject (name and age), one link (`source_url`,
 `source_title`), cause of death `shooting`, and a short overview and blurb built
 from the row. The edit history comment reads "Imported from a reviewed shooting
-records report (GKT-2152)". Existing cases, subjects and links are never updated.
+records report (GKT-2152), run <RUN_ID>". Existing cases, subjects and links are never updated.
 All rows are saved in one transaction: if any row fails, nothing is saved.
 
 Saving a case geocodes its city and state through the app's normal geocoder.
@@ -74,16 +74,39 @@ Saving a case geocodes its city and state through the app's normal geocoder.
 
 ## Rollback
 
-New cases can be found by their edit history comment:
+Each confirmed import has a run ID, printed as "Import committed. Run <RUN_ID>."
+The import also writes the IDs of the cases it created to
+`<report>.run-<RUN_ID>.created.txt`. Keep that file with the approval record.
 
-```ruby
-ids = PaperTrail::Version.where(item_type: 'Case', event: 'create',
-  comment: ShootingRecords::Importer::EDIT_SUMMARY).pluck(:item_id)
-Case.where(id: ids).find_each(&:destroy)  # subjects and links go with them
+To see what one run created, read only:
+
+```sh
+bin/rails "shooting_records:rollback_plan[RUN_ID]"
 ```
 
-Deleting live records needs the same approval as the import. Restoring the backup
-from "Before a live import" is the full rollback.
+It lists only cases whose creation carries that run's edit summary and had no
+signed-in user behind it, so earlier runs and cases people created by hand are left
+out. Check its list against the `.created.txt` file. It sorts the cases into two
+groups:
+
+- **Untouched since import**: no later edits, comments or followers. With the same
+  approval as the import, these can be deleted (`Case.where(id: [...]).find_each(&:destroy)`;
+  their subjects and links go with them).
+- **Needs a decision**: the case gained edits, comments or followers after the
+  import. Deleting it would also delete that later work, and a backup taken before
+  the import doesn't hold it. Don't delete these; a person decides case by case
+  whether to correct the case instead.
+
+The task itself deletes nothing. Restoring the pre-import backup is the full
+rollback only while no case has gained later work.
+
+## Concurrent changes
+
+The importer holds a Postgres advisory lock for its whole transaction, so two
+imports can't check and insert at the same time. It can't stop a person from
+adding the same case through the website during the few seconds an import runs.
+Run the import when no one is entering cases, and run the comparison again after it
+to catch a duplicate.
 
 ## Manual test
 

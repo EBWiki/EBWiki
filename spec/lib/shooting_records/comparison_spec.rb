@@ -42,6 +42,12 @@ RSpec.describe ShootingRecords::Comparison do
     expect(result['Eve Hart'].first(2)).to eq(['existing', kase.id.to_s])
   end
 
+  it 'does not let a title match a shorter name when the subject names disagree' do
+    case_for('John Smith Jones', date: Date.new(2024, 3, 3), title: 'John Smith Jones')
+    result = statuses(['John Smith,2024-03-04,Toledo,OH,,https://e.org/js,JS'])
+    expect(result['John Smith'].first).to eq('missing')
+  end
+
   it 'flags a different name on the same date and place as ambiguous' do
     kase = case_for('Fay Cole', date: Date.new(2024, 5, 5))
     result = statuses(['Faye Coal,2024-05-05,dayton,OH,,https://e.org/f,F'])

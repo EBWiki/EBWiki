@@ -3,8 +3,9 @@
 module ShootingRecords
   # Builds a new case, its subject and its source link from one valid record.
   class CaseBuilder
-    def initialize(record)
+    def initialize(record, summary: Importer::EDIT_SUMMARY)
       @record = record
+      @summary = summary
     end
 
     def create!
@@ -19,14 +20,14 @@ module ShootingRecords
 
     def case_attributes
       { title: @record.name, date: @record.date, city: @record.city, state: @record.state,
-        cause_of_death: 'shooting', overview: sentence, blurb: sentence,
-        summary: Importer::EDIT_SUMMARY }
+        cause_of_death: 'shooting', overview: "#{sentence} Source: #{@record.source_url}",
+        blurb: sentence.truncate(Case::MAX_BLURB_CHARACTERS), summary: @summary }
     end
 
     def sentence
       who = @record.age.present? ? "#{@record.name}, #{@record.age}," : @record.name
       "#{who} was shot by police in #{@record.city}, #{@record.state_code} " \
-        "on #{@record.date.strftime('%B %-d, %Y')}. Source: #{@record.source_url}"
+        "on #{@record.date.strftime('%B %-d, %Y')}."
     end
   end
 end

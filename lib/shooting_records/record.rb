@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'uri'
+
 module ShootingRecords
   # One row of supplied shooting data, with the reasons it can't be used.
   class Record
@@ -47,6 +49,8 @@ module ShootingRecords
     private
 
     def parse_date
+      return nil unless @values['date'].match?(/\A\d{4}-\d{2}-\d{2}\z/)
+
       Date.iso8601(@values['date'])
     rescue Date::Error
       nil
@@ -75,9 +79,16 @@ module ShootingRecords
     end
 
     def url_errors
-      return [] if source_url.blank? || source_url.match?(%r{\Ahttps?://[^\s/]+\.[^\s]+\z})
+      return [] if source_url.blank? || web_address?(source_url)
 
       ["source_url '#{source_url}' is not an http(s) address"]
+    end
+
+    def web_address?(value)
+      uri = URI.parse(value)
+      uri.is_a?(URI::HTTP) && uri.host.to_s.include?('.') && !value.match?(/\s/)
+    rescue URI::InvalidURIError
+      false
     end
   end
 end

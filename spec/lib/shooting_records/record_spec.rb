@@ -34,7 +34,11 @@ RSpec.describe ShootingRecords::Record do
     { 'city' => '' } => 'city is blank',
     { 'source_url' => '' } => 'source_url is blank',
     { 'source_url' => 'javascript:alert(1)' } => 'not an http(s) address',
-    { 'age' => 'thirty' } => 'not a whole number'
+    { 'age' => 'thirty' } => 'not a whole number',
+    { 'date' => '2' * 129 } => 'not YYYY-MM-DD',
+    { 'source_url' => 'https://example.org:bad/x' } => 'not an http(s) address',
+    { 'source_url' => 'ftp://example.org/file' } => 'not an http(s) address',
+    { 'source_url' => 'https://localhost/x' } => 'not an http(s) address'
   }.each do |change, message|
     it "rejects #{change.inspect}" do
       expect(record(change).errors.join).to include(message)

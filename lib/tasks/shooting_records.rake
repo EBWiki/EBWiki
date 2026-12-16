@@ -19,9 +19,30 @@ namespace :shooting_records do
     abort usage if args[:report].blank?
 
     write = ENV['CONFIRM'] == 'import'
-    outcomes = ShootingRecords::Importer.new(File.read(args[:report]), write: write).call
-    puts write ? 'Import committed.' : 'Dry run: nothing was saved. Add CONFIRM=import to write.'
+    importer = ShootingRecords::Importer.new(File.read(args[:report]), write: write)
+    outcomes = importer.call
+    dry_run = 'Dry run: nothing was saved. Add CONFIRM=import to write.'
+    puts write ? "Import committed. Run #{importer.run_id}." : dry_run
     outcomes.each { |o| puts "  line #{o.line} #{o.name}: #{o.action} (#{o.detail})" }
     puts "  total: #{outcomes.map(&:action).tally}"
+    next unless write
+
+    log = "#{args[:report]}.run-#{importer.run_id}.created.txt"
+    File.write(log, outcomes.filter_map(&:case_id).join("\n") + "\n")
+    puts "Created case IDs written to #{log}"
+  end
+
+  desc 'Read-only: list the cases one import run created, and which gained later work'
+  task :rollback_plan, %i[run_id] => :environment do |_task, args|
+    abort 'Usage: rake "shooting_records:rollback_plan[RUN_ID]"' if args[:run_id].blank?
+
+    plan = ShootingRecords::RollbackPlan.new(args[:run_id])
+    puts "Run #{args[:run_id]}: #{plan.entries.size} cases. Nothing is deleted by this task."
+    untouched = plan.untouched.map(&:case_id)
+    puts "Untouched since import (#{untouched.size}): #{untouched.join(' ')}"
+    plan.touched.each do |e|
+      puts "  NEEDS A DECISION case #{e.case_id} #{e.title}: " \
+           "#{e.edits} edits, #{e.comments} comments, #{e.follows} followers"
+    end
   end
 end

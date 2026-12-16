@@ -15,12 +15,12 @@ RSpec.describe ShootingRecords::Importer do
     "#{columns}\n#{rows.join("\n")}"
   end
 
-  def row(name, review: 'import', date: '2024-01-01', url: 'https://e.org/x')
-    "#{name},#{date},Dayton,OH,29,#{url},News story,missing,,no case,#{review}"
+  def row(name, review: 'import', date: '2024-01-01', url: 'https://e.org/x', status: 'missing')
+    "#{name},#{date},Dayton,OH,29,#{url},News story,#{status},,no case,#{review}"
   end
 
   def import(text, write: true)
-    described_class.new(text, write: write, today: today).call
+    described_class.new(text, write: write, today: today, run_id: 'run-1').call
   end
 
   it 'creates the case, subject and source link for an approved missing row', versioning: true do
@@ -31,7 +31,23 @@ RSpec.describe ShootingRecords::Importer do
                                     cause_of_death: 'shooting')
     expect(kase.subjects.map { |s| [s.name, s.age] }).to eq([['Ann Bell', 29]])
     expect(kase.links.map { |l| [l.url, l.title] }).to eq([['https://e.org/x', 'News story']])
-    expect(kase.versions.last.comment).to eq(described_class::EDIT_SUMMARY)
+    expect(kase.versions.last.comment).to eq(described_class.summary_for('run-1'))
+    expect(outcomes.first.case_id).to eq(kase.id)
+  end
+
+  it 'keeps the blurb under the limit and the full source address in the overview' do
+    url = "https://example.org/#{'a' * 460}"
+    import(report(row('Amy Bo', url: url)))
+    kase = Case.find_by!(title: 'Amy Bo')
+    expect(kase.blurb.length).to be <= Case::MAX_BLURB_CHARACTERS
+    expect(kase.overview).to include(url)
+  end
+
+  it 'skips a row marked import whose report status is not missing' do
+    outcomes = nil
+    expect { outcomes = import(report(row('Bea Cy', status: 'invalid'))) }
+      .not_to(change(Case, :count))
+    expect(outcomes.first.detail).to include('report status is "invalid"')
   end
 
   it 'ignores rows that were not marked import' do
