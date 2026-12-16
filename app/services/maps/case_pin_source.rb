@@ -12,11 +12,12 @@ module Maps
   # writes after it stores the old generation, so the next read rebuilds instead of serving it.
   # Using one key means retired payloads are overwritten, not left behind in a file cache.
   #
-  # The stored pins also carry a fingerprint of the cases they were built from: how many there
-  # are, the latest update time and the sum of their ids. A read rebuilds when the fingerprint
-  # no longer matches the database, so a removed or edited case leaves the map even when nothing
+  # The stored pins also carry a fingerprint of the cases they were built from: a digest the
+  # database computes over every pin column of every case in the scope. A read rebuilds when the
+  # fingerprint no longer matches, so a removed or edited case leaves the map even when nothing
   # moved the generation on, for example when a writer stopped between committing the change and
-  # expiring the cache, or an older build without the Case callback made the change.
+  # expiring the cache, or an older build without the Case callback made the change. The digest
+  # reads the pin columns themselves, so it does not depend on update times.
   #
   # @example
   #   Maps::CasePinSource.new.payload # => [{ lat:, lng:, title:, city:, url: }, ...]
@@ -25,6 +26,11 @@ module Maps
     CACHE_KEY = 'maps/case_pins/v1'
     GENERATION_KEY = "#{CACHE_KEY}/generation".freeze
     CACHE_TTL = 12.hours
+    # Every column a pin reads, joined per case and digested in id order by the database.
+    FINGERPRINT_SQL = <<~SQL.squish.freeze
+      md5(string_agg(concat_ws('|', cases.id, cases.slug, cases.title, cases.city,
+                               cases.latitude, cases.longitude), E'\\n' ORDER BY cases.id))
+    SQL
 
     # Retires the cached payload without building a source, for callers such as Case callbacks.
     #
@@ -78,12 +84,12 @@ module Maps
       self.class.expire(cache: @cache)
     end
 
-    # One row that changes whenever a case is added to, removed from or edited within the scope.
+    # Changes whenever a case is added to, removed from or edited within the scope.
     #
-    # @return [Array(Integer, Time, Integer)] case count, latest update time and sum of ids
+    # @return [String, nil] an MD5 digest of the pin columns of every case, in id order; nil when
+    #   the scope is empty
     def fingerprint
-      table = @scope.klass.arel_table
-      @scope.unscope(:order).pick(table[:id].count, table[:updated_at].maximum, table[:id].sum)
+      @scope.unscope(:order, :select).pick(Arel.sql(FINGERPRINT_SQL))
     end
 
     private

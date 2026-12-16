@@ -32,8 +32,9 @@ into the app, so the page loads nothing from a third-party script host.
   payload is stored with the generation number it was built for, and `expire` moves the
   generation on. A read serves the stored pins only when their generation is current, so a
   request that read the cases just before an edit cannot bring the old pins back. The pins
-  are also stored with a fingerprint of the cases (their count, latest update time and sum of
-  ids), and a read rebuilds when the database no longer matches it. So a removed or edited case
+  are also stored with a fingerprint of the cases (an MD5 digest the database computes over
+  every case's id, slug, title, city and coordinates), and a read rebuilds when the database no
+  longer matches it. So a removed or edited case
   leaves the map even if the callback never ran, for example after a crash between the commit
   and the expiry, or when an older build without the callback made the change. There is one
   payload key, so retired payloads are overwritten rather than left behind in a file cache.

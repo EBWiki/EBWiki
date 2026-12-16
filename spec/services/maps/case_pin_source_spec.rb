@@ -26,7 +26,7 @@ RSpec.describe Maps::CasePinSource do
       cached_case = create(:case, title: 'Cached case')
 
       first_read = source.payload
-      cached_case.update_columns(city: 'Changed without a callback or a new update time')
+      cached_case.update_columns(updated_at: 1.day.from_now)
 
       expect(source.payload).to eq(first_read)
       expect(cache.read(described_class::CACHE_KEY))
@@ -51,6 +51,25 @@ RSpec.describe Maps::CasePinSource do
       edited.update_columns(title: 'After', updated_at: 1.minute.from_now)
 
       expect(source.payload.pluck(:title)).to eq(['After'])
+    end
+
+    it 'shows an edit that left the update time behind another case' do
+      edited = create(:case, title: 'Before')
+      create(:case, title: 'Updated last').update_columns(updated_at: 1.day.from_now)
+      source.payload
+
+      edited.update_columns(title: 'After', updated_at: 1.minute.from_now)
+
+      expect(source.payload.pluck(:title)).to contain_exactly('After', 'Updated last')
+    end
+
+    it 'shows an edit that kept the old update time' do
+      edited = create(:case, city: 'Albany')
+      source.payload
+
+      edited.update_columns(city: 'Troy')
+
+      expect(source.payload.pluck(:city)).to eq(['Troy'])
     end
 
     it 'shows a case added in place of a removed one even when nothing expired the cache' do
@@ -134,21 +153,40 @@ RSpec.describe Maps::CasePinSource do
   end
 
   describe '#fingerprint' do
-    it 'counts the cases in the scope, their latest update time and the sum of their ids' do
-      first = create(:case)
-      second = create(:case)
+    it 'is a digest that stays the same while the pins do' do
+      this_case = create(:case)
+      before = source.fingerprint
 
-      expect(source.fingerprint)
-        .to eq([2, Case.maximum(:updated_at), first.id + second.id])
+      this_case.update_columns(updated_at: 1.day.from_now)
+
+      expect(before).to match(/\A\h{32}\z/)
+      expect(source.fingerprint).to eq(before)
+    end
+
+    it 'changes when any pin column changes' do
+      this_case = create(:case)
+
+      changes = { title: 'New title', slug: 'new-slug', city: 'Troy', latitude: 1.5, longitude: 2.5 }
+      changes.each do |column, value|
+        before = source.fingerprint
+        this_case.update_columns(column => value)
+
+        expect(source.fingerprint).not_to eq(before), "#{column} did not change the fingerprint"
+      end
     end
 
     it 'covers only the scope it is given' do
       create(:case, title: 'Included')
+      scoped = described_class.new(scope: Case.with_location.where(title: 'Included'), cache:)
+      before = scoped.fingerprint
+
       create(:case, title: 'Excluded')
 
-      scoped = described_class.new(scope: Case.with_location.where(title: 'Included'), cache:)
+      expect(scoped.fingerprint).to eq(before)
+    end
 
-      expect(scoped.fingerprint.first).to eq(1)
+    it 'is nil when the scope is empty' do
+      expect(source.fingerprint).to be_nil
     end
   end
 
