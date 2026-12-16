@@ -124,6 +124,24 @@ RSpec.describe FriendlyPhotoAttacher, :versioning do
       expect(photo_rows.last).to include('Portrait D')
     end
 
+    it 'keeps an ordinary edit whose summary starts like a photo choice' do
+      lookalike = "Applied reviewed profile picture 'Old photo' (added by hand)."
+      edit!(this_case, lookalike)
+      ['Portrait A', 'Portrait B', 'Portrait C', 'Portrait D'].each { |title| choose!(this_case, title) }
+
+      expect(comments(this_case)).to include(lookalike)
+      expect(this_case.versions.where(event: CaseVersion::PHOTO_CHOICE_EVENT).count).to eq(3)
+    end
+
+    it 'marks a repeat choice of the saved portrait as a photo choice' do
+      this_case.update!(default_avatar_url: portrait)
+      described_class.new(record: this_case.reload, hit: hit).call
+
+      newest = this_case.versions.reorder(id: :desc).first
+      expect(newest.event).to eq(CaseVersion::PHOTO_CHOICE_EVENT)
+      expect(this_case.reload.paper_trail_event).to be_nil
+    end
+
     it 'still drops the oldest ordinary edit past the limit' do
       %w[First Second Third Fourth].each { |summary| edit!(this_case, "#{summary} edit") }
 

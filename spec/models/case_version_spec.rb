@@ -11,8 +11,10 @@ RSpec.describe CaseVersion, :versioning do
   end
 
   def photo_row!(url)
-    this_case.reload.tap { |record| record.history_comment = photo_comment }
-             .update!(default_avatar_url: url)
+    this_case.reload.tap do |record|
+      record.history_comment = photo_comment
+      record.paper_trail_event = described_class::PHOTO_CHOICE_EVENT
+    end.update!(default_avatar_url: url)
   end
 
   it 'is the history class cases use' do
@@ -21,10 +23,10 @@ RSpec.describe CaseVersion, :versioning do
     expect(this_case.versions.first).to be_a(described_class)
   end
 
-  it 'tells a photo choice from an ordinary edit by its comment' do
-    expect(described_class.new(comment: photo_comment)).to be_photo_choice
-    expect(described_class.new(comment: 'Fixed the date')).not_to be_photo_choice
-    expect(described_class.new(comment: nil)).not_to be_photo_choice
+  it 'tells a photo choice from an ordinary edit by its event, not its comment' do
+    expect(described_class.new(event: described_class::PHOTO_CHOICE_EVENT)).to be_photo_choice
+    expect(described_class.new(event: 'update', comment: 'Fixed the date')).not_to be_photo_choice
+    expect(described_class.new(event: 'update', comment: photo_comment)).not_to be_photo_choice
   end
 
   it 'splits rows into photo choices and ordinary edits, counting blank comments as edits' do
@@ -36,6 +38,15 @@ RSpec.describe CaseVersion, :versioning do
 
     expect(rows.photo_choices.pluck(:comment)).to eq([photo_comment])
     expect(rows.ordinary_edits.count).to eq(2)
+  end
+
+  it 'counts an ordinary edit whose summary reads like a photo choice as an ordinary edit' do
+    edit!(photo_comment)
+    4.times { |i| photo_row!("https://upload.wikimedia.org/#{i}.jpg") }
+    rows = this_case.versions.not_creates
+
+    expect(rows.ordinary_edits.pluck(:comment)).to eq([photo_comment])
+    expect(rows.photo_choices.count).to eq(3)
   end
 
   it 'trims only the group the new row belongs to' do
