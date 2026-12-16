@@ -12,6 +12,12 @@ module Maps
   # writes after it stores the old generation, so the next read rebuilds instead of serving it.
   # Using one key means retired payloads are overwritten, not left behind in a file cache.
   #
+  # The stored pins also carry a fingerprint of the cases they were built from: how many there
+  # are, the latest update time and the sum of their ids. A read rebuilds when the fingerprint
+  # no longer matches the database, so a removed or edited case leaves the map even when nothing
+  # moved the generation on, for example when a writer stopped between committing the change and
+  # expiring the cache, or an older build without the Case callback made the change.
+  #
   # @example
   #   Maps::CasePinSource.new.payload # => [{ lat:, lng:, title:, city:, url: }, ...]
   class CasePinSource
@@ -44,7 +50,7 @@ module Maps
       cache.read(GENERATION_KEY, raw: true).to_i
     end
 
-    # @param scope [#find_each] the cases to draw; defaults to cases with coordinates
+    # @param scope [ActiveRecord::Relation] the cases to draw; defaults to cases with coordinates
     # @param cache [ActiveSupport::Cache::Store]
     # @param url_helpers [#case_path]
     def initialize(scope: Case.with_location, cache: Rails.cache,
@@ -56,12 +62,12 @@ module Maps
 
     # @return [Array<Hash{Symbol => Object}>] one hash per mappable case, cached for CACHE_TTL
     def payload
-      generation = self.class.generation(cache: @cache)
+      version = { generation: self.class.generation(cache: @cache), fingerprint: }
       stored = @cache.read(CACHE_KEY)
-      return stored[:pins] if stored.is_a?(Hash) && stored[:generation] == generation
+      return stored[:pins] if current?(stored, version)
 
       pins.map(&:to_h).tap do |fresh|
-        @cache.write(CACHE_KEY, { generation:, pins: fresh }, expires_in: CACHE_TTL)
+        @cache.write(CACHE_KEY, version.merge(pins: fresh), expires_in: CACHE_TTL)
       end
     end
 
@@ -72,7 +78,19 @@ module Maps
       self.class.expire(cache: @cache)
     end
 
+    # One row that changes whenever a case is added to, removed from or edited within the scope.
+    #
+    # @return [Array(Integer, Time, Integer)] case count, latest update time and sum of ids
+    def fingerprint
+      table = @scope.klass.arel_table
+      @scope.unscope(:order).pick(table[:id].count, table[:updated_at].maximum, table[:id].sum)
+    end
+
     private
+
+    def current?(stored, version)
+      stored.is_a?(Hash) && stored.slice(:generation, :fingerprint) == version
+    end
 
     def pins
       @scope.select(:id, :slug, :title, :city, :latitude, :longitude)

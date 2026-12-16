@@ -31,9 +31,12 @@ module Maps
     # Browsers read a backslash as a slash and drop tabs and newlines, so "/\host/..." would
     # load tiles from another host. Spaces and control characters are never needed in a template.
     UNSAFE_CHARACTERS = /[\\\s[:cntrl:]]/
-    # Tile numbers used to expand a template into one real address before accepting it.
+    # Tile numbers used to expand a template into real addresses before accepting it. Leaflet
+    # fills {r} with "@2x" on high-density screens and leaves it empty elsewhere, so the template
+    # is checked both ways.
     SAMPLE_VALUES = { '{z}' => '1', '{x}' => '1', '{y}' => '1', '{-y}' => '1', '{s}' => 'a',
                       '{r}' => '' }.freeze
+    RETINA_SAMPLE_VALUES = SAMPLE_VALUES.merge('{r}' => '@2x').freeze
 
     # @param env [#[]] where to read CASE_MAP_TILE_URL and CASE_MAP_TILE_ATTRIBUTION
     # @return [Maps::TileLayerSettings]
@@ -105,16 +108,22 @@ module Maps
 
     # The prefix checks allow "https://:443/{z}/{x}/{y}.png", which expands to an address with no
     # host. Expanding the template with sample tile numbers catches that and anything else that
-    # is not a real https address, such as credentials before the host.
+    # is not a real https address, such as credentials before the host. Both expansions must
+    # reach the same host, so "{r}" in the host name cannot send high-density screens elsewhere.
     def check_sample_address!(template)
       return if local_path?(template)
 
-      address = URI.parse(template.gsub(/\{[^}]*\}/, SAMPLE_VALUES))
-      return if address.is_a?(URI::HTTPS) && address.host.present? && address.userinfo.nil?
+      hosts = [SAMPLE_VALUES, RETINA_SAMPLE_VALUES].map { |values| sample_host(template, values) }
+      return if hosts.all?(&:present?) && hosts.uniq.one?
 
       raise InvalidTemplate, 'tile URL must expand to an https address with a host'
+    end
+
+    def sample_host(template, values)
+      address = URI.parse(template.gsub(/\{[^}]*\}/, values))
+      address.host if address.is_a?(URI::HTTPS) && address.userinfo.nil?
     rescue URI::InvalidURIError
-      raise InvalidTemplate, 'tile URL must expand to an https address with a host'
+      nil
     end
 
     def secure_or_local?(template)

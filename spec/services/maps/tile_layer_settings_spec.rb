@@ -94,6 +94,18 @@ RSpec.describe Maps::TileLayerSettings do
       end.to raise_error(described_class::InvalidTemplate, /host/)
     end
 
+    it 'rejects {r} in the host name, where a high-density screen would turn it into credentials' do
+      expect do
+        described_class.new(url_template: 'https://tiles{r}.example/{z}/{x}/{y}.png', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate, /host/)
+    end
+
+    it 'rejects {r} where it would end the host name' do
+      expect do
+        described_class.new(url_template: 'https://tiles.example{r}/{z}/{x}/{y}.png', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate, /host/)
+    end
+
     it 'rejects a template that is not a valid address once expanded' do
       expect do
         described_class.new(url_template: 'https://tiles.example/{z}/{x}/{y}.png#a#b', attribution_html: '')

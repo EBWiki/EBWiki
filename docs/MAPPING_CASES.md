@@ -31,14 +31,20 @@ into the app, so the page loads nothing from a third-party script host.
   (an `after_commit` callback on `Case`), so a removed case drops off the map at once. The
   payload is stored with the generation number it was built for, and `expire` moves the
   generation on. A read serves the stored pins only when their generation is current, so a
-  request that read the cases just before an edit cannot bring the old pins back. There is one
+  request that read the cases just before an edit cannot bring the old pins back. The pins
+  are also stored with a fingerprint of the cases (their count, latest update time and sum of
+  ids), and a read rebuilds when the database no longer matches it. So a removed or edited case
+  leaves the map even if the callback never ran, for example after a crash between the commit
+  and the expiry, or when an older build without the callback made the change. There is one
   payload key, so retired payloads are overwritten rather than left behind in a file cache.
 - `Maps::TileLayerSettings` (`app/services/maps/tile_layer_settings.rb`) says where tiles
   come from and what credit the map shows. It refuses `http://` URLs, URLs with spaces,
   backslashes or control characters, URLs without `{z}`, `{x}` and `{y}`, and URLs with any
   placeholder Leaflet cannot fill (only `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}` are
   allowed). It also fills in sample tile numbers and refuses the URL unless the result is an
-  https address with a host and no user name or password. Pages use
+  https address with a host and no user name or password. It does this twice, with `{r}`
+  empty and with `{r}` as `@2x` (what Leaflet uses on high-density screens), and both must
+  reach the same host. Pages use
   `from_env_or_default`, which logs and reports a refused setting and falls back to
   OpenStreetMap, so a bad setting never takes the map page down.
 - `MapsController#index` puts the pins in `@case_pins`. `MapsHelper` turns the tile settings
