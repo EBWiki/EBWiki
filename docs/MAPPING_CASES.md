@@ -30,11 +30,14 @@ into the app, so the page loads nothing from a third-party script host.
 - `Maps::CasePinSource` (`app/services/maps/case_pin_source.rb`) builds a pin for every case
   in `Case.with_location` and caches the list for 12 hours under the key
   `maps/case_pins/v1`. Bump the version in the key when the pin shape changes. Removing a
-  case, or changing its title, slug, city or coordinates, clears that cache straight away
-  (an `after_commit` callback on `Case`), so a removed case drops off the map at once.
+  case, or changing its title, slug, city or coordinates, retires that cache straight away
+  (an `after_commit` callback on `Case`), so a removed case drops off the map at once. The
+  payload key carries a generation number that `expire` moves on, so a request that read the
+  cases just before an edit cannot write the old pins back.
 - `Maps::TileLayerSettings` (`app/services/maps/tile_layer_settings.rb`) says where tiles
   come from and what credit the map shows. It refuses `http://` URLs, URLs with spaces,
-  backslashes or control characters, and URLs without `{z}`, `{x}` and `{y}`. Pages use
+  backslashes or control characters, URLs without `{z}`, `{x}` and `{y}`, and URLs with any
+  placeholder Leaflet cannot fill (only `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}` are allowed). Pages use
   `from_env_or_default`, which logs and reports a refused setting and falls back to
   OpenStreetMap, so a bad setting never takes a case page down.
 - `MapsController#index` puts the pins in `@case_pins`. `MapsHelper` turns the tile settings
@@ -69,7 +72,7 @@ provider with two environment variables:
 
 | Variable | Meaning |
 | --- | --- |
-| `CASE_MAP_TILE_URL` | Tile URL template. Must start with `https://` or `/`, contain `{z}`, `{x}` and `{y}`, and have no spaces, backslashes or control characters. An unusable value is logged and replaced with OpenStreetMap. |
+| `CASE_MAP_TILE_URL` | Tile URL template. Must start with `https://` or `/`, contain `{z}`, `{x}` and `{y}`, use no other placeholders than `{-y}`, `{s}` and `{r}`, and have no spaces, backslashes or control characters. A value that fails these checks is logged and replaced with OpenStreetMap. |
 | `CASE_MAP_TILE_ATTRIBUTION` | HTML credit shown in the map corner. Defaults to the OpenStreetMap credit. |
 
 The policy forbids automated clients from loading its tiles, so tests never call it.

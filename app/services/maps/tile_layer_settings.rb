@@ -24,6 +24,10 @@ module Maps
     DEFAULT_ATTRIBUTION =
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     PLACEHOLDERS = %w[{z} {x} {y}].freeze
+    # Every placeholder Leaflet's tile layer fills in. Any other makes Leaflet throw while
+    # drawing tiles, so the map would show no pins.
+    # @see https://leafletjs.com/reference.html#tilelayer-url-template
+    SUPPORTED_PLACEHOLDERS = %w[{z} {x} {y} {-y} {s} {r}].freeze
     # Browsers read a backslash as a slash and drop tabs and newlines, so "/\host/..." would
     # load tiles from another host. Spaces and control characters are never needed in a template.
     UNSAFE_CHARACTERS = /[\\\s[:cntrl:]]/
@@ -67,18 +71,32 @@ module Maps
     private
 
     def validate_template!(template)
-      if template.match?(UNSAFE_CHARACTERS)
-        raise InvalidTemplate, 'tile URL must not contain spaces, backslashes or control characters'
-      end
+      check_characters!(template)
+      check_host!(template)
+      check_placeholders!(template)
+    end
 
-      unless secure_or_local?(template)
-        raise InvalidTemplate, 'tile URL must start with https:// or be a path on this site'
-      end
+    def check_characters!(template)
+      return unless template.match?(UNSAFE_CHARACTERS)
 
+      raise InvalidTemplate, 'tile URL must not contain spaces, backslashes or control characters'
+    end
+
+    def check_host!(template)
+      return if secure_or_local?(template)
+
+      raise InvalidTemplate, 'tile URL must start with https:// or be a path on this site'
+    end
+
+    def check_placeholders!(template)
       missing = PLACEHOLDERS.reject { |placeholder| template.include?(placeholder) }
-      return if missing.empty?
+      raise InvalidTemplate, "tile URL is missing #{missing.join(', ')}" if missing.any?
 
-      raise InvalidTemplate, "tile URL is missing #{missing.join(', ')}"
+      unsupported = template.scan(/\{[^}]*\}/).uniq - SUPPORTED_PLACEHOLDERS
+      return if unsupported.empty?
+
+      raise InvalidTemplate,
+            "tile URL has placeholders Leaflet cannot fill: #{unsupported.join(', ')}"
     end
 
     def secure_or_local?(template)

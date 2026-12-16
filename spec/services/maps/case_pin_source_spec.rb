@@ -28,7 +28,7 @@ RSpec.describe Maps::CasePinSource do
       create(:case, title: 'Added later')
 
       expect(source.payload).to eq(first_read)
-      expect(cache.read(described_class::CACHE_KEY)).to eq(first_read)
+      expect(cache.read(described_class.cache_key(cache:))).to eq(first_read)
     end
 
     it 'uses the scope it is given' do
@@ -50,6 +50,37 @@ RSpec.describe Maps::CasePinSource do
       source.expire
 
       expect(source.payload.pluck(:title)).to contain_exactly('Before', 'After')
+    end
+
+    it 'moves the cache key on, so later reads ignore the old payload' do
+      old_key = described_class.cache_key(cache:)
+
+      source.expire
+
+      expect(described_class.cache_key(cache:)).not_to eq(old_key)
+    end
+
+    it 'stops a read that started before an edit from writing the old pins back' do
+      this_case = create(:case, title: 'Before')
+      allow(source).to receive(:pins).and_wrap_original do |original|
+        original.call.tap do
+          this_case.update_columns(title: 'After')
+          described_class.expire(cache:)
+        end
+      end
+
+      expect(source.payload.pluck(:title)).to eq(['Before'])
+      expect(described_class.new(cache:).payload.pluck(:title)).to eq(['After'])
+    end
+  end
+
+  describe '.cache_key' do
+    it 'starts the generation from the clock, not zero, when the cache has none' do
+      expect(described_class.cache_key(cache:)).to match(%r{\Amaps/case_pins/v1/g\d{16,}\z})
+    end
+
+    it 'keeps the same key until something expires it' do
+      expect(described_class.cache_key(cache:)).to eq(described_class.cache_key(cache:))
     end
   end
 end

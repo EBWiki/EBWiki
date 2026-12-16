@@ -70,6 +70,18 @@ RSpec.describe Maps::TileLayerSettings do
       end
     end
 
+    it 'rejects a placeholder Leaflet cannot fill, which would stop the map drawing' do
+      expect do
+        described_class.new(url_template: '/tiles/{z}/{x}/{y}/{token}.png', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate, /\{token\}/)
+    end
+
+    it 'accepts every placeholder Leaflet fills in' do
+      template = 'https://{s}.tiles.example/{z}/{x}/{y}{r}.png?flipped={-y}'
+
+      expect(described_class.new(url_template: template, attribution_html: '').url_template).to eq(template)
+    end
+
     it 'is an ArgumentError, so callers can rescue it generally' do
       expect(described_class::InvalidTemplate.ancestors).to include(ArgumentError)
     end
@@ -85,6 +97,13 @@ RSpec.describe Maps::TileLayerSettings do
 
       expect(settings.url_template).to eq('/tiles/{z}/{x}/{y}.png')
       expect(error_reporter).not_to have_received(:report)
+    end
+
+    it 'falls back to OpenStreetMap for a placeholder Leaflet cannot fill' do
+      settings = described_class.from_env_or_default({ 'CASE_MAP_TILE_URL' => 'https://t.example/{z}/{x}/{y}.png?q={foo}' },
+                                                     logger: logger, error_reporter: error_reporter)
+
+      expect(settings).to eq(described_class.default)
     end
 
     it 'falls back to OpenStreetMap and reports an unusable setting' do
