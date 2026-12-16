@@ -34,6 +34,18 @@ describe 'staging:scrub_users_check' do
     expect(user.reload.email).to eq('family@example.com')
   end
 
+  it 'exits non-zero when only a table outside users still holds personal data' do
+    StagingUserScrub.new(other_tables: []).call
+    versions = Class.new(ApplicationRecord) { self.table_name = 'versions' }
+    versions.create!(item_type: 'Case', item_id: 1, event: 'update', ip: '198.51.100.4')
+
+    expect { subject.invoke }
+      .to raise_error(SystemExit)
+      .and output(/real emails: 0.*edit-history IPs: 1/).to_stdout
+      .and output(/Personal data found/).to_stderr
+    expect(versions.first.ip).to eq('198.51.100.4')
+  end
+
   it 'passes after a scrub' do
     StagingUserScrub.new.call
 

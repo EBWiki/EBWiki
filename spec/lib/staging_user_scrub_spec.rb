@@ -102,8 +102,142 @@ RSpec.describe StagingUserScrub do
     it 'summarizes the counts in one line' do
       expect(described_class.new.report.summary).to eq(
         'users: 2, real emails: 2, usable password hashes: 2, ' \
-        'open reset or confirmation tokens: 1, stored sign-in IPs: 1'
+        'open reset or confirmation tokens: 1, stored sign-in IPs: 1, ' \
+        'visitor IPs, user agents, cities and regions: 0, edit-history IPs: 0, message texts: 0, ' \
+        'conversation subjects: 0'
       )
+    end
+  end
+
+  describe 'personal data outside the users table' do
+    def table(name)
+      Class.new(ApplicationRecord) do
+        self.table_name = name
+        self.inheritance_column = :_type_disabled
+      end
+    end
+
+    let(:visits) { table('visits') }
+    let(:versions) { table('versions') }
+    let(:conversations) { table('mailboxer_conversations') }
+    let(:notifications) { table('mailboxer_notifications') }
+
+    before do
+      visits.create!(id: SecureRandom.uuid, user_id: user.id, ip: '203.0.113.9',
+                     user_agent: 'Mozilla/5.0', city: 'Albany', region: 'New York',
+                     country: 'United States', started_at: Time.current)
+      versions.create!(item_type: 'Case', item_id: 1, event: 'update',
+                       whodunnit: user.id.to_s, ip: '198.51.100.4')
+      conversation = conversations.create!(subject: 'About my brother')
+      notifications.create!(type: 'Mailboxer::Message', subject: 'About my brother',
+                            body: 'Private message text', sender_id: user.id,
+                            sender_type: 'User', conversation_id: conversation.id)
+    end
+
+    it 'clears visitor IPs, user agents, cities and regions but keeps the visit rows' do
+      expect { described_class.new.call }.not_to change(visits, :count)
+
+      visit = visits.first
+      expect([visit.ip, visit.user_agent, visit.city, visit.region]).to all(be_nil)
+      expect(visit.country).to eq('United States')
+    end
+
+    it 'clears edit-history IPs but keeps who made each edit' do
+      described_class.new.call
+
+      version = versions.find_by!(item_type: 'Case', item_id: 1)
+      expect(version.ip).to be_nil
+      expect(version.whodunnit).to eq(user.id.to_s)
+    end
+
+    it 'replaces private message text and conversation subjects' do
+      expect { described_class.new.call }.not_to change(notifications, :count)
+
+      expect(notifications.first.attributes.slice('subject', 'body'))
+        .to eq('subject' => 'Message', 'body' => 'Message text removed on staging.')
+      expect(conversations.first.subject).to eq('Conversation')
+    end
+
+    it 'counts what is left in each table, and nothing after the scrub' do
+      expect(described_class.new.report.other_records).to eq(
+        'visitor IPs, user agents, cities and regions' => 1, 'edit-history IPs' => 1,
+        'message texts' => 1, 'conversation subjects' => 1
+      )
+
+      report = described_class.new.call
+      expect(report.other_records.values).to all(be_zero)
+      expect(report).to be_clean
+    end
+
+    it 'is not clean while only these tables still hold personal data' do
+      described_class.new(other_tables: []).call
+
+      expect(described_class.new.report).not_to be_clean
+    end
+
+    it 'counts a row when any single checked field still holds a value' do
+      checks = [
+        [visits, 'ip', '203.0.113.9', 'visitor IPs, user agents, cities and regions'],
+        [visits, 'user_agent', 'Mozilla/5.0', 'visitor IPs, user agents, cities and regions'],
+        [visits, 'city', 'Albany', 'visitor IPs, user agents, cities and regions'],
+        [visits, 'region', 'New York', 'visitor IPs, user agents, cities and regions'],
+        [versions, 'ip', '198.51.100.4', 'edit-history IPs'],
+        [notifications, 'subject', 'About my brother', 'message texts'],
+        [notifications, 'body', 'Private message text', 'message texts'],
+        [conversations, 'subject', 'About my brother', 'conversation subjects']
+      ]
+      described_class.new.call
+
+      checks.each do |model, column, value, label|
+        row = model.first
+        original = row[column]
+        row.update_columns(column => value)
+        report = described_class.new.report
+
+        expect(report.other_records[label]).to eq(1), "#{model.table_name}.#{column} not counted"
+        expect(report).not_to be_clean
+        row.update_columns(column => original)
+      end
+    end
+
+    it 'refuses in production even when the caller passes an allowed environment' do
+      allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new('production'))
+
+      expect { described_class.new(environment: 'test', other_tables: []).call }
+        .to raise_error(StagingUserScrub::RefusedError, /production/)
+      expect(user.reload.email).to eq('family@example.com')
+    end
+
+    it 'leaves these tables alone when it refuses to run' do
+      expect { described_class.new(environment: 'production').call }
+        .to raise_error(StagingUserScrub::RefusedError)
+      expect(visits.first.ip).to eq('203.0.113.9')
+      expect(notifications.first.body).to eq('Private message text')
+    end
+
+    it 'rolls back every change when a later table scrub fails' do
+      failing = instance_double(StagingUserScrub::TableScrub, label: 'failing table')
+      allow(failing).to receive(:call).and_raise(ActiveRecord::StatementInvalid, 'boom')
+      scrub = described_class.new(other_tables: [*StagingUserScrub::OTHER_TABLES, failing])
+
+      expect { scrub.call }.to raise_error(ActiveRecord::StatementInvalid, /boom/)
+      expect(user.reload.email).to eq('family@example.com')
+      expect(visits.first.ip).to eq('203.0.113.9')
+      expect(notifications.first.body).to eq('Private message text')
+    end
+
+    it 'rolls back its own changes when called inside an outer transaction' do
+      failing = instance_double(StagingUserScrub::TableScrub, label: 'failing table')
+      allow(failing).to receive(:call).and_raise(ActiveRecord::StatementInvalid, 'boom')
+      scrub = described_class.new(other_tables: [*StagingUserScrub::OTHER_TABLES, failing])
+
+      ActiveRecord::Base.transaction do
+        expect { scrub.call }.to raise_error(ActiveRecord::StatementInvalid, /boom/)
+        expect(user.reload.email).to eq('family@example.com')
+        expect(visits.first.ip).to eq('203.0.113.9')
+        expect(notifications.first.body).to eq('Private message text')
+        raise ActiveRecord::Rollback
+      end
     end
   end
 end
