@@ -37,7 +37,7 @@ RSpec.describe Maps::CasePinSource do
       expect(source.payload).to eq(first_read)
       expect(cache.read(described_class::CACHE_KEY))
         .to eq(generation: described_class.generation(cache:), fingerprint: source.fingerprint,
-               pins: first_read, checked_at: clock.current)
+               pins: first_read, built_at: clock.current, checked_at: clock.current)
     end
 
     it 'drops a removed case even when nothing expired the cache' do
@@ -93,7 +93,10 @@ RSpec.describe Maps::CasePinSource do
     end
 
     it 'stores the fingerprint of the rows it built, not of an earlier moment' do
-      create(:case, title: 'Kept')
+      kept = create(:case, title: 'Before')
+      source.payload
+      kept.update_columns(title: 'Kept')
+      after_recheck_interval
       inserted = false
       allow(source).to receive(:fingerprint).and_wrap_original do |original|
         original.call.tap do
@@ -163,6 +166,39 @@ RSpec.describe Maps::CasePinSource do
       expect(cache.read(described_class::CACHE_KEY)[:checked_at]).to eq(clock.current)
     end
 
+    it 'keeps the payload\'s lifetime from its build when a check renews it' do
+      create(:case, title: 'Cached case')
+      source.payload
+      clock.current += 2.hours
+      allow(cache).to receive(:write).and_call_original
+
+      source.payload
+
+      expect(cache).to have_received(:write)
+        .with(described_class::CACHE_KEY, hash_including(checked_at: clock.current),
+              expires_in: described_class::CACHE_TTL - 2.hours)
+    end
+
+    it 'rebuilds pins older than the cache lifetime even when the fingerprint still matches' do
+      create(:case, title: 'Current')
+      cache.write(described_class::CACHE_KEY,
+                  { generation: described_class.generation(cache:), fingerprint: source.fingerprint,
+                    pins: [{ title: 'Old' }], built_at: clock.current - described_class::CACHE_TTL,
+                    checked_at: clock.current - 1.hour })
+
+      expect(source.payload.pluck(:title)).to eq(['Current'])
+      expect(cache.read(described_class::CACHE_KEY)[:built_at]).to eq(clock.current)
+    end
+
+    it 'rebuilds a stored payload that has no build time' do
+      create(:case, title: 'Current')
+      cache.write(described_class::CACHE_KEY,
+                  { generation: described_class.generation(cache:), fingerprint: source.fingerprint,
+                    pins: [{ title: 'Old' }] })
+
+      expect(source.payload.pluck(:title)).to eq(['Current'])
+    end
+
     it 'still shows a change that expired the cache within the interval' do
       edited = create(:case, title: 'Before')
       source.payload
@@ -187,7 +223,8 @@ RSpec.describe Maps::CasePinSource do
       create(:case, title: 'Current')
       cache.write(described_class::CACHE_KEY,
                   { generation: described_class.generation(cache:) - 1,
-                    fingerprint: source.fingerprint, pins: [{ title: 'Stale' }] })
+                    fingerprint: source.fingerprint, pins: [{ title: 'Stale' }],
+                    built_at: clock.current, checked_at: clock.current })
 
       expect(source.payload.pluck(:title)).to eq(['Current'])
     end

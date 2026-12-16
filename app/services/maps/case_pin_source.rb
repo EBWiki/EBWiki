@@ -22,7 +22,9 @@ module Maps
   # The fingerprint reads every located case, so a read that served pins verified within the
   # last {FINGERPRINT_RECHECK_INTERVAL} trusts them without computing it again. A change made
   # through the Case callbacks still shows at once, because it moves the generation on; only a
-  # change that skipped them can wait up to that interval.
+  # change that skipped them can wait up to that interval. A check renews only the check time,
+  # never the payload's lifetime, so pins are rebuilt {CACHE_TTL} after they were built however
+  # often they are read.
   #
   # @example
   #   Maps::CasePinSource.new.payload # => [{ lat:, lng:, title:, city:, url: }, ...]
@@ -84,10 +86,12 @@ module Maps
       generation = self.class.generation(cache: @cache)
       stored = @cache.read(CACHE_KEY)
       return stored[:pins] if recently_checked?(stored, generation)
-      return recheck(stored)[:pins] if current?(stored, generation:, fingerprint:)
+      return recheck(stored)[:pins] if within_lifetime?(stored) &&
+                                       current?(stored, generation:, fingerprint:)
 
       rows = pin_rows
-      store(generation:, fingerprint: digest(rows), pins: pins_for(rows))[:pins]
+      store(generation:, fingerprint: digest(rows), pins: pins_for(rows),
+            built_at: @clock.current)[:pins]
     end
 
     # Retires the cached payload, so the next {#payload} call reads the database.
@@ -121,15 +125,26 @@ module Maps
         checked_at <= @clock.current
     end
 
-    # Notes that the stored pins still match the database, so reads within the recheck interval
-    # skip the fingerprint. If the generation moved on meanwhile, the next read rebuilds anyway.
-    def recheck(stored)
-      store(**stored.slice(:generation, :fingerprint, :pins))
+    # A payload with no build time, or one from the future, is not trusted.
+    def within_lifetime?(stored)
+      built_at = stored.is_a?(Hash) && stored[:built_at]
+      built_at.is_a?(Time) && built_at <= @clock.current && remaining_lifetime(built_at).positive?
     end
 
-    def store(generation:, fingerprint:, pins:)
-      entry = { generation:, fingerprint:, pins:, checked_at: @clock.current }
-      @cache.write(CACHE_KEY, entry, expires_in: CACHE_TTL)
+    def remaining_lifetime(built_at)
+      built_at + CACHE_TTL - @clock.current
+    end
+
+    # Notes that the stored pins still match the database, so reads within the recheck interval
+    # skip the fingerprint. The entry keeps its build time, so it still expires CACHE_TTL after
+    # it was built. If the generation moved on meanwhile, the next read rebuilds anyway.
+    def recheck(stored)
+      store(**stored.slice(:generation, :fingerprint, :pins, :built_at))
+    end
+
+    def store(generation:, fingerprint:, pins:, built_at:)
+      entry = { generation:, fingerprint:, pins:, built_at:, checked_at: @clock.current }
+      @cache.write(CACHE_KEY, entry, expires_in: remaining_lifetime(built_at))
       entry
     end
 

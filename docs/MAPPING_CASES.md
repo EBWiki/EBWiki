@@ -42,7 +42,9 @@ into the app, so the page loads nothing from a third-party script host.
   fingerprint reads every located case, so after a read checks it, reads in the next minute
   trust the stored pins without checking again. A change made through the callback still
   shows at once, since it moves the generation on; only a change that skipped the callback
-  can wait up to a minute. There is one
+  can wait up to a minute. A check renews only its own time, not the payload's 12-hour
+  lifetime, so pins are rebuilt 12 hours after they were built however often they are read.
+  There is one
   payload key, so retired payloads are overwritten rather than left behind in a file cache.
 - `Maps::TileLayerSettings` (`app/services/maps/tile_layer_settings.rb`) says where tiles
   come from and what credit the map shows. It refuses `http://` URLs, URLs with spaces,
