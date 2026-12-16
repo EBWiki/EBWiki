@@ -181,6 +181,30 @@ RSpec.describe 'Conversations', type: :request do
       end
     end
 
+    # The rollback above must only undo replies that were not saved. A valid
+    # reply to a trashed conversation still sends once and untrashes it.
+    context 'when the reply is valid and the conversation is in the trash' do
+      before do
+        conversation.move_to_trash(user)
+        sign_in user
+        post "/conversations/#{conversation.id}/reply", params: { message: { body: 'Still here, replying.' } }
+      end
+
+      it 'saves exactly one reply' do
+        expect(conversation.reload.count_messages).to eq 2
+        expect(conversation.messages.where(body: 'Still here, replying.').count).to eq 1
+      end
+
+      it 'says the reply was sent and returns to the conversation' do
+        expect(flash[:notice]).to eq 'Your reply message was successfully sent!'
+        expect(response).to redirect_to conversation_path(conversation)
+      end
+
+      it 'takes the conversation out of the trash, as before' do
+        expect(conversation.reload.is_trashed?(user)).to eq false
+      end
+    end
+
     context 'when not authenticated' do
       before { post "/conversations/#{conversation.id}/reply" }
 
