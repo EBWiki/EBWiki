@@ -6,7 +6,7 @@
 # still be unreadable when CSS sets opacity to 0, shrinks it to nothing, moves it off
 # the page, or when another element is drawn on top of it. This check scrolls the
 # element into view, walks its ancestors' computed styles, measures it, and asks the
-# browser which element is on top at the centre of each of its painted leaves.
+# browser which element is on top at the centre of each line box of its painted leaves.
 module OnScreenVisibility
   Report = Struct.new(:found, :visible, :reason, keyword_init: true) do
     def to_s
@@ -48,22 +48,26 @@ module OnScreenVisibility
         return { found: true, visible: false, reason: 'outside the ' + viewportWidth + 'x' + viewportHeight + ' viewport' };
       }
 
-      // An inline element's centre can fall in a gap between its children, where
-      // the browser reports the parent. So hit-test the centre of each painted
-      // leaf (the element itself when it has no child elements) and pass when the
-      // browser puts at least one of them on top.
+      // An inline element's centre can fall in a gap between its children, or,
+      // when the element wraps onto more than one line, in the empty corner
+      // between its first and last line, where the browser reports the parent.
+      // So hit-test the centre of every line box (getClientRects) of every
+      // painted leaf (the element itself when it has no child elements), and
+      // pass when the browser puts at least one of them on top.
+      const lineBoxes = (node) => Array.from(node.getClientRects()).filter((box) => box.width >= 1 && box.height >= 1);
       const paintedLeaves = [element, ...element.querySelectorAll('*')].filter((node) => {
-        const box = node.getBoundingClientRect();
-        return node.childElementCount === 0 && box.width >= 1 && box.height >= 1;
+        return node.childElementCount === 0 && lineBoxes(node).length > 0;
       });
       const leaves = paintedLeaves.length > 0 ? paintedLeaves : [element];
       let topmost = null;
       const anyLeafOnTop = leaves.some((leaf) => {
-        const box = leaf.getBoundingClientRect();
-        const x = Math.min(Math.max(box.left + box.width / 2, 0), viewportWidth - 1);
-        const y = Math.min(Math.max(box.top + box.height / 2, 0), viewportHeight - 1);
-        topmost = document.elementFromPoint(x, y);
-        return topmost !== null && (topmost === leaf || leaf.contains(topmost));
+        const boxes = lineBoxes(leaf);
+        return (boxes.length > 0 ? boxes : [leaf.getBoundingClientRect()]).some((box) => {
+          const x = Math.min(Math.max(box.left + box.width / 2, 0), viewportWidth - 1);
+          const y = Math.min(Math.max(box.top + box.height / 2, 0), viewportHeight - 1);
+          topmost = document.elementFromPoint(x, y);
+          return topmost !== null && (topmost === leaf || leaf.contains(topmost));
+        });
       });
       if (!anyLeafOnTop) {
         return { found: true, visible: false, reason: 'covered by ' + describe(topmost) };
