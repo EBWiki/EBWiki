@@ -1,0 +1,54 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe SchemaRewriteCacheReset do
+  let(:connection) { ActiveRecord::Base.connection }
+  let(:model) do
+    Class.new(ActiveRecord::Base) do
+      self.table_name = 'schema_rewrite_probes'
+    end
+  end
+
+  around do |example|
+    connection.create_table(:schema_rewrite_probes, force: true) do |t|
+      t.integer :first_value
+      t.integer :moved_value
+      t.integer :last_value
+    end
+    example.run
+  ensure
+    connection.drop_table(:schema_rewrite_probes, if_exists: true)
+  end
+
+  before do
+    connection.execute(<<~SQL.squish)
+      INSERT INTO schema_rewrite_probes (first_value, moved_value, last_value)
+      VALUES (1, 2, 3)
+    SQL
+  end
+
+  # Same shape as the cases.tsv rewrite: drop a column and add it back, so it
+  # moves to the end and `SELECT *` returns the columns in a new order.
+  def move_column_to_end
+    connection.remove_column(:schema_rewrite_probes, :moved_value)
+    connection.add_column(:schema_rewrite_probes, :moved_value, :integer)
+  end
+
+  it 'refuses a statement prepared before the rewrite when it runs inside a transaction' do
+    model.find_by(first_value: 1)
+    move_column_to_end
+
+    expect { model.transaction { model.find_by(first_value: 1) } }
+      .to raise_error(ActiveRecord::PreparedStatementCacheExpired)
+  end
+
+  it 'runs the same statement inside a transaction after the reset' do
+    model.find_by(first_value: 1)
+    move_column_to_end
+
+    described_class.reset!
+
+    expect(model.transaction { model.find_by(first_value: 1) }.last_value).to eq(3)
+  end
+end
