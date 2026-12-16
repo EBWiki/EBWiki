@@ -18,6 +18,7 @@ module EBWiki
 
     # Use structure.sql instead of schema.rb for database schema
     config.active_record.schema_format = :sql
+    config.autoload_lib(ignore: %w[assets tasks])
 
     # Optional HTTP Basic auth for any deployment, switched on by BASIC_AUTH_ENABLED.
     # See lib/env_basic_auth.rb.
