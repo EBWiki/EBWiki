@@ -18,10 +18,11 @@ RSpec.describe Case, 'clearing a reviewed portrait' do
     expect(this_case.portrait_attribution).to be_empty
   end
 
-  it 'leaves no portrait address when there is no upload' do
+  it "falls back to the uploader's default icon when there is no upload" do
     this_case.update!(clear_reviewed_portrait: true)
 
-    expect(this_case.reload.default_avatar_url).to be_nil
+    expect(this_case.reload.default_avatar_url).to eq(this_case.avatar.url)
+    expect(this_case.default_avatar_url).to include('default-user-icon')
   end
 
   it 'changes nothing when the flag is false' do

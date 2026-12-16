@@ -57,7 +57,8 @@ RSpec.describe 'Case edit form portrait', type: :request do
       cleared = clear('1')
 
       expect(response).to be_redirect
-      expect(cleared.default_avatar_url).to be_nil
+      expect(cleared.default_avatar_url).not_to eq(portrait)
+      expect(cleared.default_avatar_url).to include('default-user-icon')
       expect(cleared.portrait_attribution).to be_empty
     end
 
