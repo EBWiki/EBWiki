@@ -114,6 +114,43 @@ NewsSuggestions::Ranker.new.call(profile, report.candidates)
 5. Inspect the returned candidates locally. Record only redacted field names
    and counts. Do not issue a separate request to capture a raw response.
 
+## Scoring the 20-case staging sample
+
+The epic's last check is a labeled sample of 20 cases on staging. Its
+scoring rule is fixed in `NewsSuggestions::SampleScore` before any sample
+runs, so the result cannot move the bar.
+
+For each case, record its `Fetcher` report, the Ranker's top 3
+suggestions, and a person's judgment of each shown address (relevant or
+not). Then:
+
+```ruby
+entries = cases.map do |kase|
+  NewsSuggestions::SampleScore::Entry.new(case_id: kase.id, report: report, suggestions: top3,
+                                          judgments: { 'https://...' => true })
+end
+result = NewsSuggestions::SampleScore.new.call(entries)
+result.ready?   # true only if result.problems is empty
+```
+
+The run is ready only when all of these hold:
+
+| Rule | Why |
+| --- | --- |
+| At least 20 cases, each once | The sample size the ticket names. |
+| At least 90% of the cases' searches fully answered (no throttled or failed phrase) | A run where most searches were throttled must not pass on the few that answered. |
+| Every shown suggestion has a judgment, and at least 20 were judged | A share of 3 out of 3 says little. |
+| At least 80% of judged suggestions are relevant | The ticket's success bar. |
+
+Only cases whose search fully answered count toward the relevant share.
+The result also reports cases with no suggestions (`no_results`) and
+cases with a throttled or a failed phrase, so a report shows all of
+them, not only the share.
+
+Fetching and ranking never create a link: the flow spec runs them twice
+and checks that the `links` table is unchanged. Accepting a suggestion is
+slice 3's job.
+
 ## Not yet proven
 
 - The exact fields of a populated reply. The parser uses URL and title.
