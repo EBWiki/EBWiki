@@ -26,10 +26,12 @@ module Maps
     CACHE_KEY = 'maps/case_pins/v1'
     GENERATION_KEY = "#{CACHE_KEY}/generation".freeze
     CACHE_TTL = 12.hours
-    # Every column a pin reads, joined per case and digested in id order by the database.
+    # Every column a pin reads, as one JSON array per case, digested in id order by the database.
+    # JSON quotes and escapes each value, so moving text from one column to another always
+    # changes the digest.
     FINGERPRINT_SQL = <<~SQL.squish.freeze
-      md5(string_agg(concat_ws('|', cases.id, cases.slug, cases.title, cases.city,
-                               cases.latitude, cases.longitude), E'\\n' ORDER BY cases.id))
+      md5(string_agg(json_build_array(cases.id, cases.slug, cases.title, cases.city,
+                                      cases.latitude, cases.longitude)::text, ',' ORDER BY cases.id))
     SQL
 
     # Retires the cached payload without building a source, for callers such as Case callbacks.

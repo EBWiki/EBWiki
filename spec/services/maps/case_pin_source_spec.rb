@@ -72,6 +72,15 @@ RSpec.describe Maps::CasePinSource do
       expect(source.payload.pluck(:city)).to eq(['Troy'])
     end
 
+    it 'shows text moved between columns, even across characters that could be separators' do
+      edited = create(:case, title: 'Alice|Bob', city: 'Albany')
+      source.payload
+
+      edited.update_columns(title: 'Alice', city: 'Bob|Albany')
+
+      expect(source.payload.first.values_at(:title, :city)).to eq(['Alice', 'Bob|Albany'])
+    end
+
     it 'shows a case added in place of a removed one even when nothing expired the cache' do
       create(:case, title: 'Kept')
       removed = create(:case, title: 'Removed')
