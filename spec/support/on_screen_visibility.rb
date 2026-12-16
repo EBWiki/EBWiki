@@ -4,9 +4,9 @@
 #
 # Capybara's own visibility check only looks at display and visibility. A credit can
 # still be unreadable when CSS sets opacity to 0, shrinks it to nothing, moves it off
-# the page, or when another element is drawn on top of it. This check scrolls the
-# element into view, walks its ancestors' computed styles, measures it, and asks the
-# browser which element is on top at the centre of each of its painted leaves.
+# the page, clips it, or when another element is drawn on top of it. This check scrolls
+# the window to the element, walks its ancestors' computed styles, measures it, and asks the
+# browser which element is on top at the centre of each line box of its painted leaves.
 module OnScreenVisibility
   Report = Struct.new(:found, :visible, :reason, keyword_init: true) do
     def to_s
@@ -26,7 +26,10 @@ module OnScreenVisibility
       const element = document.querySelector(selector);
       if (!element) return { found: false, visible: false, reason: 'no element matches ' + selector };
 
-      element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      // Scroll the window only. scrollIntoView would also scroll a box with
+      // overflow: hidden, which a reader can't do, and so reveal a clipped credit.
+      const start = element.getBoundingClientRect();
+      window.scrollBy({ top: start.top + start.height / 2 - window.innerHeight / 2, behavior: 'instant' });
 
       for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
         const style = window.getComputedStyle(node);
@@ -48,22 +51,26 @@ module OnScreenVisibility
         return { found: true, visible: false, reason: 'outside the ' + viewportWidth + 'x' + viewportHeight + ' viewport' };
       }
 
-      // An inline element's centre can fall in a gap between its children, where
-      // the browser reports the parent. So hit-test the centre of each painted
-      // leaf (the element itself when it has no child elements) and pass when the
-      // browser puts at least one of them on top.
+      // An inline element's centre can fall in a gap between its children, or,
+      // when it wraps onto a second line, in the empty space beside its two line
+      // boxes. The browser reports the parent at that point. So hit-test the
+      // centre of each line box (getClientRects) of each painted leaf (the element
+      // itself when it has no child elements) and pass when the browser puts at
+      // least one of them on top.
+      const lineBoxes = (node) => Array.from(node.getClientRects()).filter((box) => box.width >= 1 && box.height >= 1);
       const paintedLeaves = [element, ...element.querySelectorAll('*')].filter((node) => {
-        const box = node.getBoundingClientRect();
-        return node.childElementCount === 0 && box.width >= 1 && box.height >= 1;
+        return node.childElementCount === 0 && lineBoxes(node).length > 0;
       });
       const leaves = paintedLeaves.length > 0 ? paintedLeaves : [element];
       let topmost = null;
       const anyLeafOnTop = leaves.some((leaf) => {
-        const box = leaf.getBoundingClientRect();
-        const x = Math.min(Math.max(box.left + box.width / 2, 0), viewportWidth - 1);
-        const y = Math.min(Math.max(box.top + box.height / 2, 0), viewportHeight - 1);
-        topmost = document.elementFromPoint(x, y);
-        return topmost !== null && (topmost === leaf || leaf.contains(topmost));
+        const boxes = lineBoxes(leaf);
+        return (boxes.length > 0 ? boxes : [leaf.getBoundingClientRect()]).some((box) => {
+          const x = Math.min(Math.max(box.left + box.width / 2, 0), viewportWidth - 1);
+          const y = Math.min(Math.max(box.top + box.height / 2, 0), viewportHeight - 1);
+          topmost = document.elementFromPoint(x, y);
+          return topmost !== null && (topmost === leaf || leaf.contains(topmost));
+        });
       });
       if (!anyLeafOnTop) {
         return { found: true, visible: false, reason: 'covered by ' + describe(topmost) };

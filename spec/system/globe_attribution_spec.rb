@@ -110,6 +110,30 @@ RSpec.describe 'Globe attribution', type: :system do
     end
   end
 
+  # Cesium's Viewer lays the credits out inline, so on a narrow screen one credit can
+  # wrap onto two lines. The centre of its outer box then lands beside both lines,
+  # where the browser reports div.cesium-viewer-bottom. The check must still pass.
+  it 'reports a credit that wraps onto two lines as painted' do
+    use_screen(desktop)
+    load_globe_with_credits
+    osm = imagery_credit_selector('osm', imagery_credits['osm'])
+
+    wrapped = page.evaluate_script(<<~JS, osm)
+      (function (selector) {
+        const credit = document.querySelector(selector);
+        const bottom = document.querySelector('.cesium-viewer-bottom');
+        for (let width = 400; width >= 60; width -= 5) {
+          bottom.style.width = width + 'px';
+          if (credit.getClientRects().length > 1) return true;
+        }
+        return false;
+      })(arguments[0])
+    JS
+
+    expect(wrapped).to be(true), 'no width of .cesium-viewer-bottom made the OpenStreetMap credit wrap'
+    expect(osm).to be_painted_on_screen
+  end
+
   # Proves the check above can fail: CSS alone, with no JavaScript change, hides
   # the credit area, and the check must report it.
   it 'reports the credit area as hidden when CSS alone hides it' do
@@ -121,7 +145,8 @@ RSpec.describe 'Globe attribution', type: :system do
       "#{credit_area} { display: none !important; }",
       "#{credit_area} { visibility: hidden !important; }",
       "#{credit_area} { opacity: 0 !important; }",
-      "#{credit_area} { position: fixed !important; left: -10000px !important; }"
+      "#{credit_area} { position: fixed !important; left: -10000px !important; }",
+      '.cesium-viewer-bottom { height: 1px !important; overflow: hidden !important; }'
     ].each do |rule|
       hide_with_css(rule)
       expect(credit_area).not_to be_painted_on_screen, "#{rule} was not detected"
