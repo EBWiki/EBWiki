@@ -28,11 +28,12 @@ RSpec.describe SchemaRewriteCacheReset do
     SQL
   end
 
-  # Same shape as the cases.tsv rewrite: drop a column and add it back, so it
-  # moves to the end and `SELECT *` returns the columns in a new order.
+  # Same shape as the cases.tsv rewrite: drop a column and add it back with raw
+  # ALTER TABLE, so it moves to the end and `SELECT *` returns the columns in a
+  # new order. Rails' own add_column clears the statement cache; raw SQL doesn't.
   def move_column_to_end
-    connection.remove_column(:schema_rewrite_probes, :moved_value)
-    connection.add_column(:schema_rewrite_probes, :moved_value, :integer)
+    connection.execute('ALTER TABLE schema_rewrite_probes DROP COLUMN moved_value')
+    connection.execute('ALTER TABLE schema_rewrite_probes ADD COLUMN moved_value integer')
   end
 
   it 'refuses a statement prepared before the rewrite when it runs inside a transaction' do
