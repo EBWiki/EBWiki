@@ -20,13 +20,19 @@ RSpec.describe MpvPhotoImport::Importer do
     create(:case, title: 'Kelly Exact', date: Date.new(2021, 3, 10), state: create(:state, name: 'Florida', ansi_code: 'FL'))
     create(:case, title: 'Nina Auto Two', date: Date.new(2021, 6, 18), state: california)
     create(:case, title: 'Paula Review Date', date: Date.new(2021, 8, 23), state: new_york)
+    stub_rails_env('staging')
+  end
+
+  def stub_rails_env(name)
+    allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new(name))
   end
 
   %w[production development test review].each do |environment|
     it "refuses a direct call in #{environment} before reading the CSV" do
       # A missing file would raise Errno::ENOENT if the CSV were opened first.
       missing_csv = Rails.root.join('tmp/mpv_import_missing.csv')
-      importer = described_class.new(csv_path: missing_csv, environment: environment)
+      stub_rails_env(environment)
+      importer = described_class.new(csv_path: missing_csv)
 
       expect { importer.call }
         .to raise_error(MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError,
@@ -36,15 +42,23 @@ RSpec.describe MpvPhotoImport::Importer do
     end
   end
 
-  it 'checks Rails.env when no environment is given' do
-    allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new('development'))
+  it 'checks Rails.env when call runs, not when the importer is built' do
+    importer = described_class.new(csv_path: csv_path)
+    stub_rails_env('production')
 
-    expect { described_class.new(csv_path: csv_path).call }
-      .to raise_error(MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError)
+    expect { importer.call }
+      .to raise_error(MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError,
+                      /current environment: production/)
+    expect(Case.where.not(photo_url: nil)).not_to exist
+  end
+
+  it 'does not accept an environment from the caller' do
+    expect { described_class.new(csv_path: csv_path, environment: 'staging') }
+      .to raise_error(ArgumentError, /unknown keyword: :environment/)
   end
 
   it 'imports the fixture with auto matches, review rows, and mugshot rejections' do
-    report = described_class.new(csv_path: csv_path, environment: 'staging').call
+    report = described_class.new(csv_path: csv_path).call
     expect(report.errors).to eq([])
 
     maria = Case.find_by(title: 'Maria Lopez')
@@ -59,11 +73,11 @@ RSpec.describe MpvPhotoImport::Importer do
   end
 
   it 'changes nothing when the same file is imported twice' do
-    first = described_class.new(csv_path: csv_path, environment: 'staging').call
+    first = described_class.new(csv_path: csv_path).call
     photos = Case.order(:id).pluck(:photo_url, :photo_status)
     review_count = CaseMpvPhotoReview.count
 
-    second = described_class.new(csv_path: csv_path, environment: 'staging').call
+    second = described_class.new(csv_path: csv_path).call
 
     expect(Case.order(:id).pluck(:photo_url, :photo_status)).to eq(photos)
     expect(CaseMpvPhotoReview.count).to eq(review_count)
@@ -72,7 +86,7 @@ RSpec.describe MpvPhotoImport::Importer do
   end
 
   it 'does not auto-accept when only the name is slightly off' do
-    described_class.new(csv_path: csv_path, environment: 'staging').call
+    described_class.new(csv_path: csv_path).call
 
     john_case = Case.find_by(title: 'John Smith')
     expect(john_case.photo_url).to be_nil
