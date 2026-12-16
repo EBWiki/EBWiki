@@ -7,7 +7,7 @@ module MapsHelper
   #
   # @param settings [Maps::TileLayerSettings]
   # @return [Hash{Symbol => String}] for the `data:` option of a tag helper
-  def case_map_data_attributes(settings = Maps::TileLayerSettings.from_env)
+  def case_map_data_attributes(settings = Maps::TileLayerSettings.from_env_or_default)
     {
       tile_url: settings.url_template,
       tile_attribution: settings.attribution_html,

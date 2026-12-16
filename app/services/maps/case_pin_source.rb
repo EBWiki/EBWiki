@@ -13,6 +13,14 @@ module Maps
     CACHE_KEY = 'maps/case_pins/v1'
     CACHE_TTL = 12.hours
 
+    # Drops the cached payload without building a source, for callers such as Case callbacks.
+    #
+    # @param cache [ActiveSupport::Cache::Store]
+    # @return [void]
+    def self.expire(cache: Rails.cache)
+      cache.delete(CACHE_KEY)
+    end
+
     # @param scope [#find_each] the cases to draw; defaults to cases with coordinates
     # @param cache [ActiveSupport::Cache::Store]
     # @param url_helpers [#case_path]
@@ -32,7 +40,7 @@ module Maps
     #
     # @return [void]
     def expire
-      @cache.delete(CACHE_KEY)
+      self.class.expire(cache: @cache)
     end
 
     private

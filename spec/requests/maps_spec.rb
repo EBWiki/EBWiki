@@ -84,6 +84,17 @@ RSpec.describe 'Maps', type: :request do
       expect(response.body).to match(%r{<script src="/assets/case_map[^"]*\.js"})
     end
 
+    it 'still shows the case, with OpenStreetMap tiles, when the tile setting is unusable' do
+      this_case = create(:case, title: 'Located case')
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with('CASE_MAP_TILE_URL').and_return('/\\tiles.example/{z}/{x}/{y}.png')
+
+      get "/cases/#{this_case.slug}"
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('Located case', Maps::TileLayerSettings::DEFAULT_URL)
+    end
+
     it 'shows no map for a case without coordinates' do
       this_case = create(:case, title: 'Unlocated case')
       this_case.update_columns(latitude: nil, longitude: nil)

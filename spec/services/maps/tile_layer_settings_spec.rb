@@ -57,8 +57,44 @@ RSpec.describe Maps::TileLayerSettings do
       end.to raise_error(described_class::InvalidTemplate, /\{y\}/)
     end
 
+    it 'rejects a backslash, which a browser reads as a slash and so as another host' do
+      expect do
+        described_class.new(url_template: '/\\tiles.example/{z}/{x}/{y}.png', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate, /backslash/)
+    end
+
+    it 'rejects tabs, newlines and spaces, which a browser strips or encodes' do
+      ["/\ttiles/{z}/{x}/{y}.png", "/tiles\n/{z}/{x}/{y}.png", '/my tiles/{z}/{x}/{y}.png'].each do |template|
+        expect { described_class.new(url_template: template, attribution_html: '') }
+          .to raise_error(described_class::InvalidTemplate), template.inspect
+      end
+    end
+
     it 'is an ArgumentError, so callers can rescue it generally' do
       expect(described_class::InvalidTemplate.ancestors).to include(ArgumentError)
+    end
+  end
+
+  describe '.from_env_or_default' do
+    let(:logger) { instance_double(Logger, warn: nil) }
+    let(:error_reporter) { double('error reporter', report: nil) }
+
+    it 'uses a valid setting as is' do
+      settings = described_class.from_env_or_default({ 'CASE_MAP_TILE_URL' => '/tiles/{z}/{x}/{y}.png' },
+                                                     logger: logger, error_reporter: error_reporter)
+
+      expect(settings.url_template).to eq('/tiles/{z}/{x}/{y}.png')
+      expect(error_reporter).not_to have_received(:report)
+    end
+
+    it 'falls back to OpenStreetMap and reports an unusable setting' do
+      settings = described_class.from_env_or_default({ 'CASE_MAP_TILE_URL' => 'http://tiles.example/{z}/{x}/{y}.png' },
+                                                     logger: logger, error_reporter: error_reporter)
+
+      expect(settings).to eq(described_class.default)
+      expect(logger).to have_received(:warn).with(/CASE_MAP_TILE_URL ignored/)
+      expect(error_reporter).to have_received(:report)
+        .with(an_instance_of(described_class::InvalidTemplate), handled: true, severity: :warning)
     end
   end
 end

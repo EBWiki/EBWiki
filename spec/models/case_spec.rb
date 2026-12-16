@@ -28,6 +28,34 @@ RSpec.describe Case do
     end
   end
 
+  describe 'case map cache' do
+    let(:cache) { ActiveSupport::Cache::MemoryStore.new }
+    let!(:this_case) { create(:case, title: 'Mapped case') }
+
+    before do
+      allow(Rails).to receive(:cache).and_return(cache)
+      cache.write(Maps::CasePinSource::CACHE_KEY, [{ title: 'Mapped case' }])
+    end
+
+    it 'drops the cached pins when the case is removed' do
+      this_case.destroy
+
+      expect(cache.exist?(Maps::CasePinSource::CACHE_KEY)).to be(false)
+    end
+
+    it 'drops the cached pins when a field shown on the pin changes' do
+      this_case.update!(title: 'Renamed case', summary: 'Renamed')
+
+      expect(cache.exist?(Maps::CasePinSource::CACHE_KEY)).to be(false)
+    end
+
+    it 'keeps the cached pins when only other fields change' do
+      this_case.update!(overview: 'A longer overview of the case.', summary: 'Overview')
+
+      expect(cache.exist?(Maps::CasePinSource::CACHE_KEY)).to be(true)
+    end
+  end
+
   describe 'blurb' do
     it { should validate_presence_of(:blurb).with_message('A blurb about the case is required.') }
     it { should validate_length_of(:blurb).is_at_most(Case::MAX_BLURB_CHARACTERS) }

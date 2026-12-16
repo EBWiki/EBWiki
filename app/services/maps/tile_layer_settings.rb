@@ -24,6 +24,9 @@ module Maps
     DEFAULT_ATTRIBUTION =
       '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     PLACEHOLDERS = %w[{z} {x} {y}].freeze
+    # Browsers read a backslash as a slash and drop tabs and newlines, so "/\host/..." would
+    # load tiles from another host. Spaces and control characters are never needed in a template.
+    UNSAFE_CHARACTERS = /[\\\s[:cntrl:]]/
 
     # @param env [#[]] where to read CASE_MAP_TILE_URL and CASE_MAP_TILE_ATTRIBUTION
     # @return [Maps::TileLayerSettings]
@@ -34,6 +37,21 @@ module Maps
 
       new(url_template: url,
           attribution_html: env['CASE_MAP_TILE_ATTRIBUTION'].presence || DEFAULT_ATTRIBUTION)
+    end
+
+    # Like {.from_env}, but an unusable CASE_MAP_TILE_URL falls back to {.default} and is reported,
+    # so a bad setting costs the map its custom tiles rather than breaking the pages that show it.
+    #
+    # @param env [#[]] where to read CASE_MAP_TILE_URL and CASE_MAP_TILE_ATTRIBUTION
+    # @param logger [#warn]
+    # @param error_reporter [#report] receives the {InvalidTemplate} as a handled error
+    # @return [Maps::TileLayerSettings]
+    def self.from_env_or_default(env = ENV, logger: Rails.logger, error_reporter: Rails.error)
+      from_env(env)
+    rescue InvalidTemplate => e
+      logger.warn("CASE_MAP_TILE_URL ignored, using OpenStreetMap: #{e.message}")
+      error_reporter.report(e, handled: true, severity: :warning)
+      default
     end
 
     # @return [Maps::TileLayerSettings] OpenStreetMap's tile server and credit
@@ -49,6 +67,10 @@ module Maps
     private
 
     def validate_template!(template)
+      if template.match?(UNSAFE_CHARACTERS)
+        raise InvalidTemplate, 'tile URL must not contain spaces, backslashes or control characters'
+      end
+
       unless secure_or_local?(template)
         raise InvalidTemplate, 'tile URL must start with https:// or be a path on this site'
       end
