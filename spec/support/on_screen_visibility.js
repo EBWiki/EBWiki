@@ -167,9 +167,11 @@
     if (hidden) return piece.label + ' hidden by ' + hidden;
     const clips = clippingAncestors(piece.clipFrom);
     for (const box of piece.boxes) {
-      if (!inside(box, viewport)) return piece.label + ' runs outside the viewport';
+      // Clipping first: text cut off by a box often also runs past the viewport,
+      // and the box doing the cutting is the more useful reason.
       const clip = clips.find((ancestor) => !inside(box, clipRect(ancestor)));
       if (clip) return piece.label + ' clipped by ' + describe(clip);
+      if (!inside(box, viewport)) return piece.label + ' runs outside the viewport';
       for (const point of samplePoints(box)) {
         const hits = document.elementsFromPoint(point.x, point.y);
         const seen = hits.find((hit) => hit === piece.owner || piece.owner.contains(hit) || hitSeen(hit, piece.owner));
