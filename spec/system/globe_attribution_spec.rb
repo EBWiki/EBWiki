@@ -14,6 +14,10 @@ RSpec.describe 'Globe attribution', type: :system do
     '.cesium-credit-logoContainer',
     '.cesium-credit-textContainer'
   ]
+  # The globe adds these two credits itself (frontend/globe/mapStack.js). Each one
+  # is checked on its own, because the text container passes when any one child
+  # is painted.
+  imagery_credits = { 'esri' => 'Powered by Esri', 'osm' => '© OpenStreetMap contributors' }
   desktop = { width: 1280, height: 900, mobile: false }
   screens = { 'desktop' => desktop, 'phone' => { width: 390, height: 844, mobile: true } }
 
@@ -28,6 +32,26 @@ RSpec.describe 'Globe attribution', type: :system do
     visit globe_maps_path
     expect(page).to have_css('#globe-viewport[data-case-count]', wait: 20)
     expect(page).to have_css('.cesium-widget-credits', text: 'OpenStreetMap', wait: 20)
+  end
+
+  # Cesium gives a credit no class of its own, so this marks the innermost element
+  # in the text container that holds each credit's text, and returns its selector.
+  def imagery_credit_selector(key, text)
+    tagged = page.evaluate_script(<<~JS, key, text)
+      (function (key, text) {
+        const container = document.querySelector('.cesium-credit-textContainer');
+        if (!container) return false;
+        const holders = Array.from(container.querySelectorAll('*'))
+          .filter((node) => node.textContent.includes(text));
+        const innermost = holders.find((node) => !holders.some((other) => other !== node && node.contains(other)));
+        if (!innermost) return false;
+        innermost.setAttribute('data-spec-credit', key);
+        return true;
+      })(arguments[0], arguments[1])
+    JS
+    raise "no element in the credit text holds #{text.inspect}" unless tagged
+
+    "[data-spec-credit=\"#{key}\"]"
   end
 
   def hide_with_css(rule)
@@ -60,6 +84,29 @@ RSpec.describe 'Globe attribution', type: :system do
       expect(credit_text).to include('Esri')
       expect(credit_text).to include('OpenStreetMap')
       credit_selectors.each { |selector| expect(selector).to be_painted_on_screen }
+      imagery_credits.each do |key, text|
+        expect(imagery_credit_selector(key, text)).to be_painted_on_screen
+      end
+    end
+  end
+
+  # Hiding one imagery credit must be reported for that credit alone, even though
+  # the text container around both still passes.
+  imagery_credits.each do |hidden_key, hidden_text|
+    shown_key, shown_text = imagery_credits.find { |key, _| key != hidden_key }
+
+    it "reports only the #{hidden_key} credit when CSS hides just that one" do
+      use_screen(desktop)
+      load_globe_with_credits
+      hidden = imagery_credit_selector(hidden_key, hidden_text)
+      shown = imagery_credit_selector(shown_key, shown_text)
+      expect(hidden).to be_painted_on_screen
+
+      hide_with_css("#{hidden} { display: none !important; }")
+
+      expect(hidden).not_to be_painted_on_screen
+      expect(shown).to be_painted_on_screen
+      expect('.cesium-credit-textContainer').to be_painted_on_screen
     end
   end
 
