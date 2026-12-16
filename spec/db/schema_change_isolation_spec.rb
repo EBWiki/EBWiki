@@ -4,15 +4,17 @@ require 'rails_helper'
 
 RSpec.describe SchemaChangeIsolation do
   describe '.reset!' do
-    it 'clears the connection cache and every model column cache' do
-      connection = instance_double(ActiveRecord::ConnectionAdapters::PostgreSQLAdapter)
-      model = class_double(Case)
-      allow(connection).to receive(:clear_cache!)
-      allow(model).to receive(:reset_column_information)
+    it 'clears the cache of every pooled connection and every model column cache' do
+      connections = Array.new(2) do
+        instance_double(ActiveRecord::ConnectionAdapters::PostgreSQLAdapter, clear_cache!: nil)
+      end
+      pool = instance_double(ActiveRecord::ConnectionAdapters::ConnectionPool,
+                             connections: connections)
+      model = class_double(Case, reset_column_information: nil)
 
-      described_class.reset!(connection: connection, models: [model])
+      described_class.reset!(pool: pool, models: [model])
 
-      expect(connection).to have_received(:clear_cache!)
+      expect(connections).to all(have_received(:clear_cache!))
       expect(model).to have_received(:reset_column_information)
     end
   end
