@@ -7,12 +7,6 @@ require 'rails_helper'
 # Tiles come from CaseMapTileStub, never from OpenStreetMap. Screenshots are saved to
 # tmp/screenshots for the pull request evidence.
 RSpec.describe 'Case map', type: :system do
-  def chrome_available?
-    %w[google-chrome google-chrome-stable chromium chromium-browser].any? do |binary|
-      system('which', binary, out: File::NULL, err: File::NULL)
-    end
-  end
-
   def save_evidence(name)
     FileUtils.mkdir_p(Rails.root.join('tmp/screenshots'))
     page.save_screenshot(Rails.root.join("tmp/screenshots/#{name}.png").to_s)
@@ -30,7 +24,7 @@ RSpec.describe 'Case map', type: :system do
   end
 
   before do
-    unless chrome_available?
+    unless ChromeLocator.new.available?
       raise 'Chrome is required for the case map system specs in CI' if ENV['CI']
 
       skip 'Chrome is not installed on this machine'

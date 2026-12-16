@@ -34,7 +34,8 @@ into the app, so the page loads nothing from a third-party script host.
   request that read the cases just before an edit cannot bring the old pins back. The pins
   are also stored with a fingerprint of the cases (an MD5 digest the database computes over
   every case's id, slug, title, city and coordinates, written as one JSON array per case), and a read rebuilds when the database no
-  longer matches it. So a removed or edited case
+  longer matches it. A rebuild reads the pins and their fingerprint rows in one query, so the
+  stored fingerprint always describes exactly the stored pins. So a removed or edited case
   leaves the map even if the callback never ran, for example after a crash between the commit
   and the expiry, or when an older build without the callback made the change. There is one
   payload key, so retired payloads are overwritten rather than left behind in a file cache.
@@ -43,9 +44,10 @@ into the app, so the page loads nothing from a third-party script host.
   backslashes or control characters, URLs without `{z}`, `{x}` and `{y}`, and URLs with any
   placeholder Leaflet cannot fill (only `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}` are
   allowed). It also fills in sample tile numbers and refuses the URL unless the result is an
-  https address with a host and no user name or password. It does this twice, with `{r}`
-  empty and with `{r}` as `@2x` (what Leaflet uses on high-density screens), and both must
-  reach the same host. Pages use
+  https address with a host, no user name or password and a port from 1 to 65535. It does this
+  twice, with `{r}` empty and with `{r}` as `@2x` (what Leaflet uses on high-density screens),
+  and both must reach the same host. A path on this site must still be a path on this site
+  both ways, so `/{r}/...`, which becomes `//...` on an ordinary screen, is refused. Pages use
   `from_env_or_default`, which logs and reports a refused setting and falls back to
   OpenStreetMap, so a bad setting never takes the map page down.
 - `MapsController#index` puts the pins in `@case_pins`. `MapsHelper` turns the tile settings
@@ -101,8 +103,9 @@ bundle exec rspec spec/services/maps spec/helpers/maps_helper_spec.rb spec/views
 node --test spec/javascript/*.test.js
 ```
 
-The system specs need Chrome. They are skipped on a machine without it and fail in CI
-without it. They serve blank tiles from `/tiles` (`spec/support/case_map_tile_stub.rb`).
+The system specs need Chrome. `ChromeLocator` (`spec/support/chrome_locator.rb`) looks for it
+on PATH and in the default macOS and Windows install folders. The specs are skipped on a
+machine without it and fail in CI without it. They serve blank tiles from `/tiles` (`spec/support/case_map_tile_stub.rb`).
 
 ## Manual test steps
 

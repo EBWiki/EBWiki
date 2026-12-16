@@ -81,6 +81,24 @@ RSpec.describe Maps::CasePinSource do
       expect(source.payload.first.values_at(:title, :city)).to eq(['Alice', 'Bob|Albany'])
     end
 
+    it 'stores the fingerprint of the rows it built, not of an earlier moment' do
+      create(:case, title: 'Kept')
+      inserted = false
+      allow(source).to receive(:fingerprint).and_wrap_original do |original|
+        original.call.tap do
+          unless inserted
+            inserted = true
+            create(:case, title: 'Added mid-rebuild')
+          end
+        end
+      end
+      source.payload
+
+      Case.find_by!(title: 'Added mid-rebuild').delete
+
+      expect(described_class.new(cache:).payload.pluck(:title)).to eq(['Kept'])
+    end
+
     it 'shows a case added in place of a removed one even when nothing expired the cache' do
       create(:case, title: 'Kept')
       removed = create(:case, title: 'Removed')
@@ -149,7 +167,7 @@ RSpec.describe Maps::CasePinSource do
 
     it 'stops a read that started before an edit from writing the old pins back' do
       this_case = create(:case, title: 'Before')
-      allow(source).to receive(:pins).and_wrap_original do |original|
+      allow(source).to receive(:pin_rows).and_wrap_original do |original|
         original.call.tap do
           this_case.update_columns(title: 'After')
           described_class.expire(cache:)
@@ -192,6 +210,15 @@ RSpec.describe Maps::CasePinSource do
       create(:case, title: 'Excluded')
 
       expect(scoped.fingerprint).to eq(before)
+    end
+
+    it 'matches the digest a rebuild stores, so a fresh cache is served without rebuilding' do
+      create(:case, title: 'Ünïcode | "quoted"').update_columns(city: 'Back\\slash, tab\there')
+      create(:case, title: 'Second', city: 'Albany')
+
+      source.payload
+
+      expect(cache.read(described_class::CACHE_KEY)[:fingerprint]).to eq(source.fingerprint)
     end
 
     it 'is nil when the scope is empty' do

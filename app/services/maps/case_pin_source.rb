@@ -26,13 +26,15 @@ module Maps
     CACHE_KEY = 'maps/case_pins/v1'
     GENERATION_KEY = "#{CACHE_KEY}/generation".freeze
     CACHE_TTL = 12.hours
-    # Every column a pin reads, as one JSON array per case, digested in id order by the database.
-    # JSON quotes and escapes each value, so moving text from one column to another always
-    # changes the digest.
-    FINGERPRINT_SQL = <<~SQL.squish.freeze
-      md5(string_agg(json_build_array(cases.id, cases.slug, cases.title, cases.city,
-                                      cases.latitude, cases.longitude)::text, ',' ORDER BY cases.id))
+    # Every column a pin reads, as one JSON array per case. JSON quotes and escapes each value, so
+    # moving text from one column to another always changes the fingerprint.
+    FINGERPRINT_ROW_SQL = <<~SQL.squish.freeze
+      json_build_array(cases.id, cases.slug, cases.title, cases.city,
+                       cases.latitude, cases.longitude)::text
     SQL
+    # The database's digest of those rows in id order. {#payload} computes the same digest in Ruby
+    # from the rows it builds the pins from.
+    FINGERPRINT_SQL = "md5(string_agg(#{FINGERPRINT_ROW_SQL}, ',' ORDER BY cases.id))".freeze
 
     # Retires the cached payload without building a source, for callers such as Case callbacks.
     #
@@ -70,12 +72,14 @@ module Maps
 
     # @return [Array<Hash{Symbol => Object}>] one hash per mappable case, cached for CACHE_TTL
     def payload
-      version = { generation: self.class.generation(cache: @cache), fingerprint: }
+      generation = self.class.generation(cache: @cache)
       stored = @cache.read(CACHE_KEY)
-      return stored[:pins] if current?(stored, version)
+      return stored[:pins] if current?(stored, generation:, fingerprint:)
 
-      pins.map(&:to_h).tap do |fresh|
-        @cache.write(CACHE_KEY, version.merge(pins: fresh), expires_in: CACHE_TTL)
+      rows = pin_rows
+      pins_for(rows).tap do |fresh|
+        @cache.write(CACHE_KEY, { generation:, fingerprint: digest(rows), pins: fresh },
+                     expires_in: CACHE_TTL)
       end
     end
 
@@ -86,7 +90,9 @@ module Maps
       self.class.expire(cache: @cache)
     end
 
-    # Changes whenever a case is added to, removed from or edited within the scope.
+    # Changes whenever a case is added to, removed from or edited within the scope. A rebuild
+    # stores the digest of the very rows it built the pins from, read in the same query, so the
+    # stored fingerprint always describes the stored pins.
     #
     # @return [String, nil] an MD5 digest of the pin columns of every case, in id order; nil when
     #   the scope is empty
@@ -100,10 +106,23 @@ module Maps
       stored.is_a?(Hash) && stored.slice(:generation, :fingerprint) == version
     end
 
-    def pins
-      @scope.select(:id, :slug, :title, :city, :latitude, :longitude)
-            .find_each
-            .filter_map { |record| CasePin.for_case(record, url_helpers: @url_helpers) }
+    # One query, so the rows and their fingerprint come from the same database snapshot.
+    def pin_rows
+      @scope.unscope(:order, :select)
+            .select(:id, :slug, :title, :city, :latitude, :longitude,
+                    Arel.sql("#{FINGERPRINT_ROW_SQL} AS fingerprint_row"))
+            .order(:id)
+            .to_a
+    end
+
+    def pins_for(rows)
+      rows.filter_map { |record| CasePin.for_case(record, url_helpers: @url_helpers)&.to_h }
+    end
+
+    def digest(rows)
+      return if rows.empty?
+
+      Digest::MD5.hexdigest(rows.map(&:fingerprint_row).join(','))
     end
   end
 end

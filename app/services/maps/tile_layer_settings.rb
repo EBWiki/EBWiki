@@ -37,6 +37,7 @@ module Maps
     SAMPLE_VALUES = { '{z}' => '1', '{x}' => '1', '{y}' => '1', '{-y}' => '1', '{s}' => 'a',
                       '{r}' => '' }.freeze
     RETINA_SAMPLE_VALUES = SAMPLE_VALUES.merge('{r}' => '@2x').freeze
+    VALID_PORTS = (1..65_535)
 
     # @param env [#[]] where to read CASE_MAP_TILE_URL and CASE_MAP_TILE_ATTRIBUTION
     # @return [Maps::TileLayerSettings]
@@ -108,20 +109,36 @@ module Maps
 
     # The prefix checks allow "https://:443/{z}/{x}/{y}.png", which expands to an address with no
     # host. Expanding the template with sample tile numbers catches that and anything else that
-    # is not a real https address, such as credentials before the host. Both expansions must
-    # reach the same host, so "{r}" in the host name cannot send high-density screens elsewhere.
+    # is not a real https address, such as credentials before the host or a port browsers refuse.
+    # Both expansions must reach the same host, so "{r}" in the host name cannot send
+    # high-density screens elsewhere, and a path on this site must stay one: "/{r}/..." becomes
+    # "//..." on an ordinary screen, which browsers read as another host.
     def check_sample_address!(template)
-      return if local_path?(template)
+      expansions = [SAMPLE_VALUES, RETINA_SAMPLE_VALUES].map { |values| expand(template, values) }
+      return if local_path?(template) ? stays_local?(expansions) : same_https_host?(expansions)
 
-      hosts = [SAMPLE_VALUES, RETINA_SAMPLE_VALUES].map { |values| sample_host(template, values) }
-      return if hosts.all?(&:present?) && hosts.uniq.one?
-
-      raise InvalidTemplate, 'tile URL must expand to an https address with a host'
+      raise InvalidTemplate,
+            'tile URL must expand to a path on this site or an https address with a host'
     end
 
-    def sample_host(template, values)
-      address = URI.parse(template.gsub(/\{[^}]*\}/, values))
-      address.host if address.is_a?(URI::HTTPS) && address.userinfo.nil?
+    def expand(template, values)
+      template.gsub(/\{[^}]*\}/, values)
+    end
+
+    def stays_local?(addresses)
+      addresses.all? { |address| local_path?(address) }
+    end
+
+    def same_https_host?(addresses)
+      hosts = addresses.map { |address| https_host(address) }
+      hosts.all?(&:present?) && hosts.uniq.one?
+    end
+
+    def https_host(address)
+      uri = URI.parse(address)
+      return unless uri.is_a?(URI::HTTPS) && uri.userinfo.nil? && VALID_PORTS.cover?(uri.port)
+
+      uri.host
     rescue URI::InvalidURIError
       nil
     end

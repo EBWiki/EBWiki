@@ -106,6 +106,36 @@ RSpec.describe Maps::TileLayerSettings do
       end.to raise_error(described_class::InvalidTemplate, /host/)
     end
 
+    it 'rejects a path on this site that {r} would turn into another host' do
+      expect do
+        described_class.new(url_template: '/{r}/tiles.example/{z}/{x}/{y}.png', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate, /path on this site/)
+    end
+
+    it 'accepts {r} later in a path on this site' do
+      template = '/tiles/{z}/{x}/{y}{r}.png'
+
+      expect(described_class.new(url_template: template, attribution_html: '').url_template).to eq(template)
+    end
+
+    it 'rejects a port browsers refuse' do
+      expect do
+        described_class.new(url_template: 'https://tiles.example:70000/{z}/{x}/{y}.png', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate, /host/)
+    end
+
+    it 'rejects port 0' do
+      expect do
+        described_class.new(url_template: 'https://tiles.example:0/{z}/{x}/{y}.png', attribution_html: '')
+      end.to raise_error(described_class::InvalidTemplate, /host/)
+    end
+
+    it 'accepts an explicit port browsers allow' do
+      template = 'https://tiles.example:8443/{z}/{x}/{y}.png'
+
+      expect(described_class.new(url_template: template, attribution_html: '').url_template).to eq(template)
+    end
+
     it 'rejects a template that is not a valid address once expanded' do
       expect do
         described_class.new(url_template: 'https://tiles.example/{z}/{x}/{y}.png#a#b', attribution_html: '')
