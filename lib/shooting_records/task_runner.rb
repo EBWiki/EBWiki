@@ -19,13 +19,19 @@ module ShootingRecords
       importer = Importer.new(File.read(report_path), write: write)
       outcomes = importer.call
       lines = [write ? "Import committed. Run #{importer.run_id}." : DRY_RUN,
-               *outcomes.map { |o| "  line #{o.line} #{o.name}: #{o.action} (#{o.detail})" },
-               "  total: #{outcomes.map(&:action).tally}"]
-      return lines unless write
+               *outcome_lines(outcomes)]
+      write ? lines << write_run_log(report_path, importer.run_id, outcomes) : lines
+    end
 
-      log = "#{report_path}.run-#{importer.run_id}.created.txt"
+    def outcome_lines(outcomes)
+      [*outcomes.map { |o| "  line #{o.line} #{o.name}: #{o.action} (#{o.detail})" },
+       "  total: #{outcomes.map(&:action).tally}"]
+    end
+
+    def write_run_log(report_path, run_id, outcomes)
+      log = "#{report_path}.run-#{run_id}.created.txt"
       File.write(log, "#{outcomes.filter_map(&:case_id).join("\n")}\n")
-      lines << "Created case IDs written to #{log}"
+      "Created case IDs written to #{log}"
     end
 
     def rollback_plan(run_id)
