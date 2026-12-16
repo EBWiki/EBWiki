@@ -10,7 +10,7 @@ module ShootingRecords
 
     def self.build
       names = subject_names_by_case
-      rows = Case.pluck(:id, :date, :state_id, :city, :title)
+      rows = Case.order(:id).pluck(:id, :date, :state_id, :city, :title)
       entries = rows.map do |id, date, state, city, title|
         CaseEntry.new(id, date, state, city.to_s.downcase, Name.normalize(title),
                       names.fetch(id, []))
