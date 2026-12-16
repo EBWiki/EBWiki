@@ -116,6 +116,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
              :latitude,
              :avatar,
              :remove_avatar,
+             :clear_reviewed_portrait,
              :video_url,
              :summary,
              :blurb,
