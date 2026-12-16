@@ -27,7 +27,6 @@ RSpec.describe 'Case map', type: :system do
   ensure
     Capybara.app = original_app
     ENV['CASE_MAP_TILE_URL'] = original_tile_url
-    WebMock.disable_net_connect!
   end
 
   before do
@@ -37,7 +36,6 @@ RSpec.describe 'Case map', type: :system do
       skip 'Chrome is not installed on this machine'
     end
 
-    WebMock.disable_net_connect!(allow_localhost: true)
     driven_by :selenium, using: :headless_chrome, screen_size: [1280, 800]
   end
 
