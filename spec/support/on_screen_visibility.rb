@@ -1,0 +1,83 @@
+# frozen_string_literal: true
+
+# Asks the browser whether an element is really painted where a reader can see it.
+#
+# Capybara's own visibility check only looks at display and visibility. A credit can
+# still be unreadable when CSS sets opacity to 0, shrinks it to nothing, moves it off
+# the page, or when another element is drawn on top of it. This check scrolls the
+# element into view, walks its ancestors' computed styles, measures it, and asks the
+# browser which element is on top at the element's centre.
+module OnScreenVisibility
+  Report = Struct.new(:found, :visible, :reason, keyword_init: true) do
+    def to_s
+      visible ? 'painted on screen' : "not painted on screen (#{reason})"
+    end
+  end
+
+  SCRIPT = <<~JS
+    (function (selector) {
+      function describe(node) {
+        if (!node || node.nodeType !== 1) return String(node);
+        const id = node.id ? '#' + node.id : '';
+        const classes = node.classList.length ? '.' + Array.from(node.classList).join('.') : '';
+        return node.tagName.toLowerCase() + id + classes;
+      }
+
+      const element = document.querySelector(selector);
+      if (!element) return { found: false, visible: false, reason: 'no element matches ' + selector };
+
+      element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+
+      for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
+        const style = window.getComputedStyle(node);
+        if (style.display === 'none') return { found: true, visible: false, reason: 'display: none on ' + describe(node) };
+        if (style.visibility === 'hidden' || style.visibility === 'collapse') {
+          return { found: true, visible: false, reason: 'visibility: ' + style.visibility + ' on ' + describe(node) };
+        }
+        if (parseFloat(style.opacity) === 0) return { found: true, visible: false, reason: 'opacity: 0 on ' + describe(node) };
+      }
+
+      const rect = element.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) {
+        return { found: true, visible: false, reason: 'size ' + rect.width + 'x' + rect.height };
+      }
+
+      const viewportWidth = document.documentElement.clientWidth;
+      const viewportHeight = document.documentElement.clientHeight;
+      if (rect.right <= 0 || rect.bottom <= 0 || rect.left >= viewportWidth || rect.top >= viewportHeight) {
+        return { found: true, visible: false, reason: 'outside the ' + viewportWidth + 'x' + viewportHeight + ' viewport' };
+      }
+
+      const x = Math.min(Math.max(rect.left + rect.width / 2, 0), viewportWidth - 1);
+      const y = Math.min(Math.max(rect.top + rect.height / 2, 0), viewportHeight - 1);
+      const topmost = document.elementFromPoint(x, y);
+      if (!topmost || (topmost !== element && !element.contains(topmost))) {
+        return { found: true, visible: false, reason: 'covered by ' + describe(topmost) };
+      }
+
+      return { found: true, visible: true, reason: '' };
+    })(arguments[0])
+  JS
+
+  module_function
+
+  def report(page, selector)
+    result = page.evaluate_script(SCRIPT, selector)
+    Report.new(found: result['found'], visible: result['visible'], reason: result['reason'])
+  end
+end
+
+RSpec::Matchers.define :be_painted_on_screen do
+  match do |selector|
+    @report = OnScreenVisibility.report(page, selector)
+    @report.visible
+  end
+
+  failure_message do |selector|
+    "expected #{selector} to be painted on screen, but it was #{@report}"
+  end
+
+  failure_message_when_negated do |selector|
+    "expected #{selector} not to be painted on screen, but it was"
+  end
+end
