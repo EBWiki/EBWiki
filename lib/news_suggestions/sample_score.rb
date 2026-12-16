@@ -11,11 +11,15 @@ module NewsSuggestions
   # toward the relevant share, and the run is ready only when enough of the
   # sample answered and enough suggestions were judged. A run where most
   # searches were throttled therefore cannot pass on a handful of good hits.
+  # A case may show at most the Ranker's top 3, each article once (compared
+  # by its UrlKey, as the Ranker does), so an extra or repeated suggestion
+  # cannot raise the share.
   class SampleScore
     MIN_CASES = 20
     MIN_RELEVANT_SHARE = Rational(4, 5)
     MIN_ANSWERED_SHARE = Rational(9, 10)
     MIN_JUDGED = 20
+    MAX_SHOWN = Ranker::DEFAULT_LIMIT
 
     Entry = Data.define(:case_id, :report, :suggestions, :judgments) do
       def answered? = report.complete?
@@ -25,6 +29,9 @@ module NewsSuggestions
       def urls = suggestions.map { |suggestion| suggestion.candidate.url }
       def unjudged = urls.reject { |url| judgments.key?(url) }
       def relevant = urls.count { |url| judgments[url] == true }
+      def over_limit? = suggestions.size > MAX_SHOWN
+      def url_keys = suggestions.map { |suggestion| suggestion.candidate.url_key }
+      def repeated? = url_keys.uniq.size < url_keys.size
     end
 
     Result = Data.define(:cases, :answered, :no_results, :throttled, :failed,
@@ -52,8 +59,8 @@ module NewsSuggestions
     end
 
     def problems(entries, counts)
-      [sample_problem(entries), answered_problem(counts), judged_problem(counts),
-       relevance_problem(counts)].compact
+      [sample_problem(entries), *shown_problems(entries), answered_problem(counts),
+       judged_problem(counts), relevance_problem(counts)].compact
     end
 
     def sample_problem(entries)
@@ -61,6 +68,13 @@ module NewsSuggestions
       return "case #{repeated.join(', ')} appears more than once" if repeated.any?
 
       "the sample has #{entries.size} cases; it needs #{MIN_CASES}" if entries.size < MIN_CASES
+    end
+
+    def shown_problems(entries)
+      over = entries.select(&:over_limit?).map(&:case_id)
+      repeated = entries.select(&:repeated?).map(&:case_id)
+      [("case #{over.join(', ')} shows more than #{MAX_SHOWN} suggestions" if over.any?),
+       ("case #{repeated.join(', ')} shows the same article more than once" if repeated.any?)]
     end
 
     def answered_problem(counts)

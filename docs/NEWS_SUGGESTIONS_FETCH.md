@@ -138,6 +138,7 @@ The run is ready only when all of these hold:
 | Rule | Why |
 | --- | --- |
 | At least 20 cases, each once | The sample size the ticket names. |
+| Each case shows at most the Ranker's top 3, each article once (compared by `UrlKey`) | A fourth or repeated suggestion would raise the share without being shown to an editor. |
 | At least 90% of the cases' searches fully answered (no throttled or failed phrase) | A run where most searches were throttled must not pass on the few that answered. |
 | Every shown suggestion has a judgment, and at least 20 were judged | A share of 3 out of 3 says little. |
 | At least 80% of judged suggestions are relevant | The ticket's success bar. |

@@ -97,6 +97,46 @@ RSpec.describe NewsSuggestions::SampleScore do
     expect(result.problems).to eq(['shown suggestions with no judgment: 1'])
   end
 
+  # 15 relevant and 4 irrelevant single-suggestion cases are 15 of 19
+  # (79%), below the bar. Each case below would lift the share over 80%
+  # only through a suggestion the Ranker never shows.
+  def nearly_passing_sample
+    Array.new(15) { |id| judged_case(id, relevant: 1) } +
+      Array.new(4) { |i| judged_case(15 + i, relevant: 0, irrelevant: 1) }
+  end
+
+  def case_showing(id, urls)
+    described_class::Entry.new(case_id: id, report: report(:ok),
+                               suggestions: urls.map { |url| suggestion(url) },
+                               judgments: urls.index_with(true))
+  end
+
+  it 'refuses a case that shows a fourth suggestion, so it cannot raise the share' do
+    urls = Array.new(4) { |i| "https://news.example/19/#{i}" }
+
+    result = score.call(nearly_passing_sample + [case_showing(19, urls)])
+
+    expect([result.shown, result.relevant]).to eq([23, 19])
+    expect(result).not_to be_ready
+    expect(result.problems).to eq(['case 19 shows more than 3 suggestions'])
+  end
+
+  it 'refuses a case that shows the same article twice, so it cannot raise the share' do
+    urls = %w[https://news.example/19/0 https://news.example/19/0#comments https://news.example/19/0]
+
+    result = score.call(nearly_passing_sample + [case_showing(19, urls)])
+
+    expect([result.shown, result.relevant]).to eq([22, 18])
+    expect(result).not_to be_ready
+    expect(result.problems).to eq(['case 19 shows the same article more than once'])
+  end
+
+  it 'accepts a case that shows three different articles' do
+    urls = Array.new(3) { |i| "https://news.example/19/#{i}" }
+
+    expect(score.call(nearly_passing_sample + [case_showing(19, urls)])).to be_ready
+  end
+
   it 'refuses a short sample and a repeated case' do
     expect(score.call(passing_sample.first(19)).problems)
       .to include('the sample has 19 cases; it needs 20')
