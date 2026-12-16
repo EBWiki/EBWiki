@@ -26,14 +26,19 @@ RSpec.describe SchemaChangeIsolation do
   describe 'a column rewrite between two lookups in a transaction' do
     let(:connection) { ActiveRecord::Base.connection }
     let(:probe_model) do
-      Class.new(ApplicationRecord) { self.table_name = 'schema_change_isolation_probes' }
+      Class.new(ApplicationRecord) do
+        self.table_name = 'schema_change_isolation_probes'
+
+        def self.name
+          'SchemaChangeIsolationProbe'
+        end
+      end
     end
 
     around do |example|
       connection.execute(<<~SQL.squish)
         CREATE TABLE schema_change_isolation_probes (id bigserial PRIMARY KEY, label integer)
       SQL
-      stub_const('SchemaChangeIsolationProbe', probe_model)
       example.run
     ensure
       connection.execute('DROP TABLE IF EXISTS schema_change_isolation_probes')
@@ -45,11 +50,11 @@ RSpec.describe SchemaChangeIsolation do
     end
 
     def find_in_transaction(id)
-      SchemaChangeIsolationProbe.transaction { SchemaChangeIsolationProbe.find(id) }
+      probe_model.transaction { probe_model.find(id) }
     end
 
     it 'fails without a reset, which is the CI failure this guards against' do
-      probe = SchemaChangeIsolationProbe.create!(label: 1)
+      probe = probe_model.create!(label: 1)
       find_in_transaction(probe.id)
       rewrite_label_column
 
@@ -58,7 +63,7 @@ RSpec.describe SchemaChangeIsolation do
     end
 
     it 'finds the row again after reset!' do
-      probe = SchemaChangeIsolationProbe.create!(label: 1)
+      probe = probe_model.create!(label: 1)
       find_in_transaction(probe.id)
       rewrite_label_column
 
