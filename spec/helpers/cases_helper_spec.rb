@@ -38,4 +38,17 @@ RSpec.describe CasesHelper, type: :helper do
     expect(helper.case_portrait_attribution(upload)).to be_nil
     expect(helper.case_portrait_attribution(build(:case, default_avatar_url: portrait))).to be_nil
   end
+
+  describe '#case_reviewed_portrait_url' do
+    it 'returns the reviewed portrait address' do
+      expect(helper.case_reviewed_portrait_url(build(:case, default_avatar_url: portrait))).to eq(portrait)
+    end
+
+    it 'returns nil for an upload address or no address' do
+      upload = build(:case, default_avatar_url: '/uploads/case/avatar/1/photo.jpg')
+
+      expect(helper.case_reviewed_portrait_url(upload)).to be_nil
+      expect(helper.case_reviewed_portrait_url(build(:case, default_avatar_url: nil))).to be_nil
+    end
+  end
 end
