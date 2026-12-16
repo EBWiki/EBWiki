@@ -4,9 +4,15 @@ require 'rails_helper'
 require 'tmpdir'
 
 RSpec.describe Maps::CasePinSource do
-  subject(:source) { described_class.new(cache:) }
+  subject(:source) { described_class.new(cache:, clock:) }
 
   let(:cache) { ActiveSupport::Cache::MemoryStore.new }
+  let(:clock) { Struct.new(:current).new(Time.zone.parse('2026-12-16 12:00')) }
+
+  # Moves the clock past the window in which a checked payload is trusted without a fingerprint.
+  def after_recheck_interval
+    clock.current += described_class::FINGERPRINT_RECHECK_INTERVAL + 1.second
+  end
 
   describe '#payload' do
     it 'returns one pin for each case with coordinates and skips the rest' do
@@ -31,7 +37,7 @@ RSpec.describe Maps::CasePinSource do
       expect(source.payload).to eq(first_read)
       expect(cache.read(described_class::CACHE_KEY))
         .to eq(generation: described_class.generation(cache:), fingerprint: source.fingerprint,
-               pins: first_read)
+               pins: first_read, checked_at: clock.current)
     end
 
     it 'drops a removed case even when nothing expired the cache' do
@@ -40,6 +46,7 @@ RSpec.describe Maps::CasePinSource do
       source.payload
 
       removed.delete
+      after_recheck_interval
 
       expect(source.payload.pluck(:title)).to eq(['Kept'])
     end
@@ -49,6 +56,7 @@ RSpec.describe Maps::CasePinSource do
       source.payload
 
       edited.update_columns(title: 'After', updated_at: 1.minute.from_now)
+      after_recheck_interval
 
       expect(source.payload.pluck(:title)).to eq(['After'])
     end
@@ -59,6 +67,7 @@ RSpec.describe Maps::CasePinSource do
       source.payload
 
       edited.update_columns(title: 'After', updated_at: 1.minute.from_now)
+      after_recheck_interval
 
       expect(source.payload.pluck(:title)).to contain_exactly('After', 'Updated last')
     end
@@ -68,6 +77,7 @@ RSpec.describe Maps::CasePinSource do
       source.payload
 
       edited.update_columns(city: 'Troy')
+      after_recheck_interval
 
       expect(source.payload.pluck(:city)).to eq(['Troy'])
     end
@@ -77,6 +87,7 @@ RSpec.describe Maps::CasePinSource do
       source.payload
 
       edited.update_columns(title: 'Alice', city: 'Bob|Albany')
+      after_recheck_interval
 
       expect(source.payload.first.values_at(:title, :city)).to eq(['Alice', 'Bob|Albany'])
     end
@@ -95,8 +106,9 @@ RSpec.describe Maps::CasePinSource do
       source.payload
 
       Case.find_by!(title: 'Added mid-rebuild').delete
+      after_recheck_interval
 
-      expect(described_class.new(cache:).payload.pluck(:title)).to eq(['Kept'])
+      expect(described_class.new(cache:, clock:).payload.pluck(:title)).to eq(['Kept'])
     end
 
     it 'shows a case added in place of a removed one even when nothing expired the cache' do
@@ -107,6 +119,7 @@ RSpec.describe Maps::CasePinSource do
 
       removed.delete
       create(:case, title: 'Added').update_columns(updated_at: latest)
+      after_recheck_interval
 
       expect(source.payload.pluck(:title)).to contain_exactly('Kept', 'Added')
     end
@@ -125,6 +138,49 @@ RSpec.describe Maps::CasePinSource do
 
         expect(Dir.glob(File.join(dir, '**', '*')).count { |path| File.file?(path) }).to eq(2)
       end
+    end
+
+    it 'trusts pins checked within the recheck interval without reading every case again' do
+      create(:case, title: 'Cached case')
+      source.payload
+      clock.current += described_class::FINGERPRINT_RECHECK_INTERVAL - 1.second
+      allow(source).to receive(:fingerprint).and_call_original
+
+      source.payload
+
+      expect(source).not_to have_received(:fingerprint)
+    end
+
+    it 'checks the fingerprint again once the interval has passed, and trusts the pins anew' do
+      create(:case, title: 'Cached case')
+      first_read = source.payload
+      after_recheck_interval
+      allow(source).to receive(:fingerprint).and_call_original
+
+      2.times { expect(source.payload).to eq(first_read) }
+
+      expect(source).to have_received(:fingerprint).once
+      expect(cache.read(described_class::CACHE_KEY)[:checked_at]).to eq(clock.current)
+    end
+
+    it 'still shows a change that expired the cache within the interval' do
+      edited = create(:case, title: 'Before')
+      source.payload
+
+      edited.update_columns(title: 'After')
+      described_class.expire(cache:)
+
+      expect(source.payload.pluck(:title)).to eq(['After'])
+    end
+
+    it 'checks again when the stored check time is ahead of the clock' do
+      edited = create(:case, title: 'Before')
+      source.payload
+      clock.current -= 1.hour
+
+      edited.update_columns(title: 'After')
+
+      expect(source.payload.pluck(:title)).to eq(['After'])
     end
 
     it 'rebuilds a payload stored for an older generation' do

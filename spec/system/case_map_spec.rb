@@ -30,7 +30,7 @@ RSpec.describe 'Case map', type: :system do
       skip 'Chrome is not installed on this machine'
     end
 
-    driven_by :selenium, using: :headless_chrome, screen_size: [1280, 800]
+    driven_by CaseMapChromeDriver::NAME
   end
 
   let!(:new_york_case) do

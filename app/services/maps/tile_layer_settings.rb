@@ -31,6 +31,9 @@ module Maps
     # Browsers read a backslash as a slash and drop tabs and newlines, so "/\host/..." would
     # load tiles from another host. Spaces and control characters are never needed in a template.
     UNSAFE_CHARACTERS = /[\\\s[:cntrl:]]/
+    # Browsers never send what follows "#" to the server, so "/tiles.png#{z}/{x}/{y}" would
+    # request the same image for every tile.
+    FRAGMENT_MARKER = '#'
     # Tile numbers used to expand a template into real addresses before accepting it. Leaflet
     # fills {r} with "@2x" on high-density screens and leaves it empty elsewhere, so the template
     # is checked both ways.
@@ -79,6 +82,7 @@ module Maps
 
     def validate_template!(template)
       check_characters!(template)
+      check_fragment!(template)
       check_host!(template)
       check_placeholders!(template)
       check_sample_address!(template)
@@ -88,6 +92,12 @@ module Maps
       return unless template.match?(UNSAFE_CHARACTERS)
 
       raise InvalidTemplate, 'tile URL must not contain spaces, backslashes or control characters'
+    end
+
+    def check_fragment!(template)
+      return unless template.include?(FRAGMENT_MARKER)
+
+      raise InvalidTemplate, 'tile URL must not contain #, as browsers never send what follows it'
     end
 
     def check_host!(template)

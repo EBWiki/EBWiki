@@ -45,7 +45,7 @@ function fakeDocument(elements = {}) {
 
 // Records what the map code asks Leaflet to do.
 function fakeLeaflet({ withClusters = true } = {}) {
-  const calls = { views: [], tileLayers: [], markers: [], groups: [], iconOptions: null, mapOptions: [] };
+  const calls = { bounds: [], tileLayers: [], markers: [], groups: [], iconOptions: null, mapOptions: [] };
 
   const layerGroup = (kind) => {
     const group = { kind, layers: [], addLayer(layer) { this.layers.push(layer); return this; } };
@@ -61,7 +61,7 @@ function fakeLeaflet({ withClusters = true } = {}) {
       const map = {
         container,
         layers: [],
-        setView(center, zoom) { calls.views.push({ center, zoom }); return this; },
+        fitBounds(bounds) { calls.bounds.push(bounds); return this; },
         addLayer(layer) { this.layers.push(layer); return this; }
       };
       return map;
@@ -184,7 +184,7 @@ test('CaseMapView draws a clustered marker for every pin over the United States'
     document: fakeDocument()
   }).render();
 
-  assert.deepEqual(leaflet.calls.views, [{ center: [39.8283, -98.5795], zoom: 4 }]);
+  assert.deepEqual(leaflet.calls.bounds, [[[24.396308, -124.848974], [49.384358, -66.885444]]]);
   assert.equal(leaflet.calls.tileLayers[0].url, '/tiles/{z}/{x}/{y}.png');
   assert.equal(leaflet.calls.tileLayers[0].options.attribution, '&copy; OpenStreetMap contributors');
   assert.equal(leaflet.calls.groups[0].kind, 'cluster');

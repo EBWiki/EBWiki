@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-require 'capybara/selenium/driver'
-require 'capybara/selenium/driver_specializations/chrome_driver'
+require 'capybara'
 
 # Capybara 3.40.0 resets a Chrome session by calling the DevTools command
 # Storage.clearDataForOrigin with origin "*". Chrome 158 rejects that origin
@@ -12,9 +11,17 @@ require 'capybara/selenium/driver_specializations/chrome_driver'
 # Network.clearBrowserCookies, and stored data is cleared for each Capybara server's origin.
 #
 # Upstream report: https://github.com/teamcapybara/capybara/issues/2865
-# Applies to Capybara 3.40.0 and older only, so a Capybara upgrade drops it.
+# Only CaseMapChromeDriver uses it, and only on Capybara 3.40.0 and older, so a Capybara upgrade
+# drops it. No driver is patched globally.
 module CapybaraChromeStorageReset
   WILDCARD_ORIGIN = '*'
+  LAST_AFFECTED_VERSION = Gem::Version.new('3.40.0')
+
+  # @param version [String] the Capybara version in use
+  # @return [Boolean] whether that version still sends the wildcard origin
+  def self.needed?(version = Capybara::VERSION)
+    Gem::Version.new(version) <= LAST_AFFECTED_VERSION
+  end
 
   def execute_cdp(cmd, params = {})
     return super unless cmd == 'Storage.clearDataForOrigin' && params[:origin] == WILDCARD_ORIGIN
@@ -32,8 +39,4 @@ module CapybaraChromeStorageReset
       "http://#{server.host}:#{server.port}"
     end.uniq
   end
-end
-
-if Gem::Version.new(Capybara::VERSION) <= Gem::Version.new('3.40.0')
-  Capybara::Selenium::Driver::ChromeDriver.prepend(CapybaraChromeStorageReset)
 end

@@ -19,6 +19,11 @@ module Maps
   # expiring the cache, or an older build without the Case callback made the change. The digest
   # reads the pin columns themselves, so it does not depend on update times.
   #
+  # The fingerprint reads every located case, so a read that served pins verified within the
+  # last {FINGERPRINT_RECHECK_INTERVAL} trusts them without computing it again. A change made
+  # through the Case callbacks still shows at once, because it moves the generation on; only a
+  # change that skipped them can wait up to that interval.
+  #
   # @example
   #   Maps::CasePinSource.new.payload # => [{ lat:, lng:, title:, city:, url: }, ...]
   class CasePinSource
@@ -26,6 +31,8 @@ module Maps
     CACHE_KEY = 'maps/case_pins/v1'
     GENERATION_KEY = "#{CACHE_KEY}/generation".freeze
     CACHE_TTL = 12.hours
+    # How long a fingerprint check vouches for the stored pins before the next read checks again.
+    FINGERPRINT_RECHECK_INTERVAL = 1.minute
     # Every column a pin reads, as one JSON array per case. JSON quotes and escapes each value, so
     # moving text from one column to another always changes the fingerprint.
     FINGERPRINT_ROW_SQL = <<~SQL.squish.freeze
@@ -63,24 +70,24 @@ module Maps
     # @param scope [ActiveRecord::Relation] the cases to draw; defaults to cases with coordinates
     # @param cache [ActiveSupport::Cache::Store]
     # @param url_helpers [#case_path]
+    # @param clock [#current] tells when the stored pins were last checked against the database
     def initialize(scope: Case.with_location, cache: Rails.cache,
-                   url_helpers: Rails.application.routes.url_helpers)
+                   url_helpers: Rails.application.routes.url_helpers, clock: Time)
       @scope = scope
       @cache = cache
       @url_helpers = url_helpers
+      @clock = clock
     end
 
     # @return [Array<Hash{Symbol => Object}>] one hash per mappable case, cached for CACHE_TTL
     def payload
       generation = self.class.generation(cache: @cache)
       stored = @cache.read(CACHE_KEY)
-      return stored[:pins] if current?(stored, generation:, fingerprint:)
+      return stored[:pins] if recently_checked?(stored, generation)
+      return recheck(stored)[:pins] if current?(stored, generation:, fingerprint:)
 
       rows = pin_rows
-      pins_for(rows).tap do |fresh|
-        @cache.write(CACHE_KEY, { generation:, fingerprint: digest(rows), pins: fresh },
-                     expires_in: CACHE_TTL)
-      end
+      store(generation:, fingerprint: digest(rows), pins: pins_for(rows))[:pins]
     end
 
     # Retires the cached payload, so the next {#payload} call reads the database.
@@ -104,6 +111,26 @@ module Maps
 
     def current?(stored, version)
       stored.is_a?(Hash) && stored.slice(:generation, :fingerprint) == version
+    end
+
+    def recently_checked?(stored, generation)
+      return false unless stored.is_a?(Hash) && stored[:generation] == generation
+
+      checked_at = stored[:checked_at]
+      checked_at.is_a?(Time) && checked_at > @clock.current - FINGERPRINT_RECHECK_INTERVAL &&
+        checked_at <= @clock.current
+    end
+
+    # Notes that the stored pins still match the database, so reads within the recheck interval
+    # skip the fingerprint. If the generation moved on meanwhile, the next read rebuilds anyway.
+    def recheck(stored)
+      store(**stored.slice(:generation, :fingerprint, :pins))
+    end
+
+    def store(generation:, fingerprint:, pins:)
+      entry = { generation:, fingerprint:, pins:, checked_at: @clock.current }
+      @cache.write(CACHE_KEY, entry, expires_in: CACHE_TTL)
+      entry
     end
 
     # One query, so the rows and their fingerprint come from the same database snapshot.

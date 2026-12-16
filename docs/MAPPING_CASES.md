@@ -2,7 +2,8 @@
 
 ## What it does
 
-`/maps` shows every case that has a location as a pin on a map of the United States. Pins
+`/maps` shows every case that has a location as a pin on a map of the United States. The first
+view fits the 48 contiguous states to the screen, so a phone sees both coasts. Pins
 that sit close together are grouped into a numbered cluster, which splits apart as you zoom
 in. Clicking a pin opens a popup with the case title, the city and a link to the case page.
 
@@ -37,11 +38,16 @@ into the app, so the page loads nothing from a third-party script host.
   longer matches it. A rebuild reads the pins and their fingerprint rows in one query, so the
   stored fingerprint always describes exactly the stored pins. So a removed or edited case
   leaves the map even if the callback never ran, for example after a crash between the commit
-  and the expiry, or when an older build without the callback made the change. There is one
+  and the expiry, or when an older build without the callback made the change. The
+  fingerprint reads every located case, so after a read checks it, reads in the next minute
+  trust the stored pins without checking again. A change made through the callback still
+  shows at once, since it moves the generation on; only a change that skipped the callback
+  can wait up to a minute. There is one
   payload key, so retired payloads are overwritten rather than left behind in a file cache.
 - `Maps::TileLayerSettings` (`app/services/maps/tile_layer_settings.rb`) says where tiles
   come from and what credit the map shows. It refuses `http://` URLs, URLs with spaces,
-  backslashes or control characters, URLs without `{z}`, `{x}` and `{y}`, and URLs with any
+  backslashes or control characters, URLs with `#` (browsers never send what follows it, so
+  every tile would be the same image), URLs without `{z}`, `{x}` and `{y}`, and URLs with any
   placeholder Leaflet cannot fill (only `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}` are
   allowed). It also fills in sample tile numbers and refuses the URL unless the result is an
   https address with a host, no user name or password and a port from 1 to 65535. It does this
@@ -81,7 +87,7 @@ provider with two environment variables:
 
 | Variable | Meaning |
 | --- | --- |
-| `CASE_MAP_TILE_URL` | Tile URL template. Must start with `https://` or `/`, contain `{z}`, `{x}` and `{y}`, use no other placeholders than `{-y}`, `{s}` and `{r}`, and have no spaces, backslashes or control characters. A value that fails these checks is logged and replaced with OpenStreetMap. |
+| `CASE_MAP_TILE_URL` | Tile URL template. Must start with `https://` or `/`, contain `{z}`, `{x}` and `{y}`, use no other placeholders than `{-y}`, `{s}` and `{r}`, and have no `#`, spaces, backslashes or control characters. A value that fails these checks is logged and replaced with OpenStreetMap. |
 | `CASE_MAP_TILE_ATTRIBUTION` | HTML credit shown in the map corner. Defaults to the OpenStreetMap credit. |
 
 The policy forbids automated clients from loading its tiles, so tests never call it.
@@ -107,6 +113,12 @@ The system specs need Chrome. `ChromeLocator` (`spec/support/chrome_locator.rb`)
 on PATH and in the default macOS and Windows install folders. The specs are skipped on a
 machine without it and fail in CI without it. They serve blank tiles from `/tiles` (`spec/support/case_map_tile_stub.rb`).
 
+They run in their own Capybara driver, `CaseMapChromeDriver` (`spec/support/case_map_chrome_driver.rb`),
+which starts the Chrome binary `ChromeLocator` found. That driver alone carries the fix in
+`spec/support/capybara_chrome_storage_reset.rb` for Capybara 3.40.0, whose session reset sends
+Chrome an origin of `*` that current Chrome rejects. No other driver is changed, and the fix
+switches itself off on newer Capybara versions.
+
 ## Manual test steps
 
 Use a browser on staging (sign in with the staging basic auth when asked) or on a local
@@ -121,5 +133,5 @@ server.
 5. On that case page, the page source has no `case_map` script or stylesheet.
 6. Open the home page. The page source has no `case_map` script or stylesheet.
 7. Open `/maps/1`. The full map appears, not an error page.
-8. Narrow the browser to phone width. The map fills the width and the page does not scroll
-   sideways.
+8. Narrow the browser to phone width and reload. The map fills the width, the page does not
+   scroll sideways, and the first view shows both coasts.

@@ -63,6 +63,14 @@ RSpec.describe Maps::TileLayerSettings do
       end.to raise_error(described_class::InvalidTemplate, /backslash/)
     end
 
+    it 'rejects #, since browsers never send the tile numbers that follow it' do
+      ['/tiles.png#{z}/{x}/{y}', 'https://tiles.example/{z}/{x}/{y}.png#{r}',
+       'https://tiles.example/x.png?v=1#/{z}/{x}/{y}'].each do |template|
+        expect { described_class.new(url_template: template, attribution_html: '') }
+          .to raise_error(described_class::InvalidTemplate, /#/), template.inspect
+      end
+    end
+
     it 'rejects tabs, newlines and spaces, which a browser strips or encodes' do
       ["/\ttiles/{z}/{x}/{y}.png", "/tiles\n/{z}/{x}/{y}.png", '/my tiles/{z}/{x}/{y}.png'].each do |template|
         expect { described_class.new(url_template: template, attribution_html: '') }
@@ -138,7 +146,7 @@ RSpec.describe Maps::TileLayerSettings do
 
     it 'rejects a template that is not a valid address once expanded' do
       expect do
-        described_class.new(url_template: 'https://tiles.example/{z}/{x}/{y}.png#a#b', attribution_html: '')
+        described_class.new(url_template: 'https://tiles.ex|ample/{z}/{x}/{y}.png', attribution_html: '')
       end.to raise_error(described_class::InvalidTemplate, /host/)
     end
 
