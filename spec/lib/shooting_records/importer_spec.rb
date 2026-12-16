@@ -90,7 +90,8 @@ RSpec.describe ShootingRecords::Importer do
   it 'rolls back every row when one row fails to save' do
     allow(ShootingRecords::CaseBuilder).to receive(:new).and_call_original
     allow(ShootingRecords::CaseBuilder).to receive(:new)
-      .with(having_attributes(name: 'Kit Lo')).and_raise(ActiveRecord::RecordInvalid)
+      .with(having_attributes(name: 'Kit Lo'), summary: anything)
+      .and_raise(ActiveRecord::RecordInvalid)
     expect { import(report(row('Jay Ko'), row('Kit Lo', date: '2024-03-03'))) }
       .to raise_error(ActiveRecord::RecordInvalid)
     expect(Case.where(title: %w[Jay\ Ko Kit\ Lo])).to be_empty

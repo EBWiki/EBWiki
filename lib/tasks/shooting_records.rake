@@ -28,7 +28,7 @@ namespace :shooting_records do
     next unless write
 
     log = "#{args[:report]}.run-#{importer.run_id}.created.txt"
-    File.write(log, outcomes.filter_map(&:case_id).join("\n") + "\n")
+    File.write(log, "#{outcomes.filter_map(&:case_id).join("\n")}\n")
     puts "Created case IDs written to #{log}"
   end
 

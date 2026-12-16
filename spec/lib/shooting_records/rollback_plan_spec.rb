@@ -15,7 +15,10 @@ RSpec.describe ShootingRecords::RollbackPlan, versioning: true do
   after { Geocoder::Lookup::Test.set_default_stub(nil) }
 
   def import(run_id, *names)
-    rows = names.map { |n| "#{n},2024-01-01,Dayton,OH,,https://e.org/#{n.tr(' ', '-')},S,missing,,x,import" }
+    # One month apart, so no row looks like the same incident as another.
+    rows = names.each_with_index.map do |n, i|
+      "#{n},2024-#{format('%02d', i + 1)}-01,Dayton,OH,,https://e.org/#{n.tr(' ', '-')},S,missing,,x,import"
+    end
     ShootingRecords::Importer.new("#{columns}\n#{rows.join("\n")}", write: true,
                                                                    today: Date.new(2026, 12, 12),
                                                                    run_id: run_id).call
@@ -23,7 +26,7 @@ RSpec.describe ShootingRecords::RollbackPlan, versioning: true do
 
   it 'lists only this run, and separates cases that gained comments or edits' do
     import('run-a', 'Cat Doe', 'Dan Eve', 'Ed Fox')
-    import('run-b', 'Flo Gee')
+    import('run-b', 'Flo Gee', 'Gus Ho', 'Hy Ivy', 'Ida Jo')
     commented = Case.find_by!(title: 'Dan Eve')
     create(:comment, commentable: commented)
     edited = Case.find_by!(title: 'Ed Fox')
