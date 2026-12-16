@@ -109,36 +109,4 @@
 
 <!-- /.row -->
 
-<script type="text/javascript">
-  $(document).ready(function(){
-      $('[data-toggle="popover"]').popover();
-  });
-</script>
-<script type="text/javascript">
-  if($('ul#link-list').children().length > 10) {
-    $(document).ready(function(){
-      var more = $('<li class="more btn btn-xs btn-default"><a href="">Show more</a></li>');
-      var less = $('<li class="less btn btn-xs btn-default" ><a href="">Show less</a></li>');
-
-      $('ul#link-list').children('li:gt(10)').hide();
-      $('ul#link-list').append(more);
-
-      $('body').on('click','.more',function(e){
-          e.preventDefault();
-          $(this).remove();
-          $('ul#link-list').children().show();
-          $('ul#link-list').append(less);
-          return false;
-      });
-
-      $('body').on('click','.less',function(e){
-          e.preventDefault();
-          $(this).remove();
-          $('ul#link-list').children('li:gt(10)').hide();
-          $('ul#link-list').append(more);
-          return false;
-      });
-    });
-  }
-</script>
 
