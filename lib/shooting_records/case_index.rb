@@ -2,16 +2,25 @@
 
 module ShootingRecords
   # Normalized names of every case's subjects and title, built once per run
-  # so each record is compared without reloading every case.
+  # so each record is compared without reloading every case. It plucks only the
+  # columns it needs rather than `cases.*`, so it doesn't depend on columns such as
+  # the search vector.
   class CaseIndex
     CaseEntry = Struct.new(:id, :date, :state_id, :city, :title_name, :subject_names)
 
     def self.build
-      entries = Case.includes(:subjects).map do |kase|
-        CaseEntry.new(kase.id, kase.date, kase.state_id, kase.city.to_s.downcase,
-                      Name.normalize(kase.title), kase.subjects.map { |s| Name.normalize(s.name) })
+      names = subject_names_by_case
+      rows = Case.pluck(:id, :date, :state_id, :city, :title)
+      entries = rows.map do |id, date, state, city, title|
+        CaseEntry.new(id, date, state, city.to_s.downcase, Name.normalize(title),
+                      names.fetch(id, []))
       end
       new(entries)
+    end
+
+    def self.subject_names_by_case
+      rows = Subject.where.not(case_id: nil).pluck(:case_id, :name)
+      rows.each_with_object({}) { |(id, name), by| (by[id] ||= []) << Name.normalize(name) }
     end
 
     def initialize(entries)

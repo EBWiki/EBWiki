@@ -16,7 +16,7 @@ module ShootingRecords
     end
 
     def entries
-      @entries ||= Case.where(id: created_case_ids).order(:id).map do |kase|
+      @entries ||= Case.where(id: created_case_ids).order(:id).select(:id, :title).map do |kase|
         Entry.new(kase.id, kase.title, kase.versions.where.not(event: 'create').count,
                   kase.comments.count, kase.follows.count)
       end
