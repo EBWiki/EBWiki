@@ -15,20 +15,22 @@ class FriendlyPhotoAttacher
     # Lock the case row so an overlapping edit can't commit its version between
     # the two history reads, even when the portrait URL is already saved and
     # update! changes nothing.
-    @record.with_lock do
-      previous_id = newest_version_id
-      @record.portrait_attribution = FriendlyPhotos::Attribution.from_hit(@hit)
-      # The row is written with its photo comment, so CaseVersion files it as
-      # a photo choice and leaves the case's ordinary edits alone.
-      @record.history_comment = history_comment
-      @record.update!(default_avatar_url: @hit.image_url)
-      record_history_row(previous_id)
-    ensure
-      @record.history_comment = nil
-    end
+    @record.with_lock { save_choice }
   end
 
   private
+
+  def save_choice
+    previous_id = newest_version_id
+    @record.portrait_attribution = FriendlyPhotos::Attribution.from_hit(@hit)
+    # The row is written with its photo comment, so CaseVersion files it as a
+    # photo choice and leaves the case's ordinary edits alone.
+    @record.history_comment = history_comment
+    @record.update!(default_avatar_url: @hit.image_url)
+    record_history_row(previous_id)
+  ensure
+    @record.history_comment = nil
+  end
 
   def newest_version_id
     version_rows.pick(:id)
