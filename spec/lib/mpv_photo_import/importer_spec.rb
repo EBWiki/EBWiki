@@ -24,13 +24,13 @@ RSpec.describe MpvPhotoImport::Importer do
 
   %w[production development test review].each do |environment|
     it "refuses a direct call in #{environment} before reading the CSV" do
-      allow(CSV).to receive(:foreach)
-      importer = described_class.new(csv_path: csv_path, environment: environment)
+      # A missing file would raise Errno::ENOENT if the CSV were opened first.
+      missing_csv = Rails.root.join('tmp/mpv_import_missing.csv')
+      importer = described_class.new(csv_path: missing_csv, environment: environment)
 
       expect { importer.call }
         .to raise_error(MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError,
                         /staging only \(current environment: #{environment}\)/)
-      expect(CSV).not_to have_received(:foreach)
       expect(Case.where.not(photo_url: nil)).not_to exist
       expect(CaseMpvPhotoReview.count).to eq(0)
     end
@@ -45,6 +45,7 @@ RSpec.describe MpvPhotoImport::Importer do
 
   it 'imports the fixture with auto matches, review rows, and mugshot rejections' do
     report = described_class.new(csv_path: csv_path, environment: 'staging').call
+    expect(report.errors).to eq([])
 
     maria = Case.find_by(title: 'Maria Lopez')
     expect(maria.photo_url).to eq('https://example.com/photos/maria-lopez.jpg')
