@@ -1,0 +1,4 @@
+<%= form_with url: case_friendly_photo_path(@this_case) do %>
+  <%= hidden_field_tag :candidate, friendly_photo_token(hit, record: @this_case) %>
+  <%= submit_tag 'Use this photo', class: 'btn btn-primary' %>
+<% end %>
