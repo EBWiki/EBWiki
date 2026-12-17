@@ -13,10 +13,11 @@ RSpec.describe FriendlyPhotos::WikipediaSource do
   def fake_http(rights_body)
     recorded = calls
     wikipedia = fixture('wikipedia_two_portraits.json')
+    wikipedia_api = described_class::API
     Object.new.tap do |http|
       http.define_singleton_method(:get_json) do |url, params|
         recorded << { url: url, params: params }
-        next wikipedia if url.include?('en.wikipedia.org')
+        next wikipedia if url == wikipedia_api
         raise rights_body if rights_body.is_a?(Exception)
 
         rights_body
