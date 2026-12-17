@@ -15,12 +15,12 @@ module Maps
   module SharedCache
     # @param cache [ActiveSupport::Cache::Store]
     # @param key [String]
-    # @param options [Hash] passed on to the store's read
+    # @param ** passed on to the store's read, such as raw: true
     # @return [Object, nil] the value the store holds now
-    def self.read(cache, key, **options)
-      return cache.read(key, **options) unless cache.respond_to?(:with_local_cache)
+    def self.read(cache, key, **)
+      return cache.read(key, **) unless cache.respond_to?(:with_local_cache)
 
-      cache.with_local_cache { cache.read(key, **options) }
+      cache.with_local_cache { cache.read(key, **) }
     end
   end
 end
