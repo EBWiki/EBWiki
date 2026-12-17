@@ -11,3 +11,11 @@ require_relative 'news_match'
 require_relative 'news_photo_search'
 require_relative 'news_photo_report'
 require_relative 'news_photo_csv'
+
+module FriendlyPhotos
+  # Names this file for Rails' autoloader, which expects news_photos.rb to
+  # define FriendlyPhotos::NewsPhotos. Requiring the file loads the report's
+  # classes listed above.
+  module NewsPhotos
+  end
+end
