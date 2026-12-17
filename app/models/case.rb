@@ -3,6 +3,7 @@
 # Case model
 class Case < ApplicationRecord
   include CaseSearchable
+  include CasePhotoLink
   include PortraitCredit
 
   MAX_BLURB_CHARACTERS = 500
