@@ -1,28 +1,11 @@
+<%= render "maps/assets" %>
+
 <div class="ebwiki-map-intro">
   <% if user_signed_in? %>
-    Click the follow button below the image on any case on the map. We will keep you updated as these cases proceed.
+    Click a pin, open the case, and use its follow button. We will keep you updated as these cases proceed.
   <% else %>
     <%= link_to "Login", new_user_registration_path %> and follow specific cases and we will update you as they proceed.
   <% end %>
-</div>
-
-<div class="ebwiki-map-legend" aria-label="Map outcome legend">
-  <div class="ebwiki-map-legend-item">
-    <span class="ebwiki-outcome-marker ebwiki-outcome-marker--convicted" aria-hidden="true"></span>
-    Convicted
-  </div>
-  <div class="ebwiki-map-legend-item">
-    <span class="ebwiki-outcome-marker ebwiki-outcome-marker--federal" aria-hidden="true"></span>
-    Federal conviction only
-  </div>
-  <div class="ebwiki-map-legend-item">
-    <span class="ebwiki-outcome-marker ebwiki-outcome-marker--charged" aria-hidden="true"></span>
-    Charged, no conviction
-  </div>
-  <div class="ebwiki-map-legend-item">
-    <span class="ebwiki-outcome-marker ebwiki-outcome-marker--none" aria-hidden="true"></span>
-    No charges / charges dropped
-  </div>
 </div>
 
 <p class="text-center">
@@ -32,6 +15,10 @@
 
 <h2 class="page-subheader">Click on the map pins below to learn more.</h2>
 <div id="markers-on-the-map">
-  <div id="map-container"></div>
-  <script type="text/javascript" async>window.CASES='<%= @cases %>';</script>
+  <%= tag.div id: "map-container",
+              role: "region",
+              aria: { label: "Map of #{pluralize(@case_pins.size, 'case')}" },
+              data: case_map_data_attributes.merge(case_map: true) %>
+  <script type="application/json" data-case-map-pins><%= raw json_escape(@case_pins.to_json) %></script>
+  <noscript>The case map needs JavaScript. You can browse every case from the <%= link_to "case list", cases_path %>.</noscript>
 </div>
