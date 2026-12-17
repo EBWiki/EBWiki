@@ -132,6 +132,10 @@ newer schema version. Options:
 - **Manual down (rare):** run `rails db:migrate:down` (or a targeted rollback)
   from a one-off shell against staging only when you know the exact migration to
   reverse and accept the data risk.
+- **Restore the database from a snapshot:** follow "Restore from R2 (inside
+  Railway)" in [`infra/staging/MIGRATIONS_ROLLBACK.md`](../infra/staging/MIGRATIONS_ROLLBACK.md).
+  The restore replaces the staging data and needs `railway ssh` on the Postgres
+  service. Get Mark's OK before running it.
 
 **Confirm what is live:** `GET /up` and `GET /health` with `Accept:
 application/json`. Check `deploy_rev` (from `DEPLOY_REV` or
@@ -192,12 +196,19 @@ required vs optional) are grouped in `.env.example`.
 
 | Variable | Purpose |
 | --- | --- |
-| `ROLLBAR_ACCESS_TOKEN` | Error reporting |
-| `ROLLBAR_ENV` | Rollbar environment label |
-| `SENTRY_DSN` | Optional. Photo finder lookup failures. Leave blank to log them only. |
+| `ROLLBAR_ACCESS_TOKEN` | Error reporting, including photo finder lookup failures. Without it the tracker stays off and reports nothing |
+| `ROLLBAR_ENV` | Rollbar environment label (falls back to the Rails env) |
+| `ROLLBAR_DEPLOY_TRACKING` | Set to `false` to stop boots from recording a deploy in Rollbar |
+| `DEPLOY_USER` | Deployer name shown in Rollbar (defaults to `railway`) |
 | `EBWIKI_SITEMAP_URL` | Sitemap URL reference |
 | `RECAPTCHA_SITE_KEY` | reCAPTCHA site key (if enabled) |
 | `RECAPTCHA_SECRET_KEY` | reCAPTCHA secret |
+
+Each boot writes two log lines. `error_tracker=rollbar enabled=… rev=…` states
+whether reports can be sent and for which commit, and `connections db=… redis=…
+s3=… smtp=…` lists the outside services the process is wired to. Both are safe
+to keep in logs: they name hosts and on/off flags, never credentials. When a
+crash needs explaining, read the last pair of lines before it.
 
 ### Railway-injected (read-only)
 

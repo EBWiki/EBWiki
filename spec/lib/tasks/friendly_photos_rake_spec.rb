@@ -5,9 +5,9 @@ describe 'friendly_photos:review_list' do
 
   before { allow(FriendlyPhotoReviewList).to receive(:call).and_return("# list\n") }
 
-  it 'prints the review list for 10 cases by default' do
+  it 'prints the review list with the service default when no count is given' do
     expect { subject.invoke }.to output("# list\n").to_stdout
-    expect(FriendlyPhotoReviewList).to have_received(:call).with(limit: 10)
+    expect(FriendlyPhotoReviewList).to have_received(:call).with(no_args)
   end
 
   it 'passes a given limit' do
@@ -20,17 +20,14 @@ describe 'friendly_photos:review_list' do
     expect(FriendlyPhotoReviewList).to have_received(:call).with(limit: 10)
   end
 
-  it 'rejects a hexadecimal count' do
-    expect { subject.invoke('0x10') }.to raise_error(SystemExit, /1 to 50/)
-    expect(FriendlyPhotoReviewList).not_to have_received(:call)
-  end
+  context 'when the service refuses the count' do
+    before { allow(FriendlyPhotoReviewList).to receive(:call).and_call_original }
 
-  it 'exits with an error for a limit that is not a number from 1 to 50' do
-    expect { subject.invoke('ten') }.to raise_error(SystemExit, /1 to 50/)
-    expect(FriendlyPhotoReviewList).not_to have_received(:call)
-  end
-
-  it 'exits with an error for a limit over 50' do
-    expect { subject.invoke('51') }.to raise_error(SystemExit, /1 to 50/)
+    ['0x10', 'ten', '0', '51'].each do |given|
+      it "exits with the service's message for #{given.inspect}" do
+        expect { expect { subject.invoke(given) }.to raise_error(SystemExit) }
+          .to output(/limit must be a whole number from 1 to 50/).to_stderr
+      end
+    end
   end
 end
