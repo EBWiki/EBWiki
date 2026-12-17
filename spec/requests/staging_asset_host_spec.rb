@@ -33,6 +33,8 @@ RSpec.describe 'Staging asset host', type: :request do
   end
 
   describe 'rendered stylesheet URLs' do
+    # Read before each example runs; a lazy let would first be read in the after hook, once the
+    # example had already changed the host, and would leave that host set for later specs.
     let!(:original_asset_host) { Rails.application.config.action_controller.asset_host }
 
     after do

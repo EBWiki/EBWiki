@@ -1,0 +1,10 @@
+<%# Loads the case map scripts and styles once per page, in the page head. %>
+<% unless @case_map_assets_loaded %>
+  <% @case_map_assets_loaded = true %>
+  <% content_for :head do %>
+    <%= stylesheet_link_tag "leaflet/leaflet", "leaflet/MarkerCluster",
+                            "leaflet/MarkerCluster.Default", "case_map", media: "all" %>
+    <%= javascript_include_tag "leaflet/leaflet", "leaflet/leaflet.markercluster",
+                               "case_map/case_map", defer: true %>
+  <% end %>
+<% end %>

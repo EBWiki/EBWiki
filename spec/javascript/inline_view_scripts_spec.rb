@@ -8,7 +8,7 @@ require 'rails_helper'
 RSpec.describe 'Inline scripts in views' do
   Rails.root.glob('app/views/**/*.erb').each do |path|
     it "#{path.relative_path_from(Rails.root)} does not call jQuery from an inline script" do
-      inline_scripts = path.read.scan(%r{<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>}m).flatten
+      inline_scripts = Nokogiri::HTML5.fragment(path.read).css('script:not([src])').map(&:text)
       expect(inline_scripts.grep(/\$\(|jQuery/)).to be_empty
     end
   end
