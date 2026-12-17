@@ -43,7 +43,12 @@ suffixes Jr, Sr, II, III and IV.
 
 ## Step 2: review
 
-Open `report.csv`. For each row that should become a case, type `import` in the
+Open `report.csv` as plain text, or import it into a spreadsheet with every column set
+to text. The source data comes from outside EBWiki, so don't let a spreadsheet run any
+of it as a formula. As a second guard, the report writes any cell that starts with
+`=`, `+`, `-` or `@` with a leading apostrophe, and such rows are marked `invalid`.
+
+For each row that should become a case, type `import` in the
 `review` column. Leave everything else blank. Only rows whose report status is `missing` can
 be imported; the importer skips any other row even if it is marked.
 
@@ -74,9 +79,17 @@ Saving a case geocodes its city and state through the app's normal geocoder.
 
 ## Rollback
 
-Each confirmed import has a run ID, printed as "Import committed. Run <RUN_ID>."
-The import also writes the IDs of the cases it created to
-`<report>.run-<RUN_ID>.created.txt`. Keep that file with the approval record.
+Each confirmed import has a run ID (a UTC timestamp plus a random suffix), printed as
+"Import committed. Run <RUN_ID>." along with the created case IDs. The import also
+writes those IDs to `<report>.run-<RUN_ID>.created.txt`. Keep that file with the
+approval record. If the file can't be written, the import stays committed and the
+task prints a warning; the printed IDs are then the record.
+
+If the run ID was lost (the terminal closed, say), list every run and its case count:
+
+```sh
+bin/rails shooting_records:runs
+```
 
 To see what one run created, read only:
 
@@ -89,7 +102,8 @@ signed-in user behind it, so earlier runs and cases people created by hand are l
 out. Check its list against the `.created.txt` file. It sorts the cases into two
 groups:
 
-- **Untouched since import**: no later edits, comments or followers. With the same
+- **Untouched since import**: no later edits (including a summary-only save), no
+  changed, added or removed subject or link, no agency, comment or follower. With the same
   approval as the import, these can be deleted (`Case.where(id: [...]).find_each(&:destroy)`;
   their subjects and links go with them).
 - **Needs a decision**: the case gained edits, comments or followers after the

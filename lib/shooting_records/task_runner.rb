@@ -18,9 +18,11 @@ module ShootingRecords
     def import(report_path, write:)
       importer = Importer.new(File.read(report_path), write: write)
       outcomes = importer.call
-      lines = [write ? "Import committed. Run #{importer.run_id}." : DRY_RUN,
-               *outcome_lines(outcomes)]
-      write ? lines << write_run_log(report_path, importer.run_id, outcomes) : lines
+      return [DRY_RUN, *outcome_lines(outcomes)] unless write
+
+      ["Import committed. Run #{importer.run_id}.", *outcome_lines(outcomes),
+       "Created case IDs: #{outcomes.filter_map(&:case_id).join(' ')}",
+       write_run_log(report_path, importer.run_id, outcomes)]
     end
 
     def outcome_lines(outcomes)
@@ -28,10 +30,21 @@ module ShootingRecords
        "  total: #{outcomes.map(&:action).tally}"]
     end
 
+    # The import has already committed here, so a failed write is reported, not raised.
     def write_run_log(report_path, run_id, outcomes)
       log = "#{report_path}.run-#{run_id}.created.txt"
       File.write(log, "#{outcomes.filter_map(&:case_id).join("\n")}\n")
       "Created case IDs written to #{log}"
+    rescue SystemCallError, IOError => e
+      "WARNING: the import is committed, but the run file #{log} could not be written " \
+        "(#{e.class}). Keep the run ID and case IDs above; rollback_plan finds the run by its ID."
+    end
+
+    def runs
+      runs = RollbackPlan.runs
+      return ['No import runs found.'] if runs.empty?
+
+      runs.sort.map { |run_id, count| "  run #{run_id}: #{count} cases" }
     end
 
     def rollback_plan(run_id)

@@ -24,4 +24,9 @@ namespace :shooting_records do
 
     puts ShootingRecords::TaskRunner.rollback_plan(args[:run_id])
   end
+
+  desc 'Read-only: list every import run and how many cases it created'
+  task runs: :environment do
+    puts ShootingRecords::TaskRunner.runs
+  end
 end

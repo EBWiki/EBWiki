@@ -24,8 +24,14 @@ module ShootingRecords
     def to_csv
       CSV.generate do |csv|
         csv << REPORT_COLUMNS
-        rows.each { |row| csv << REPORT_COLUMNS.map { |column| row[column] } }
+        rows.each { |row| csv << REPORT_COLUMNS.map { |column| inert(row[column]) } }
       end
+    end
+
+    # Prefixes an apostrophe so a spreadsheet shows a formula-like cell as text.
+    # Such rows are already invalid, so the importer never reads these values back.
+    def inert(value)
+      value.is_a?(String) && value.match?(Record::FORMULA_START) ? "'#{value}" : value
     end
 
     private

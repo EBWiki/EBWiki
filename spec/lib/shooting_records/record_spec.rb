@@ -38,7 +38,10 @@ RSpec.describe ShootingRecords::Record do
     { 'date' => '2' * 129 } => 'not YYYY-MM-DD',
     { 'source_url' => 'https://example.org:bad/x' } => 'not an http(s) address',
     { 'source_url' => 'ftp://example.org/file' } => 'not an http(s) address',
-    { 'source_url' => 'https://localhost/x' } => 'not an http(s) address'
+    { 'source_url' => 'https://localhost/x' } => 'not an http(s) address',
+    { 'name' => '=HYPERLINK("https://e.org")' } => 'spreadsheet formula character',
+    { 'source_title' => '@SUM(1)' } => 'spreadsheet formula character',
+    { 'city' => '+1' } => 'spreadsheet formula character'
   }.each do |change, message|
     it "rejects #{change.inspect}" do
       expect(record(change).errors.join).to include(message)

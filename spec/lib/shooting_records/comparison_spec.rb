@@ -82,4 +82,12 @@ RSpec.describe ShootingRecords::Comparison do
     expect(report.first['review']).to eq('')
     expect(comparison.counts).to eq('missing' => 1)
   end
+
+  it 'writes formula-like cells as text so a spreadsheet will not run them' do
+    comparison = described_class.new(header + 'Lia Ma,2024-01-01,Dayton,OH,,https://e.org/q,=cmd()',
+                                     today: today)
+    report = CSV.parse(comparison.to_csv, headers: true)
+    expect(report.first['source_title']).to eq("'=cmd()")
+    expect(report.first['status']).to eq('invalid')
+  end
 end

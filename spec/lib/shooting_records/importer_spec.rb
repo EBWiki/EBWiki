@@ -96,4 +96,10 @@ RSpec.describe ShootingRecords::Importer do
       .to raise_error(ActiveRecord::RecordInvalid)
     expect(Case.where(title: %w[Jay\ Ko Kit\ Lo])).to be_empty
   end
+
+  it 'gives each run its own ID, even within the same second' do
+    ids = Array.new(2) { described_class.new("#{columns}\n", today: today).run_id }
+    expect(ids).to all(match(/\A\d{8}T\d{6}Z-\h{8}\z/))
+    expect(ids.uniq.size).to eq(2)
+  end
 end

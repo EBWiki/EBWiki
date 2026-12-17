@@ -6,6 +6,8 @@ module ShootingRecords
   # One row of supplied shooting data, with the reasons it can't be used.
   class Record
     COLUMNS = %w[name date city state age source_url source_title].freeze
+    # A spreadsheet can run a cell that starts with one of these as a formula.
+    FORMULA_START = /\A[=+\-@\t\r]/
 
     attr_reader :line, :date
 
@@ -35,7 +37,8 @@ module ShootingRecords
     end
 
     def errors
-      @errors ||= [*presence_errors, *date_errors, *state_errors, *age_errors, *url_errors]
+      @errors ||= [*presence_errors, *formula_errors, *date_errors, *state_errors, *age_errors,
+                    *url_errors]
     end
 
     def valid?
@@ -59,6 +62,14 @@ module ShootingRecords
     def presence_errors
       %w[name city source_url].filter_map do |field|
         "#{field} is blank" if public_send(field).blank?
+      end
+    end
+
+    def formula_errors
+      %w[name city source_title].filter_map do |field|
+        next unless public_send(field).match?(FORMULA_START)
+
+        "#{field} starts with a spreadsheet formula character"
       end
     end
 

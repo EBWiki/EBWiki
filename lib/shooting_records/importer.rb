@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'csv'
+require 'securerandom'
 
 module ShootingRecords
   # Creates cases only for report rows a person marked `import` whose report status
@@ -24,7 +25,7 @@ module ShootingRecords
       @report_text = report_text
       @write = write
       @today = today
-      @run_id = run_id || Time.current.utc.strftime('%Y%m%dT%H%M%SZ')
+      @run_id = run_id || "#{Time.current.utc.strftime('%Y%m%dT%H%M%SZ')}-#{SecureRandom.hex(4)}"
     end
 
     def call
