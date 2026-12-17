@@ -1,39 +1,41 @@
 {
   "news_sure": {
     "title": "News and memorial photos: sure match",
-    "people": 12,
-    "photos_shown": 12,
-    "too_small": 3,
+    "people": 10,
+    "photos_shown": 10,
+    "too_small": 1,
     "not_shown": 0,
     "failed": {}
   },
   "news_check": {
     "title": "News and memorial photos: to check",
-    "people": 49,
-    "photos_shown": 38,
+    "people": 46,
+    "photos_shown": 35,
     "too_small": 2,
     "not_shown": 0,
     "failed": {
-      "network_error": 4,
-      "http_404": 5,
+      "network_error": 3,
+      "http_404": 4,
       "http_502": 1,
+      "http_403": 1,
+      "not_image:text/html": 1,
       "http_400": 1
     }
   },
   "free_check": {
     "title": "Free-license photos: to check",
-    "people": 14,
-    "photos_shown": 14,
+    "people": 13,
+    "photos_shown": 13,
     "too_small": 2,
     "not_shown": 0,
     "failed": {}
   },
   "review_only": {
     "title": "Listed for review only (photo not shown)",
-    "people": 3,
+    "people": 4,
     "photos_shown": 0,
     "too_small": 0,
-    "not_shown": 3,
+    "not_shown": 4,
     "failed": {}
   }
 }
