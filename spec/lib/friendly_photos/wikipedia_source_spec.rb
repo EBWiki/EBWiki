@@ -134,4 +134,18 @@ RSpec.describe FriendlyPhotos::CommonsRights do
     expect(found).not_to have_key('Odd.jpg')
     expect(events.map { |event| event[:event] }).to eq(['commons_rights_unexpected_page'])
   end
+
+  it 'treats a license value that is not text as missing, so the file gets no rights' do
+    rights = rights_with(reply([
+                                 page('File:Good.jpg', license: 'CC BY 4.0'),
+                                 page('File:Object.jpg', meta: { 'LicenseShortName' => { 'value' => {} },
+                                                                 'LicenseUrl' => { 'value' => [] } }),
+                                 page('File:Number.jpg', meta: { 'LicenseShortName' => { 'value' => 4 } })
+                               ]))
+
+    found = rights.call_many(['Good.jpg', 'Object.jpg', 'Number.jpg'])
+
+    expect(found.keys).to eq(['Good.jpg'])
+    expect(found['Good.jpg'][:license]).to eq('CC BY 4.0')
+  end
 end

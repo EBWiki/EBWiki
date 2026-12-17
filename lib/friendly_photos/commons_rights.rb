@@ -114,10 +114,12 @@ module FriendlyPhotos
       { license: license, license_url: license_url }
     end
 
-    # A field that isn't the usual { "value" => ... } object counts as missing.
+    # A field that isn't the usual { "value" => "text" } object counts as
+    # missing, so an object or list never becomes a license label.
     def value(meta, field)
       entry = meta[field]
-      entry['value'] if entry.is_a?(Hash)
+      text = entry['value'] if entry.is_a?(Hash)
+      text if text.is_a?(String)
     end
   end
 end
