@@ -65,6 +65,42 @@ RSpec.describe 'Case rich-text editing', type: :system do
       .to eq('Original community action')
   end
 
+  # trix.css loads after application.css, so the hide rule for the attach button
+  # must outrank its display: flex on every button group.
+  it 'hides the attach button and fits every toolbar button on a phone' do
+    page.driver.browser.execute_cdp(
+      'Emulation.setDeviceMetricsOverride',
+      width: 390, height: 844, deviceScaleFactor: 1, mobile: true
+    )
+    visit "/cases/#{this_case.slug}/edit"
+    expect(page).to have_css('trix-toolbar .trix-button--icon-redo', count: 3)
+
+    toolbars = page.evaluate_script(<<~JS)
+      Array.from(document.querySelectorAll('trix-toolbar')).map((toolbar) => {
+        const row = toolbar.querySelector('.trix-button-row');
+        const rowBox = row.getBoundingClientRect();
+        const outside = Array.from(row.querySelectorAll('.trix-button')).filter((button) => {
+          const box = button.getBoundingClientRect();
+          return box.width > 0 && (box.left < rowBox.left - 1 || box.right > rowBox.right + 1);
+        }).map((button) => button.className);
+        return {
+          fileTools: getComputedStyle(toolbar.querySelector('.trix-button-group--file-tools')).display,
+          overflow: row.scrollWidth - row.clientWidth,
+          outside: outside
+        };
+      })
+    JS
+
+    expect(toolbars.size).to eq(3)
+    toolbars.each do |toolbar|
+      expect(toolbar['fileTools']).to eq('none')
+      expect(toolbar['overflow']).to be <= 1
+      expect(toolbar['outside']).to be_empty
+    end
+  ensure
+    page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
+  end
+
   it 'loads the case form without script errors in the browser console' do
     visit "/cases/#{this_case.slug}/edit"
 

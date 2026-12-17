@@ -187,8 +187,16 @@ ul {
 }
 
 // Case form rich-text editors have no file storage, so hide the attach button.
-trix-toolbar .trix-button-group--file-tools {
+// trix.css loads after this file and sets every button group to display: flex,
+// so this rule needs the extra class to win.
+trix-toolbar .trix-button-group.trix-button-group--file-tools {
     display: none;
+}
+
+// On a phone the toolbar is wider than the editor, and trix.css keeps it on one
+// scrolling row, which cuts off Redo. Let the button groups wrap instead.
+form trix-toolbar .trix-button-row {
+    flex-wrap: wrap;
 }
 
 // Trix saves paragraphs as <div> blocks, and the global ul reset hides list
