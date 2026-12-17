@@ -191,6 +191,15 @@ describe '#default_avatar_url', versioning: true do
     allow(this_case).to receive(:default_avatar_url).and_return(avatar_mock.url)
     expect(this_case.default_avatar_url).to_not be_nil
   end
+
+  it 'keeps a reviewed portrait address when the case is saved again' do
+    portrait = 'https://upload.wikimedia.org/wikipedia/commons/a/ab/portrait.jpg'
+    this_case = FactoryBot.create(:case, default_avatar_url: portrait)
+
+    this_case.update!(summary: 'Noted a follow-up edit')
+
+    expect(this_case.reload.default_avatar_url).to eq(portrait)
+  end
 end
 
 describe '.search_text' do
@@ -294,5 +303,20 @@ describe 'scopes', versioning: true do
       expect(sorted_cases.count).to eq 2
       expect(sorted_cases.to_a).not_to include(louisiana_case)
     end
+  end
+end
+
+describe '#portrait_attribution' do
+  it 'clears the portrait credit when an upload replaces the portrait' do
+    this_case = FactoryBot.create(
+      :case, portrait_creator: 'Jane Photographer', portrait_license: 'CC BY 4.0',
+             portrait_source_url: 'https://en.wikipedia.org/wiki/Jane_Doe',
+             portrait_license_url: 'https://creativecommons.org/licenses/by/4.0/'
+    )
+    allow(this_case).to receive(:will_save_change_to_avatar?).and_return(true)
+
+    this_case.update!(summary: 'Uploaded a photo')
+
+    expect(this_case.reload.portrait_attribution).to be_empty
   end
 end
