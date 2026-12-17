@@ -38,9 +38,14 @@ RSpec.describe 'Case map', type: :system do
     end
   end
 
+  let!(:unlocated_case) do
+    create(:case, title: 'Case without a location').tap do |record|
+      record.update_columns(latitude: nil, longitude: nil)
+    end
+  end
+
   before do
     create(:case, title: 'Houston case').update_columns(latitude: 29.8159954, longitude: -95.9617495)
-    create(:case, title: 'Case without a location').update_columns(latitude: nil, longitude: nil)
   end
 
   it 'draws tiles and one marker per located case on /maps' do
@@ -63,11 +68,12 @@ RSpec.describe 'Case map', type: :system do
     expect(BrowserConsoleErrors.read(page).messages).to be_empty
   end
 
-  it 'shows a case page without the case map' do
-    visit "/cases/#{new_york_case.slug}"
+  it 'shows a case page with no location without any map' do
+    visit "/cases/#{unlocated_case.slug}"
 
-    expect(page).to have_title(/New York case/)
+    expect(page).to have_title(/Case without a location/)
     expect(page).to have_no_css('#map-container')
+    expect(page).to have_no_css('#case-location-map')
     expect(page.evaluate_script('typeof window.L')).to eq('undefined')
     save_evidence('case_page')
   end
@@ -146,5 +152,16 @@ RSpec.describe 'Case map', type: :system do
 
     click_link 'New York case'
     expect(page).to have_current_path("/cases/#{new_york_case.slug}")
+  end
+
+  it 'draws a one-pin location map on a case page' do
+    visit "/cases/#{new_york_case.slug}"
+
+    map = find('#case-location-map[data-case-map-state="ready"]')
+    expect(map['data-marker-count']).to eq('1')
+    expect(page).to have_css('#case-location-map .leaflet-marker-icon[title="New York case"]')
+    expect(page).to have_no_css('#map-container')
+    expect(BrowserConsoleErrors.read(page).messages).to be_empty
+    save_evidence('case_location_map')
   end
 end
