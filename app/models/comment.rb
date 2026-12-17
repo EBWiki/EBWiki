@@ -5,6 +5,7 @@ class Comment < ApplicationRecord
   belongs_to :user, optional: true
 
   include LocksParentCase
+
   locks_parent_case :commentable
 
   # Model Validations

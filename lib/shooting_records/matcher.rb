@@ -50,7 +50,7 @@ module ShootingRecords
     end
 
     def subjects_disagree?(entry)
-      entry.subject_names.any? && !entry.subject_names.include?(@record.normalized_name)
+      entry.subject_names.any? && entry.subject_names.exclude?(@record.normalized_name)
     end
 
     def close_in_time_and_place?(entry)

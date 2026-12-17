@@ -10,6 +10,7 @@ class Follow < ApplicationRecord
   belongs_to :follower,   polymorphic: true
 
   include LocksParentCase
+
   locks_parent_case :followable
 
   # Scopes
