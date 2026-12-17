@@ -1,6 +1,6 @@
 # Vendored Leaflet
 
-The case map (`/maps` and the map on each case page) uses these libraries. They are copied
+The case map on `/maps` uses these libraries. Case pages load none of them. They are copied
 into the repository so the map does not depend on a third-party script host at runtime.
 
 | Library | Version | Source | License |
