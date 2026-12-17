@@ -1,18 +1,24 @@
 // The case form's Trix editors save plain HTML with no file storage behind
 // them, so they refuse dropped or pasted files and any new image or other
-// attachment added while editing. Attachments already in a field when the
-// editor loads are kept, including when undo brings one back.
+// attachment added while editing. Each editor may hold as many copies of an
+// attachment as it loaded with, so undo can bring a stored image back but a
+// paste cannot add another copy of it.
 (function () {
-  var storedUrls = new WeakMap();
+  var storedCounts = new WeakMap();
 
-  function urlsIn(editor) {
-    return editor.getDocument().getAttachments().map(function (attachment) {
-      return attachment.getURL();
+  function countsIn(editor) {
+    var counts = {};
+    editor.getDocument().getAttachments().forEach(function (attachment) {
+      var url = attachment.getURL();
+      if (url) {
+        counts[url] = (counts[url] || 0) + 1;
+      }
     });
+    return counts;
   }
 
   document.addEventListener('trix-initialize', function (event) {
-    storedUrls.set(event.target, urlsIn(event.target.editor));
+    storedCounts.set(event.target, countsIn(event.target.editor));
   });
 
   document.addEventListener('trix-file-accept', function (event) {
@@ -20,10 +26,11 @@
   });
 
   document.addEventListener('trix-attachment-add', function (event) {
-    var allowed = storedUrls.get(event.target) || [];
     var url = event.attachment.getURL();
+    var allowed = (storedCounts.get(event.target) || {})[url] || 0;
+    var present = countsIn(event.target.editor)[url] || 0;
 
-    if (!url || allowed.indexOf(url) === -1) {
+    if (!url || present > allowed) {
       event.attachment.remove();
     }
   });
