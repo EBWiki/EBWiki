@@ -32,7 +32,7 @@ RSpec.describe FriendlyPhotos::ImageReportCli do
   let(:http) do
     PeopleReportHelpers::RoutedHttp.new do |url, params|
       query = params[:gsrsearch] || params[:q] || params['q']
-      if url.include?('commons.wikimedia.org') && query.to_s.start_with?('Jane Doe')
+      if URI.parse(url).host == 'commons.wikimedia.org' && query.to_s.start_with?('Jane Doe')
         commons_answer
       else
         {}
@@ -92,7 +92,7 @@ RSpec.describe FriendlyPhotos::ImageReportCli do
 
   it 'lists why searches failed in the summary' do
     failing = PeopleReportHelpers::RoutedHttp.new do |url, _params|
-      raise FriendlyPhotos::RequestError, 'http_429' if url.include?('wikipedia.org')
+      raise FriendlyPhotos::RequestError, 'http_429' if URI.parse(url).host == 'en.wikipedia.org'
 
       {}
     end
