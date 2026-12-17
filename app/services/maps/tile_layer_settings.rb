@@ -40,7 +40,6 @@ module Maps
     SAMPLE_VALUES = { '{z}' => '1', '{x}' => '1', '{y}' => '1', '{-y}' => '1', '{s}' => 'a',
                       '{r}' => '' }.freeze
     RETINA_SAMPLE_VALUES = SAMPLE_VALUES.merge('{r}' => '@2x').freeze
-    VALID_PORTS = (1..65_535)
 
     # @param env [#[]] where to read CASE_MAP_TILE_URL and CASE_MAP_TILE_ATTRIBUTION
     # @return [Maps::TileLayerSettings]
@@ -165,7 +164,7 @@ module Maps
 
     def https_host(address)
       uri = URI.parse(address)
-      return unless uri.is_a?(URI::HTTPS) && uri.userinfo.nil? && VALID_PORTS.cover?(uri.port)
+      return unless uri.is_a?(URI::HTTPS) && uri.userinfo.nil? && BrowserPorts.usable?(uri.port)
 
       uri.host
     rescue URI::InvalidURIError

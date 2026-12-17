@@ -132,6 +132,14 @@ RSpec.describe Maps::TileLayerSettings do
       end.to raise_error(described_class::InvalidTemplate, /host/)
     end
 
+    it 'rejects a port in range that browsers block, such as X11 on 6000 or SMTP on 25' do
+      [6000, 25, 10_080].each do |port|
+        template = "https://tiles.example:#{port}/{z}/{x}/{y}.png"
+        expect { described_class.new(url_template: template, attribution_html: '') }
+          .to raise_error(described_class::InvalidTemplate, /host/), template.inspect
+      end
+    end
+
     it 'rejects port 0' do
       expect do
         described_class.new(url_template: 'https://tiles.example:0/{z}/{x}/{y}.png', attribution_html: '')

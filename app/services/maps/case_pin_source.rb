@@ -6,11 +6,14 @@ module Maps
   # The scope, cache and route helpers are passed in, so tests can use an in-memory cache and a
   # plain relation without stubbing globals.
   #
-  # The payload lives under one key, next to the generation number it was built for. {.expire}
+  # The payload lives under one key per scope, next to the generation number it was built for.
+  # The key carries a digest of the scope's SQL, so a source for a narrower scope never serves
+  # or overwrites the full map's pins. All scopes share one generation. {.expire}
   # moves the generation on. A read serves the stored pins only when their generation is the
   # current one, and otherwise rebuilds them. A request that read the cases before an edit and
   # writes after it stores the old generation, so the next read rebuilds instead of serving it.
-  # Using one key means retired payloads are overwritten, not left behind in a file cache.
+  # Using one key per scope means retired payloads are overwritten, not left behind in a file
+  # cache.
   #
   # The stored pins also carry a fingerprint of the cases they were built from: a digest the
   # database computes over every pin column of every case in the scope. A read rebuilds when the
@@ -36,6 +39,7 @@ module Maps
   #   Maps::CasePinSource.new.payload # => [{ lat:, lng:, title:, city:, url: }, ...]
   class CasePinSource
     # Bump the version when the payload shape changes, so old cached payloads are not served.
+    # Each source stores its pins under this prefix plus a digest of its scope; see {#cache_key}.
     CACHE_KEY = 'maps/case_pins/v1'
     GENERATION_KEY = "#{CACHE_KEY}/generation".freeze
     CACHE_TTL = 12.hours
@@ -85,13 +89,18 @@ module Maps
       @cache = cache
       @url_helpers = url_helpers
       @clock = clock
+      @cache_key = "#{CACHE_KEY}/#{Digest::SHA256.hexdigest(scope.to_sql).first(16)}"
     end
+
+    # @return [String] where this source stores its pins: {CACHE_KEY} plus a digest of the scope's
+    #   SQL, so sources with different scopes never share a payload
+    attr_reader :cache_key
 
     # @return [Array<Hash{Symbol => Object}>] one hash per mappable case, cached for CACHE_TTL
     def payload
       observed_at = @clock.current
       generation = self.class.generation(cache: @cache)
-      stored = @cache.read(CACHE_KEY)
+      stored = @cache.read(cache_key)
       return stored[:pins] if recently_checked?(stored, generation)
       return recheck(stored, observed_at:) if within_lifetime?(stored) &&
                                               current?(stored, generation:, fingerprint:)
@@ -155,7 +164,7 @@ module Maps
     def store(generation:, fingerprint:, pins:, built_at:, checked_at:)
       lifetime = remaining_lifetime(built_at)
       if lifetime.positive? && !checked_later?(generation, checked_at)
-        @cache.write(CACHE_KEY, { generation:, fingerprint:, pins:, built_at:, checked_at: },
+        @cache.write(cache_key, { generation:, fingerprint:, pins:, built_at:, checked_at: },
                      expires_in: lifetime)
       end
       pins
@@ -163,7 +172,7 @@ module Maps
 
     # A check time ahead of the clock is not trusted, so it never blocks a write.
     def checked_later?(generation, checked_at)
-      stored = @cache.read(CACHE_KEY)
+      stored = @cache.read(cache_key)
       return false unless stored.is_a?(Hash) && stored[:generation] == generation
 
       later = stored[:checked_at]

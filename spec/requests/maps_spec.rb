@@ -80,7 +80,7 @@ RSpec.describe 'Maps', type: :request do
     end
 
     it 'warms the cache on the first request' do
-      expect(cache.exist?(Maps::CasePinSource::CACHE_KEY)).to be(true)
+      expect(cache.exist?(Maps::CasePinSource.new.cache_key)).to be(true)
       expect(pin_titled('Moved case')).to be_present
     end
 

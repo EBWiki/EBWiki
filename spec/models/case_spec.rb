@@ -57,6 +57,25 @@ RSpec.describe Case do
 
       expect(current_generation).to eq(generation_before)
     end
+
+    it 'retires the cached pins when a pin field and then another field change in one transaction' do
+      Case.transaction do
+        this_case.update!(title: 'Renamed case', summary: 'Renamed')
+        this_case.update!(overview: 'A longer overview of the case.', summary: 'Overview')
+      end
+
+      expect(current_generation).not_to eq(generation_before)
+    end
+
+    it 'forgets a pin change that was rolled back' do
+      Case.transaction do
+        this_case.update!(title: 'Renamed case', summary: 'Renamed')
+        raise ActiveRecord::Rollback
+      end
+      this_case.reload.update!(overview: 'A longer overview of the case.', summary: 'Overview')
+
+      expect(current_generation).to eq(generation_before)
+    end
   end
 
   describe 'blurb' do

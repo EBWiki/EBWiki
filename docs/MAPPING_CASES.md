@@ -15,8 +15,10 @@ EBWiki used Google Maps through the Gmaps4Rails gem until that gem stopped being
 then the HERE JavaScript SDK, which needed a paid API key. The map now uses
 [Leaflet](https://leafletjs.com) with the
 [Leaflet.markercluster](https://github.com/Leaflet/Leaflet.markercluster) plugin and
-OpenStreetMap tiles. All three are free and open source, need no API key, and are vendored
-into the app, so the page loads nothing from a third-party script host.
+OpenStreetMap tiles. All three are free and open source and need no API key. Leaflet and
+Leaflet.markercluster are vendored into the app, so the page loads no script from a third-party
+host. The tile images come from the tile server set by `CASE_MAP_TILE_URL`, which is
+OpenStreetMap's own server by default.
 
 ## How the parts fit together
 
@@ -26,10 +28,14 @@ into the app, so the page loads nothing from a third-party script host.
   latitude, longitude, title, city and the path to the case page. `CasePin.for_case`
   returns nil for a case without usable coordinates.
 - `Maps::CasePinSource` (`app/services/maps/case_pin_source.rb`) builds a pin for every case
-  in `Case.with_location` and caches the list for 12 hours under the key
-  `maps/case_pins/v1`. Bump the version in the key when the pin shape changes. Removing a
-  case, or changing its title, slug, city or coordinates, retires that cache straight away
-  (an `after_commit` callback on `Case`), so a removed case drops off the map at once. The
+  in `Case.with_location` and caches the list for 12 hours under a key that starts with
+  `maps/case_pins/v1/` and ends with a digest of the scope's SQL, so a source given a narrower
+  scope never shares pins with the full map. Bump the version in the key when the pin shape
+  changes. Removing a case, or changing its title, slug, city or coordinates, retires that
+  cache straight away (an `after_commit` callback on `Case`), so a removed case drops off the
+  map at once. Each save notes whether it touched one of those fields, because by commit time
+  Rails keeps only the last save's changes: a title change followed by another save in the
+  same transaction still retires the cache. The
   payload is stored with the generation number it was built for, and `expire` moves the
   generation on. A read serves the stored pins only when their generation is current, so a
   request that read the cases just before an edit cannot bring the old pins back. The pins
@@ -55,7 +61,9 @@ into the app, so the page loads nothing from a third-party script host.
   every tile would be the same image), URLs without `{z}`, `{x}` and `{y}`, and URLs with any
   placeholder Leaflet cannot fill (only `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}` are
   allowed). It also fills in sample tile numbers and refuses the URL unless the result is an
-  https address with a host, no user name or password and a port from 1 to 65535. A port must be
+  https address with a host, no user name or password and a port from 1 to 65535 that browsers
+  do not block (ports such as 25 and 6000 are refused; the list is in `Maps::BrowserPorts`,
+  `app/services/maps/browser_ports.rb`). A port must be
   a fixed number, since a placeholder there, as in `:6553{z}`, could pass the sample and still
   leave that range at other zooms. For the same reason `{z}`, `{x}`, `{y}` and `{-y}` must stay
   out of the host, as in `https://[2001:db8::{x}]/...`; `{s}` is allowed there.
