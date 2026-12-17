@@ -8,10 +8,17 @@ require 'rails_helper'
 # code. This spec loads the page in Chrome and checks what is actually painted.
 RSpec.describe 'Globe attribution', type: :system do
   credit_area = '.cesium-widget-credits'
+  author_link = '.globe-attribution a'
+  logo_image = '.cesium-credit-logoContainer img'
+  # The author link and the logo image are checked on their own as well: a
+  # container passes when display: none takes one child out, or when a sized link
+  # holds no image.
   credit_selectors = [
     '.globe-attribution',
+    author_link,
     credit_area,
     '.cesium-credit-logoContainer',
+    logo_image,
     '.cesium-credit-textContainer'
   ]
   # The globe adds these two credits itself (frontend/globe/mapStack.js). Each one
@@ -46,6 +53,28 @@ RSpec.describe 'Globe attribution', type: :system do
     visit globe_maps_path
     expect(page).to have_css('#globe-viewport[data-case-count]', wait: 20)
     expect(page).to have_css('.cesium-widget-credits', text: 'OpenStreetMap', wait: 20)
+    wait_for_logo_image
+  end
+
+  def wait_for_logo_image
+    page.document.synchronize(10) do
+      loaded = page.evaluate_script(<<~JS)
+        (function () {
+          const image = document.querySelector('.cesium-credit-logoContainer img');
+          return Boolean(image && image.complete && image.naturalWidth > 0);
+        })()
+      JS
+      raise Capybara::ExpectationNotMet, "Cesium's logo image did not load" unless loaded
+    end
+  end
+
+  def add_layer(id, css)
+    page.execute_script(<<~JS, id, css)
+      const layer = document.createElement('div');
+      layer.id = arguments[0];
+      layer.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647; ' + arguments[1];
+      document.body.appendChild(layer);
+    JS
   end
 
   # Which fallbacks the globe took, read from the live viewer.
@@ -111,6 +140,7 @@ RSpec.describe 'Globe attribution', type: :system do
       # Confirms the screen size took effect. The phone layout is 393px wide on a 390px
       # screen (a separate 3px overflow), so the browser zooms out slightly.
       expect(page.evaluate_script('window.innerWidth')).to be_within(10).of(screen[:width])
+      expect(page).to have_css(author_link, text: "God's Eye View")
       credit_text = page.find(credit_area).text
       expect(credit_text).to include('Esri')
       expect(credit_text).to include('OpenStreetMap')
@@ -378,6 +408,102 @@ RSpec.describe 'Globe attribution', type: :system do
     report = OnScreenVisibility.report(page, osm)
     expect(report.visible).to be(false), 'a credit with its end clipped was reported painted'
     expect(report.reason).to include('clipped by div.cesium-viewer-bottom')
+  end
+
+  # display: none on the author link takes it out of the line without failing the
+  # line, so the link is checked on its own.
+  it 'reports the author link as hidden when CSS hides just the link' do
+    use_screen(screens['phone'])
+    load_globe_with_credits
+    expect(author_link).to be_painted_on_screen
+
+    hide_with_css("#{author_link} { display: none !important; }")
+
+    report = OnScreenVisibility.report(page, author_link)
+    expect(report.visible).to be(false), 'the author link passed under display: none'
+    expect(report.reason).to include('display: none on a')
+  end
+
+  # A sized logo link still has a box when its image is broken or gone, so the
+  # image itself must have loaded.
+  it "reports Cesium's logo as missing when its image fails to load or is removed" do
+    use_screen(desktop)
+    load_globe_with_credits
+    expect(logo_image).to be_painted_on_screen
+
+    broken = 'data:image/png;base64,AAAA'
+    page.execute_script("document.querySelector('#{logo_image}').src = '#{broken}'")
+    report = OnScreenVisibility.report(page, '.cesium-credit-logoContainer')
+    expect(report.visible).to be(false), 'a broken logo image was reported painted'
+    expect(report.reason).to include('has no loaded image')
+
+    page.execute_script("document.querySelector('#{logo_image}').remove()")
+    expect(OnScreenVisibility.report(page, logo_image).reason).to include('no element matches')
+  end
+
+  # Text in a fully transparent colour keeps its boxes and its hits, so the colour
+  # itself is checked.
+  it 'reports credits as hidden when CSS makes their text colour transparent' do
+    use_screen(desktop)
+    load_globe_with_credits
+
+    [
+      ['.globe-attribution', '.globe-attribution { color: transparent !important; }'],
+      [credit_area, "#{credit_area} * { color: transparent !important; }"],
+      ['.globe-attribution',
+       '.globe-attribution { -webkit-text-fill-color: transparent !important; }']
+    ].each do |selector, rule|
+      hide_with_css(rule)
+      report = OnScreenVisibility.report(page, selector)
+      expect(report.visible).to be(false), "#{rule} was not detected"
+      expect(report.reason).to include('transparent text colour')
+      remove_hiding_css
+    end
+
+    expect('.globe-attribution').to be_painted_on_screen
+  end
+
+  # A positioned child drawn over the line's own words covers them, even though it
+  # belongs to the line.
+  it 'reports the attribution line as covered when its own link is drawn over its words' do
+    use_screen(desktop)
+    load_globe_with_credits
+
+    hide_with_css('.globe-attribution { position: relative !important; } ' \
+                  "#{author_link} { position: absolute !important; inset: 0 !important; " \
+                  'background: #fff !important; }')
+
+    report = OnScreenVisibility.report(page, '.globe-attribution')
+    expect(report.visible).to be(false), 'the line passed with its link drawn over its words'
+    expect(report.reason).to include('covered by a')
+  end
+
+  # A page rule that sets pointer-events: none !important with a more specific
+  # selector than the check's own must not hide an opaque cover from the hit test.
+  it 'reports an opaque cover as blocking when a specific !important rule ignores the pointer' do
+    use_screen(desktop)
+    load_globe_with_credits
+    add_layer('spec-specific-cover', 'background: #fff;')
+    hide_with_css('body #spec-specific-cover { pointer-events: none !important; }')
+
+    ['.globe-attribution', credit_area].each do |selector|
+      report = OnScreenVisibility.report(page, selector)
+      expect(report.visible).to be(false), "#{selector} was reported painted under the cover"
+      expect(report.reason).to include('covered by div#spec-specific-cover')
+    end
+  end
+
+  # A border, an outer shadow or a small ::after on a full-screen transparent layer
+  # paints only where it is drawn, not over every point of the layer.
+  it 'looks through a transparent layer whose border, shadow and ::after miss the credits' do
+    use_screen(desktop)
+    load_globe_with_credits
+    add_layer('spec-framed-layer',
+              'background: transparent; border: 4px solid #c00; box-shadow: 0 0 12px #000;')
+    hide_with_css('#spec-framed-layer::after { content: ""; position: absolute; top: 0; left: 0; ' \
+                  'width: 12px; height: 12px; background: #c00; }')
+
+    ['.globe-attribution', credit_area].each { |selector| expect(selector).to be_painted_on_screen }
   end
 
   # Proves the check above can fail: CSS alone, with no JavaScript change, hides

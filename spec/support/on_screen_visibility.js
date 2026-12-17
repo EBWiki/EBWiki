@@ -7,21 +7,25 @@
 // no text (an image, for example). Text that holds more than white space but gets
 // no box at all (font-size: 0, for example) fails, unless display: none takes it
 // out of the page: that text is not one of the element's pieces, so a container
-// still passes when one child is display: none. A piece passes when, for every
-// one of its line boxes:
+// still passes when one child is display: none. Text must have a colour that is
+// not fully transparent, and an image must have loaded. A piece passes when, for
+// every one of its line boxes:
 //   - nothing between it and the element hides it by style (display, visibility,
 //     opacity 0);
 //   - the whole line box is inside the viewport and inside every ancestor that
 //     clips its overflow;
 //   - at its left end, centre and right end, the first thing the browser paints
 //     there that a reader can see is the piece itself, and no ::before or ::after
-//     box of the piece's own element paints over that point. A hit is looked
+//     box of the piece's own element paints over that point. Any other hit is a
+//     possible cover, the piece's own descendants included. A hit is looked
 //     through when its effective opacity is 0 (or it is visibility: hidden), or
-//     when it paints nothing there: no background, border, shadow, outline or
-//     image, no text of its own at that point, and no painting ::before or ::after.
+//     when it paints nothing at that point: no background, no border, inset shadow
+//     or inward outline whose band holds the point, no replaced content, no text of
+//     its own there, and no painting ::before or ::after box there.
 //
-// Not covered: filters, blend modes, clip-path and masks on a cover, and text
-// whose colour matches its background.
+// Not covered: filters, blend modes, clip-path and masks on a cover, text whose
+// colour matches its background, and a cover with an inline
+// style="pointer-events: none !important".
 (function (selector) {
   'use strict';
 
@@ -94,17 +98,20 @@
     return values.length === 4 && parseFloat(values[3]) === 0;
   }
 
+  // Whether text drawn in this style shows: its colour (or the WebKit text fill
+  // that overrides it) is not fully transparent.
+  function textColorShows(style) {
+    const fill = style.webkitTextFillColor;
+    return !transparentColor(fill && fill !== style.color ? fill : style.color);
+  }
+
   // Whether a box's own style draws anything: a background colour or image, a
   // border, a shadow or an outline. Text and replaced content are checked apart.
+  // Used for ::before and ::after boxes, whose geometry the page can't measure.
   function boxPaints(style) {
     if (!transparentColor(style.backgroundColor) || style.backgroundImage !== 'none') return true;
     if (style.boxShadow !== 'none') return true;
-    const borderDrawn = ['Top', 'Right', 'Bottom', 'Left'].some((side) => {
-      return parseFloat(style['border' + side + 'Width']) > 0 &&
-        style['border' + side + 'Style'] !== 'none' && style['border' + side + 'Style'] !== 'hidden' &&
-        !transparentColor(style['border' + side + 'Color']);
-    });
-    if (borderDrawn) return true;
+    if (['Top', 'Right', 'Bottom', 'Left'].some((side) => drawnSide(style, side))) return true;
     return parseFloat(style.outlineWidth) > 0 && style.outlineStyle !== 'none' && !transparentColor(style.outlineColor);
   }
 
@@ -129,13 +136,59 @@
     });
   }
 
+  function drawnSide(style, side) {
+    return parseFloat(style['border' + side + 'Width']) > 0 &&
+      style['border' + side + 'Style'] !== 'none' && style['border' + side + 'Style'] !== 'hidden' &&
+      !transparentColor(style['border' + side + 'Color']);
+  }
+
+  // Whether an element's own box draws anything at a point. A background fills the
+  // whole box. A border, an inset shadow or an outline drawn inward (negative
+  // outline-offset) draws only a band along the edges, so the point must be in it.
+  // An outer shadow and an ordinary outline sit outside the box, where the hit test
+  // never reports the element.
+  function boxPaintsAt(node, style, point) {
+    if (!transparentColor(style.backgroundColor) || style.backgroundImage !== 'none') return true;
+    const rect = node.getBoundingClientRect();
+    const fromEdge = Math.min(point.x - rect.left, rect.right - point.x, point.y - rect.top, rect.bottom - point.y);
+    const width = { Top: point.y - rect.top, Bottom: rect.bottom - point.y, Left: point.x - rect.left, Right: rect.right - point.x };
+    const inBorder = Object.keys(width).some((side) => {
+      return drawnSide(style, side) && width[side] < parseFloat(style['border' + side + 'Width']);
+    });
+    if (inBorder) return true;
+    if (/inset/.test(style.boxShadow)) {
+      const reach = Math.max(...(style.boxShadow.match(/-?[\d.]+px/g) || ['0px']).map((value) => Math.abs(parseFloat(value))));
+      if (fromEdge < reach) return true;
+    }
+    const outlineInset = -parseFloat(style.outlineOffset);
+    if (outlineInset > 0 && parseFloat(style.outlineWidth) > 0 && style.outlineStyle !== 'none' &&
+        !transparentColor(style.outlineColor)) {
+      return fromEdge < outlineInset && fromEdge >= outlineInset - parseFloat(style.outlineWidth);
+    }
+    return false;
+  }
+
+  // The hit test names an element's ::before and ::after boxes as the element
+  // itself. To find out whether one of them is at a point, the element alone stops
+  // taking the pointer while its pseudo boxes keep it: if the element is still hit,
+  // a pseudo box is there. `painting` lists the pseudo styles to count.
+  function pseudoAt(node, point, painting) {
+    if (painting.length === 0) return false;
+    node.setAttribute('data-onscreen-probe', '');
+    try {
+      return document.elementsFromPoint(point.x, point.y).includes(node);
+    } finally {
+      node.removeAttribute('data-onscreen-probe');
+    }
+  }
+
   // Whether an element paints anything at a point: its own box, replaced content,
-  // its own text there, or one of its ::before or ::after boxes.
+  // its own text there, or one of its ::before or ::after boxes there.
   function paintsAt(node, point) {
     if (REPLACED.includes(node.tagName) || node instanceof SVGElement) return true;
-    if (boxPaints(window.getComputedStyle(node))) return true;
-    if (drawnPseudos(node).some(pseudoPaints)) return true;
-    return textOfItsOwnAt(node, point);
+    if (boxPaintsAt(node, window.getComputedStyle(node), point)) return true;
+    if (pseudoAt(node, point, drawnPseudos(node).filter(pseudoPaints))) return true;
+    return textColorShows(window.getComputedStyle(node)) && textOfItsOwnAt(node, point);
   }
 
   // Whether a hit from elementsFromPoint is something a reader sees. A hit on an
@@ -158,13 +211,7 @@
     const painting = drawnPseudos(node).filter(pseudoPaints).filter((style) => {
       return !(style.position !== 'static' && parseInt(style.zIndex, 10) < 0);
     });
-    if (painting.length === 0) return false;
-    node.setAttribute('data-onscreen-probe', '');
-    try {
-      return document.elementsFromPoint(point.x, point.y).includes(node);
-    } finally {
-      node.removeAttribute('data-onscreen-probe');
-    }
+    return pseudoAt(node, point, painting);
   }
 
   // The boxes that clip a piece: for text, its own element and up; for an
@@ -240,7 +287,7 @@
       // Text under display: none isn't rendered at all, so it isn't one of the
       // element's painted pieces. Any other text with no box is a missing piece.
       if (boxes.length === 0 && notRendered(node.parentElement, element)) continue;
-      pieces.push({ owner: node.parentElement, clipFrom: node.parentElement, label: JSON.stringify(node.textContent.trim().slice(0, 40)), boxes: boxes });
+      pieces.push({ text: true, owner: node.parentElement, clipFrom: node.parentElement, label: JSON.stringify(node.textContent.trim().slice(0, 40)), boxes: boxes });
     } else if (node.childElementCount === 0 && node.textContent.trim() === '') {
       const boxes = lineBoxesOf(node.getClientRects());
       if (boxes.length > 0) pieces.push({ owner: node, clipFrom: node.parentElement, label: describe(node), boxes: boxes });
@@ -250,17 +297,28 @@
 
   // elementsFromPoint skips anything with pointer-events: none, so an opaque
   // cover that ignores the pointer would be looked through. Turn pointer events
-  // on everywhere while hit-testing, so the test goes by what is drawn.
+  // on everywhere while hit-testing, so the test goes by what is drawn. A page's
+  // own !important rule with a more specific selector would beat a plain `*`, so
+  // every rule here carries the specificity of ten ids: :is() takes that of its
+  // most specific argument, even one that matches nothing. Only an inline
+  // style="pointer-events: none !important" still wins.
+  const ANY = ':is(' + '#onscreen-probe-none'.repeat(10) + ', *)';
   const forcePointer = document.createElement('style');
-  forcePointer.textContent = '*, *::before, *::after { pointer-events: auto !important; }' +
-    '[data-onscreen-probe] { pointer-events: none !important; }' +
-    '[data-onscreen-probe]::before, [data-onscreen-probe]::after { pointer-events: auto !important; }';
+  forcePointer.textContent = ANY + ', ' + ANY + '::before, ' + ANY + '::after { pointer-events: auto !important; }' +
+    ANY + '[data-onscreen-probe] { pointer-events: none !important; }' +
+    ANY + '[data-onscreen-probe]::before, ' + ANY + '[data-onscreen-probe]::after { pointer-events: auto !important; }';
   document.head.appendChild(forcePointer);
 
   function pieceProblem(piece) {
     const hidden = piece.owner === element ? null : hiddenBetween(piece.owner, element);
     if (hidden) return piece.label + ' hidden by ' + hidden;
     if (piece.boxes.length === 0) return piece.label + ' has no painted box';
+    if (piece.text && !textColorShows(window.getComputedStyle(piece.owner))) {
+      return piece.label + ' has a transparent text colour';
+    }
+    if (piece.owner.tagName === 'IMG' && !(piece.owner.complete && piece.owner.naturalWidth > 0)) {
+      return piece.label + ' has no loaded image';
+    }
     const clips = clippingAncestors(piece.clipFrom);
     for (const box of piece.boxes) {
       // Clipping first: text cut off by a box often also runs past the viewport,
@@ -269,11 +327,12 @@
       if (clip) return piece.label + ' clipped by ' + describe(clip);
       if (!inside(box, viewport)) return piece.label + ' runs outside the viewport';
       for (const point of samplePoints(box)) {
+        // The piece itself must be the first thing a reader sees at the point. A
+        // hit on one of the owner's descendants is a possible cover like any other
+        // (a positioned child drawn over the owner's own text, for example).
         const hits = document.elementsFromPoint(point.x, point.y);
-        const seen = hits.find((hit) => hit === piece.owner || piece.owner.contains(hit) || hitSeen(hit, piece.owner, point));
-        if (!seen || !(seen === piece.owner || piece.owner.contains(seen))) {
-          return piece.label + ' covered by ' + describe(seen || null);
-        }
+        const seen = hits.find((hit) => hit === piece.owner || hitSeen(hit, piece.owner, point));
+        if (seen !== piece.owner) return piece.label + ' covered by ' + describe(seen || null);
         if (pseudoCovers(piece.owner, point)) return piece.label + ' covered by a pseudo-element of ' + describe(piece.owner);
       }
     }
