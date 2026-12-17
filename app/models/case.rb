@@ -38,6 +38,7 @@ class Case < ApplicationRecord
 
   # Acts as Follows, for follower functionality
   acts_as_followable
+  include ExpiresCaseMapPins
 
   # Friendly ID
   extend FriendlyId

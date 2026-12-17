@@ -1,12 +1,5 @@
-// Place all the styles related to the Maps controller here.
-// They will automatically be included in application.css.
-// You can use Sass (SCSS) here: http://sass-lang.com/
-
-#map-container {
-    width: 960px;
-    height: 720px;
-    margin: auto
-}
+// Styles for the 3D globe page and the map view toggle (GKT-1562).
+// The old fixed-size #map-container rule is gone: #4705 removed it so the brand's responsive map size applies.
 
 .maps-view-toggle {
   margin: 1rem 0 1.5rem;
