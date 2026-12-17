@@ -160,22 +160,24 @@ RSpec.describe 'Maps', type: :request do
   end
 
   describe 'case pages' do
-    it 'do not load the case map assets' do
+    it 'shows a location map for a case with coordinates' do
       this_case = create(:case, title: 'Located case')
 
       get "/cases/#{this_case.slug}"
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include('/assets/case_map')
+      expect(response.body).to include('data-case-location-map')
+      expect(response.body).to match(%r{<script src="/assets/case_map[^"]*\.js"})
     end
 
-    it 'do not load the case map assets when the case has no location' do
+    it 'shows no map for a case without coordinates' do
       this_case = create(:case, title: 'Unlocated case')
       this_case.update_columns(latitude: nil, longitude: nil)
 
       get "/cases/#{this_case.slug}"
 
       expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('data-case-location-map')
       expect(response.body).not_to include('/assets/case_map')
     end
   end

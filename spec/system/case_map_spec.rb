@@ -12,6 +12,34 @@ RSpec.describe 'Case map', type: :system do
     page.save_screenshot(Rails.root.join("tmp/screenshots/#{name}.png").to_s)
   end
 
+  # Puts the element in the middle of the window, so wheel input over it can scroll either way.
+  def centre_in_window(selector)
+    page.execute_script("arguments[0].scrollIntoView({ block: 'center' })", find(selector))
+  end
+
+  # Sends real mouse wheel input with the pointer over the element's centre.
+  def wheel_over(selector, delta_y)
+    origin = Selenium::WebDriver::WheelActions::ScrollOrigin.element(find(selector).native)
+    page.driver.browser.action.scroll_from(origin, 0, delta_y).perform
+  end
+
+  def map_zoom
+    page.evaluate_script('EBWiki.CaseMap.maps[0].getZoom()')
+  end
+
+  def window_scroll
+    page.evaluate_script('window.scrollY')
+  end
+
+  # Waits until the block's value differs from the given one, and returns the new value.
+  def wait_for_change(from)
+    value = from
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 while (value = yield) == from
+    end
+    value
+  end
+
   around do |example|
     original_app = Capybara.app
     original_tile_url = ENV.fetch('CASE_MAP_TILE_URL', nil)
@@ -39,9 +67,14 @@ RSpec.describe 'Case map', type: :system do
     end
   end
 
+  let!(:unlocated_case) do
+    create(:case, title: 'Case without a location').tap do |record|
+      record.update_columns(latitude: nil, longitude: nil)
+    end
+  end
+
   before do
     create(:case, title: 'Houston case').update_columns(latitude: 29.8159954, longitude: -95.9617495)
-    create(:case, title: 'Case without a location').update_columns(latitude: nil, longitude: nil)
   end
 
   it 'draws tiles and one marker per located case on /maps' do
@@ -64,11 +97,40 @@ RSpec.describe 'Case map', type: :system do
     expect(BrowserConsoleErrors.read(page).messages).to be_empty
   end
 
-  it 'shows a case page without the case map' do
+  it 'scrolls a case page under the mouse wheel without zooming its map, and keeps the zoom buttons' do
     visit "/cases/#{new_york_case.slug}"
+    find('#case-location-map[data-case-map-state="ready"]')
+    centre_in_window('#case-location-map')
+    zoom_before = map_zoom
+    scroll_before = window_scroll
 
-    expect(page).to have_title(/New York case/)
+    wheel_over('#case-location-map', 200)
+
+    expect(wait_for_change(scroll_before) { window_scroll }).to be > scroll_before
+    sleep 0.5 # longer than Leaflet's wheel debounce and zoom animation
+    expect(map_zoom).to eq(zoom_before)
+
+    find('#case-location-map .leaflet-control-zoom-in').click
+    expect(wait_for_change(zoom_before) { map_zoom }).to eq(zoom_before + 1)
+  end
+
+  it 'zooms the /maps map under the mouse wheel' do
+    visit '/maps'
+    find('#map-container[data-case-map-state="ready"]')
+    centre_in_window('#map-container')
+    zoom_before = map_zoom
+
+    wheel_over('#map-container', -300)
+
+    expect(wait_for_change(zoom_before) { map_zoom }).to be > zoom_before
+  end
+
+  it 'shows a case page with no location without any map' do
+    visit "/cases/#{unlocated_case.slug}"
+
+    expect(page).to have_title(/Case without a location/)
     expect(page).to have_no_css('#map-container')
+    expect(page).to have_no_css('#case-location-map')
     expect(page.evaluate_script('typeof window.L')).to eq('undefined')
     save_evidence('case_page')
   end
@@ -147,5 +209,16 @@ RSpec.describe 'Case map', type: :system do
 
     click_link 'New York case'
     expect(page).to have_current_path("/cases/#{new_york_case.slug}")
+  end
+
+  it 'draws a one-pin location map on a case page' do
+    visit "/cases/#{new_york_case.slug}"
+
+    map = find('#case-location-map[data-case-map-state="ready"]')
+    expect(map['data-marker-count']).to eq('1')
+    expect(page).to have_css('#case-location-map .leaflet-marker-icon[title="New York case"]')
+    expect(page).to have_no_css('#map-container')
+    expect(BrowserConsoleErrors.read(page).messages).to be_empty
+    save_evidence('case_location_map')
   end
 end
