@@ -61,11 +61,6 @@ jobs:
           npm run build
           npm test
 
-      - name: Install Chrome for system specs
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y chromium-browser
-
       - name: Setup database
         run: |
           cp config/database.ci.yml config/database.yml
