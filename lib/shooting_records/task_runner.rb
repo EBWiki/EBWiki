@@ -37,7 +37,7 @@ module ShootingRecords
       "Created case IDs written to #{log}"
     rescue SystemCallError, IOError => e
       "WARNING: the import is committed, but the run file #{log} could not be written " \
-        "(#{e.class}). Keep the run ID and case IDs above; rollback_plan finds the run by its ID."
+      "(#{e.class}). Keep the run ID and case IDs above; rollback_plan finds the run by its ID."
     end
 
     def runs

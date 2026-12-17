@@ -38,7 +38,7 @@ module ShootingRecords
 
     def errors
       @errors ||= [*presence_errors, *formula_errors, *date_errors, *state_errors, *age_errors,
-                    *url_errors]
+                   *url_errors]
     end
 
     def valid?

@@ -16,10 +16,10 @@ RSpec.describe ShootingRecords::RollbackPlan, versioning: true do
 
   after { Geocoder::Lookup::Test.set_default_stub(nil) }
 
-  def import(run_id, *names)
+  def import(run_id, *names, first_month: 1)
     # One month apart, so no row looks like the same incident as another.
     rows = names.each_with_index.map do |n, i|
-      "#{n},2024-#{format('%02d', i + 1)}-01,Dayton,OH,,https://e.org/#{n.tr(' ', '-')},S,missing,,x,import"
+      "#{n},2024-#{format('%02d', i + first_month)}-01,Dayton,OH,,https://e.org/#{n.tr(' ', '-')},S,missing,,x,import"
     end
     ShootingRecords::Importer.new("#{columns}\n#{rows.join("\n")}", write: true,
                                                                    today: Date.new(2026, 12, 12),
@@ -65,7 +65,7 @@ RSpec.describe ShootingRecords::RollbackPlan, versioning: true do
 
   it 'lists every run with its case count' do
     import('run-a', 'Ola Pe', 'Pat Qi')
-    import('run-b', 'Quinn Ra')
+    import('run-b', 'Quinn Ra', first_month: 6)
     expect(described_class.runs).to eq('run-a' => 2, 'run-b' => 1)
   end
 end
