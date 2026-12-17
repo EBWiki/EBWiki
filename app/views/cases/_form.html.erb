@@ -26,9 +26,10 @@
 			      <% if (credit = case_portrait_attribution(@this_case)) %>
 			        <%= render 'portrait_credit', credit: credit %>
 			      <% end %>
+			      <%= f.hidden_field :reviewed_portrait_seen, value: reviewed_portrait %>
 			      <%= f.input :clear_reviewed_portrait, as: :boolean, label: 'Clear this reviewed photo (the case page goes back to the uploaded image or the default icon)' %>
 			      <% if @this_case.avatar? %>
-			        <%= f.check_box :remove_avatar, :label => 'Remove the uploaded image' %>
+			        <%= f.input :remove_avatar, as: :boolean, label: 'Also delete the uploaded image kept underneath the reviewed photo' %>
 			      <% end %>
 		      <% elsif @this_case.avatar? %>
 			      <%= image_tag(@this_case.avatar.medium_avatar.url, :class => "img-responsive case-form-portrait") %>

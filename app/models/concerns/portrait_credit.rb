@@ -15,6 +15,14 @@ module PortraitCredit
   # accessor rather than a model attribute, so it never reaches case history.
   attr_reader :clear_reviewed_portrait
 
+  # The reviewed portrait address the edit form showed. Clearing goes ahead
+  # only while it still matches what is stored, so a stale form can't erase a
+  # portrait someone chose after the form was opened.
+  attr_accessor :reviewed_portrait_seen
+
+  STALE_PORTRAIT_ERROR = 'The reviewed photo changed after this form was opened. ' \
+                         'Reload the page and try again.'
+
   def clear_reviewed_portrait=(value)
     @clear_reviewed_portrait = ActiveModel::Type::Boolean.new.cast(value) || false
   end
@@ -35,7 +43,21 @@ module PortraitCredit
   private
 
   def drop_reviewed_portrait
+    unless stored_portrait_matches_seen?
+      errors.add(:base, STALE_PORTRAIT_ERROR)
+      throw :abort
+    end
+
     self.default_avatar_url = avatar.url
     self.portrait_attribution = FriendlyPhotos::Attribution.new
+  end
+
+  # Reads the stored address with a row lock inside the save's transaction, the
+  # same lock FriendlyPhotoAttacher takes, so a choice can't land in between.
+  def stored_portrait_matches_seen?
+    return false if new_record?
+
+    stored = self.class.lock.where(id:).pick(:default_avatar_url).to_s.strip
+    stored.present? && stored == reviewed_portrait_seen.to_s.strip
   end
 end
