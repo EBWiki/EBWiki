@@ -26,9 +26,6 @@ module CasesHelper
   # The reviewed portrait chosen through the photo finder, or nil when the case
   # has none or the stored address isn't an allowed image host.
   def case_reviewed_portrait_url(this_case)
-    url = this_case.default_avatar_url.to_s.strip
-    return unless FriendlyPhotos::SourcePolicy.allowed_image_url?(url)
-
-    url
+    FriendlyPhotos::SourcePolicy.reviewed_portrait_url(this_case.default_avatar_url)
   end
 end
