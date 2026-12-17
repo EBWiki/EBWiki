@@ -240,6 +240,83 @@ RSpec.describe 'Globe attribution', type: :system do
     remove_hiding_css
   end
 
+  # A layer that paints nothing (no background, border, shadow, image or text of its
+  # own) still comes back from the hit test. A reader sees straight through it, so
+  # the credits must pass under it, and fail once the same layer gets a background.
+  it 'looks through a layer that paints nothing, and not through the same layer once it is opaque' do
+    use_screen(desktop)
+    load_globe_with_credits
+    page.execute_script(<<~JS)
+      const layer = document.createElement('div');
+      layer.id = 'spec-empty-layer';
+      layer.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647; background: transparent;';
+      document.body.appendChild(layer);
+    JS
+
+    ['.globe-attribution', credit_area].each { |selector| expect(selector).to be_painted_on_screen }
+
+    page.execute_script("document.getElementById('spec-empty-layer').style.background = '#fff'")
+    ['.globe-attribution', credit_area].each do |selector|
+      report = OnScreenVisibility.report(page, selector)
+      expect(report.visible).to be(false), "#{selector} was reported painted under the opaque layer"
+      expect(report.reason).to include('covered by div#spec-empty-layer')
+    end
+  end
+
+  # The hit test names an element's ::before and ::after boxes as the element
+  # itself, so an opaque ::after on the element that holds a credit's text reports
+  # that element as the hit. The check must still see the overlay.
+  it "reports a credit as covered when its own element's ::after is drawn over it" do
+    use_screen(desktop)
+    load_globe_with_credits
+    tagged = page.evaluate_script(<<~JS, imagery_credits['esri'])
+      (function (text) {
+        const container = document.querySelector('.cesium-credit-textContainer');
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (node.textContent.includes(text)) {
+            node.parentElement.setAttribute('data-spec-text-owner', 'esri');
+            return true;
+          }
+        }
+        return false;
+      })(arguments[0])
+    JS
+    expect(tagged).to be(true), 'no text node in the credits holds the Esri credit'
+    owner = '[data-spec-text-owner="esri"]'
+    expect(owner).to be_painted_on_screen
+
+    overlay = "#{owner} { position: relative !important; } " \
+              "#{owner}::after { content: ''; position: absolute; inset: 0; background: %<background>s; }"
+
+    hide_with_css(format(overlay, background: '#000'))
+    report = OnScreenVisibility.report(page, owner)
+    expect(report.visible).to be(false), 'a credit under its own opaque ::after was reported painted'
+    expect(report.reason).to include('covered by a pseudo-element of')
+    remove_hiding_css
+
+    hide_with_css(format(overlay, background: 'transparent'))
+    expect(owner).to be_painted_on_screen
+    remove_hiding_css
+  end
+
+  # A phone rule that sets the attribution line's font size to 0 but keeps the
+  # link's drops every credit word beside the link: that text gets no box at all.
+  # The line must fail, even though the link alone still passes.
+  it 'reports the attribution line as hidden on a phone when its words get no box' do
+    use_screen(screens['phone'])
+    load_globe_with_credits
+    expect('.globe-attribution').to be_painted_on_screen
+
+    hide_with_css('.globe-attribution { font-size: 0 !important; } ' \
+                  '.globe-attribution a { font-size: 14px !important; }')
+
+    expect('.globe-attribution a').to be_painted_on_screen
+    report = OnScreenVisibility.report(page, '.globe-attribution')
+    expect(report.visible).to be(false), 'the attribution line passed with its words at font-size 0'
+    expect(report.reason).to include('has no painted box')
+  end
+
   # The attribution line's credit words are plain text beside its one link. If a
   # narrow screen clips the text after the link, the line must fail even though
   # the link itself is still painted.

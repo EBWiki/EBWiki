@@ -4,15 +4,22 @@
 //
 // The element passes only when every painted piece inside it passes: each text
 // node that holds more than white space, and each element with no children and
-// no text (an image, for example). A piece passes when, for every one of its line
-// boxes:
+// no text (an image, for example). Text that holds more than white space but gets
+// no box at all (font-size: 0, for example) fails. A piece passes when, for every
+// one of its line boxes:
 //   - nothing between it and the element hides it by style (display, visibility,
 //     opacity 0);
 //   - the whole line box is inside the viewport and inside every ancestor that
 //     clips its overflow;
 //   - at its left end, centre and right end, the first thing the browser paints
-//     there that a reader can see is the piece itself. A hit with an effective
-//     opacity of 0 (or visibility: hidden) is looked through.
+//     there that a reader can see is the piece itself, and no ::before or ::after
+//     box of the piece's own element paints over that point. A hit is looked
+//     through when its effective opacity is 0 (or it is visibility: hidden), or
+//     when it paints nothing there: no background, border, shadow, outline or
+//     image, no text of its own at that point, and no painting ::before or ::after.
+//
+// Not covered: filters, blend modes, clip-path and masks on a cover, and text
+// whose colour matches its background.
 (function (selector) {
   'use strict';
 
@@ -65,16 +72,87 @@
     return parseFloat(style.opacity) > 0 && style.visibility !== 'hidden' && style.visibility !== 'collapse';
   }
 
+  // Computed colours come back as rgb(r, g, b) or rgba(r, g, b, a). Only a fourth
+  // value of 0 (or the keyword transparent) makes a colour invisible.
+  function transparentColor(color) {
+    if (!color || color === 'transparent') return true;
+    const parts = color.match(/^rgba?\(([^)]*)\)$/);
+    if (!parts) return false;
+    const values = parts[1].split(/[\s,/]+/).filter(Boolean);
+    return values.length === 4 && parseFloat(values[3]) === 0;
+  }
+
+  // Whether a box's own style draws anything: a background colour or image, a
+  // border, a shadow or an outline. Text and replaced content are checked apart.
+  function boxPaints(style) {
+    if (!transparentColor(style.backgroundColor) || style.backgroundImage !== 'none') return true;
+    if (style.boxShadow !== 'none') return true;
+    const borderDrawn = ['Top', 'Right', 'Bottom', 'Left'].some((side) => {
+      return parseFloat(style['border' + side + 'Width']) > 0 &&
+        style['border' + side + 'Style'] !== 'none' && style['border' + side + 'Style'] !== 'hidden' &&
+        !transparentColor(style['border' + side + 'Color']);
+    });
+    if (borderDrawn) return true;
+    return parseFloat(style.outlineWidth) > 0 && style.outlineStyle !== 'none' && !transparentColor(style.outlineColor);
+  }
+
+  // A drawn ::before or ::after that a reader could see: it is not transparent,
+  // and it has a painted box or text content of its own.
+  function pseudoPaints(style) {
+    if (!pseudoSeen(style)) return false;
+    if (boxPaints(style)) return true;
+    return /^["'].+["']$/.test(style.content) || style.content.startsWith('url(');
+  }
+
+  const REPLACED = ['IMG', 'VIDEO', 'CANVAS', 'IFRAME', 'OBJECT', 'EMBED', 'INPUT', 'SELECT', 'TEXTAREA', 'PICTURE'];
+
+  function textOfItsOwnAt(node, point) {
+    return Array.from(node.childNodes).some((child) => {
+      if (child.nodeType !== Node.TEXT_NODE || child.textContent.trim() === '') return false;
+      const range = document.createRange();
+      range.selectNodeContents(child);
+      return Array.from(range.getClientRects()).some((box) => {
+        return point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
+      });
+    });
+  }
+
+  // Whether an element paints anything at a point: its own box, replaced content,
+  // its own text there, or one of its ::before or ::after boxes.
+  function paintsAt(node, point) {
+    if (REPLACED.includes(node.tagName) || node instanceof SVGElement) return true;
+    if (boxPaints(window.getComputedStyle(node))) return true;
+    if (drawnPseudos(node).some(pseudoPaints)) return true;
+    return textOfItsOwnAt(node, point);
+  }
+
   // Whether a hit from elementsFromPoint is something a reader sees. A hit on an
   // ancestor of the piece, listed above the piece, can only come from one of the
-  // ancestor's ::before or ::after boxes, so their own opacity decides.
-  function hitSeen(hit, piece) {
+  // ancestor's ::before or ::after boxes, so whether they paint decides.
+  function hitSeen(hit, piece, point) {
     if (effectiveOpacity(hit) === 0) return false;
     if (hit.contains(piece)) {
       const pseudos = drawnPseudos(hit);
-      if (pseudos.length > 0) return pseudos.some(pseudoSeen);
+      if (pseudos.length > 0) return pseudos.some(pseudoPaints);
     }
-    return true;
+    return paintsAt(hit, point);
+  }
+
+  // elementsFromPoint names an element's ::before and ::after boxes as the element
+  // itself, so a hit on the piece's own element can be an overlay it draws over its
+  // text. To tell them apart, the element alone stops taking the pointer while its
+  // pseudo boxes keep it: if the element is still hit, a pseudo box is at the point.
+  function pseudoCovers(node, point) {
+    const painting = drawnPseudos(node).filter(pseudoPaints).filter((style) => {
+      return !(style.position !== 'static' && parseInt(style.zIndex, 10) < 0);
+    });
+    if (painting.length === 0) return false;
+    node.setAttribute('data-onscreen-probe', '');
+    try {
+      return document.elementsFromPoint(point.x, point.y).includes(node);
+    } finally {
+      node.removeAttribute('data-onscreen-probe');
+    }
   }
 
   // The boxes that clip a piece: for text, its own element and up; for an
@@ -147,7 +225,7 @@
       const range = document.createRange();
       range.selectNodeContents(node);
       const boxes = lineBoxesOf(range.getClientRects());
-      if (boxes.length > 0) pieces.push({ owner: node.parentElement, clipFrom: node.parentElement, label: JSON.stringify(node.textContent.trim().slice(0, 40)), boxes: boxes });
+      pieces.push({ owner: node.parentElement, clipFrom: node.parentElement, label: JSON.stringify(node.textContent.trim().slice(0, 40)), boxes: boxes });
     } else if (node.childElementCount === 0 && node.textContent.trim() === '') {
       const boxes = lineBoxesOf(node.getClientRects());
       if (boxes.length > 0) pieces.push({ owner: node, clipFrom: node.parentElement, label: describe(node), boxes: boxes });
@@ -159,12 +237,15 @@
   // cover that ignores the pointer would be looked through. Turn pointer events
   // on everywhere while hit-testing, so the test goes by what is drawn.
   const forcePointer = document.createElement('style');
-  forcePointer.textContent = '*, *::before, *::after { pointer-events: auto !important; }';
+  forcePointer.textContent = '*, *::before, *::after { pointer-events: auto !important; }' +
+    '[data-onscreen-probe] { pointer-events: none !important; }' +
+    '[data-onscreen-probe]::before, [data-onscreen-probe]::after { pointer-events: auto !important; }';
   document.head.appendChild(forcePointer);
 
   function pieceProblem(piece) {
     const hidden = piece.owner === element ? null : hiddenBetween(piece.owner, element);
     if (hidden) return piece.label + ' hidden by ' + hidden;
+    if (piece.boxes.length === 0) return piece.label + ' has no painted box';
     const clips = clippingAncestors(piece.clipFrom);
     for (const box of piece.boxes) {
       // Clipping first: text cut off by a box often also runs past the viewport,
@@ -174,10 +255,11 @@
       if (!inside(box, viewport)) return piece.label + ' runs outside the viewport';
       for (const point of samplePoints(box)) {
         const hits = document.elementsFromPoint(point.x, point.y);
-        const seen = hits.find((hit) => hit === piece.owner || piece.owner.contains(hit) || hitSeen(hit, piece.owner));
+        const seen = hits.find((hit) => hit === piece.owner || piece.owner.contains(hit) || hitSeen(hit, piece.owner, point));
         if (!seen || !(seen === piece.owner || piece.owner.contains(seen))) {
           return piece.label + ' covered by ' + describe(seen || null);
         }
+        if (pseudoCovers(piece.owner, point)) return piece.label + ' covered by a pseudo-element of ' + describe(piece.owner);
       }
     }
     return null;
