@@ -1,0 +1,11 @@
+<p class="portrait-credit small">
+  Photo<% if credit.creator %> by <%= credit.creator %><% end %>
+  <% if credit.source_url %>
+    · <%= link_to 'Source', credit.source_url, rel: 'noopener noreferrer', target: '_blank' %>
+  <% end %>
+  <% if credit.license_url %>
+    · <%= link_to(credit.license || 'License', credit.license_url, rel: 'license noopener noreferrer', target: '_blank') %>
+  <% elsif credit.license %>
+    · <%= credit.license %>
+  <% end %>
+</p>
