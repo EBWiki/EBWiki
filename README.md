@@ -26,6 +26,9 @@ Instructions on setting up a local development environment can be found in the f
 * [Set Up Locally with Docker](docs/SETUP_LOCALLY.md).
 * [Set Up Locally with All Services (Full Stack)](docs/SETUP_LOCALLY_FULLSTACK.md).
 
+How individual features work:
+* [Case map](docs/MAPPING_CASES.md): how `/maps` shows each case with a location, and how to test it.
+
 In general, contributors will use the following languages, frameworks, and technologies:
 
 * [Ruby 3.2.0](https://www.ruby-lang.org/en/downloads/)

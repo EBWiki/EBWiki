@@ -14,6 +14,7 @@ you'll find links, notes, HOWTOs and other useful information about developing f
 * [Third-Party Services](#third-party-services)
 * [Recaptcha](#recaptcha--local-development)
 * [Annotate](#annotate)
+* [Case map](MAPPING_CASES.md)
 
 ## General Timeline for Contributing to EBWiki
 
@@ -52,6 +53,7 @@ The EBWiki repo has a `db/seeds.rb` file that you can use to add some basic data
 * Postgres full-text search (`pg_search`) for searching cases, backed by the `cases.tsv` column.
 * PostgreSQL 17+ (CI and Docker run 17; `db/structure.sql` requires 17+). `pg_trgm` is trusted on PostgreSQL 13+, so a database owner with `CREATE` can run `CREATE EXTENSION pg_trgm`; some managed hosts require preinstalling it.
 * Redis
+* OpenStreetMap tiles for the case map at `/maps`. Leaflet and Leaflet.markercluster are vendored, so no API key is needed. See [the case map docs](MAPPING_CASES.md), which also cover the tile stub the browser specs use.
 * Sumologic
 
 ## Recaptcha & Local Development
