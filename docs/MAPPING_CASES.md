@@ -96,18 +96,47 @@ host. The tile images come from OpenStreetMap's own tile server.
 The map loads tiles from `https://tile.openstreetmap.org/{z}/{x}/{y}.png` and shows
 "© OpenStreetMap contributors" linked to the copyright page, as the
 [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/) asks. Both
-are constants in `MapsHelper`. That server is run by volunteers for light use. Tiles from
-another provider, with its own credit, are tracked in
-[GKT-2295](https://linear.app/gkt/issue/GKT-2295).
+are the defaults in `Maps::TileLayerSettings` (`app/services/maps/tile_layer_settings.rb`).
+That server is run by volunteers for light use. If traffic grows, point the map at another
+provider with two environment settings; no code change is needed:
 
-The policy forbids automated clients from loading its tiles, so tests never call it. The
-browser tests replace `MapsHelper::CASE_MAP_TILE_URL` with a local stub.
+| Setting | What it does |
+| --- | --- |
+| `CASE_MAP_TILE_URL` | The tile template, for example `https://tiles.example.com/{z}/{x}/{y}.png`. Unset or blank means OpenStreetMap. |
+| `CASE_MAP_TILE_ATTRIBUTION` | The credit shown in the map's corner, as HTML. Used only for tiles from a host that isn't OpenStreetMap's: with OpenStreetMap's tiles, its own credit and copyright link always show. Unset means OpenStreetMap's credit. |
+
+`CASE_MAP_TILE_URL` must be an `https://` template, or a path on this site such as
+`/tiles/{z}/{x}/{y}.png` (the browser tests use that form). The template is checked the way a
+browser reads it, so a setting that passes can't load tiles from an unexpected host or break the
+map at some zoom levels. It is refused when it:
+
+- uses `http://`, starts with `//`, or puts a user name or password before the host;
+- has spaces, tabs, newlines, control characters, a backslash or `#`;
+- is missing `{z}`, `{x}` or `{y}`, or uses a placeholder Leaflet can't fill
+  (Leaflet fills `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}`);
+- has a port browsers refuse (0, above 65535, or a blocked one such as 25 or 6000), or a port
+  built from a placeholder instead of a fixed number;
+- has a host a browser wouldn't accept as written. Allowed: a plain domain, an IPv4 address or a
+  bracketed IPv6 address. Refused: percent-encoded hosts and `xn--` labels;
+- has `{z}`, `{x}`, `{y}` or `{-y}` in the host;
+- reaches a different host, or no host, once its placeholders are filled (with `{r}` both empty
+  and `@2x`).
+
+The classes that do these checks are `Maps::TileTemplateAuthority` (host and port of a
+template), `Maps::BrowserHost` and `Maps::BrowserPorts`, all in `app/services/maps/`. A refused
+setting is logged as a warning and reported through `Rails.error`, and the map falls back to
+OpenStreetMap, so a bad setting never breaks the pages that show a map.
+
+A paid tile provider is a spending decision for Mark.
+
+The OpenStreetMap policy forbids automated clients from loading its tiles, so tests never call
+it. The browser tests set `CASE_MAP_TILE_URL` to a local stub (`spec/support/case_map_tile_stub.rb`).
 
 ## Tests
 
 | Level | Where | What it covers |
 | --- | --- | --- |
-| Unit (Ruby) | `spec/services/maps/` | Pin building, range checks, caching |
+| Unit (Ruby) | `spec/services/maps/` | Pin building, range checks, caching, and the tile settings: every refused template, the OpenStreetMap credit rule and the fallback |
 | Unit (JavaScript) | `spec/javascript/case_map.test.js` | Pin parsing, popup escaping, map drawing and popup keyboard focus with a fake Leaflet |
 | Helper and view | `spec/helpers/maps_helper_spec.rb`, `spec/views/maps/` | Data attributes and embedded JSON |
 | Request | `spec/requests/maps_spec.rb` | `/maps`, `/maps/:id`, no map assets on case pages (with or without a location) or the home page, a hostile title |
@@ -154,3 +183,9 @@ server.
    copy. Drag it sideways; it stops at the world's edge and the pins stay on their cities.
 10. Press Tab until a single pin has focus, then press Enter. The popup opens with focus on the
     case title. Press Escape. The popup closes and focus is back on the pin.
+11. Tile provider (on staging, after a deploy): set `CASE_MAP_TILE_URL` to another provider's
+    `https://` template and `CASE_MAP_TILE_ATTRIBUTION` to its credit, redeploy and open
+    `/maps`. That provider's tiles and credit show. Set `CASE_MAP_TILE_URL` to
+    `http://tiles.example/{z}/{x}/{y}.png` and redeploy: the map still loads, with OpenStreetMap
+    tiles and credit, and the log has a "CASE_MAP_TILE_URL ignored" warning. Unset both settings
+    afterwards.

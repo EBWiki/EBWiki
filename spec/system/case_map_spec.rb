@@ -14,13 +14,14 @@ RSpec.describe 'Case map', type: :system do
 
   around do |example|
     original_app = Capybara.app
+    original_tile_url = ENV.fetch('CASE_MAP_TILE_URL', nil)
     Capybara.app = CaseMapTileStub.app
+    ENV['CASE_MAP_TILE_URL'] = CaseMapTileStub::URL_TEMPLATE
     example.run
   ensure
     Capybara.app = original_app
+    ENV['CASE_MAP_TILE_URL'] = original_tile_url
   end
-
-  before { stub_const('MapsHelper::CASE_MAP_TILE_URL', CaseMapTileStub::URL_TEMPLATE) }
 
   before do
     unless ChromeLocator.new.available?
