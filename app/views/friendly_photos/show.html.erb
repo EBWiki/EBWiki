@@ -11,7 +11,9 @@
 
   <% @hits.each do |hit| %>
     <div class="thumbnail">
-      <% if (image_url = friendly_photo_image_url(hit)) %>
+      <% if hit.likely_mugshot %>
+        <p class="text-muted">Image hidden: this looks like a booking or arrest photo.</p>
+      <% elsif (image_url = friendly_photo_image_url(hit)) %>
         <%= image_tag image_url, alt: hit.title, class: 'img-responsive' %>
       <% end %>
       <div class="caption">

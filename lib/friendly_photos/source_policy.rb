@@ -34,6 +34,11 @@ module FriendlyPhotos
       wikimedia_image_host?(host) || flickr_image_host?(host)
     end
 
+    def self.reviewed_portrait_url(value)
+      url = value.to_s.strip
+      url if allowed_image_url?(url)
+    end
+
     def self.allowed_page_url?(url)
       host = usable_host(url)
       return false if host.nil?

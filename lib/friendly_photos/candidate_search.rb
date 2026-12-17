@@ -56,7 +56,10 @@ module FriendlyPhotos
     end
 
     def prepare(hits)
-      hits.group_by { |hit| file_identity(hit.image_url) }.filter_map { |_, group| combine(group) }
+      combined = hits.group_by { |hit| file_identity(hit.image_url) }
+                     .filter_map { |_, group| combine(group) }
+      portraits, flagged = combined.partition { |hit| !hit.likely_mugshot }
+      portraits + flagged
     end
 
     # Wikipedia and Commons can return the same upload with different utm_*
