@@ -6,5 +6,10 @@
 # or production on every deploy.
 set -euo pipefail
 
-echo "*** Running any new migrations ***"
-bundle exec rails db:migrate
+if [[ "${RAILS_ENV:-}" == "staging" ]]; then
+  echo "*** Running pending migrations, if any, after the backup receipt check ***"
+  bundle exec rails staging:migrate_with_backup_gate
+else
+  echo "*** Running any new migrations ***"
+  bundle exec rails db:migrate
+fi

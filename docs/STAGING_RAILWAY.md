@@ -23,6 +23,9 @@ Linear: [GKT-460](https://linear.app/gkt/issue/GKT-460).
    `db/seeds.rb` (seeds are limited to development and test) and does **not**
    create tables on an empty database. Failed migrations exit nonzero before the
    new image is considered healthy (platform-dependent).
+   When migrations are pending, it first checks the backup receipt for the
+   commit and stops the deploy if there isn't a fresh one (see
+   `infra/staging/MIGRATIONS_ROLLBACK.md`).
 4. **Start:** `bundle exec puma -C config/puma.rb`.
 
 **Static assets:** Staging serves precompiled files from `/assets` on the same
