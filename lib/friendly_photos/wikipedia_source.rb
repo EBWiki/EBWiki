@@ -74,7 +74,7 @@ module FriendlyPhotos
     end
 
     def hit_for(page, rights)
-      found = rights[CommonsRights.key(page['pageimage'])] if commons_hosted?(page)
+      found = rights[page['pageimage'].to_s.strip] if commons_hosted?(page)
       build_hit(page, page_image(page), found)
     end
 

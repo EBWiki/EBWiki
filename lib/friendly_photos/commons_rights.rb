@@ -5,8 +5,9 @@ require_relative 'plain_text'
 module FriendlyPhotos
   # Looks up the license and rights link of Commons files. Several files are
   # asked for in one request, so a slow Commons costs one timeout, not one per
-  # file. Results are keyed by CommonsRights.key, because MediaWiki returns
-  # titles with spaces where the request may have used underscores.
+  # file. Each requested name is matched to its page through the "normalized"
+  # list MediaWiki returns, never by rewriting titles locally, so two files
+  # whose names only differ in ways MediaWiki keeps apart never share rights.
   class CommonsRights
     API = 'https://commons.wikimedia.org/w/api.php'
     PROVIDER = 'wikimedia_commons'
@@ -22,27 +23,23 @@ module FriendlyPhotos
       unexpected: 'commons_rights_unexpected_page'
     }.freeze
 
-    def self.key(filename)
-      name = filename.to_s.strip.sub(/\AFile:/i, '').tr('_', ' ').squeeze(' ').strip
-      name.empty? ? name : name[0].upcase + name[1..]
-    end
-
     def initialize(http:, reporter:)
       @http = http
       @reporter = reporter
     end
 
     def call(filename)
-      call_many([filename])[self.class.key(filename)]
+      call_many([filename])[filename.to_s.strip]
     end
 
-    # Returns { CommonsRights.key(filename) => { license:, license_url: } }
-    # for each file that has rights recorded. Files without rights are left out.
+    # Returns { requested filename => { license:, license_url: } } for each
+    # file that has rights recorded. Files without rights are left out, and a
+    # malformed record only loses its own file's rights.
     def call_many(filenames)
       names = filenames.map { |name| name.to_s.strip }.reject(&:empty?).uniq.first(MAX_TITLES)
       return {} if names.empty?
 
-      read(@http.get_json(API, query(names)))
+      read(@http.get_json(API, query(names)), names)
     end
 
     private
@@ -51,18 +48,27 @@ module FriendlyPhotos
       {
         action: 'query',
         format: 'json',
-        titles: names.map { |name| "File:#{name}" }.join('|'),
+        titles: names.map { |name| title_for(name) }.join('|'),
         prop: 'imageinfo',
         iiprop: 'extmetadata'
       }
     end
 
-    def read(data)
+    def title_for(name)
+      "File:#{name}"
+    end
+
+    def read(data, names)
       pages = data.dig('query', 'pages')
       event = EVENTS[shape_of(pages)]
       return report(event) if event
 
-      pages.values.each_with_object({}) { |page, found| add(found, page) }
+      by_title = rights_by_title(pages.values)
+      renamed = normalized_titles(data)
+      names.each_with_object({}) do |name, found|
+        rights = by_title[renamed.fetch(title_for(name), title_for(name))]
+        found[name] = rights if rights
+      end
     end
 
     def shape_of(pages)
@@ -77,20 +83,41 @@ module FriendlyPhotos
       {}
     end
 
-    def add(found, page)
-      return report(EVENTS[:unexpected]) unless page.is_a?(Hash)
+    def normalized_titles(data)
+      Array(data.dig('query', 'normalized')).each_with_object({}) do |entry, renamed|
+        renamed[entry['from']] = entry['to'] if entry.is_a?(Hash)
+      end
+    end
 
+    def rights_by_title(pages)
+      pages.each_with_object({}) do |page, by_title|
+        next report(EVENTS[:unexpected]) unless page.is_a?(Hash)
+
+        rights = rights_for(page)
+        by_title[page['title']] = rights if rights
+      end
+    end
+
+    def rights_for(page)
       info = Array(page['imageinfo']).first
-      rights = pair(info['extmetadata'] || {}) if info.is_a?(Hash)
-      found[self.class.key(page['title'])] = rights if rights
+      meta = info['extmetadata'] if info.is_a?(Hash)
+      return unless meta.is_a?(Hash)
+
+      pair(meta)
     end
 
     def pair(meta)
-      license = PlainText.strip(meta.dig('LicenseShortName', 'value'))
-      license_url = meta.dig('LicenseUrl', 'value').to_s.strip
+      license = PlainText.strip(value(meta, 'LicenseShortName'))
+      license_url = value(meta, 'LicenseUrl').to_s.strip
       return if license.empty? && license_url.empty?
 
       { license: license, license_url: license_url }
+    end
+
+    # A field that isn't the usual { "value" => ... } object counts as missing.
+    def value(meta, field)
+      entry = meta[field]
+      entry['value'] if entry.is_a?(Hash)
     end
   end
 end
