@@ -66,7 +66,7 @@ RSpec.describe 'Case map', type: :system do
   it 'shows a case page without the case map' do
     visit "/cases/#{new_york_case.slug}"
 
-    expect(page).to have_content('New York case')
+    expect(page).to have_title(/New York case/)
     expect(page).to have_no_css('#map-container')
     expect(page.evaluate_script('typeof window.L')).to eq('undefined')
     save_evidence('case_page')
