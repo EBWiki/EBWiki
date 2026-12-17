@@ -65,23 +65,30 @@ RSpec.describe 'Case map', type: :system do
     expect(page.evaluate_script('typeof window.CKEDITOR')).to eq('undefined')
   end
 
-  it 'keeps the pins on their cities when the map is dragged one world width sideways' do
+  it "stops at the world's west edge when the map is dragged past the antimeridian" do
     visit '/maps'
     map = find('#map-container[data-case-map-state="ready"]')
     page.scroll_to(map, align: :center)
-    page.execute_script('EBWiki.CaseMap.maps[0].setZoom(1, { animate: false })')
-    world_width = page.evaluate_script('EBWiki.CaseMap.maps[0].getPixelWorldBounds().getSize().x')
+    # At zoom 3 the world is 2048 pixels wide, wider than the map, so the edge can be reached.
+    # Leaflet pans back inside maxBounds after the zoom; done here without animation, so the
+    # drag starts from a settled view.
+    page.execute_script(<<~JS)
+      const map = EBWiki.CaseMap.maps[0];
+      map.setZoom(3, { animate: false });
+      map.panInsideBounds(map.options.maxBounds, { animate: false });
+    JS
 
-    # The center is read while the button is still held, so Leaflet's inertia after the release
-    # cannot move the view before the check.
+    # The edge is read while the button is still held, so Leaflet's snap back after the release
+    # cannot hide a drag that went past it.
     pointer = page.driver.browser.action
-    pointer.move_to(map.native).click_and_hold.move_by(world_width, 0).perform
+    pointer.move_to(map.native).click_and_hold.move_by(600, 0).perform
     page.evaluate_async_script('requestAnimationFrame(() => requestAnimationFrame(arguments[0]))')
-    center_longitude = page.evaluate_script('EBWiki.CaseMap.maps[0].getCenter().lng')
+    west_edge = page.evaluate_script('EBWiki.CaseMap.maps[0].getBounds().getWest()')
     pointer.release.perform
 
-    # Without maxBounds the view would sit one world west, about 360 degrees from the pins.
-    expect(center_longitude).to be_between(-180, 180)
+    # Without maxBounds the view would show about 100 degrees past the antimeridian, where the
+    # pins of the world copy there would be missing.
+    expect(west_edge).to be >= -180.5
   end
 
   it 'draws the world once when zoomed all the way out' do

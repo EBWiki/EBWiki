@@ -85,7 +85,7 @@ host. The tile images come from OpenStreetMap's own tile server.
   once, even zoomed all the way out.
 - A pin opened with Enter moves keyboard focus to the case link in its popup. Escape closes
   the popup, and focus goes back to the pin when the popup closes while focus is still in it.
-  This follows the [WAI-ARIA dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
+  This follows the WAI-ARIA dialog pattern, linked from `KeyboardPopupFocus` in the script.
 - `lib/assets/stylesheets/case_map.scss` bundles the Leaflet styles and points Leaflet's
   image rules at the fingerprinted images.
 - The vendored files and their licences are in `vendor/assets/*/leaflet`. See
