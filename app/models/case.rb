@@ -4,6 +4,7 @@
 class Case < ApplicationRecord
   include CaseSearchable
   include CasePhotoLink
+  include PortraitCredit
 
   MAX_BLURB_CHARACTERS = 500
 
@@ -80,9 +81,7 @@ class Case < ApplicationRecord
     art.address_changed? || art.city_changed? || art.state_id_changed? || art.zipcode_changed?
   } # auto-fetch coordinates
 
-  before_save :set_default_avatar_url if proc do |art|
-    art.avatar.changed?
-  end
+  before_save :set_default_avatar_url, if: :will_save_change_to_avatar?
 
   # Scopes
   scope :most_recent_occurrences, lambda { |duration|
@@ -104,6 +103,7 @@ class Case < ApplicationRecord
 
   def set_default_avatar_url
     self.default_avatar_url = avatar.url
+    self.portrait_attribution = FriendlyPhotos::Attribution.new
   end
 
   def self.find_by_search(query)
@@ -161,6 +161,10 @@ end
 #  litigation         :text
 #  longitude          :float
 #  overview           :text             not null
+#  portrait_creator     :string
+#  portrait_license     :string
+#  portrait_license_url :string
+#  portrait_source_url  :string
 #  remove_avatar      :boolean
 #  slug               :string
 #  state              :string
