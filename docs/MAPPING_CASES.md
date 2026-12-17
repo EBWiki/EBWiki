@@ -149,7 +149,7 @@ which starts the Chrome binary `ChromeLocator` found. That driver alone carries 
 `spec/support/capybara_chrome_storage_reset.rb` for Capybara 3.40.0, whose session reset sends
 Chrome an origin of `*` that current Chrome rejects. No other driver is changed, and the fix
 switches itself off on newer Capybara versions. The driver also tells Chrome to resolve no host
-name but localhost, so the layout's CKEditor script from its CDN, or any other off-site request,
+but localhost and the Capybara server's address, so the layout's CKEditor script from its CDN, or any other off-site request,
 fails at once instead of stalling the specs. WebMock cannot stop requests Chrome makes itself.
 
 ## Manual test steps

@@ -11,7 +11,8 @@ require_relative 'chrome_locator'
 # check for is the browser they run, and it carries the storage reset fix from
 # CapybaraChromeStorageReset for this driver alone.
 #
-# Chrome resolves no host name but localhost, so pages can load only from the Capybara server.
+# Chrome resolves no host but localhost and the Capybara server's address, so pages can load
+# only from the Capybara server.
 # The layout loads CKEditor from its CDN in a blocking script tag, and WebMock cannot stop
 # requests Chrome makes, so a slow CDN could otherwise stall the map specs even when the map
 # works. A request to any other host fails at once instead.
@@ -22,10 +23,12 @@ require_relative 'chrome_locator'
 class CaseMapChromeDriver < Capybara::Selenium::Driver
   NAME = :case_map_headless_chrome
   WINDOW_SIZE = [1280, 800].freeze
-  # Every host name fails to resolve except localhost. Addresses such as 127.0.0.1, where the
-  # Capybara server listens, are never looked up, so they still work.
+  # Chrome's rules for what each host resolves to. The rules match IP addresses as well as names,
+  # so the address the Capybara server listens on is excluded along with localhost.
   # @see https://chromium.googlesource.com/chromium/src/+/main/net/dns/README.md
-  LOCAL_ONLY_HOST_RULES = 'MAP * ~NOTFOUND, EXCLUDE localhost'
+  def self.local_only_host_rules(server_host: Capybara.server_host)
+    ['MAP * ~NOTFOUND', 'EXCLUDE localhost', "EXCLUDE #{server_host}"].uniq.join(', ')
+  end
 
   # Registers the driver with Capybara under {NAME}.
   #
@@ -42,7 +45,7 @@ class CaseMapChromeDriver < Capybara::Selenium::Driver
     options = Selenium::WebDriver::Chrome::Options.new
     options.add_argument('--headless')
     options.add_argument("--window-size=#{WINDOW_SIZE.join(',')}")
-    options.add_argument("--host-resolver-rules=#{LOCAL_ONLY_HOST_RULES}")
+    options.add_argument("--host-resolver-rules=#{local_only_host_rules}")
     options.binary = locator.path if locator.path
     new(app, browser: :chrome, options:)
   end

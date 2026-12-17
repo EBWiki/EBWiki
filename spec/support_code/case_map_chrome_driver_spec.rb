@@ -22,9 +22,21 @@ RSpec.describe CaseMapChromeDriver do
       expect(chrome_options(nil).args).to include('--headless', '--window-size=1280,800')
     end
 
-    it 'resolves no host but localhost, so pages cannot load from other sites' do
+    it 'resolves no host but localhost and the Capybara server, so pages cannot load from other sites' do
       expect(chrome_options(nil).args)
-        .to include('--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost')
+        .to include("--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE #{Capybara.server_host}")
+    end
+  end
+
+  describe '.local_only_host_rules' do
+    it 'excludes the address the Capybara server listens on' do
+      expect(described_class.local_only_host_rules(server_host: '127.0.0.1'))
+        .to eq('MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1')
+    end
+
+    it 'lists localhost once when the server listens there' do
+      expect(described_class.local_only_host_rules(server_host: 'localhost'))
+        .to eq('MAP * ~NOTFOUND, EXCLUDE localhost')
     end
   end
 
