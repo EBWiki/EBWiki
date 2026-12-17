@@ -18,18 +18,18 @@ export default class extends Controller {
   }
 
   handleToggle(event) {
-    const link = event.target.closest("[data-show-more-toggle]")
-    if (!link || !this.element.contains(link)) return
+    const row = event.target.closest("[data-show-more-toggle]")
+    if (!row || !this.element.contains(row)) return
 
     event.preventDefault()
-    const kind = link.dataset.showMoreToggle
+    const kind = row.dataset.showMoreToggle
 
     if (kind === "more") {
-      link.remove()
+      row.remove()
       this.itemTargets.forEach((item) => { item.hidden = false })
       this.element.appendChild(this.createToggleRow("less", "Show less"))
     } else {
-      link.remove()
+      row.remove()
       this.hideBeyondThreshold()
       this.element.appendChild(this.createToggleRow("more", "Show more"))
     }
@@ -50,15 +50,18 @@ export default class extends Controller {
     })
   }
 
+  // The toggle is a button, not a link: vendor/javascript/select.js binds a
+  // click handler to every <a> on iPhone and iPad that stops the click before
+  // it reaches handleToggle.
   createToggleRow(kind, label) {
     const li = document.createElement("li")
-    li.className = "btn btn-xs btn-default"
     li.dataset.showMoreToggle = kind
 
-    const anchor = document.createElement("a")
-    anchor.href = ""
-    anchor.textContent = label
-    li.appendChild(anchor)
+    const button = document.createElement("button")
+    button.type = "button"
+    button.className = "btn btn-xs btn-default"
+    button.textContent = label
+    li.appendChild(button)
 
     return li
   }

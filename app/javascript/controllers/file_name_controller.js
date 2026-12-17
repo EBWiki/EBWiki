@@ -10,7 +10,10 @@ export default class extends Controller {
 
   updateDisplay() {
     const path = this.fileInputTarget.value
-    if (!path) return
+    if (!path) {
+      this.displayInputTarget.value = ""
+      return
+    }
 
     const segments = path.split(/[/\\]/)
     this.displayInputTarget.value = segments[segments.length - 1]

@@ -99,5 +99,11 @@ RSpec.describe 'cases Hotwire wiring', type: :request do
       expect(response.body.scan('data-show-more-target="item"').size).to eq(11)
       expect(response.body).to include('data-show-more-threshold-value="10"')
     end
+
+    it 'wires the toggle click on the link list itself' do
+      list = Nokogiri::HTML(response.body).at_css('ul#link-list')
+      expect(list['data-controller']).to eq('show-more')
+      expect(list['data-action'].to_s.split).to include('click->show-more#handleToggle')
+    end
   end
 end
