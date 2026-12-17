@@ -5,8 +5,14 @@
     link when the address is a safe HTTPS link on an allowed site.
   </p>
 
+  <% if (withheld = friendly_photo_case_withheld(@this_case)) %>
+    <p class="text-danger"><%= withheld %></p>
+  <% end %>
+
   <% if @hits.empty? %>
     <p>No openly licensed photos matched this case.</p>
+  <% elsif friendly_photo_all_flagged?(@hits) %>
+    <p>None found: every result looks like a booking or arrest photo, so there is nothing to apply.</p>
   <% end %>
 
   <% @hits.each do |hit| %>

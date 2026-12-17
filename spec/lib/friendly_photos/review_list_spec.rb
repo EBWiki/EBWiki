@@ -101,6 +101,15 @@ RSpec.describe FriendlyPhotos::ReviewList do
     expect(list.call([entry])).to include('File:Alice&amp;amp;Bob.jpg')
   end
 
+  it 'prints a plain ampersand in a source URL as is' do
+    url = 'https://commons.wikimedia.org/w/index.php?title=File:Jane.jpg&oldid=12'
+    list, = list_for({ 'Jane Roe' => [hit(page_url: url)] })
+
+    text = list.call([entry])
+    expect(text).to include("(<#{url}>)")
+    expect(text).not_to include('&amp;')
+  end
+
   it 'preserves a trailing hash in the case title' do
     list, = list_for({})
 
