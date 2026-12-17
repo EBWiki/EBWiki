@@ -14,14 +14,13 @@ RSpec.describe 'Case map', type: :system do
 
   around do |example|
     original_app = Capybara.app
-    original_tile_url = ENV.fetch('CASE_MAP_TILE_URL', nil)
     Capybara.app = CaseMapTileStub.app
-    ENV['CASE_MAP_TILE_URL'] = CaseMapTileStub::URL_TEMPLATE
     example.run
   ensure
     Capybara.app = original_app
-    ENV['CASE_MAP_TILE_URL'] = original_tile_url
   end
+
+  before { stub_const('MapsHelper::CASE_MAP_TILE_URL', CaseMapTileStub::URL_TEMPLATE) }
 
   before do
     unless ChromeLocator.new.available?
@@ -81,8 +80,34 @@ RSpec.describe 'Case map', type: :system do
     center_longitude = page.evaluate_script('EBWiki.CaseMap.maps[0].getCenter().lng')
     pointer.release.perform
 
-    # Without worldCopyJump the view would sit one world west, about 360 degrees from the pins.
+    # Without maxBounds the view would sit one world west, about 360 degrees from the pins.
     expect(center_longitude).to be_between(-180, 180)
+  end
+
+  it 'draws the world once when zoomed all the way out' do
+    visit '/maps'
+    find('#map-container[data-case-map-state="ready"]')
+    page.execute_script('EBWiki.CaseMap.maps[0].setZoom(0, { animate: false })')
+
+    # At zoom 0 the whole world is one 256-pixel tile, narrower than the map. Wrapped tiles
+    # would repeat it, without pins, on both sides.
+    expect(page).to have_css('img.leaflet-tile[src="/tiles/0/0/0.png"]', count: 1)
+    expect(page).to have_css('.leaflet-marker-icon, .marker-cluster', minimum: 1)
+  end
+
+  it 'moves keyboard focus into a popup opened with Enter, and back to the pin on Escape' do
+    visit '/maps'
+    pin = find('.leaflet-marker-icon[title="New York case"]')
+
+    pin.send_keys(:enter)
+
+    expect(page).to have_css('.leaflet-popup-content a', text: 'New York case')
+    expect(page.evaluate_script('document.activeElement.textContent')).to eq('New York case')
+
+    page.driver.browser.action.send_keys(:escape).perform
+
+    expect(page).to have_no_css('.leaflet-popup-content')
+    expect(page.evaluate_script('document.activeElement.getAttribute("title")')).to eq('New York case')
   end
 
   it 'opens a popup that links to the case page' do

@@ -122,20 +122,6 @@ RSpec.describe 'Maps', type: :request do
     end
   end
 
-  describe 'an unusable tile setting' do
-    it 'still draws the map, with OpenStreetMap tiles' do
-      create(:case, title: 'Located case')
-      allow(ENV).to receive(:[]).and_call_original
-      allow(ENV).to receive(:[]).with('CASE_MAP_TILE_URL').and_return('/\\tiles.example/{z}/{x}/{y}.png')
-
-      get '/maps'
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include(Maps::TileLayerSettings::DEFAULT_URL)
-      expect(embedded_pins(response.body).pluck('title')).to include('Located case')
-    end
-  end
-
   describe 'case pages' do
     it 'do not load the case map assets' do
       this_case = create(:case, title: 'Located case')

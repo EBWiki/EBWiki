@@ -3,7 +3,7 @@
 # Serves a blank map tile at /tiles/{z}/{x}/{y}.png for browser tests.
 #
 # OpenStreetMap's tile policy forbids automated clients from loading its tiles, so the case map
-# system specs point the map at this stub with CASE_MAP_TILE_URL instead.
+# system specs point the map at this stub by replacing MapsHelper::CASE_MAP_TILE_URL instead.
 module CaseMapTileStub
   # A 1x1 grey PNG.
   PNG = Base64.decode64(

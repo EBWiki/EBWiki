@@ -17,8 +17,7 @@ then the HERE JavaScript SDK, which needed a paid API key. The map now uses
 [Leaflet.markercluster](https://github.com/Leaflet/Leaflet.markercluster) plugin and
 OpenStreetMap tiles. All three are free and open source and need no API key. Leaflet and
 Leaflet.markercluster are vendored into the app, so the page loads no script from a third-party
-host. The tile images come from the tile server set by `CASE_MAP_TILE_URL`, which is
-OpenStreetMap's own server by default.
+host. The tile images come from OpenStreetMap's own tile server.
 
 ## How the parts fit together
 
@@ -65,20 +64,8 @@ OpenStreetMap's own server by default.
   Every cache write is best effort: when the cache refuses one, for example a full or read-only
   file cache, the error is reported through `Rails.error` and the map is drawn from the
   database instead of failing.
-- `Maps::TileLayerSettings` (`app/services/maps/tile_layer_settings.rb`) says where tiles
-  come from and what credit the map shows. Tiles come from OpenStreetMap or from a path on
-  this site, such as the stub the browser tests use. Tiles from another provider are not
-  supported yet ([GKT-2295](https://linear.app/gkt/issue/GKT-2295)). A path is refused when it
-  has spaces, backslashes or control characters, a `#` (browsers never send what follows it, so
-  every tile would be the same image), no `{z}`, `{x}` and `{y}`, or a placeholder Leaflet
-  cannot fill (only `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}` are allowed). It is also
-  filled in with sample tile numbers, once with `{r}` empty and once with `{r}` as `@2x` (what
-  Leaflet uses on high-density screens), and both results must still be paths on this site. So
-  `/{r}/...`, which becomes `//...` on an ordinary screen, is refused. Pages use
-  `from_env_or_default`, which logs and reports a refused setting and falls back to
-  OpenStreetMap, so a bad setting never takes the map page down.
-- `MapsController#index` puts the pins in `@case_pins`. `MapsHelper` turns the tile settings
-  and the marker image paths into data attributes.
+- `MapsController#index` puts the pins in `@case_pins`. `MapsHelper` turns the tile server,
+  its credit and the marker image paths into data attributes.
 - `app/views/maps/index.html.erb` writes the pins into a
   `<script type="application/json" data-case-map-pins>` block, escaped with `json_escape`
   so a case title cannot close the script tag.
@@ -92,10 +79,13 @@ OpenStreetMap's own server by default.
 - `lib/assets/javascripts/case_map/case_map.js` reads the data attributes and the pin JSON,
   checks every pin, builds popups from DOM text nodes (never from HTML strings) and draws the
   maps. When a map is drawn, its container gets `data-case-map-state="ready"` and
-  `data-marker-count`, and the Leaflet map is kept in `EBWiki.CaseMap.maps`. Leaflet repeats
-  the tiles east and west of the first world but not the markers, so the map uses
-  `worldCopyJump`: a drag across the antimeridian moves the view back to the world with the
-  pins.
+  `data-marker-count`, and the Leaflet map is kept in `EBWiki.CaseMap.maps`. Leaflet would
+  repeat the tiles east and west of the first world but not the markers, so the map shows
+  one world: `maxBounds` stops panning at its edges and the tile layer's `noWrap` draws it
+  once, even zoomed all the way out.
+- A pin opened with Enter moves keyboard focus to the case link in its popup. Escape closes
+  the popup, and focus goes back to the pin when the popup closes while focus is still in it.
+  This follows the [WAI-ARIA dialog pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
 - `lib/assets/stylesheets/case_map.scss` bundles the Leaflet styles and points Leaflet's
   image rules at the fingerprinted images.
 - The vendored files and their licences are in `vendor/assets/*/leaflet`. See
@@ -103,28 +93,25 @@ OpenStreetMap's own server by default.
 
 ## Tile server
 
-By default the map loads tiles from `https://tile.openstreetmap.org/{z}/{x}/{y}.png` and
-shows "© OpenStreetMap contributors" linked to the copyright page, as the
-[OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/) asks.
-That server is run by volunteers for light use. Two environment variables can point the map at
-tiles served by this site instead:
+The map loads tiles from `https://tile.openstreetmap.org/{z}/{x}/{y}.png` and shows
+"© OpenStreetMap contributors" linked to the copyright page, as the
+[OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/) asks. Both
+are constants in `MapsHelper`. That server is run by volunteers for light use. Tiles from
+another provider, with its own credit, are tracked in
+[GKT-2295](https://linear.app/gkt/issue/GKT-2295).
 
-| Variable | Meaning |
-| --- | --- |
-| `CASE_MAP_TILE_URL` | Tile URL template. Must be a path on this site starting with one `/`, contain `{z}`, `{x}` and `{y}`, use no other placeholders than `{-y}`, `{s}` and `{r}`, and have no `#`, spaces, backslashes or control characters. A value that fails these checks, including a URL on another site, is logged and replaced with OpenStreetMap. |
-| `CASE_MAP_TILE_ATTRIBUTION` | HTML credit shown in the map corner. Defaults to the OpenStreetMap credit. |
-
-The policy forbids automated clients from loading its tiles, so tests never call it.
+The policy forbids automated clients from loading its tiles, so tests never call it. The
+browser tests replace `MapsHelper::CASE_MAP_TILE_URL` with a local stub.
 
 ## Tests
 
 | Level | Where | What it covers |
 | --- | --- | --- |
-| Unit (Ruby) | `spec/services/maps/` | Pin building, range checks, caching, tile URL rules |
-| Unit (JavaScript) | `spec/javascript/case_map.test.js` | Pin parsing, popup escaping, map drawing with a fake Leaflet |
+| Unit (Ruby) | `spec/services/maps/` | Pin building, range checks, caching |
+| Unit (JavaScript) | `spec/javascript/case_map.test.js` | Pin parsing, popup escaping, map drawing and popup keyboard focus with a fake Leaflet |
 | Helper and view | `spec/helpers/maps_helper_spec.rb`, `spec/views/maps/` | Data attributes and embedded JSON |
-| Request | `spec/requests/maps_spec.rb` | `/maps`, `/maps/:id`, a bad tile setting, no map assets on other pages, a hostile title |
-| End to end | `spec/system/case_map_spec.rb` | Headless Chrome draws tiles, markers and popups; screenshots go to `tmp/screenshots` |
+| Request | `spec/requests/maps_spec.rb` | `/maps`, `/maps/:id`, no map assets on other pages, a hostile title |
+| End to end | `spec/system/case_map_spec.rb` | Headless Chrome draws tiles, markers and popups, keeps one world, and moves keyboard focus; screenshots go to `tmp/screenshots` |
 
 Run them with:
 
@@ -161,5 +148,7 @@ server.
 7. Open `/maps/1`. The full map appears, not an error page.
 8. Narrow the browser to phone width and reload. The map fills the width, the page does not
    scroll sideways, and the first view shows both coasts.
-9. Zoom out until the map repeats, then drag it sideways by more than one world width. The
-   pins stay on their cities, and no copy of the United States is left without pins.
+9. Zoom all the way out. The world shows once, with grey on either side, and never a second
+   copy. Drag it sideways; it stops at the world's edge and the pins stay on their cities.
+10. Press Tab until a single pin has focus, then press Enter. The popup opens with focus on the
+    case title. Press Escape. The popup closes and focus is back on the pin.

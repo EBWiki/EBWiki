@@ -76,7 +76,9 @@ function fakeLeaflet({ withClusters = true } = {}) {
         latLng,
         options,
         popup: null,
+        handlers: {},
         bindPopup(content) { this.popup = content; return this; },
+        on(type, handler) { (this.handlers[type] = this.handlers[type] || []).push(handler); return this; },
         addTo(map) { map.addLayer(this); return this; }
       };
       calls.markers.push(marker);
@@ -220,14 +222,146 @@ test('CaseMapView keeps Leaflet\'s wheel zoom on the full map page', () => {
   assert.notEqual(options.scrollWheelZoom, false);
 });
 
-test('CaseMapView keeps the markers on screen when the map is dragged past the antimeridian', () => {
+test('CaseMapView shows one world, so no copy of it shows without its pins', () => {
   const leaflet = fakeLeaflet();
   const container = mapContainer();
   const settings = CaseMap.MapSettings.fromElement(container);
 
   new CaseMap.CaseMapView({ leaflet, container, pins: [albany], settings, document: fakeDocument() }).render();
 
-  assert.equal(leaflet.calls.mapOptions[0].worldCopyJump, true);
+  assert.deepEqual(leaflet.calls.mapOptions[0].maxBounds, [[-90, -180], [90, 180]]);
+  assert.equal(leaflet.calls.mapOptions[0].maxBoundsViscosity, 1);
+  assert.equal(leaflet.calls.tileLayers[0].options.noWrap, true);
+});
+
+test('CaseMapView gives every marker keyboard focus handling for its popup', () => {
+  const leaflet = fakeLeaflet();
+  const container = mapContainer();
+  const settings = CaseMap.MapSettings.fromElement(container);
+
+  new CaseMap.CaseMapView({ leaflet, container, pins: [albany, houston], settings, document: fakeDocument() }).render();
+
+  leaflet.calls.markers.forEach((marker) => {
+    assert.equal(marker.handlers.keypress.length, 1);
+    assert.equal(marker.handlers.popupclose.length, 1);
+  });
+});
+
+// A focusable element that records focus and its keydown listeners.
+class FocusableNode {
+  constructor(name, page) { this.name = name; this.page = page; this.listeners = {}; this.inside = []; }
+
+  focus() { this.page.activeElement = this; }
+
+  contains(node) { return node === this || this.inside.includes(node); }
+
+  addEventListener(type, listener) { (this.listeners[type] = this.listeners[type] || []).push(listener); }
+
+  querySelector(selector) { return selector === '.leaflet-popup-content a' ? this.link : null; }
+}
+
+// A marker, its pin element and its popup, wired the way Leaflet wires them.
+function keyboardMarkerFixture({ withLink = true } = {}) {
+  const page = { body: null, activeElement: null };
+  page.body = new FocusableNode('body', page);
+  const pinElement = new FocusableNode('pin', page);
+  const popupElement = new FocusableNode('popup', page);
+  const link = new FocusableNode('link', page);
+  if (withLink) { popupElement.link = link; popupElement.inside.push(link); }
+  const popup = { getElement: () => popupElement };
+
+  const marker = {
+    handlers: {},
+    open: false,
+    on(type, handler) { (this.handlers[type] = this.handlers[type] || []).push(handler); return this; },
+    fire(type, event) { (this.handlers[type] || []).forEach((handler) => handler(event)); },
+    getPopup: () => popup,
+    getElement: () => pinElement,
+    openPopup() { this.open = true; },
+    closePopup() { this.open = false; this.fire('popupclose', { popup }); },
+    pressKey(keyCode) {
+      if (keyCode === 13) { this.openPopup(); }
+      this.fire('keypress', { originalEvent: { keyCode } });
+    }
+  };
+  CaseMap.KeyboardPopupFocus.attach(marker, page);
+  return { page, marker, pinElement, popupElement, link };
+}
+
+test('KeyboardPopupFocus moves focus to the case link when Enter opens the popup', () => {
+  const { page, marker, link } = keyboardMarkerFixture();
+
+  marker.pressKey(13);
+
+  assert.equal(page.activeElement, link);
+});
+
+test('KeyboardPopupFocus ignores keys other than Enter', () => {
+  const { page, marker } = keyboardMarkerFixture();
+
+  marker.pressKey(32);
+
+  assert.equal(page.activeElement, null);
+});
+
+test('KeyboardPopupFocus closes the popup on Escape and returns focus to the pin', () => {
+  const { page, marker, pinElement, popupElement } = keyboardMarkerFixture();
+  marker.pressKey(13);
+
+  popupElement.listeners.keydown.forEach((listener) => listener({ keyCode: 27 }));
+
+  assert.equal(marker.open, false);
+  assert.equal(page.activeElement, pinElement);
+});
+
+test('KeyboardPopupFocus adds the Escape listener once however often the popup opens', () => {
+  const { marker, popupElement } = keyboardMarkerFixture();
+
+  marker.pressKey(13);
+  marker.closePopup();
+  marker.pressKey(13);
+
+  assert.equal(popupElement.listeners.keydown.length, 1);
+});
+
+test('KeyboardPopupFocus returns focus to the pin when the popup element is removed with focus', () => {
+  const { page, marker, pinElement } = keyboardMarkerFixture();
+  marker.pressKey(13);
+  page.activeElement = page.body;
+
+  marker.closePopup();
+
+  assert.equal(page.activeElement, pinElement);
+});
+
+test('KeyboardPopupFocus leaves focus alone when a click elsewhere closed the popup', () => {
+  const { page, marker } = keyboardMarkerFixture();
+  const mapContainerNode = new FocusableNode('map', page);
+  marker.pressKey(13);
+  mapContainerNode.focus();
+
+  marker.closePopup();
+
+  assert.equal(page.activeElement, mapContainerNode);
+});
+
+test('KeyboardPopupFocus leaves focus alone for a popup opened with the mouse', () => {
+  const { page, marker } = keyboardMarkerFixture();
+  marker.openPopup();
+  page.activeElement = page.body;
+
+  marker.closePopup();
+
+  assert.equal(page.activeElement, page.body);
+});
+
+test('KeyboardPopupFocus does nothing when the popup has no case link', () => {
+  const { page, marker, popupElement } = keyboardMarkerFixture({ withLink: false });
+
+  marker.pressKey(13);
+
+  assert.equal(page.activeElement, null);
+  assert.equal(popupElement.listeners.keydown, undefined);
 });
 
 test('boot draws every case map in the page', () => {

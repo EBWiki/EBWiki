@@ -21,7 +21,7 @@ RSpec.describe 'maps/index.html.erb', type: :view do
     container = Capybara.string(rendered).find('#map-container')
     expect(container['data-case-map']).to eq('true')
     expect(container['aria-label']).to eq('Map of 1 case')
-    expect(container['data-tile-url']).to eq(Maps::TileLayerSettings::DEFAULT_URL)
+    expect(container['data-tile-url']).to eq(MapsHelper::CASE_MAP_TILE_URL)
     expect(container['data-marker-icon-url']).to match(%r{leaflet/marker-icon.*\.png})
   end
 
