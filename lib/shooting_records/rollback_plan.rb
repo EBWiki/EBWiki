@@ -39,11 +39,44 @@ module ShootingRecords
       entries.select(&:untouched?)
     end
 
+    # Deletes the cases of this run that are still untouched and that the operator
+    # listed in expected_ids (the run file), rechecking each one under locks first.
+    # A case that gained later work since the plan was read is refused, not deleted.
+    # Nothing is saved unless write is true.
+    def delete_untouched!(expected_ids:, write: false)
+      result = { deleted: [], refused: [] }
+      ActiveRecord::Base.transaction(requires_new: true) do
+        lock_for_delete
+        @entries = nil
+        entries.each { |entry| decide(entry, expected_ids.map(&:to_i), result) }
+        raise ActiveRecord::Rollback unless write
+      end
+      result
+    end
+
     def touched
       entries.reject(&:untouched?)
     end
 
     private
+
+    # Holds the run's case rows and blocks new comments, followers, subjects, links and
+    # agencies until the transaction ends, so the recheck can't go stale before delete.
+    def lock_for_delete
+      ActiveRecord::Base.connection.execute(
+        'LOCK TABLE comments, follows, subjects, links, case_agencies IN SHARE MODE'
+      )
+      Case.where(id: created_case_ids).order(:id).lock.pluck(:id)
+    end
+
+    def decide(entry, expected_ids, result)
+      if entry.untouched? && expected_ids.include?(entry.case_id)
+        Case.find(entry.case_id).destroy!
+        result[:deleted] << entry.case_id
+      else
+        result[:refused] << entry.case_id
+      end
+    end
 
     def edit_count(kase)
       after = kase.created_at + IMPORT_WINDOW

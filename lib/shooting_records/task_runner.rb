@@ -5,6 +5,7 @@ module ShootingRecords
   # so the tasks stay thin and the wording is testable.
   module TaskRunner
     DRY_RUN = 'Dry run: nothing was saved. Add CONFIRM=import to write.'
+    DRY_RUN_DELETE = 'Dry run: nothing was deleted. Add CONFIRM=delete to delete.'
 
     module_function
 
@@ -38,6 +39,14 @@ module ShootingRecords
     rescue SystemCallError, IOError => e
       "WARNING: the import is committed, but the run file #{log} could not be written " \
       "(#{e.class}). Keep the run ID and case IDs above; rollback_plan finds the run by its ID."
+    end
+
+    def delete_untouched(run_id, run_file, write:)
+      expected = File.read(run_file).split
+      result = RollbackPlan.new(run_id).delete_untouched!(expected_ids: expected, write: write)
+      [write ? "Deleted for run #{run_id}." : DRY_RUN_DELETE,
+       "  deleted: #{result[:deleted].join(' ')}",
+       "  refused (later work, or not in the run file): #{result[:refused].join(' ')}"]
     end
 
     def runs

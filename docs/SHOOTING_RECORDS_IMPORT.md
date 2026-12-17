@@ -103,16 +103,31 @@ out. Check its list against the `.created.txt` file. It sorts the cases into two
 groups:
 
 - **Untouched since import**: no later edits (including a summary-only save), no
-  changed, added or removed subject or link, no agency, comment or follower. With the same
-  approval as the import, these can be deleted (`Case.where(id: [...]).find_each(&:destroy)`;
-  their subjects and links go with them).
+  changed, added or removed subject or link, no agency, comment or follower. With the
+  same approval as the import, delete these with the guarded task below, never with a
+  hand-typed `destroy`.
 - **Needs a decision**: the case gained edits, comments or followers after the
   import. Deleting it would also delete that later work, and a backup taken before
   the import doesn't hold it. Don't delete these; a person decides case by case
   whether to correct the case instead.
 
-The task itself deletes nothing. Restoring the pre-import backup is the full
-rollback only while no case has gained later work.
+The plan itself deletes nothing. To delete, pass the run file as the list of cases
+you approved (dry run first):
+
+```sh
+bin/rails "shooting_records:delete_untouched[RUN_ID,report.csv.run-RUN_ID.created.txt]"
+CONFIRM=delete bin/rails "shooting_records:delete_untouched[RUN_ID,report.csv.run-RUN_ID.created.txt]"
+```
+
+It locks the run's cases and blocks new comments, followers, subjects, links and
+agencies for the few seconds it runs, checks every case again, and deletes only cases
+that are still untouched and listed in the run file. Anything else is refused and
+listed. That way a comment someone adds after you read the plan is never deleted.
+If the run file was never written, put the case IDs the import printed into a file, one
+per line, and pass that instead.
+
+Restoring the pre-import backup is the full rollback only while no case has gained
+later work.
 
 ## Concurrent changes
 

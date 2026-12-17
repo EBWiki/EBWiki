@@ -68,4 +68,31 @@ RSpec.describe ShootingRecords::RollbackPlan, versioning: true do
     import('run-b', 'Quinn Ra', first_month: 6)
     expect(described_class.runs).to eq('run-a' => 2, 'run-b' => 1)
   end
+
+  describe '#delete_untouched!' do
+    before { import('run-d', 'Ray Su', 'Sam Te', 'Tia Ul', first_month: 7) }
+
+    let(:ids) { Case.where(title: ['Ray Su', 'Sam Te', 'Tia Ul']).order(:id).pluck(:id) }
+
+    it 'deletes nothing on a dry run' do
+      expect { described_class.new('run-d').delete_untouched!(expected_ids: ids) }
+        .not_to(change(Case, :count))
+    end
+
+    it 'rechecks each case and refuses ones with later work or missing from the run file' do
+      commented = Case.find_by!(title: 'Sam Te')
+      comment = create(:comment, commentable: commented)
+      ray_id = Case.find_by!(title: 'Ray Su').id
+      tia_id = Case.find_by!(title: 'Tia Ul').id
+
+      result = described_class.new('run-d').delete_untouched!(expected_ids: ids - [tia_id],
+                                                               write: true)
+
+      expect(result[:deleted]).to eq([ray_id])
+      expect(Case.exists?(ray_id)).to be(false)
+      expect(Case.where(title: %w[Sam\ Te Tia\ Ul]).count).to eq(2)
+      expect(Comment.exists?(comment.id)).to be(true)
+      expect(result[:refused]).to contain_exactly(commented.id, tia_id)
+    end
+  end
 end
