@@ -123,22 +123,35 @@ RSpec.describe 'Maps', type: :request do
   end
 
   describe 'case pages' do
-    it 'do not load the case map assets' do
+    it 'shows a one-pin location map for a case with coordinates' do
       this_case = create(:case, title: 'Located case')
 
       get "/cases/#{this_case.slug}"
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).not_to include('/assets/case_map')
+      expect(response.body).to include('data-case-location-map')
+      expect(response.body).to match(%r{<script src="/assets/case_map[^"]*\.js"})
+      expect(response.body).to include('Map showing where Located case took place')
     end
 
-    it 'do not load the case map assets when the case has no location' do
+    it 'embeds only this case as the pin, with a local link to its page' do
+      this_case = create(:case, title: 'Located case')
+      create(:case, title: 'Another case')
+
+      get "/cases/#{this_case.slug}"
+
+      pin = JSON.parse(Nokogiri::HTML(response.body).at_css('#case-location-map')['data-case-pin'])
+      expect(pin).to include('title' => 'Located case', 'url' => "/cases/#{this_case.slug}")
+    end
+
+    it 'shows no map and loads no map assets when the case has no location' do
       this_case = create(:case, title: 'Unlocated case')
       this_case.update_columns(latitude: nil, longitude: nil)
 
       get "/cases/#{this_case.slug}"
 
       expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('data-case-location-map')
       expect(response.body).not_to include('/assets/case_map')
     end
   end

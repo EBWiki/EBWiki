@@ -9,6 +9,10 @@ in. Clicking a pin opens a popup with the case title, the city and a link to the
 
 `/maps/:id` has no page of its own. Older links to it show the full map.
 
+A case page whose case has a location shows a small map with that one pin, under the case
+title. The mouse wheel scrolls the page over it instead of zooming the map; the zoom buttons
+still work. A case page without a location shows no map and loads no map script or stylesheet.
+
 ## Why Leaflet and OpenStreetMap
 
 EBWiki used Google Maps through the Gmaps4Rails gem until that gem stopped being maintained,
@@ -71,6 +75,11 @@ host. The tile images come from OpenStreetMap's own tile server.
   so a case title cannot close the script tag.
 - `app/views/maps/_assets.html.erb` adds the map's script and stylesheet to the page head
   through `content_for :head`. Pages without a map load neither.
+- `app/views/maps/_case_location.html.erb` draws the one-pin map on case pages, rendered from
+  `app/views/cases/show.html.erb`. `MapsHelper#case_location_pin` returns the case's pin, or
+  nil when it has no location, in which case the partial renders nothing and loads no assets.
+  The pin goes into the container's `data-case-pin` attribute as JSON; Rails escapes it as an
+  attribute value.
 
 ### Browser side
 
@@ -83,6 +92,9 @@ host. The tile images come from OpenStreetMap's own tile server.
   repeat the tiles east and west of the first world but not the markers, so the map shows
   one world: `maxBounds` stops panning at its edges and the tile layer's `noWrap` draws it
   once, even zoomed all the way out.
+- `CaseLocationView` draws the one-pin map on a case page, centred on the pin at zoom 11,
+  with `scrollWheelZoom: false` so the wheel scrolls the page. Its pin gets the same popup and
+  keyboard handling as the pins on `/maps`. A missing or broken `data-case-pin` draws nothing.
 - A pin opened with Enter moves keyboard focus to the case link in its popup. Escape closes
   the popup, and focus goes back to the pin when the popup closes while focus is still in it.
   This follows the WAI-ARIA dialog pattern, linked from `KeyboardPopupFocus` in the script.
@@ -108,10 +120,10 @@ browser tests replace `MapsHelper::CASE_MAP_TILE_URL` with a local stub.
 | Level | Where | What it covers |
 | --- | --- | --- |
 | Unit (Ruby) | `spec/services/maps/` | Pin building, range checks, caching |
-| Unit (JavaScript) | `spec/javascript/case_map.test.js` | Pin parsing, popup escaping, map drawing and popup keyboard focus with a fake Leaflet |
-| Helper and view | `spec/helpers/maps_helper_spec.rb`, `spec/views/maps/` | Data attributes and embedded JSON |
-| Request | `spec/requests/maps_spec.rb` | `/maps`, `/maps/:id`, no map assets on case pages (with or without a location) or the home page, a hostile title |
-| End to end | `spec/system/case_map_spec.rb` | Headless Chrome draws tiles, markers and popups, keeps one world, moves keyboard focus, shows no script errors in the console, and leaves the map off case pages; screenshots of `/maps`, a popup and a case page go to `tmp/screenshots` |
+| Unit (JavaScript) | `spec/javascript/case_map.test.js` | Pin parsing, popup escaping, map drawing (full map and case-page map, including wheel zoom off on case pages) and popup keyboard focus with a fake Leaflet |
+| Helper and view | `spec/helpers/maps_helper_spec.rb`, `spec/views/maps/` | Data attributes, embedded JSON and `case_location_pin` |
+| Request | `spec/requests/maps_spec.rb` | `/maps`, `/maps/:id`, the one-pin map and its assets on a located case page, no map or assets on a case page without a location or on the home page, a hostile title |
+| End to end | `spec/system/case_map_spec.rb` | Headless Chrome draws tiles, markers and popups, keeps one world, moves keyboard focus, shows no script errors in the console, draws one pin on a located case page with wheel zoom off and working zoom buttons, and leaves the map off a case page without a location; screenshots of `/maps`, a popup and both kinds of case page go to `tmp/screenshots` |
 
 Run them with:
 
@@ -145,12 +157,17 @@ server.
    single pins.
 3. Click a single pin. A popup shows the case title as a link and the city under it.
 4. Click the title in the popup. The case page opens.
-5. On that case page, the page source has no `case_map` script or stylesheet.
-6. Open the home page. The page source has no `case_map` script or stylesheet.
-7. Open `/maps/1`. The full map appears, not an error page.
-8. Narrow the browser to phone width and reload. The map fills the width, the page does not
+5. On that case page, a small map under the title shows one pin on the case's city. Click the
+   pin: its popup shows the case title. With the pointer over the map, turn the mouse wheel:
+   the page scrolls and the map does not zoom. Click + and -: the map zooms in and out.
+   Back on `/maps`, the mouse wheel still zooms the map.
+6. Open a case with no location (for example one without coordinates on staging). The case
+   page shows no map, and its page source has no `case_map` script or stylesheet.
+7. Open the home page. The page source has no `case_map` script or stylesheet.
+8. Open `/maps/1`. The full map appears, not an error page.
+9. Narrow the browser to phone width and reload. The map fills the width, the page does not
    scroll sideways, and the first view shows both coasts.
-9. Zoom all the way out. The world shows once, with grey on either side, and never a second
+10. Zoom all the way out. The world shows once, with grey on either side, and never a second
    copy. Drag it sideways; it stops at the world's edge and the pins stay on their cities.
-10. Press Tab until a single pin has focus, then press Enter. The popup opens with focus on the
+11. Press Tab until a single pin has focus, then press Enter. The popup opens with focus on the
     case title. Press Escape. The popup closes and focus is back on the pin.

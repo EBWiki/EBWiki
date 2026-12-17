@@ -63,13 +63,50 @@ RSpec.describe 'Case map', type: :system do
     expect(BrowserConsoleErrors.read(page).messages).to be_empty
   end
 
-  it 'shows a case page without the case map' do
+  it 'draws a one-pin location map on a case page that has a location' do
     visit "/cases/#{new_york_case.slug}"
 
     expect(page).to have_title(/New York case/)
     expect(page).to have_no_css('#map-container')
+    map = find('#case-location-map[data-case-map-state="ready"]')
+    expect(map['data-marker-count']).to eq('1')
+    expect(page).to have_css('#case-location-map .leaflet-marker-icon[title="New York case"]', count: 1)
+    expect(page).to have_css('#case-location-map img.leaflet-tile-loaded[src^="/tiles/"]', minimum: 1)
+    expect(page).to have_link('OpenStreetMap', href: 'https://www.openstreetmap.org/copyright')
+    expect(BrowserConsoleErrors.read(page).messages).to be_empty
+    save_evidence('case_location_map')
+  end
+
+  it 'leaves the mouse wheel to scroll a case page, keeps the zoom buttons, and keeps wheel zoom on /maps' do
+    visit "/cases/#{new_york_case.slug}"
+    find('#case-location-map[data-case-map-state="ready"]')
+
+    expect(page.evaluate_script('EBWiki.CaseMap.maps[0].scrollWheelZoom.enabled()')).to be(false)
+    expect(page).to have_css('#case-location-map .leaflet-control-zoom-in')
+    zoom_before = page.evaluate_script('EBWiki.CaseMap.maps[0].getZoom()')
+    find('#case-location-map .leaflet-control-zoom-in').click
+    # Leaflet updates the zoom level when its zoom animation ends, so wait for it.
+    zoom_after = zoom_before
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 while (zoom_after = page.evaluate_script('EBWiki.CaseMap.maps[0].getZoom()')) == zoom_before
+    end
+    expect(zoom_after).to eq(zoom_before + 1)
+
+    visit '/maps'
+    find('#map-container[data-case-map-state="ready"]')
+    expect(page.evaluate_script('EBWiki.CaseMap.maps[0].scrollWheelZoom.enabled()')).to be(true)
+  end
+
+  it 'shows a case page without a location with no map and no map script' do
+    unlocated = Case.find_by!(title: 'Case without a location')
+
+    visit "/cases/#{unlocated.slug}"
+
+    expect(page).to have_title(/Case without a location/)
+    expect(page).to have_no_css('#case-location-map')
+    expect(page).to have_no_css('#map-container')
     expect(page.evaluate_script('typeof window.L')).to eq('undefined')
-    save_evidence('case_page')
+    save_evidence('case_page_without_location')
   end
 
   it 'draws the map without loading anything from other sites' do

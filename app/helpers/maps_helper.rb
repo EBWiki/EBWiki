@@ -25,4 +25,12 @@ module MapsHelper
       marker_shadow_url: asset_path('leaflet/marker-shadow.png')
     }
   end
+
+  # The pin for one case, or nil when the case has no location.
+  #
+  # @param this_case [Case]
+  # @return [Maps::CasePin, nil]
+  def case_location_pin(this_case)
+    Maps::CasePin.for_case(this_case, url_helpers: self)
+  end
 end
