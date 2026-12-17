@@ -22,7 +22,7 @@ module MpvPhotoImport
     end
 
     def call
-      EnvironmentGuard.ensure_allowed!(Rails.env)
+      EnvironmentGuard.ensure_allowed!
 
       report = Report.new
       logger.info('[MpvPhotoImport] starting import')

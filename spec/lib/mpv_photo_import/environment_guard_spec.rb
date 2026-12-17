@@ -3,41 +3,43 @@
 require 'rails_helper'
 
 RSpec.describe MpvPhotoImport::EnvironmentGuard do
+  include RailsEnvHelper
+
   describe '.allowed?' do
     it 'allows staging' do
-      expect(described_class.allowed?('staging')).to be(true)
-    end
+      stub_rails_env('staging')
 
-    it 'accepts an ActiveSupport::EnvironmentInquirer' do
-      expect(described_class.allowed?(ActiveSupport::EnvironmentInquirer.new('staging'))).to be(true)
+      expect(described_class.allowed?).to be(true)
     end
 
     %w[production development test review staging_copy STAGING].each do |environment|
       it "refuses #{environment}" do
-        expect(described_class.allowed?(environment)).to be(false)
+        stub_rails_env(environment)
+
+        expect(described_class.allowed?).to be(false)
       end
     end
 
-    it 'refuses a blank environment' do
-      expect(described_class.allowed?('')).to be(false)
-      expect(described_class.allowed?(nil)).to be(false)
+    it 'refuses the test environment the suite runs in' do
+      expect(described_class.allowed?).to be(false)
     end
 
-    it 'reads Rails.env by default' do
-      expect(described_class.allowed?).to be(false)
-
-      allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new('staging'))
-      expect(described_class.allowed?).to be(true)
+    it 'takes no environment from the caller' do
+      expect { described_class.allowed?('staging') }.to raise_error(ArgumentError)
     end
   end
 
   describe '.ensure_allowed!' do
     it 'returns nil in staging' do
-      expect(described_class.ensure_allowed!('staging')).to be_nil
+      stub_rails_env('staging')
+
+      expect(described_class.ensure_allowed!).to be_nil
     end
 
     it 'raises with the current environment in the message elsewhere' do
-      expect { described_class.ensure_allowed!('development') }
+      stub_rails_env('development')
+
+      expect { described_class.ensure_allowed! }
         .to raise_error(described_class::EnvironmentNotAllowedError,
                         'MPV photo import runs on staging only (current environment: development)')
     end

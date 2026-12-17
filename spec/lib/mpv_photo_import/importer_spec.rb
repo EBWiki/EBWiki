@@ -3,6 +3,8 @@
 require 'rails_helper'
 
 RSpec.describe MpvPhotoImport::Importer do
+  include RailsEnvHelper
+
   let(:csv_path) { Rails.root.join('spec/fixtures/files/mpv_import_sample.csv') }
   let(:california) { create(:state, name: 'California', ansi_code: 'CA') }
   let(:texas) { create(:state, name: 'Texas', ansi_code: 'TX') }
@@ -21,10 +23,6 @@ RSpec.describe MpvPhotoImport::Importer do
     create(:case, title: 'Nina Auto Two', date: Date.new(2021, 6, 18), state: california)
     create(:case, title: 'Paula Review Date', date: Date.new(2021, 8, 23), state: new_york)
     stub_rails_env('staging')
-  end
-
-  def stub_rails_env(name)
-    allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new(name))
   end
 
   %w[production development test review].each do |environment|

@@ -17,18 +17,19 @@ module MpvPhotoImport
     # Raised by +ensure_allowed!+ when the environment is not staging.
     class EnvironmentNotAllowedError < StandardError; end
 
-    def self.allowed?(environment = Rails.env)
-      environment.to_s == ALLOWED_ENVIRONMENT
+    # Each method reads Rails.env itself, so no caller can supply a different name.
+    def self.allowed?
+      Rails.env.to_s == ALLOWED_ENVIRONMENT
     end
 
-    def self.denied_message(environment = Rails.env)
-      "#{DENIED_MESSAGE} (current environment: #{environment})"
+    def self.denied_message
+      "#{DENIED_MESSAGE} (current environment: #{Rails.env})"
     end
 
-    def self.ensure_allowed!(environment = Rails.env)
-      return if allowed?(environment)
+    def self.ensure_allowed!
+      return if allowed?
 
-      raise EnvironmentNotAllowedError, denied_message(environment)
+      raise EnvironmentNotAllowedError, denied_message
     end
   end
 end

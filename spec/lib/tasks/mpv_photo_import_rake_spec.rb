@@ -3,6 +3,8 @@
 require 'rails_helper'
 
 describe 'mpv_photo_import:run' do
+  include RailsEnvHelper
+
   let(:rake) { Rake::Application.new }
   let(:report) { MpvPhotoImport::Report.new }
 
@@ -13,10 +15,6 @@ describe 'mpv_photo_import:run' do
     importer = instance_double(MpvPhotoImport::Importer, call: report)
     allow(MpvPhotoImport::Importer).to receive(:new).and_return(importer)
     stub_rails_env('staging')
-  end
-
-  def stub_rails_env(name)
-    allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new(name))
   end
 
   around do |example|
