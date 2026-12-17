@@ -57,6 +57,15 @@ RSpec.describe 'Case map', type: :system do
     save_evidence('maps_index')
   end
 
+  it 'draws the map without loading anything from other sites' do
+    visit '/maps'
+
+    expect(page).to have_css('#map-container[data-case-map-state="ready"]')
+    # The layout loads CKEditor from its CDN. The driver resolves no other host, so the script
+    # fails at once and the map does not wait on it.
+    expect(page.evaluate_script('typeof window.CKEDITOR')).to eq('undefined')
+  end
+
   it 'opens a popup that links to the case page' do
     visit '/maps'
 

@@ -80,6 +80,19 @@ RSpec.describe Case do
       expect(current_generation).not_to eq(generation_before)
     end
 
+    it 'keeps a committed change and reports the error when the cache cannot be written' do
+      failure = Errno::ENOSPC.new('cache disk full')
+      allow(Maps::CasePinSource).to receive(:expire).and_raise(failure)
+      allow(Rails.error).to receive(:report)
+
+      expect { this_case.update!(title: 'Renamed case', summary: 'Renamed') }.not_to raise_error
+      expect { create(:case).destroy }.not_to raise_error
+      expect(this_case.reload.title).to eq('Renamed case')
+      # Once for the rename, and once each for the new case's creation and its removal.
+      expect(Rails.error).to have_received(:report)
+        .with(failure, hash_including(handled: true, severity: :warning)).exactly(3).times
+    end
+
     it 'forgets a pin change that was rolled back' do
       Case.transaction do
         this_case.update!(title: 'Renamed case', summary: 'Renamed')

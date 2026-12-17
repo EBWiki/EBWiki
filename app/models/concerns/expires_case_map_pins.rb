@@ -10,6 +10,11 @@
 # callback follows the change: it moves to the outer transaction when a savepoint commits, is
 # dropped only with the savepoint that made the change, and runs once the outermost
 # transaction commits.
+#
+# The expiry runs after the change has committed, so a cache that cannot be written, such as a
+# full or read-only file cache, must not fail the request: the editor would see an error for a
+# change that was saved, and might make it again. The error is reported instead, and the map's
+# fingerprint check removes the stale pins within a minute.
 module ExpiresCaseMapPins
   extend ActiveSupport::Concern
 
@@ -27,6 +32,8 @@ module ExpiresCaseMapPins
   end
 
   def expire_case_map_pins_on_commit
-    self.class.current_transaction.after_commit { Maps::CasePinSource.expire }
+    self.class.current_transaction.after_commit do
+      Rails.error.handle(severity: :warning, context: { case_id: id }) { Maps::CasePinSource.expire }
+    end
   end
 end

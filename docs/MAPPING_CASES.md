@@ -37,6 +37,9 @@ OpenStreetMap's own server by default.
   map at once. Each save that touches one of those fields registers the expiry on the
   transaction it ran in, so a title change followed by another save in the same transaction
   still retires the cache, and a nested savepoint that rolls back drops only its own changes.
+  If the cache cannot be written when the expiry runs, for example a full or read-only file
+  cache, the error is reported through `Rails.error` and the saved change still succeeds; the
+  fingerprint check below removes the stale pins within a minute.
   The payload is stored with the generation number it was built for, and `expire` moves the
   generation on. A read serves the stored pins only when their generation is current, so a
   request that read the cases just before an edit cannot bring the old pins back. The pins
@@ -145,7 +148,9 @@ They run in their own Capybara driver, `CaseMapChromeDriver` (`spec/support/case
 which starts the Chrome binary `ChromeLocator` found. That driver alone carries the fix in
 `spec/support/capybara_chrome_storage_reset.rb` for Capybara 3.40.0, whose session reset sends
 Chrome an origin of `*` that current Chrome rejects. No other driver is changed, and the fix
-switches itself off on newer Capybara versions.
+switches itself off on newer Capybara versions. The driver also tells Chrome to resolve no host
+name but localhost, so the layout's CKEditor script from its CDN, or any other off-site request,
+fails at once instead of stalling the specs. WebMock cannot stop requests Chrome makes itself.
 
 ## Manual test steps
 

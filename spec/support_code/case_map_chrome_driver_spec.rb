@@ -21,6 +21,11 @@ RSpec.describe CaseMapChromeDriver do
     it 'runs headless at the size the map specs expect' do
       expect(chrome_options(nil).args).to include('--headless', '--window-size=1280,800')
     end
+
+    it 'resolves no host but localhost, so pages cannot load from other sites' do
+      expect(chrome_options(nil).args)
+        .to include('--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost')
+    end
   end
 
   describe '.register' do
