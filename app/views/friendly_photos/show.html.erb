@@ -36,7 +36,7 @@
         <% if (page_url = friendly_photo_page_url(hit)) %>
           <p><%= link_to 'Source page', page_url, rel: 'noopener noreferrer', target: '_blank' %></p>
         <% end %>
-        <% if (reason = friendly_photo_rejection(hit)) %>
+        <% if (reason = friendly_photo_rejection(hit, record: @this_case)) %>
           <p class="text-danger"><%= reason %></p>
         <% else %>
           <%= render 'attach_form', hit: hit %>
