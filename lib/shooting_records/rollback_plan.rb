@@ -4,12 +4,9 @@ module ShootingRecords
   # Read-only list of the cases one import run created, split into cases nobody has
   # touched since and cases that gained later work. Later work is a case edit (even
   # a summary-only save), a changed, added or removed subject or link, an agency,
-  # a comment or a follower. It deletes nothing: deleting needs the same approval
-  # as the import.
+  # a comment or a follower. Only delete_untouched! deletes, and running it needs the
+  # same approval as the import.
   class RollbackPlan
-    # Saves made while the import ran land within this window of the case's creation.
-    IMPORT_WINDOW = 1.minute
-
     Entry = Struct.new(:case_id, :title, :edits, :comments, :follows) do
       def untouched?
         edits.zero? && comments.zero? && follows.zero?
@@ -29,9 +26,10 @@ module ShootingRecords
     end
 
     def entries
-      @entries ||= Case.where(id: created_case_ids).order(:id)
-                       .select(:id, :title, :created_at, :updated_at).map do |kase|
-        Entry.new(kase.id, kase.title, edit_count(kase), kase.comments.count, kase.follows.count)
+      @entries ||= Case.where(id: import_xids.keys).order(:id)
+                       .select(:id, :title, 'cases.xmin::text AS row_xid').map do |kase|
+        Entry.new(kase.id, kase.title, edit_count(kase, import_xids.fetch(kase.id)),
+                  kase.comments.count, kase.follows.count)
       end
     end
 
@@ -48,6 +46,7 @@ module ShootingRecords
       ActiveRecord::Base.transaction(requires_new: true) do
         lock_for_delete
         @entries = nil
+        @import_xids = nil
         entries.each { |entry| decide(entry, expected_ids.map(&:to_i), result) }
         raise ActiveRecord::Rollback unless write
       end
@@ -78,24 +77,33 @@ module ShootingRecords
       end
     end
 
-    def edit_count(kase)
-      after = kase.created_at + IMPORT_WINDOW
+    # The import wrote each case, its subject, its link and its creation version in one
+    # transaction, so all of them carry that transaction's ID (Postgres xmin). Any later
+    # save gives a row a new xmin, however soon after the import it happens.
+    def edit_count(kase, import_xid)
       [kase.versions.where.not(event: 'create').count,
-       kase.updated_at > after ? 1 : 0,
-       changed_rows(kase.subjects, after),
-       changed_rows(kase.links, after),
+       kase.row_xid == import_xid ? 0 : 1,
+       changed_rows(kase.subjects, import_xid),
+       changed_rows(kase.links, import_xid),
        kase.case_agencies.count].sum
     end
 
     # The import made exactly one subject and one link; anything else is later work.
-    def changed_rows(relation, after)
-      relation.where('updated_at > ?', after).count + (relation.count - 1).abs
+    def changed_rows(relation, import_xid)
+      xids = relation.pluck(Arel.sql('xmin::text'))
+      xids.count { |xid| xid != import_xid } + (xids.size - 1).abs
     end
 
     # Only creations by this run: its own summary, and no signed-in user behind them.
+    # Maps each case ID to the ID of the transaction that created it.
+    def import_xids
+      @import_xids ||= PaperTrail::Version.where(item_type: 'Case', event: 'create', whodunnit: nil,
+                                                 comment: Importer.summary_for(@run_id))
+                                          .pluck(:item_id, Arel.sql('xmin::text')).to_h
+    end
+
     def created_case_ids
-      PaperTrail::Version.where(item_type: 'Case', event: 'create', whodunnit: nil,
-                                comment: Importer.summary_for(@run_id)).pluck(:item_id)
+      import_xids.keys
     end
   end
 end

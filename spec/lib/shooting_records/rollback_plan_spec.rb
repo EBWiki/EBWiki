@@ -4,8 +4,6 @@ require 'rails_helper'
 require 'shooting_records'
 
 RSpec.describe ShootingRecords::RollbackPlan, versioning: true do
-  include ActiveSupport::Testing::TimeHelpers
-
   let!(:ohio) { create(:state_ohio) }
   let(:columns) { ShootingRecords::Comparison::REPORT_COLUMNS.join(',') }
 
@@ -49,18 +47,19 @@ RSpec.describe ShootingRecords::RollbackPlan, versioning: true do
     expect(described_class.new('run-a').entries).to be_empty
   end
 
-  it 'counts later subject, link, agency and summary-only changes as edits' do
-    import('run-c', 'Jan Ko', 'Kim Lu', 'Lou Ma', 'Max Ng', 'Ned Oh')
-    travel 2.minutes do
-      Case.find_by!(title: 'Kim Lu').subjects.first.update!(age: 41)
-      Case.find_by!(title: 'Lou Ma').update!(summary: 'Summary-only save')
-      Case.find_by!(title: 'Max Ng').links.create!(url: 'https://e.org/more', title: 'More')
-      CaseAgency.create!(case: Case.find_by!(title: 'Ned Oh'), agency: create(:agency, state: ohio))
-    end
+  it 'counts subject, link, agency and summary-only changes as edits, even right after import' do
+    import('run-c', 'Jan Ko', 'Kim Lu', 'Lou Ma', 'Max Ng', 'Ned Oh', 'Ona Pi')
+    # No time passes: these land within the same second as the import.
+    Case.find_by!(title: 'Kim Lu').subjects.first.update!(age: 41)
+    Case.find_by!(title: 'Lou Ma').update!(summary: 'Summary-only save')
+    Case.find_by!(title: 'Max Ng').links.create!(url: 'https://e.org/more', title: 'More')
+    CaseAgency.create!(case: Case.find_by!(title: 'Ned Oh'), agency: create(:agency, state: ohio))
+    Case.find_by!(title: 'Ona Pi').links.first.update!(title: 'Renamed')
 
     plan = described_class.new('run-c')
     expect(plan.untouched.map(&:title)).to eq(['Jan Ko'])
-    expect(plan.touched.map(&:title)).to contain_exactly('Kim Lu', 'Lou Ma', 'Max Ng', 'Ned Oh')
+    expect(plan.touched.map(&:title))
+      .to contain_exactly('Kim Lu', 'Lou Ma', 'Max Ng', 'Ned Oh', 'Ona Pi')
   end
 
   it 'lists every run with its case count' do

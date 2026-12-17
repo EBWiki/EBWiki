@@ -103,7 +103,9 @@ out. Check its list against the `.created.txt` file. It sorts the cases into two
 groups:
 
 - **Untouched since import**: no later edits (including a summary-only save), no
-  changed, added or removed subject or link, no agency, comment or follower. With the
+  changed, added or removed subject or link, no agency, comment or follower. A change
+  counts however soon after the import it happened: the plan compares each row's
+  Postgres transaction ID with the import's. With the
   same approval as the import, delete these with the guarded task below, never with a
   hand-typed `destroy`.
 - **Needs a decision**: the case gained edits, comments or followers after the
