@@ -67,6 +67,19 @@ RSpec.describe Case do
       expect(current_generation).not_to eq(generation_before)
     end
 
+    it 'keeps a committed pin change when a later nested savepoint on the same case rolls back' do
+      Case.transaction do
+        this_case.update!(title: 'Renamed case', summary: 'Renamed')
+        Case.transaction(requires_new: true) do
+          this_case.update!(overview: 'A longer overview of the case.', summary: 'Overview')
+          raise ActiveRecord::Rollback
+        end
+      end
+
+      expect(this_case.reload.title).to eq('Renamed case')
+      expect(current_generation).not_to eq(generation_before)
+    end
+
     it 'forgets a pin change that was rolled back' do
       Case.transaction do
         this_case.update!(title: 'Renamed case', summary: 'Renamed')

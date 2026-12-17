@@ -292,6 +292,19 @@ RSpec.describe Maps::CasePinSource do
       expect(scoped.cache_key).not_to eq(source.cache_key)
     end
 
+    it 'honours an ordered, limited scope for both the pins and the fingerprint' do
+      create(:case, title: 'Older').update_columns(updated_at: 2.days.ago)
+      newest = create(:case, title: 'Newest')
+      newest.update_columns(updated_at: 1.minute.ago)
+      recent = described_class.new(scope: Case.with_location.order(updated_at: :desc).limit(1),
+                                   cache:, clock:)
+      before = recent.fingerprint
+
+      expect(recent.payload.pluck(:title)).to eq(['Newest'])
+      Case.find_by(title: 'Older').update_columns(city: 'Elsewhere')
+      expect(recent.fingerprint).to eq(before)
+    end
+
     it 'gives the same scope the same key in every source' do
       expect(described_class.new(cache:).cache_key).to eq(source.cache_key)
       expect(source.cache_key).to start_with("#{described_class::CACHE_KEY}/")

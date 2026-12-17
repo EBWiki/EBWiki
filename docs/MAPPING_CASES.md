@@ -28,15 +28,16 @@ OpenStreetMap's own server by default.
   latitude, longitude, title, city and the path to the case page. `CasePin.for_case`
   returns nil for a case without usable coordinates.
 - `Maps::CasePinSource` (`app/services/maps/case_pin_source.rb`) builds a pin for every case
-  in `Case.with_location` and caches the list for 12 hours under a key that starts with
+  in `Case.with_location` (or a scope passed in, read through a subquery so its order and
+  limit are kept) and caches the list for 12 hours under a key that starts with
   `maps/case_pins/v1/` and ends with a digest of the scope's SQL, so a source given a narrower
   scope never shares pins with the full map. Bump the version in the key when the pin shape
   changes. Removing a case, or changing its title, slug, city or coordinates, retires that
-  cache straight away (an `after_commit` callback on `Case`), so a removed case drops off the
-  map at once. Each save notes whether it touched one of those fields, because by commit time
-  Rails keeps only the last save's changes: a title change followed by another save in the
-  same transaction still retires the cache. The
-  payload is stored with the generation number it was built for, and `expire` moves the
+  cache straight away (a commit callback on `Case`), so a removed case drops off the
+  map at once. Each save that touches one of those fields registers the expiry on the
+  transaction it ran in, so a title change followed by another save in the same transaction
+  still retires the cache, and a nested savepoint that rolls back drops only its own changes.
+  The payload is stored with the generation number it was built for, and `expire` moves the
   generation on. A read serves the stored pins only when their generation is current, so a
   request that read the cases just before an edit cannot bring the old pins back. The pins
   are also stored with a fingerprint of the cases (an MD5 digest the database computes over
@@ -63,7 +64,9 @@ OpenStreetMap's own server by default.
   allowed). It also fills in sample tile numbers and refuses the URL unless the result is an
   https address with a host, no user name or password and a port from 1 to 65535 that browsers
   do not block (ports such as 25 and 6000 are refused; the list is in `Maps::BrowserPorts`,
-  `app/services/maps/browser_ports.rb`). A port must be
+  `app/services/maps/browser_ports.rb`). A host that ends in a number must be an IPv4 address
+  a browser accepts, so `192.168.1.256` or `tiles.256` is refused (`Maps::BrowserHost`,
+  `app/services/maps/browser_host.rb`, which follows the URL standard's IPv4 rules). A port must be
   a fixed number, since a placeholder there, as in `:6553{z}`, could pass the sample and still
   leave that range at other zooms. For the same reason `{z}`, `{x}`, `{y}` and `{-y}` must stay
   out of the host, as in `https://[2001:db8::{x}]/...`; `{s}` is allowed there.

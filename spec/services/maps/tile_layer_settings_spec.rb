@@ -140,6 +140,13 @@ RSpec.describe Maps::TileLayerSettings do
       end
     end
 
+    it 'rejects a host that browsers read as an invalid IPv4 address' do
+      ['https://192.168.1.256/{z}/{x}/{y}.png', 'https://tiles.256/{z}/{x}/{y}.png'].each do |template|
+        expect { described_class.new(url_template: template, attribution_html: '') }
+          .to raise_error(described_class::InvalidTemplate, /host/), template.inspect
+      end
+    end
+
     it 'rejects port 0' do
       expect do
         described_class.new(url_template: 'https://tiles.example:0/{z}/{x}/{y}.png', attribution_html: '')

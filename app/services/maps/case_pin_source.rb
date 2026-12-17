@@ -124,7 +124,7 @@ module Maps
     # @return [String, nil] an MD5 digest of the pin columns of every case, in id order; nil when
     #   the scope is empty
     def fingerprint
-      @scope.unscope(:order, :select).pick(Arel.sql(FINGERPRINT_SQL))
+      scoped_cases.pick(Arel.sql(FINGERPRINT_SQL))
     end
 
     private
@@ -181,11 +181,16 @@ module Maps
 
     # One query, so the rows and their fingerprint come from the same database snapshot.
     def pin_rows
-      @scope.unscope(:order, :select)
-            .select(:id, :slug, :title, :city, :latitude, :longitude,
-                    Arel.sql("#{FINGERPRINT_ROW_SQL} AS fingerprint_row"))
-            .order(:id)
-            .to_a
+      scoped_cases.select(:id, :slug, :title, :city, :latitude, :longitude,
+                          Arel.sql("#{FINGERPRINT_ROW_SQL} AS fingerprint_row"))
+                  .order(:id)
+                  .to_a
+    end
+
+    # The cases in the scope, read through a subquery, so an order and limit in the scope pick
+    # the cases before the pins and the fingerprint are read in id order.
+    def scoped_cases
+      @scope.klass.where(id: @scope.unscope(:select).select(:id))
     end
 
     def pins_for(rows)

@@ -165,6 +165,7 @@ module Maps
     def https_host(address)
       uri = URI.parse(address)
       return unless uri.is_a?(URI::HTTPS) && uri.userinfo.nil? && BrowserPorts.usable?(uri.port)
+      return unless uri.host.present? && BrowserHost.valid?(uri.host)
 
       uri.host
     rescue URI::InvalidURIError
