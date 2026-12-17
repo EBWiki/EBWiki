@@ -67,6 +67,7 @@ gem 'simple_form', '5.4.1'
 gem 'sitemap_generator', '~> 6.1'
 gem 'social-share-button', '~> 1.2'
 gem 'statistics'
+gem 'stimulus-rails', '~> 1.3'
 
 gem 'twitter', '~> 7.0'
 
