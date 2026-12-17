@@ -12,6 +12,34 @@ RSpec.describe 'Case map', type: :system do
     page.save_screenshot(Rails.root.join("tmp/screenshots/#{name}.png").to_s)
   end
 
+  # Puts the element in the middle of the window, so wheel input over it can scroll either way.
+  def centre_in_window(selector)
+    page.execute_script("arguments[0].scrollIntoView({ block: 'center' })", find(selector))
+  end
+
+  # Sends real mouse wheel input with the pointer over the element's centre.
+  def wheel_over(selector, delta_y)
+    origin = Selenium::WebDriver::WheelActions::ScrollOrigin.element(find(selector).native)
+    page.driver.browser.action.scroll_from(origin, 0, delta_y).perform
+  end
+
+  def map_zoom
+    page.evaluate_script('EBWiki.CaseMap.maps[0].getZoom()')
+  end
+
+  def window_scroll
+    page.evaluate_script('window.scrollY')
+  end
+
+  # Waits until the block's value differs from the given one, and returns the new value.
+  def wait_for_change(from)
+    value = from
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 while (value = yield) == from
+    end
+    value
+  end
+
   around do |example|
     original_app = Capybara.app
     Capybara.app = CaseMapTileStub.app
@@ -68,23 +96,32 @@ RSpec.describe 'Case map', type: :system do
     expect(BrowserConsoleErrors.read(page).messages).to be_empty
   end
 
-  it 'leaves the mouse wheel to scroll a case page, keeps the zoom buttons, and keeps wheel zoom on /maps' do
+  it 'scrolls a case page under the mouse wheel without zooming its map, and keeps the zoom buttons' do
     visit "/cases/#{new_york_case.slug}"
     find('#case-location-map[data-case-map-state="ready"]')
+    centre_in_window('#case-location-map')
+    zoom_before = map_zoom
+    scroll_before = window_scroll
 
-    expect(page.evaluate_script('EBWiki.CaseMap.maps[0].scrollWheelZoom.enabled()')).to be(false)
-    zoom_before = page.evaluate_script('EBWiki.CaseMap.maps[0].getZoom()')
+    wheel_over('#case-location-map', 200)
+
+    expect(wait_for_change(scroll_before) { window_scroll }).to be > scroll_before
+    sleep 0.5 # longer than Leaflet's wheel debounce and zoom animation
+    expect(map_zoom).to eq(zoom_before)
+
     find('#case-location-map .leaflet-control-zoom-in').click
-    # Leaflet updates the zoom level when its zoom animation ends, so wait for it.
-    zoom_after = zoom_before
-    Timeout.timeout(Capybara.default_max_wait_time) do
-      sleep 0.05 while (zoom_after = page.evaluate_script('EBWiki.CaseMap.maps[0].getZoom()')) == zoom_before
-    end
-    expect(zoom_after).to eq(zoom_before + 1)
+    expect(wait_for_change(zoom_before) { map_zoom }).to eq(zoom_before + 1)
+  end
 
+  it 'zooms the /maps map under the mouse wheel' do
     visit '/maps'
     find('#map-container[data-case-map-state="ready"]')
-    expect(page.evaluate_script('EBWiki.CaseMap.maps[0].scrollWheelZoom.enabled()')).to be(true)
+    centre_in_window('#map-container')
+    zoom_before = map_zoom
+
+    wheel_over('#map-container', -300)
+
+    expect(wait_for_change(zoom_before) { map_zoom }).to be > zoom_before
   end
 
   it 'shows a case page with no location without any map' do
