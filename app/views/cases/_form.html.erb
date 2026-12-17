@@ -33,7 +33,7 @@
 		      <%= f.file_field :avatar, id: "lefile_article", data: { file_name_target: "fileInput", action: "change->file-name#updateDisplay" } %>
 			  <div class="input-append">
 			    <input id="photoCover_article" class="input-large" type="text" data-file-name-target="displayInput">
-			    <a class="btn btn-warning" href="#" data-action="click->file-name#browse">Browse</a>
+			    <button type="button" class="btn btn-warning" data-action="click->file-name#browse">Browse</button>
 			  </div>
 		    </div>
 				<h4>Add a YouTube or Vimeo video url relating to the case:</h4>

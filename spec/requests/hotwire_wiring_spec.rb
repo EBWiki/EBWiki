@@ -27,6 +27,9 @@ RSpec.describe 'cases Hotwire wiring', type: :request do
     it 'wires file-name Stimulus and removes legacy blurb/file jQuery' do
       expect(response.body).to include('data-controller="file-name"')
       expect(response.body).to include('click->file-name#browse')
+      browse = Nokogiri::HTML(response.body).at_css('[data-action~="click->file-name#browse"]')
+      expect(browse.name).to eq('button')
+      expect(browse['type']).to eq('button')
       expect(response.body).not_to include('displayBlurbCharactersCount')
       expect(response.body).not_to include('$("#case_blurb").keyup')
       expect(response.body).not_to include("onclick=\"$('input[id=lefile_article]').click();\"")
