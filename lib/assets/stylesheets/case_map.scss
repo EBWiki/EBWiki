@@ -1,0 +1,31 @@
+/*
+ * Case map styles: Leaflet, the marker cluster plugin and the EBWiki map containers.
+ * Loaded only on pages that draw a map (see app/views/maps/_assets.html.erb).
+ *
+ *= require leaflet/leaflet
+ *= require leaflet/MarkerCluster
+ *= require leaflet/MarkerCluster.Default
+ *= require_self
+ */
+
+// Leaflet's stylesheet points at images/*.png next to itself. Point those rules at the
+// fingerprinted copies in vendor/assets/images/leaflet instead.
+.leaflet-control-layers-toggle {
+  background-image: image-url('leaflet/layers.png');
+}
+
+.leaflet-retina .leaflet-control-layers-toggle {
+  background-image: image-url('leaflet/layers-2x.png');
+}
+
+.leaflet-default-icon-path {
+  background-image: image-url('leaflet/marker-icon.png');
+}
+
+.case-map-popup a {
+  font-weight: bold;
+}
+
+.case-map-popup-city {
+  color: #555;
+}
