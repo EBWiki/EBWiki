@@ -23,6 +23,7 @@ Rails.application.routes.draw do
   root 'cases#index'
 
   resources :cases do
+    resource :friendly_photo, only: %i[show create]
     member do
       post 'follows', to: 'follows#create'
       delete 'follows', to: 'follows#destroy'
