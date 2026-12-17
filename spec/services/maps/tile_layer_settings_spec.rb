@@ -14,11 +14,11 @@ RSpec.describe Maps::TileLayerSettings do
 
     it 'uses CASE_MAP_TILE_URL and CASE_MAP_TILE_ATTRIBUTION when set' do
       settings = described_class.from_env(
-        'CASE_MAP_TILE_URL' => 'https://tiles.example.com/{z}/{x}/{y}.png',
+        'CASE_MAP_TILE_URL' => '/tiles/{z}/{x}/{y}.png',
         'CASE_MAP_TILE_ATTRIBUTION' => 'Example tiles'
       )
 
-      expect(settings.url_template).to eq('https://tiles.example.com/{z}/{x}/{y}.png')
+      expect(settings.url_template).to eq('/tiles/{z}/{x}/{y}.png')
       expect(settings.attribution_html).to eq('Example tiles')
     end
 
@@ -34,26 +34,33 @@ RSpec.describe Maps::TileLayerSettings do
   end
 
   describe '.new' do
+    it 'accepts OpenStreetMap\'s own template' do
+      expect(described_class.new(url_template: described_class::DEFAULT_URL, attribution_html: ''))
+        .to be_a(described_class)
+    end
+
     it 'accepts a path on this site' do
       expect(described_class.new(url_template: '/tiles/{z}/{x}/{y}.png', attribution_html: ''))
-        .to have_attributes(url_template: '/tiles/{z}/{x}/{y}.png')
+        .to be_a(described_class)
     end
 
-    it 'refuses an http:// template' do
-      expect do
-        described_class.new(url_template: 'http://tile.example.com/{z}/{x}/{y}.png', attribution_html: '')
-      end.to raise_error(described_class::InvalidTemplate, /https/)
+    it 'refuses tiles from any other site, which are not supported yet' do
+      ['https://tile.example.com/{z}/{x}/{y}.png', 'http://tile.example.com/{z}/{x}/{y}.png',
+       'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png'].each do |template|
+        expect { described_class.new(url_template: template, attribution_html: '') }
+          .to raise_error(described_class::InvalidTemplate, /path on this site/), template.inspect
+      end
     end
 
-    it 'refuses a protocol-relative template' do
+    it 'refuses a protocol-relative template, which browsers read as another site' do
       expect do
         described_class.new(url_template: '//tile.example.com/{z}/{x}/{y}.png', attribution_html: '')
-      end.to raise_error(described_class::InvalidTemplate)
+      end.to raise_error(described_class::InvalidTemplate, /path on this site/)
     end
 
     it 'refuses a template missing a placeholder' do
       expect do
-        described_class.new(url_template: 'https://tile.example.com/{z}/{x}.png', attribution_html: '')
+        described_class.new(url_template: '/tiles/{z}/{x}.png', attribution_html: '')
       end.to raise_error(described_class::InvalidTemplate, /\{y\}/)
     end
 
@@ -64,15 +71,14 @@ RSpec.describe Maps::TileLayerSettings do
     end
 
     it 'rejects #, since browsers never send the tile numbers that follow it' do
-      ['/tiles.png#{z}/{x}/{y}', 'https://tiles.example/{z}/{x}/{y}.png#{r}',
-       'https://tiles.example/x.png?v=1#/{z}/{x}/{y}'].each do |template|
+      ['/tiles.png#{z}/{x}/{y}', '/tiles/{z}/{x}/{y}.png#'].each do |template|
         expect { described_class.new(url_template: template, attribution_html: '') }
           .to raise_error(described_class::InvalidTemplate, /#/), template.inspect
       end
     end
 
     it 'rejects tabs, newlines and spaces, which a browser strips or encodes' do
-      ["/\ttiles/{z}/{x}/{y}.png", "/tiles\n/{z}/{x}/{y}.png", '/my tiles/{z}/{x}/{y}.png'].each do |template|
+      ["/tiles/{z}/{x}/{y}.png\t", "/\n/tiles/{z}/{x}/{y}.png", '/tiles /{z}/{x}/{y}.png'].each do |template|
         expect { described_class.new(url_template: template, attribution_html: '') }
           .to raise_error(described_class::InvalidTemplate), template.inspect
       end
@@ -85,125 +91,15 @@ RSpec.describe Maps::TileLayerSettings do
     end
 
     it 'accepts every placeholder Leaflet fills in' do
-      template = 'https://{s}.tiles.example/{z}/{x}/{y}{r}.png?flipped={-y}'
+      template = '/tiles/{s}/{z}/{x}/{y}/{-y}{r}.png'
 
       expect(described_class.new(url_template: template, attribution_html: '').url_template).to eq(template)
-    end
-
-    it 'rejects a template that expands to an address with no host' do
-      expect do
-        described_class.new(url_template: 'https://:443/{z}/{x}/{y}.png', attribution_html: '')
-      end.to raise_error(described_class::InvalidTemplate, /host/)
-    end
-
-    it 'rejects credentials before the host' do
-      expect do
-        described_class.new(url_template: 'https://user:secret@tiles.example/{z}/{x}/{y}.png', attribution_html: '')
-      end.to raise_error(described_class::InvalidTemplate, /host/)
-    end
-
-    it 'rejects {r} in the host name, where a high-density screen would turn it into credentials' do
-      expect do
-        described_class.new(url_template: 'https://tiles{r}.example/{z}/{x}/{y}.png', attribution_html: '')
-      end.to raise_error(described_class::InvalidTemplate, /host/)
-    end
-
-    it 'rejects {r} where it would end the host name' do
-      expect do
-        described_class.new(url_template: 'https://tiles.example{r}/{z}/{x}/{y}.png', attribution_html: '')
-      end.to raise_error(described_class::InvalidTemplate, /host/)
     end
 
     it 'rejects a path on this site that {r} would turn into another host' do
       expect do
         described_class.new(url_template: '/{r}/tiles.example/{z}/{x}/{y}.png', attribution_html: '')
       end.to raise_error(described_class::InvalidTemplate, /path on this site/)
-    end
-
-    it 'accepts {r} later in a path on this site' do
-      template = '/tiles/{z}/{x}/{y}{r}.png'
-
-      expect(described_class.new(url_template: template, attribution_html: '').url_template).to eq(template)
-    end
-
-    it 'rejects a port browsers refuse' do
-      expect do
-        described_class.new(url_template: 'https://tiles.example:70000/{z}/{x}/{y}.png', attribution_html: '')
-      end.to raise_error(described_class::InvalidTemplate, /host/)
-    end
-
-    it 'rejects a port in range that browsers block, such as X11 on 6000 or SMTP on 25' do
-      [6000, 25, 10_080].each do |port|
-        template = "https://tiles.example:#{port}/{z}/{x}/{y}.png"
-        expect { described_class.new(url_template: template, attribution_html: '') }
-          .to raise_error(described_class::InvalidTemplate, /host/), template.inspect
-      end
-    end
-
-    it 'rejects a host that browsers read as an invalid IPv4 address' do
-      ['https://192.168.1.256/{z}/{x}/{y}.png', 'https://tiles.256/{z}/{x}/{y}.png'].each do |template|
-        expect { described_class.new(url_template: template, attribution_html: '') }
-          .to raise_error(described_class::InvalidTemplate, /host/), template.inspect
-      end
-    end
-
-    it 'rejects a percent-encoded host and a future address format, which browsers refuse' do
-      ['https://tiles.%32%35%36/{z}/{x}/{y}.png', 'https://[v1.example]/{z}/{x}/{y}.png'].each do |template|
-        expect { described_class.new(url_template: template, attribution_html: '') }
-          .to raise_error(described_class::InvalidTemplate, /host/), template.inspect
-      end
-    end
-
-    it 'accepts a bracketed IPv6 host' do
-      settings = described_class.new(url_template: 'https://[2001:db8::1]/{z}/{x}/{y}.png', attribution_html: '')
-
-      expect(settings.url_template).to eq('https://[2001:db8::1]/{z}/{x}/{y}.png')
-    end
-
-    it 'rejects port 0' do
-      expect do
-        described_class.new(url_template: 'https://tiles.example:0/{z}/{x}/{y}.png', attribution_html: '')
-      end.to raise_error(described_class::InvalidTemplate, /host/)
-    end
-
-    it 'rejects a port built from a placeholder, which could leave the valid range at some zooms' do
-      ['https://tiles.example:6553{z}/{z}/{x}/{y}.png', 'https://tiles.example:{s}/{z}/{x}/{y}.png',
-       'https://[::1]:8{r}/{z}/{x}/{y}.png'].each do |template|
-        expect { described_class.new(url_template: template, attribution_html: '') }
-          .to raise_error(described_class::InvalidTemplate, /port/), template.inspect
-      end
-    end
-
-    it 'rejects tile numbers in the host, which could grow past what the host allows at some zooms' do
-      ['https://[2001:db8::{x}]/{z}/{x}/{y}.png', 'https://t{z}.tiles.example/{z}/{x}/{y}.png',
-       'https://{y}.tiles.example/{z}/{x}/{y}.png', 'https://a{-y}.tiles.example/{z}/{x}/{-y}.png'].each do |template|
-        expect { described_class.new(url_template: template, attribution_html: '') }
-          .to raise_error(described_class::InvalidTemplate, /host must not contain/), template.inspect
-      end
-    end
-
-    it 'accepts tile numbers in the query string after a fixed host' do
-      template = 'https://tiles.example/tile?z={z}&x={x}&y={y}'
-
-      expect(described_class.new(url_template: template, attribution_html: '').url_template).to eq(template)
-    end
-
-    it 'accepts a placeholder in the host name next to a fixed port' do
-      template = 'https://{s}.tiles.example:8443/{z}/{x}/{y}.png'
-
-      expect(described_class.new(url_template: template, attribution_html: '').url_template).to eq(template)
-    end
-
-    it 'accepts an explicit port browsers allow' do
-      template = 'https://tiles.example:8443/{z}/{x}/{y}.png'
-
-      expect(described_class.new(url_template: template, attribution_html: '').url_template).to eq(template)
-    end
-
-    it 'rejects a template that is not a valid address once expanded' do
-      expect do
-        described_class.new(url_template: 'https://tiles.ex|ample/{z}/{x}/{y}.png', attribution_html: '')
-      end.to raise_error(described_class::InvalidTemplate, /host/)
     end
 
     it 'is an ArgumentError, so callers can rescue it generally' do
@@ -224,18 +120,18 @@ RSpec.describe Maps::TileLayerSettings do
     end
 
     it 'falls back to OpenStreetMap for a placeholder Leaflet cannot fill' do
-      settings = described_class.from_env_or_default({ 'CASE_MAP_TILE_URL' => 'https://t.example/{z}/{x}/{y}.png?q={foo}' },
+      settings = described_class.from_env_or_default({ 'CASE_MAP_TILE_URL' => '/tiles/{z}/{x}/{y}.png?q={foo}' },
                                                      logger: logger, error_reporter: error_reporter)
 
       expect(settings).to eq(described_class.default)
     end
 
-    it 'falls back to OpenStreetMap for a template with no host' do
-      settings = described_class.from_env_or_default({ 'CASE_MAP_TILE_URL' => 'https://:443/{z}/{x}/{y}.png' },
+    it 'falls back to OpenStreetMap for tiles from another site' do
+      settings = described_class.from_env_or_default({ 'CASE_MAP_TILE_URL' => 'https://tiles.example/{z}/{x}/{y}.png' },
                                                      logger: logger, error_reporter: error_reporter)
 
       expect(settings).to eq(described_class.default)
-      expect(logger).to have_received(:warn).with(/host/)
+      expect(logger).to have_received(:warn).with(/path on this site/)
     end
 
     it 'falls back to OpenStreetMap and reports an unusable setting' do

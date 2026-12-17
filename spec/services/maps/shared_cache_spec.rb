@@ -48,4 +48,28 @@ RSpec.describe Maps::SharedCache do
       expect(described_class.read(store, 'key', raw: true)).to eq(['key', { raw: true }])
     end
   end
+
+  describe '.write' do
+    let(:error_reporter) { instance_spy(ActiveSupport::ErrorReporter) }
+
+    it 'writes the value with the options given' do
+      cache = ActiveSupport::Cache::MemoryStore.new
+
+      described_class.write(cache, 'key', 'value', error_reporter:, expires_in: 1.minute)
+
+      expect(cache.read('key')).to eq('value')
+      expect(error_reporter).not_to have_received(:report)
+    end
+
+    it 'reports a write the store refuses instead of raising it' do
+      unwritable_store = Class.new(ActiveSupport::Cache::MemoryStore) do
+        def write_entry(*) = raise(Errno::EROFS)
+      end
+      cache = stub_const('ReadOnlyMemoryStore', unwritable_store).new
+
+      expect(described_class.write(cache, 'key', 'value', error_reporter:)).to be_nil
+      expect(error_reporter).to have_received(:report)
+        .with(an_instance_of(Errno::EROFS), handled: true, severity: :warning, context: { cache_key: 'key' })
+    end
+  end
 end

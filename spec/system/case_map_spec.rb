@@ -66,6 +66,25 @@ RSpec.describe 'Case map', type: :system do
     expect(page.evaluate_script('typeof window.CKEDITOR')).to eq('undefined')
   end
 
+  it 'keeps the pins on their cities when the map is dragged one world width sideways' do
+    visit '/maps'
+    map = find('#map-container[data-case-map-state="ready"]')
+    page.scroll_to(map, align: :center)
+    page.execute_script('EBWiki.CaseMap.maps[0].setZoom(1, { animate: false })')
+    world_width = page.evaluate_script('EBWiki.CaseMap.maps[0].getPixelWorldBounds().getSize().x')
+
+    # The center is read while the button is still held, so Leaflet's inertia after the release
+    # cannot move the view before the check.
+    pointer = page.driver.browser.action
+    pointer.move_to(map.native).click_and_hold.move_by(world_width, 0).perform
+    page.evaluate_async_script('requestAnimationFrame(() => requestAnimationFrame(arguments[0]))')
+    center_longitude = page.evaluate_script('EBWiki.CaseMap.maps[0].getCenter().lng')
+    pointer.release.perform
+
+    # Without worldCopyJump the view would sit one world west, about 360 degrees from the pins.
+    expect(center_longitude).to be_between(-180, 180)
+  end
+
   it 'opens a popup that links to the case page' do
     visit '/maps'
 

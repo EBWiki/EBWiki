@@ -62,29 +62,19 @@ OpenStreetMap's own server by default.
   source reads past that copy (`Maps::SharedCache`, `app/services/maps/shared_cache.rb`) and sees what other requests
   stored since. There is one
   payload key, so retired payloads are overwritten rather than left behind in a file cache.
+  Every cache write is best effort: when the cache refuses one, for example a full or read-only
+  file cache, the error is reported through `Rails.error` and the map is drawn from the
+  database instead of failing.
 - `Maps::TileLayerSettings` (`app/services/maps/tile_layer_settings.rb`) says where tiles
-  come from and what credit the map shows. It refuses `http://` URLs, URLs with spaces,
-  backslashes or control characters, URLs with `#` (browsers never send what follows it, so
-  every tile would be the same image), URLs without `{z}`, `{x}` and `{y}`, and URLs with any
-  placeholder Leaflet cannot fill (only `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}` are
-  allowed). It also fills in sample tile numbers and refuses the URL unless the result is an
-  https address with a host, no user name or password and a port from 1 to 65535 that browsers
-  do not block (ports such as 25 and 6000 are refused; the list is in `Maps::BrowserPorts`,
-  `app/services/maps/browser_ports.rb`). The host must be one a browser accepts as written
-  (`Maps::BrowserHost`, `app/services/maps/browser_host.rb`): a domain of ASCII letters, digits,
-  hyphens and underscores with no `xn--` label, an IPv4 address the URL standard allows, or an
-  IPv6 address in brackets. So `192.168.1.256`, `tiles.256`, a percent-encoded host such as
-  `tiles.%32%35%36`, and a bracketed future address format such as `[v1.example]` are refused.
-  Internationalized domain names are refused too, since Ruby cannot check their encoding the
-  way browsers do. A port must be
-  a fixed number, since a placeholder there, as in `:6553{z}`, could pass the sample and still
-  leave that range at other zooms. For the same reason `{z}`, `{x}`, `{y}` and `{-y}` must stay
-  out of the host, as in `https://[2001:db8::{x}]/...`; `{s}` is allowed there.
-  `Maps::TileTemplateAuthority` (`app/services/maps/tile_template_authority.rb`) reads the host
-  and port for these two checks. It does this
-  twice, with `{r}` empty and with `{r}` as `@2x` (what Leaflet uses on high-density screens),
-  and both must reach the same host. A path on this site must still be a path on this site
-  both ways, so `/{r}/...`, which becomes `//...` on an ordinary screen, is refused. Pages use
+  come from and what credit the map shows. Tiles come from OpenStreetMap or from a path on
+  this site, such as the stub the browser tests use. Tiles from another provider are not
+  supported yet ([GKT-2295](https://linear.app/gkt/issue/GKT-2295)). A path is refused when it
+  has spaces, backslashes or control characters, a `#` (browsers never send what follows it, so
+  every tile would be the same image), no `{z}`, `{x}` and `{y}`, or a placeholder Leaflet
+  cannot fill (only `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}` are allowed). It is also
+  filled in with sample tile numbers, once with `{r}` empty and once with `{r}` as `@2x` (what
+  Leaflet uses on high-density screens), and both results must still be paths on this site. So
+  `/{r}/...`, which becomes `//...` on an ordinary screen, is refused. Pages use
   `from_env_or_default`, which logs and reports a refused setting and falls back to
   OpenStreetMap, so a bad setting never takes the map page down.
 - `MapsController#index` puts the pins in `@case_pins`. `MapsHelper` turns the tile settings
@@ -102,7 +92,10 @@ OpenStreetMap's own server by default.
 - `lib/assets/javascripts/case_map/case_map.js` reads the data attributes and the pin JSON,
   checks every pin, builds popups from DOM text nodes (never from HTML strings) and draws the
   maps. When a map is drawn, its container gets `data-case-map-state="ready"` and
-  `data-marker-count`.
+  `data-marker-count`, and the Leaflet map is kept in `EBWiki.CaseMap.maps`. Leaflet repeats
+  the tiles east and west of the first world but not the markers, so the map uses
+  `worldCopyJump`: a drag across the antimeridian moves the view back to the world with the
+  pins.
 - `lib/assets/stylesheets/case_map.scss` bundles the Leaflet styles and points Leaflet's
   image rules at the fingerprinted images.
 - The vendored files and their licences are in `vendor/assets/*/leaflet`. See
@@ -113,12 +106,12 @@ OpenStreetMap's own server by default.
 By default the map loads tiles from `https://tile.openstreetmap.org/{z}/{x}/{y}.png` and
 shows "© OpenStreetMap contributors" linked to the copyright page, as the
 [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/) asks.
-That server is run by volunteers for light use. If traffic grows, point the map at another
-provider with two environment variables:
+That server is run by volunteers for light use. Two environment variables can point the map at
+tiles served by this site instead:
 
 | Variable | Meaning |
 | --- | --- |
-| `CASE_MAP_TILE_URL` | Tile URL template. Must start with `https://` or `/`, contain `{z}`, `{x}` and `{y}`, use no other placeholders than `{-y}`, `{s}` and `{r}`, and have no `#`, spaces, backslashes or control characters. A port, if given, must be a fixed number, and `{z}`, `{x}`, `{y}` and `{-y}` must not appear in the host. A value that fails these checks is logged and replaced with OpenStreetMap. |
+| `CASE_MAP_TILE_URL` | Tile URL template. Must be a path on this site starting with one `/`, contain `{z}`, `{x}` and `{y}`, use no other placeholders than `{-y}`, `{s}` and `{r}`, and have no `#`, spaces, backslashes or control characters. A value that fails these checks, including a URL on another site, is logged and replaced with OpenStreetMap. |
 | `CASE_MAP_TILE_ATTRIBUTION` | HTML credit shown in the map corner. Defaults to the OpenStreetMap credit. |
 
 The policy forbids automated clients from loading its tiles, so tests never call it.
@@ -168,3 +161,5 @@ server.
 7. Open `/maps/1`. The full map appears, not an error page.
 8. Narrow the browser to phone width and reload. The map fills the width, the page does not
    scroll sideways, and the first view shows both coasts.
+9. Zoom out until the map repeats, then drag it sideways by more than one world width. The
+   pins stay on their cities, and no copy of the United States is left without pins.

@@ -73,25 +73,32 @@ module Maps
     # from the current time in microseconds, not zero, so a counter the cache evicted never comes
     # back to a number an old payload used.
     #
+    # When the cache refuses the write, the current time is returned unwritten. A generation no
+    # payload was stored for means the next read rebuilds from the database.
+    #
     # @param cache [ActiveSupport::Cache::Store]
+    # @param error_reporter [#report] receives a failed write as a handled warning
     # @return [Integer]
-    def self.generation(cache: Rails.cache)
+    def self.generation(cache: Rails.cache, error_reporter: Rails.error)
       current = SharedCache.read(cache, GENERATION_KEY, raw: true)
       return current.to_i if current
 
-      start = Process.clock_gettime(Process::CLOCK_REALTIME, :microsecond)
-      cache.write(GENERATION_KEY, start, raw: true, unless_exist: true)
-      SharedCache.read(cache, GENERATION_KEY, raw: true).to_i
+      now = Process.clock_gettime(Process::CLOCK_REALTIME, :microsecond)
+      SharedCache.write(cache, GENERATION_KEY, now, error_reporter:, raw: true, unless_exist: true)
+      (SharedCache.read(cache, GENERATION_KEY, raw: true) || now).to_i
     end
 
     # @param scope [ActiveRecord::Relation] the cases to draw; defaults to cases with coordinates
     # @param cache [ActiveSupport::Cache::Store]
     # @param url_helpers [#case_path]
     # @param clock [#current] tells when the stored pins were last checked against the database
+    # @param error_reporter [#report] receives cache writes that fail; the pins are still returned
     def initialize(scope: Case.with_location, cache: Rails.cache,
-                   url_helpers: Rails.application.routes.url_helpers, clock: Time)
+                   url_helpers: Rails.application.routes.url_helpers, clock: Time,
+                   error_reporter: Rails.error)
       @scope = scope
       @cache = cache
+      @error_reporter = error_reporter
       @url_helpers = url_helpers
       @clock = clock
       @cache_key = "#{CACHE_KEY}/#{Digest::SHA256.hexdigest(scope.to_sql).first(16)}"
@@ -104,7 +111,7 @@ module Maps
     # @return [Array<Hash{Symbol => Object}>] one hash per mappable case, cached for CACHE_TTL
     def payload
       observed_at = @clock.current
-      generation = self.class.generation(cache: @cache)
+      generation = self.class.generation(cache: @cache, error_reporter: @error_reporter)
       stored = SharedCache.read(@cache, cache_key)
       return stored[:pins] if recently_checked?(stored, generation)
       return recheck(stored, observed_at:) if within_lifetime?(stored) &&
@@ -165,12 +172,14 @@ module Maps
 
     # Writes the entry and returns its pins. The pins are returned unwritten when their lifetime
     # ran out while the database was read, since the cache refuses a negative lifetime, or when
-    # another read already stored a later check of the same generation.
+    # another read already stored a later check of the same generation. A write the cache
+    # refuses is reported, and the pins are still returned.
     def store(generation:, fingerprint:, pins:, built_at:, checked_at:)
       lifetime = remaining_lifetime(built_at)
       if lifetime.positive? && !checked_later?(generation, checked_at)
-        @cache.write(cache_key, { generation:, fingerprint:, pins:, built_at:, checked_at: },
-                     expires_in: lifetime)
+        entry = { generation:, fingerprint:, pins:, built_at:, checked_at: }
+        SharedCache.write(@cache, cache_key, entry, error_reporter: @error_reporter,
+                                                    expires_in: lifetime)
       end
       pins
     end

@@ -5,8 +5,8 @@ module Maps
   #
   # The default is OpenStreetMap's own tile server, used as its tile policy asks: the single
   # https host with no a/b/c subdomains, and a visible credit linking to the copyright page.
-  # A different tile server can be set with CASE_MAP_TILE_URL and CASE_MAP_TILE_ATTRIBUTION,
-  # for example a paid provider in production or a local stub in tests.
+  # CASE_MAP_TILE_URL can point the map at tiles served by this site instead, such as the local
+  # stub the browser tests use. Tiles from another provider are not supported yet; see GKT-2295.
   #
   # @see https://operations.osmfoundation.org/policies/tiles/
   #
@@ -79,11 +79,14 @@ module Maps
 
     private
 
+    # OpenStreetMap's own template is the one https address allowed. Any other template must be
+    # a path on this site.
     def validate_template!(template)
+      return if template == DEFAULT_URL
+
       check_characters!(template)
       check_fragment!(template)
-      check_host!(template)
-      check_authority!(template)
+      check_local_path!(template)
       check_placeholders!(template)
       check_sample_address!(template)
     end
@@ -100,28 +103,10 @@ module Maps
       raise InvalidTemplate, 'tile URL must not contain #, as browsers never send what follows it'
     end
 
-    def check_host!(template)
-      return if secure_or_local?(template)
+    def check_local_path!(template)
+      return if local_path?(template)
 
-      raise InvalidTemplate, 'tile URL must start with https:// or be a path on this site'
-    end
-
-    # Leaflet fills placeholders for each tile, so a port built from one, such as
-    # "https://tiles.example:6553{z}/...", could pass the sample check below and still leave the
-    # valid range at a higher zoom. Tile numbers in the host have the same problem: one digit
-    # passes, but a real tile number can outgrow the four hex digits of a bracketed IPv6 segment
-    # in "https://[2001:db8::{x}]/...". A fixed host and port are checked once and hold for every
-    # tile.
-    def check_authority!(template)
-      authority = TileTemplateAuthority.parse(template)
-      return unless authority
-
-      if authority.placeholder_in_port?
-        raise InvalidTemplate, 'tile URL port must be a fixed number, not a placeholder'
-      end
-      return unless authority.tile_number_in_host?
-
-      raise InvalidTemplate, 'tile URL host must not contain {z}, {x}, {y} or {-y}'
+      raise InvalidTemplate, 'tile URL must be a path on this site, such as /tiles/{z}/{x}/{y}.png'
     end
 
     def check_placeholders!(template)
@@ -135,45 +120,17 @@ module Maps
             "tile URL has placeholders Leaflet cannot fill: #{unsupported.join(', ')}"
     end
 
-    # The prefix checks allow "https://:443/{z}/{x}/{y}.png", which expands to an address with no
-    # host. Expanding the template with sample tile numbers catches that and anything else that
-    # is not a real https address, such as credentials before the host or a port browsers refuse.
-    # Both expansions must reach the same host, so "{r}" in the host name cannot send
-    # high-density screens elsewhere, and a path on this site must stay one: "/{r}/..." becomes
-    # "//..." on an ordinary screen, which browsers read as another host.
+    # Expands the template with sample tile numbers, with "{r}" empty and as "@2x", and checks
+    # that both are still paths on this site. "/{r}/..." becomes "//..." on an ordinary screen,
+    # which browsers read as another host.
     def check_sample_address!(template)
-      expansions = [SAMPLE_VALUES, RETINA_SAMPLE_VALUES].map { |values| expand(template, values) }
-      return if local_path?(template) ? stays_local?(expansions) : same_https_host?(expansions)
+      expansions = [SAMPLE_VALUES, RETINA_SAMPLE_VALUES].map do |values|
+        template.gsub(/\{[^}]*\}/, values)
+      end
+      return if expansions.all? { |address| local_path?(address) }
 
       raise InvalidTemplate,
-            'tile URL must expand to a path on this site or an https address with a host'
-    end
-
-    def expand(template, values)
-      template.gsub(/\{[^}]*\}/, values)
-    end
-
-    def stays_local?(addresses)
-      addresses.all? { |address| local_path?(address) }
-    end
-
-    def same_https_host?(addresses)
-      hosts = addresses.map { |address| https_host(address) }
-      hosts.all?(&:present?) && hosts.uniq.one?
-    end
-
-    def https_host(address)
-      uri = URI.parse(address)
-      return unless uri.is_a?(URI::HTTPS) && uri.userinfo.nil? && BrowserPorts.usable?(uri.port)
-      return unless uri.host.present? && BrowserHost.valid?(uri.host)
-
-      uri.host
-    rescue URI::InvalidURIError
-      nil
-    end
-
-    def secure_or_local?(template)
-      template.start_with?('https://') || local_path?(template)
+            'tile URL must stay a path on this site once its placeholders are filled'
     end
 
     def local_path?(template)

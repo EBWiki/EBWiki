@@ -16,6 +16,41 @@ RSpec.describe Maps::CasePinSource do
     clock.current += described_class::FINGERPRINT_RECHECK_INTERVAL + 1.second
   end
 
+  describe '#payload when the cache refuses writes' do
+    subject(:source) { described_class.new(cache:, clock:, error_reporter:) }
+
+    # A file cache on a full or read-only disk raises on every write. The store is named, since
+    # Rails names its request-local cache after the store's class.
+    let(:cache) do
+      unwritable_store = Class.new(ActiveSupport::Cache::MemoryStore) do
+        def write_entry(*) = raise(Errno::ENOSPC)
+      end
+      stub_const('UnwritableMemoryStore', unwritable_store).new
+    end
+    let(:error_reporter) { instance_spy(ActiveSupport::ErrorReporter) }
+
+    it 'returns the pins from the database and reports each failed write' do
+      create(:case, title: 'Only case')
+
+      expect(source.payload.pluck(:title)).to eq(['Only case'])
+      expect(error_reporter).to have_received(:report)
+        .with(an_instance_of(Errno::ENOSPC), handled: true, severity: :warning,
+                                             context: { cache_key: described_class::GENERATION_KEY })
+      expect(error_reporter).to have_received(:report)
+        .with(an_instance_of(Errno::ENOSPC), handled: true, severity: :warning,
+                                             context: { cache_key: source.cache_key })
+    end
+
+    it 'shows a change on the next read after the recheck interval' do
+      edited = create(:case, title: 'Before')
+      source.payload
+      edited.update_columns(title: 'After')
+      after_recheck_interval
+
+      expect(source.payload.pluck(:title)).to eq(['After'])
+    end
+  end
+
   describe '#payload' do
     it 'returns one pin for each case with coordinates and skips the rest' do
       first = create(:case, title: 'First case')

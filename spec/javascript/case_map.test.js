@@ -220,6 +220,16 @@ test('CaseMapView keeps Leaflet\'s wheel zoom on the full map page', () => {
   assert.notEqual(options.scrollWheelZoom, false);
 });
 
+test('CaseMapView keeps the markers on screen when the map is dragged past the antimeridian', () => {
+  const leaflet = fakeLeaflet();
+  const container = mapContainer();
+  const settings = CaseMap.MapSettings.fromElement(container);
+
+  new CaseMap.CaseMapView({ leaflet, container, pins: [albany], settings, document: fakeDocument() }).render();
+
+  assert.equal(leaflet.calls.mapOptions[0].worldCopyJump, true);
+});
+
 test('boot draws every case map in the page', () => {
   const leaflet = fakeLeaflet();
   const fullMap = mapContainer();
