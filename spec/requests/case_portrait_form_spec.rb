@@ -80,7 +80,8 @@ RSpec.describe 'Case edit form portrait', type: :request do
       Case.find(this_case.id)
     end
 
-    it 'removes the reviewed portrait and its credit, and records the edit in history' do
+    it 'removes the reviewed portrait and its credit, and records the edit in history',
+       :versioning do
       cleared = clear('1')
 
       expect(response).to be_redirect
