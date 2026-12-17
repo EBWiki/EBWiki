@@ -85,11 +85,15 @@ RSpec.describe 'cases Hotwire wiring', type: :request do
   describe 'Turbo' do
     before { get '/' }
 
-    # Turbo rewrites the history entry when it starts, even with Drive off, so
-    # reloading the case form after a failed save would turn a POST into a GET.
-    it 'is pinned but not loaded on pages' do
-      expect(Rails.root.join('app/javascript/application.js').read).not_to include('turbo')
-      expect(response.body).not_to include('rel="modulepreload" href="/assets/turbo')
+    # Not part of this step. Loading Turbo rewrites the history entry at startup
+    # (even with Drive off), so reloading the case form after a failed save
+    # would turn a POST into a GET, and the turbo-rails engine changes the
+    # layout for requests that carry a Turbo-Frame header.
+    it 'is not installed or loaded' do
+      expect(Rails.root.join('Gemfile').read).not_to include('turbo-rails')
+      expect(Rails.root.join('config/importmap.rb').read).not_to include('turbo')
+      expect(response.body).not_to include('turbo-rails')
+      expect(response.body).not_to include('turbo.min')
     end
   end
 

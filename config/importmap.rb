@@ -2,10 +2,6 @@
 
 # Pin npm packages by running ./bin/importmap
 
-# Turbo is pinned for later use but not imported on any page yet. Loading it
-# rewrites the browser history entry at startup (even with Drive off), so
-# reloading a form page that came back from a POST turns into a GET.
-pin '@hotwired/turbo-rails', to: 'turbo.min.js', preload: false
 pin '@hotwired/stimulus', to: 'stimulus.min.js'
 pin '@hotwired/stimulus-loading', to: 'stimulus-loading.js'
 pin_all_from 'app/javascript/controllers', under: 'controllers'
