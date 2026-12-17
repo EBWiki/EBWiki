@@ -5,7 +5,9 @@
 // The element passes only when every painted piece inside it passes: each text
 // node that holds more than white space, and each element with no children and
 // no text (an image, for example). Text that holds more than white space but gets
-// no box at all (font-size: 0, for example) fails. A piece passes when, for every
+// no box at all (font-size: 0, for example) fails, unless display: none takes it
+// out of the page: that text is not one of the element's pieces, so a container
+// still passes when one child is display: none. A piece passes when, for every
 // one of its line boxes:
 //   - nothing between it and the element hides it by style (display, visibility,
 //     opacity 0);
@@ -51,6 +53,16 @@
       if (node === stop) break;
     }
     return null;
+  }
+
+  // Whether display: none on `from` or an ancestor up to `stop` takes it out of
+  // the page entirely.
+  function notRendered(from, stop) {
+    for (let node = from; node && node.nodeType === Node.ELEMENT_NODE; node = node.parentElement) {
+      if (window.getComputedStyle(node).display === 'none') return true;
+      if (node === stop) break;
+    }
+    return false;
   }
 
   function effectiveOpacity(node) {
@@ -225,6 +237,9 @@
       const range = document.createRange();
       range.selectNodeContents(node);
       const boxes = lineBoxesOf(range.getClientRects());
+      // Text under display: none isn't rendered at all, so it isn't one of the
+      // element's painted pieces. Any other text with no box is a missing piece.
+      if (boxes.length === 0 && notRendered(node.parentElement, element)) continue;
       pieces.push({ owner: node.parentElement, clipFrom: node.parentElement, label: JSON.stringify(node.textContent.trim().slice(0, 40)), boxes: boxes });
     } else if (node.childElementCount === 0 && node.textContent.trim() === '') {
       const boxes = lineBoxesOf(node.getClientRects());
