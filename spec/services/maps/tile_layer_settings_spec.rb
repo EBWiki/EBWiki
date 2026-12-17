@@ -147,6 +147,19 @@ RSpec.describe Maps::TileLayerSettings do
       end
     end
 
+    it 'rejects a percent-encoded host and a future address format, which browsers refuse' do
+      ['https://tiles.%32%35%36/{z}/{x}/{y}.png', 'https://[v1.example]/{z}/{x}/{y}.png'].each do |template|
+        expect { described_class.new(url_template: template, attribution_html: '') }
+          .to raise_error(described_class::InvalidTemplate, /host/), template.inspect
+      end
+    end
+
+    it 'accepts a bracketed IPv6 host' do
+      settings = described_class.new(url_template: 'https://[2001:db8::1]/{z}/{x}/{y}.png', attribution_html: '')
+
+      expect(settings.url_template).to eq('https://[2001:db8::1]/{z}/{x}/{y}.png')
+    end
+
     it 'rejects port 0' do
       expect do
         described_class.new(url_template: 'https://tiles.example:0/{z}/{x}/{y}.png', attribution_html: '')

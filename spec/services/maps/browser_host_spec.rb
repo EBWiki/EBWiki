@@ -22,8 +22,28 @@ RSpec.describe Maps::BrowserHost do
       end
     end
 
-    it 'leaves bracketed IPv6 hosts to the URI parser' do
-      expect(described_class.valid?('[2001:db8::1]')).to be(true)
+    it 'refuses percent signs, which browsers decode before checking the host' do
+      %w[tiles.%32%35%36 tile%2Eexample %74iles.example].each do |host|
+        expect(described_class.valid?(host)).to be(false), host
+      end
+    end
+
+    it 'refuses Punycode labels and characters a plain domain does not use' do
+      %w[xn--zz.example tiles.XN--abc tiles!.example tiles..example .].each do |host|
+        expect(described_class.valid?(host)).to be(false), host
+      end
+    end
+
+    it 'accepts bracketed IPv6 addresses' do
+      ['[2001:db8::1]', '[::1]', '[::ffff:192.168.1.1]'].each do |host|
+        expect(described_class.valid?(host)).to be(true), host
+      end
+    end
+
+    it 'refuses bracketed hosts that are not plain IPv6 addresses' do
+      ['[v1.example]', '[192.168.1.1]', '[2001:db8::1%25eth0]', '[2001:db8::1/64]', '[2001:db8::g]', '[::1'].each do |host|
+        expect(described_class.valid?(host)).to be(false), host
+      end
     end
   end
 

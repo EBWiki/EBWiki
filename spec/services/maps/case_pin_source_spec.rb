@@ -4,6 +4,8 @@ require 'rails_helper'
 require 'tmpdir'
 
 RSpec.describe Maps::CasePinSource do
+  include TwoRedisRequests
+
   subject(:source) { described_class.new(cache:, clock:) }
 
   let(:cache) { ActiveSupport::Cache::MemoryStore.new }
@@ -260,6 +262,27 @@ RSpec.describe Maps::CasePinSource do
       source.payload
 
       expect(described_class.new(cache:, clock:).payload.pluck(:title)).to eq(['Kept'])
+    end
+
+    it 'does not let a slow check put back a removed case through the request-local cache' do
+      create(:case, title: 'Kept')
+      removed = create(:case, title: 'Removed')
+
+      with_two_redis_requests do |slow_request, other_request|
+        slow = described_class.new(cache: slow_request, clock:)
+        slow.payload
+        after_recheck_interval
+        allow(slow).to receive(:fingerprint).and_wrap_original do |original|
+          original.call.tap do
+            removed.delete
+            clock.current += 1.second
+            described_class.new(cache: other_request, clock:).payload
+          end
+        end
+        slow_request.with_local_cache { slow.payload }
+
+        expect(described_class.new(cache: other_request, clock:).payload.pluck(:title)).to eq(['Kept'])
+      end
     end
 
     it 'rebuilds a payload stored for an older generation' do

@@ -54,7 +54,10 @@ OpenStreetMap's own server by default.
   A check is stamped with the time its read began, so the minute counts from what the database
   showed. A read leaves the cache alone when the pins' lifetime ran out during its check, or
   when another read already stored a later check of the same generation, so a slow check
-  cannot put back a case that a later read removed. There is one
+  cannot put back a case that a later read removed. Rails gives each request its own copy of
+  the cache keys it has read from Redis, which would repeat the request's first read, so the
+  source reads past that copy (`Maps::SharedCache`, `app/services/maps/shared_cache.rb`) and sees what other requests
+  stored since. There is one
   payload key, so retired payloads are overwritten rather than left behind in a file cache.
 - `Maps::TileLayerSettings` (`app/services/maps/tile_layer_settings.rb`) says where tiles
   come from and what credit the map shows. It refuses `http://` URLs, URLs with spaces,
@@ -64,9 +67,13 @@ OpenStreetMap's own server by default.
   allowed). It also fills in sample tile numbers and refuses the URL unless the result is an
   https address with a host, no user name or password and a port from 1 to 65535 that browsers
   do not block (ports such as 25 and 6000 are refused; the list is in `Maps::BrowserPorts`,
-  `app/services/maps/browser_ports.rb`). A host that ends in a number must be an IPv4 address
-  a browser accepts, so `192.168.1.256` or `tiles.256` is refused (`Maps::BrowserHost`,
-  `app/services/maps/browser_host.rb`, which follows the URL standard's IPv4 rules). A port must be
+  `app/services/maps/browser_ports.rb`). The host must be one a browser accepts as written
+  (`Maps::BrowserHost`, `app/services/maps/browser_host.rb`): a domain of ASCII letters, digits,
+  hyphens and underscores with no `xn--` label, an IPv4 address the URL standard allows, or an
+  IPv6 address in brackets. So `192.168.1.256`, `tiles.256`, a percent-encoded host such as
+  `tiles.%32%35%36`, and a bracketed future address format such as `[v1.example]` are refused.
+  Internationalized domain names are refused too, since Ruby cannot check their encoding the
+  way browsers do. A port must be
   a fixed number, since a placeholder there, as in `:6553{z}`, could pass the sample and still
   leave that range at other zooms. For the same reason `{z}`, `{x}`, `{y}` and `{-y}` must stay
   out of the host, as in `https://[2001:db8::{x}]/...`; `{s}` is allowed there.

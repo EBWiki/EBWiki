@@ -1,29 +1,61 @@
 # frozen_string_literal: true
 
+require 'ipaddr'
+
 module Maps
-  # Whether a browser will accept a host name that ends in a number.
+  # Whether a browser will accept the host of a tile URL that Ruby's URI parser accepted.
   #
-  # Ruby's URI parser accepts "192.168.1.256" or "tiles.256" as ordinary host names, but the
-  # URL standard browsers follow reads any host whose last label is a number as an IPv4 address,
-  # and refuses the whole URL when that address is invalid. A tile URL like that would fail on
-  # every tile, and the OpenStreetMap fallback would never run. This follows the standard's
-  # "ends in a number" checker and IPv4 parser, keeping only whether parsing succeeds.
+  # Ruby's URI parser follows RFC 3986, which is looser than the URL standard browsers follow. A
+  # tile URL whose host the browser refuses fails on every tile, and the OpenStreetMap fallback
+  # never runs, so such a host is refused here. Three kinds of host are accepted:
   #
+  # - A domain name made of ASCII letters, digits, hyphens and underscores. Browsers decode
+  #   percent signs and convert "xn--" labels before checking a domain, and refuse it when that
+  #   fails. Ruby cannot repeat either step the way browsers do, and no tile server needs them, so
+  #   a percent sign, any other character, or an "xn--" label refuses the host.
+  # - An IPv4 address in any form the URL standard allows. The standard reads any host whose last
+  #   label is a number as an IPv4 address and refuses the URL when that address is invalid, so
+  #   "192.168.1.256" and "tiles.256" are refused.
+  # - An IPv6 address in brackets, without a zone. RFC 3986 also allows future address formats
+  #   such as "[v1.example]", which browsers refuse.
+  #
+  # @see https://url.spec.whatwg.org/#host-parsing
   # @see https://url.spec.whatwg.org/#concept-ipv4-parser
   #
   # @example
   #   Maps::BrowserHost.valid?('tile.openstreetmap.org') # => true
   #   Maps::BrowserHost.valid?('192.168.1.256')          # => false
+  #   Maps::BrowserHost.valid?('tiles.%32%35%36')        # => false
   module BrowserHost
     PREFIXES = { '0x' => 16, '0X' => 16 }.freeze
     DIGITS = { 8 => /\A[0-7]*\z/, 10 => /\A[0-9]*\z/, 16 => /\A\h*\z/ }.freeze
+    # One label of a domain name this check can vouch for.
+    PLAIN_LABEL = /\A[a-z0-9_-]+\z/i
+    # Labels a browser decodes from Punycode, refusing the host when that fails.
+    ENCODED_LABEL = /\Axn--/i
 
-    # @param host [String] a host name as a URL parser reads it, without brackets or port
-    # @return [Boolean] false only when a browser would read the host as an invalid IPv4 address
+    # @param host [String] a host as Ruby's URI parser reads it: brackets kept, port removed
+    # @return [Boolean] true when a browser accepts the host as it is written
     def self.valid?(host)
-      return true if host.start_with?('[') || !ends_in_number?(host)
+      return ipv6_literal?(host) if host.start_with?('[')
+      return false unless plain_domain?(host)
 
-      !ipv4_address(host).nil?
+      !ends_in_number?(host) || !ipv4_address(host).nil?
+    end
+
+    # @return [Boolean] true for "[...]" holding an IPv6 address with no zone
+    def self.ipv6_literal?(host)
+      inner = host.delete_prefix('[').delete_suffix(']')
+      return false unless host.end_with?(']') && inner.match?(/\A[\h:.]+\z/)
+
+      IPAddr.new(inner).ipv6?
+    rescue IPAddr::InvalidAddressError
+      false
+    end
+
+    # @return [Boolean] true when every label is plain ASCII and none is Punycode
+    def self.plain_domain?(host)
+      labels(host).all? { |label| label.match?(PLAIN_LABEL) && !label.match?(ENCODED_LABEL) }
     end
 
     # @return [Boolean] true when the URL standard reads the host as an IPv4 address
@@ -75,6 +107,6 @@ module Maps
 
       [part, 10]
     end
-    private_class_method :in_range?, :labels, :split_radix
+    private_class_method :in_range?, :labels, :split_radix, :ipv6_literal?, :plain_domain?
   end
 end

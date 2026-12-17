@@ -35,6 +35,11 @@ module Maps
   # The cache offers no compare-and-swap, so two writes can still cross; the stamp keeps the
   # older one trusted for at most the interval after its own database read.
   #
+  # Every read goes to the shared store through {Maps::SharedCache.read}. Rails gives each
+  # request a local copy of the keys it has read from a Redis or Memcached cache, so without
+  # that the check before a write would see this request's first read again, not what another
+  # request wrote since.
+  #
   # @example
   #   Maps::CasePinSource.new.payload # => [{ lat:, lng:, title:, city:, url: }, ...]
   class CasePinSource
@@ -71,12 +76,12 @@ module Maps
     # @param cache [ActiveSupport::Cache::Store]
     # @return [Integer]
     def self.generation(cache: Rails.cache)
-      current = cache.read(GENERATION_KEY, raw: true)
+      current = SharedCache.read(cache, GENERATION_KEY, raw: true)
       return current.to_i if current
 
       start = Process.clock_gettime(Process::CLOCK_REALTIME, :microsecond)
       cache.write(GENERATION_KEY, start, raw: true, unless_exist: true)
-      cache.read(GENERATION_KEY, raw: true).to_i
+      SharedCache.read(cache, GENERATION_KEY, raw: true).to_i
     end
 
     # @param scope [ActiveRecord::Relation] the cases to draw; defaults to cases with coordinates
@@ -100,7 +105,7 @@ module Maps
     def payload
       observed_at = @clock.current
       generation = self.class.generation(cache: @cache)
-      stored = @cache.read(cache_key)
+      stored = SharedCache.read(@cache, cache_key)
       return stored[:pins] if recently_checked?(stored, generation)
       return recheck(stored, observed_at:) if within_lifetime?(stored) &&
                                               current?(stored, generation:, fingerprint:)
@@ -170,9 +175,10 @@ module Maps
       pins
     end
 
-    # A check time ahead of the clock is not trusted, so it never blocks a write.
+    # A check time ahead of the clock is not trusted, so it never blocks a write. The read goes to
+    # the shared store, so it sees a check another request stored after this one began.
     def checked_later?(generation, checked_at)
-      stored = @cache.read(cache_key)
+      stored = SharedCache.read(@cache, cache_key)
       return false unless stored.is_a?(Hash) && stored[:generation] == generation
 
       later = stored[:checked_at]
