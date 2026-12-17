@@ -82,6 +82,17 @@ RSpec.describe 'cases Hotwire wiring', type: :request do
     end
   end
 
+  describe 'Turbo' do
+    before { get '/' }
+
+    # Turbo rewrites the history entry when it starts, even with Drive off, so
+    # reloading the case form after a failed save would turn a POST into a GET.
+    it 'is pinned but not loaded on pages' do
+      expect(Rails.root.join('app/javascript/application.js').read).not_to include('turbo')
+      expect(response.body).not_to include('rel="modulepreload" href="/assets/turbo')
+    end
+  end
+
   describe 'GET /conversations/new' do
     before { get '/conversations/new' }
 
