@@ -138,6 +138,20 @@ RSpec.describe Maps::TileLayerSettings do
       end.to raise_error(described_class::InvalidTemplate, /host/)
     end
 
+    it 'rejects a port built from a placeholder, which could leave the valid range at some zooms' do
+      ['https://tiles.example:6553{z}/{z}/{x}/{y}.png', 'https://tiles.example:{s}/{z}/{x}/{y}.png',
+       'https://[::1]:8{r}/{z}/{x}/{y}.png'].each do |template|
+        expect { described_class.new(url_template: template, attribution_html: '') }
+          .to raise_error(described_class::InvalidTemplate, /port/), template.inspect
+      end
+    end
+
+    it 'accepts a placeholder in the host name next to a fixed port' do
+      template = 'https://{s}.tiles.example:8443/{z}/{x}/{y}.png'
+
+      expect(described_class.new(url_template: template, attribution_html: '').url_template).to eq(template)
+    end
+
     it 'accepts an explicit port browsers allow' do
       template = 'https://tiles.example:8443/{z}/{x}/{y}.png'
 

@@ -26,6 +26,12 @@ module Maps
   # never the payload's lifetime, so pins are rebuilt {CACHE_TTL} after they were built however
   # often they are read.
   #
+  # Each entry is stamped with the time its read began, before it looked at the database, so the
+  # interval counts from what the database showed, not from when a slow read finished writing.
+  # A read does not write over an entry for the same generation that another read checked later.
+  # The cache offers no compare-and-swap, so two writes can still cross; the stamp keeps the
+  # older one trusted for at most the interval after its own database read.
+  #
   # @example
   #   Maps::CasePinSource.new.payload # => [{ lat:, lng:, title:, city:, url: }, ...]
   class CasePinSource
@@ -83,15 +89,16 @@ module Maps
 
     # @return [Array<Hash{Symbol => Object}>] one hash per mappable case, cached for CACHE_TTL
     def payload
+      observed_at = @clock.current
       generation = self.class.generation(cache: @cache)
       stored = @cache.read(CACHE_KEY)
       return stored[:pins] if recently_checked?(stored, generation)
-      return recheck(stored)[:pins] if within_lifetime?(stored) &&
-                                       current?(stored, generation:, fingerprint:)
+      return recheck(stored, observed_at:) if within_lifetime?(stored) &&
+                                              current?(stored, generation:, fingerprint:)
 
       rows = pin_rows
       store(generation:, fingerprint: digest(rows), pins: pins_for(rows),
-            built_at: @clock.current)[:pins]
+            built_at: observed_at, checked_at: observed_at)
     end
 
     # Retires the cached payload, so the next {#payload} call reads the database.
@@ -138,14 +145,29 @@ module Maps
     # Notes that the stored pins still match the database, so reads within the recheck interval
     # skip the fingerprint. The entry keeps its build time, so it still expires CACHE_TTL after
     # it was built. If the generation moved on meanwhile, the next read rebuilds anyway.
-    def recheck(stored)
-      store(**stored.slice(:generation, :fingerprint, :pins, :built_at))
+    def recheck(stored, observed_at:)
+      store(**stored.slice(:generation, :fingerprint, :pins, :built_at), checked_at: observed_at)
     end
 
-    def store(generation:, fingerprint:, pins:, built_at:)
-      entry = { generation:, fingerprint:, pins:, built_at:, checked_at: @clock.current }
-      @cache.write(CACHE_KEY, entry, expires_in: remaining_lifetime(built_at))
-      entry
+    # Writes the entry and returns its pins. The pins are returned unwritten when their lifetime
+    # ran out while the database was read, since the cache refuses a negative lifetime, or when
+    # another read already stored a later check of the same generation.
+    def store(generation:, fingerprint:, pins:, built_at:, checked_at:)
+      lifetime = remaining_lifetime(built_at)
+      if lifetime.positive? && !checked_later?(generation, checked_at)
+        @cache.write(CACHE_KEY, { generation:, fingerprint:, pins:, built_at:, checked_at: },
+                     expires_in: lifetime)
+      end
+      pins
+    end
+
+    # A check time ahead of the clock is not trusted, so it never blocks a write.
+    def checked_later?(generation, checked_at)
+      stored = @cache.read(CACHE_KEY)
+      return false unless stored.is_a?(Hash) && stored[:generation] == generation
+
+      later = stored[:checked_at]
+      later.is_a?(Time) && later > checked_at && later <= @clock.current
     end
 
     # One query, so the rows and their fingerprint come from the same database snapshot.

@@ -219,6 +219,49 @@ RSpec.describe Maps::CasePinSource do
       expect(source.payload.pluck(:title)).to eq(['After'])
     end
 
+    it 'returns checked pins unwritten when their lifetime runs out during the check' do
+      create(:case, title: 'Kept')
+      source.payload
+      built = cache.read(described_class::CACHE_KEY)
+      clock.current += described_class::CACHE_TTL - 1.second
+      allow(source).to receive(:fingerprint).and_wrap_original do |original|
+        original.call.tap { clock.current += 2.seconds }
+      end
+
+      expect(source.payload.pluck(:title)).to eq(['Kept'])
+      expect(cache.read(described_class::CACHE_KEY)).to eq(built)
+    end
+
+    it 'stamps a check with the time its read began, not when it finished' do
+      create(:case, title: 'Kept')
+      source.payload
+      after_recheck_interval
+      started = clock.current
+      allow(source).to receive(:fingerprint).and_wrap_original do |original|
+        original.call.tap { clock.current += 10.seconds }
+      end
+      source.payload
+
+      expect(cache.read(described_class::CACHE_KEY)[:checked_at]).to eq(started)
+    end
+
+    it 'does not let a slow check put back a case that a later read already removed' do
+      create(:case, title: 'Kept')
+      removed = create(:case, title: 'Removed')
+      source.payload
+      after_recheck_interval
+      allow(source).to receive(:fingerprint).and_wrap_original do |original|
+        original.call.tap do
+          removed.delete
+          clock.current += 1.second
+          described_class.new(cache:, clock:).payload
+        end
+      end
+      source.payload
+
+      expect(described_class.new(cache:, clock:).payload.pluck(:title)).to eq(['Kept'])
+    end
+
     it 'rebuilds a payload stored for an older generation' do
       create(:case, title: 'Current')
       cache.write(described_class::CACHE_KEY,

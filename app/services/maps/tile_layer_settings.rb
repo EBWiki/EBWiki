@@ -84,6 +84,7 @@ module Maps
       check_characters!(template)
       check_fragment!(template)
       check_host!(template)
+      check_fixed_port!(template)
       check_placeholders!(template)
       check_sample_address!(template)
     end
@@ -104,6 +105,19 @@ module Maps
       return if secure_or_local?(template)
 
       raise InvalidTemplate, 'tile URL must start with https:// or be a path on this site'
+    end
+
+    # Leaflet fills placeholders for each tile, so a port built from one, such as
+    # "https://tiles.example:6553{z}/...", could pass the sample check below and still leave the
+    # valid range at a higher zoom. A fixed port is checked once and holds for every tile.
+    def check_fixed_port!(template)
+      return unless template.start_with?('https://')
+
+      authority = template.delete_prefix('https://')[%r{\A[^/?]*}].sub(/\A.*@/, '')
+      port = authority.sub(/\A.*\]/, '')[/:(.*)\z/, 1]
+      return unless port&.include?('{')
+
+      raise InvalidTemplate, 'tile URL port must be a fixed number, not a placeholder'
     end
 
     def check_placeholders!(template)

@@ -44,7 +44,10 @@ into the app, so the page loads nothing from a third-party script host.
   shows at once, since it moves the generation on; only a change that skipped the callback
   can wait up to a minute. A check renews only its own time, not the payload's 12-hour
   lifetime, so pins are rebuilt 12 hours after they were built however often they are read.
-  There is one
+  A check is stamped with the time its read began, so the minute counts from what the database
+  showed. A read leaves the cache alone when the pins' lifetime ran out during its check, or
+  when another read already stored a later check of the same generation, so a slow check
+  cannot put back a case that a later read removed. There is one
   payload key, so retired payloads are overwritten rather than left behind in a file cache.
 - `Maps::TileLayerSettings` (`app/services/maps/tile_layer_settings.rb`) says where tiles
   come from and what credit the map shows. It refuses `http://` URLs, URLs with spaces,
@@ -52,7 +55,9 @@ into the app, so the page loads nothing from a third-party script host.
   every tile would be the same image), URLs without `{z}`, `{x}` and `{y}`, and URLs with any
   placeholder Leaflet cannot fill (only `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}` are
   allowed). It also fills in sample tile numbers and refuses the URL unless the result is an
-  https address with a host, no user name or password and a port from 1 to 65535. It does this
+  https address with a host, no user name or password and a port from 1 to 65535. A port must be
+  a fixed number, since a placeholder there, as in `:6553{z}`, could pass the sample and still
+  leave that range at other zooms. It does this
   twice, with `{r}` empty and with `{r}` as `@2x` (what Leaflet uses on high-density screens),
   and both must reach the same host. A path on this site must still be a path on this site
   both ways, so `/{r}/...`, which becomes `//...` on an ordinary screen, is refused. Pages use
@@ -89,7 +94,7 @@ provider with two environment variables:
 
 | Variable | Meaning |
 | --- | --- |
-| `CASE_MAP_TILE_URL` | Tile URL template. Must start with `https://` or `/`, contain `{z}`, `{x}` and `{y}`, use no other placeholders than `{-y}`, `{s}` and `{r}`, and have no `#`, spaces, backslashes or control characters. A value that fails these checks is logged and replaced with OpenStreetMap. |
+| `CASE_MAP_TILE_URL` | Tile URL template. Must start with `https://` or `/`, contain `{z}`, `{x}` and `{y}`, use no other placeholders than `{-y}`, `{s}` and `{r}`, and have no `#`, spaces, backslashes or control characters. A port, if given, must be a fixed number. A value that fails these checks is logged and replaced with OpenStreetMap. |
 | `CASE_MAP_TILE_ATTRIBUTION` | HTML credit shown in the map corner. Defaults to the OpenStreetMap credit. |
 
 The policy forbids automated clients from loading its tiles, so tests never call it.
