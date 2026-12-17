@@ -352,6 +352,10 @@ CREATE TABLE public.cases (
     photo_source_url character varying,
     photo_credit character varying,
     photo_status character varying,
+    portrait_creator character varying,
+    portrait_source_url character varying,
+    portrait_license character varying,
+    portrait_license_url character varying,
     CONSTRAINT cases_photo_status_allowed CHECK (((photo_status IS NULL) OR ((photo_status)::text = ANY ((ARRAY['shown'::character varying, 'hidden'::character varying, 'removed'::character varying])::text[]))))
 );
 
@@ -1884,6 +1888,7 @@ ALTER TABLE ONLY public.mailboxer_receipts
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261212150000'),
 ('20261203050000'),
 ('20261130030000'),
 ('20261130020000'),
