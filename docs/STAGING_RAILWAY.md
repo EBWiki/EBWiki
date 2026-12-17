@@ -290,7 +290,7 @@ required vs optional) are grouped in `.env.example`.
 
 | Variable | Purpose |
 | --- | --- |
-| `ROLLBAR_ACCESS_TOKEN` | Error reporting. Without it the tracker stays off and reports nothing |
+| `ROLLBAR_ACCESS_TOKEN` | Error reporting, including photo finder lookup failures. Without it the tracker stays off and reports nothing |
 | `ROLLBAR_ENV` | Rollbar environment label (falls back to the Rails env) |
 | `ROLLBAR_DEPLOY_TRACKING` | Set to `false` to stop boots from recording a deploy in Rollbar |
 | `DEPLOY_USER` | Deployer name shown in Rollbar (defaults to `railway`) |
@@ -326,3 +326,22 @@ authorization so liveness probes succeed before a custom domain is attached.
 - [ ] Health check path `/up` returns **200**.
 - [ ] After deploy, `curl -sS -H 'Accept: application/json' https://<host>/up`
   shows `deploy_rev` matching the deployed `main` commit.
+
+## Photo candidates for cases with no photo
+
+To get a review list of web photo candidates for cases that have no photo, run
+this in the Railway service shell:
+
+```sh
+bin/rails "friendly_photos:review_list[10]"
+```
+
+Set `HOST` or `RAILWAY_PUBLIC_DOMAIN` to the site hostname before running the
+task so the report can link to the photo finder.
+
+It takes cases with no uploaded or reviewed photo in case ID order (1 to 50,
+default 10), searches Wikipedia, Wikimedia Commons and Openverse for each, and
+prints Markdown with source and rights links when available. Likely
+booking photos are marked "FLAGGED". Rails blocks writes through Active Record
+while building the list. The report leaves photos unattached. A person applies
+a photo from the case's photo page after checking it.
