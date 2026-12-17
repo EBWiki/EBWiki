@@ -3,6 +3,9 @@ name: CI
 
 on: [pull_request, workflow_dispatch]
 
+permissions:
+  contents: read
+
 jobs:
   rspec:
     runs-on: ubuntu-24.04
