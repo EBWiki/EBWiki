@@ -8,6 +8,12 @@ RSpec.describe 'Maps', type: :request do
     JSON.parse(json)
   end
 
+  def with_tile_env(url, attribution = nil)
+    allow(ENV).to receive(:[]).and_call_original
+    allow(ENV).to receive(:[]).with('CASE_MAP_TILE_URL').and_return(url)
+    allow(ENV).to receive(:[]).with('CASE_MAP_TILE_ATTRIBUTION').and_return(attribution)
+  end
+
   describe 'GET /maps' do
     let!(:first_case) { create(:case, title: 'First mapped case', city: 'Albany') }
     let!(:second_case) { create(:case, title: 'Second mapped case', city: 'Albany') }
@@ -116,12 +122,6 @@ RSpec.describe 'Maps', type: :request do
       Nokogiri::HTML(body).at_css('[data-case-map]')
     end
 
-    def with_tile_env(url, attribution = nil)
-      allow(ENV).to receive(:[]).and_call_original
-      allow(ENV).to receive(:[]).with('CASE_MAP_TILE_URL').and_return(url)
-      allow(ENV).to receive(:[]).with('CASE_MAP_TILE_ATTRIBUTION').and_return(attribution)
-    end
-
     it "points /maps at another https provider's tiles and credit" do
       with_tile_env('https://tiles.example.com/{z}/{x}/{y}.png', 'Example tiles')
       create(:case, title: 'Mapped case')
@@ -179,6 +179,62 @@ RSpec.describe 'Maps', type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include('data-case-location-map')
       expect(response.body).not_to include('/assets/case_map')
+    end
+
+    # The case page map and /maps share one tile setting (GKT-2295 Decision, 2026-12-17).
+    describe 'tile provider' do
+      def location_map(body)
+        Nokogiri::HTML(body).at_css('#case-location-map')
+      end
+
+      let(:this_case) { create(:case, title: 'Located case') }
+
+      it 'uses OpenStreetMap tiles and credit by default' do
+        with_tile_env(nil)
+
+        get "/cases/#{this_case.slug}"
+
+        expect(location_map(response.body)['data-tile-url'])
+          .to eq(Maps::TileLayerSettings::DEFAULT_URL)
+        expect(location_map(response.body)['data-tile-attribution'])
+          .to eq(Maps::TileLayerSettings::DEFAULT_ATTRIBUTION)
+      end
+
+      it 'uses the same configured provider and credit as /maps' do
+        with_tile_env('https://tiles.example.com/{z}/{x}/{y}.png', 'Example tiles')
+
+        get "/cases/#{this_case.slug}"
+        case_page_map = location_map(response.body)
+        get '/maps'
+        full_map = Nokogiri::HTML(response.body).at_css('[data-case-map]')
+
+        expect(case_page_map['data-tile-url']).to eq('https://tiles.example.com/{z}/{x}/{y}.png')
+        expect(case_page_map['data-tile-attribution']).to eq('Example tiles')
+        expect(case_page_map['data-tile-url']).to eq(full_map['data-tile-url'])
+        expect(case_page_map['data-tile-attribution']).to eq(full_map['data-tile-attribution'])
+      end
+
+      it 'still shows the case page, with OpenStreetMap tiles, when the setting is refused' do
+        with_tile_env('http://tiles.example.com/{z}/{x}/{y}.png', 'Example tiles')
+
+        get "/cases/#{this_case.slug}"
+
+        expect(response).to have_http_status(:ok)
+        expect(location_map(response.body)['data-tile-url'])
+          .to eq(Maps::TileLayerSettings::DEFAULT_URL)
+      end
+
+      it 'loads no map assets for a case without coordinates, even with a provider set' do
+        with_tile_env('https://tiles.example.com/{z}/{x}/{y}.png', 'Example tiles')
+        this_case.update_columns(latitude: nil, longitude: nil)
+
+        get "/cases/#{this_case.slug}"
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include('data-case-location-map')
+        expect(response.body).not_to include('/assets/case_map')
+        expect(response.body).not_to include('tiles.example.com')
+      end
     end
   end
 
