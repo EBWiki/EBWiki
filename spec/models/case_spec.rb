@@ -44,6 +44,82 @@ RSpec.describe Case do
     end
   end
 
+  describe 'case map cache' do
+    let(:cache) { ActiveSupport::Cache::MemoryStore.new }
+
+    before { allow(Rails).to receive(:cache).and_return(cache) }
+
+    let!(:this_case) { create(:case, title: 'Mapped case') }
+    let!(:generation_before) { Maps::CasePinSource.generation(cache:) }
+
+    def current_generation
+      Maps::CasePinSource.generation(cache:)
+    end
+
+    it 'retires the cached pins when the case is removed' do
+      this_case.destroy
+
+      expect(current_generation).not_to eq(generation_before)
+    end
+
+    it 'retires the cached pins when a field shown on the pin changes' do
+      this_case.update!(title: 'Renamed case', summary: 'Renamed')
+
+      expect(current_generation).not_to eq(generation_before)
+    end
+
+    it 'keeps the cached pins when only other fields change' do
+      this_case.update!(overview: 'A longer overview of the case.', summary: 'Overview')
+
+      expect(current_generation).to eq(generation_before)
+    end
+
+    it 'retires the cached pins when a pin field and then another field change in one transaction' do
+      Case.transaction do
+        this_case.update!(title: 'Renamed case', summary: 'Renamed')
+        this_case.update!(overview: 'A longer overview of the case.', summary: 'Overview')
+      end
+
+      expect(current_generation).not_to eq(generation_before)
+    end
+
+    it 'keeps a committed pin change when a later nested savepoint on the same case rolls back' do
+      Case.transaction do
+        this_case.update!(title: 'Renamed case', summary: 'Renamed')
+        Case.transaction(requires_new: true) do
+          this_case.update!(overview: 'A longer overview of the case.', summary: 'Overview')
+          raise ActiveRecord::Rollback
+        end
+      end
+
+      expect(this_case.reload.title).to eq('Renamed case')
+      expect(current_generation).not_to eq(generation_before)
+    end
+
+    it 'keeps a committed change and reports the error when the cache cannot be written' do
+      failure = Errno::ENOSPC.new('cache disk full')
+      allow(Maps::CasePinSource).to receive(:expire).and_raise(failure)
+      allow(Rails.error).to receive(:report)
+
+      expect { this_case.update!(title: 'Renamed case', summary: 'Renamed') }.not_to raise_error
+      expect { create(:case).destroy }.not_to raise_error
+      expect(this_case.reload.title).to eq('Renamed case')
+      # Once for the rename, and once each for the new case's creation and its removal.
+      expect(Rails.error).to have_received(:report)
+        .with(failure, hash_including(handled: true, severity: :warning)).exactly(3).times
+    end
+
+    it 'forgets a pin change that was rolled back' do
+      Case.transaction do
+        this_case.update!(title: 'Renamed case', summary: 'Renamed')
+        raise ActiveRecord::Rollback
+      end
+      this_case.reload.update!(overview: 'A longer overview of the case.', summary: 'Overview')
+
+      expect(current_generation).to eq(generation_before)
+    end
+  end
+
   describe 'blurb' do
     it { should validate_presence_of(:blurb).with_message('A blurb about the case is required.') }
     it { should validate_length_of(:blurb).is_at_most(Case::MAX_BLURB_CHARACTERS) }

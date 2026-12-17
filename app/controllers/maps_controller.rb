@@ -1,17 +1,17 @@
 # frozen_string_literal: true
 
-# Handle map related actions
+# Shows every case that has a location on one map.
 class MapsController < ApplicationController
-  include MapsHelper
-
   before_action :authenticate_user!, except: %i[index show]
 
   def index
-    @cases = fetch_cases
+    @case_pins = Maps::CasePinSource.new.payload
   end
 
+  # /maps/:id has no page of its own; older links to it show the full map.
   def show
-    @cases = fetch_cases
+    index
+    render :index
   end
 
   def after_sign_up_path_for(resource)
