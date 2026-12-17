@@ -34,6 +34,15 @@ RSpec.describe 'Friendly photo search over the GKT-175 sample set' do
       end
     end
 
+    # True when the provider at host was asked about name. Commons takes the
+    # name in gsrsearch and Openverse in q.
+    def searched_on?(host, name)
+      @calls.any? do |call|
+        URI.parse(call[:url]).host == host &&
+          call[:params].values_at(:gsrsearch, :q).compact.any? { |query| query.include?(name) }
+      end
+    end
+
     private
 
     def hits_for(query, provider)
@@ -109,6 +118,12 @@ RSpec.describe 'Friendly photo search over the GKT-175 sample set' do
       it 'searches the providers for this case' do
         hits
         expect(http.searched?(row.fetch('name'))).to be(true)
+      end
+
+      it 'asks both Commons and Openverse about this case' do
+        hits
+        expect(http.searched_on?('commons.wikimedia.org', row.fetch('name'))).to be(true)
+        expect(http.searched_on?('api.openverse.org', row.fetch('name'))).to be(true)
       end
 
       it 'ends with the expected outcome' do
