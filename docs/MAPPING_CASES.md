@@ -110,8 +110,8 @@ browser tests replace `MapsHelper::CASE_MAP_TILE_URL` with a local stub.
 | Unit (Ruby) | `spec/services/maps/` | Pin building, range checks, caching |
 | Unit (JavaScript) | `spec/javascript/case_map.test.js` | Pin parsing, popup escaping, map drawing and popup keyboard focus with a fake Leaflet |
 | Helper and view | `spec/helpers/maps_helper_spec.rb`, `spec/views/maps/` | Data attributes and embedded JSON |
-| Request | `spec/requests/maps_spec.rb` | `/maps`, `/maps/:id`, no map assets on other pages, a hostile title |
-| End to end | `spec/system/case_map_spec.rb` | Headless Chrome draws tiles, markers and popups, keeps one world, and moves keyboard focus; screenshots go to `tmp/screenshots` |
+| Request | `spec/requests/maps_spec.rb` | `/maps`, `/maps/:id`, no map assets on case pages (with or without a location) or the home page, a hostile title |
+| End to end | `spec/system/case_map_spec.rb` | Headless Chrome draws tiles, markers and popups, keeps one world, moves keyboard focus, shows no script errors in the console, and leaves the map off case pages; screenshots of `/maps`, a popup and a case page go to `tmp/screenshots` |
 
 Run them with:
 
@@ -131,6 +131,8 @@ Chrome an origin of `*` that current Chrome rejects. No other driver is changed,
 switches itself off on newer Capybara versions. The driver also tells Chrome to resolve no host
 but localhost and the Capybara server's address, so the layout's CKEditor script from its CDN, or any other off-site request,
 fails at once instead of stalling the specs. WebMock cannot stop requests Chrome makes itself.
+Chrome keeps its console log, and `BrowserConsoleErrors` (`spec/support/browser_console_errors.rb`)
+reads it for errors, leaving out those blocked off-site requests.
 
 ## Manual test steps
 

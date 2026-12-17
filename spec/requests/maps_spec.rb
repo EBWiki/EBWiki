@@ -131,6 +131,16 @@ RSpec.describe 'Maps', type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include('/assets/case_map')
     end
+
+    it 'do not load the case map assets when the case has no location' do
+      this_case = create(:case, title: 'Unlocated case')
+      this_case.update_columns(latitude: nil, longitude: nil)
+
+      get "/cases/#{this_case.slug}"
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('/assets/case_map')
+    end
   end
 
   describe 'other pages' do

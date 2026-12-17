@@ -22,6 +22,10 @@ RSpec.describe CaseMapChromeDriver do
       expect(chrome_options(nil).args).to include('--headless', '--window-size=1280,800')
     end
 
+    it 'keeps every browser console message, so specs can check for script errors' do
+      expect(chrome_options(nil).logging_prefs).to eq(browser: 'ALL')
+    end
+
     it 'resolves no host but localhost and the Capybara server, so pages cannot load from other sites' do
       expect(chrome_options(nil).args)
         .to include("--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE #{Capybara.server_host}")

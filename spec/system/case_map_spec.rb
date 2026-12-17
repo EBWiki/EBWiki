@@ -56,6 +56,22 @@ RSpec.describe 'Case map', type: :system do
     save_evidence('maps_index')
   end
 
+  it 'loads /maps without script errors in the browser console' do
+    visit '/maps'
+
+    expect(page).to have_css('#map-container[data-case-map-state="ready"]')
+    expect(BrowserConsoleErrors.read(page).messages).to be_empty
+  end
+
+  it 'shows a case page without the case map' do
+    visit "/cases/#{new_york_case.slug}"
+
+    expect(page).to have_content('New York case')
+    expect(page).to have_no_css('#map-container')
+    expect(page.evaluate_script('typeof window.L')).to eq('undefined')
+    save_evidence('case_page')
+  end
+
   it 'draws the map without loading anything from other sites' do
     visit '/maps'
 

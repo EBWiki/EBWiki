@@ -17,6 +17,9 @@ require_relative 'chrome_locator'
 # requests Chrome makes, so a slow CDN could otherwise stall the map specs even when the map
 # works. A request to any other host fails at once instead.
 #
+# Chrome keeps every console message, so BrowserConsoleErrors can check that a page ran without
+# script errors.
+#
 # @example
 #   CaseMapChromeDriver.register
 #   driven_by CaseMapChromeDriver::NAME
@@ -46,6 +49,7 @@ class CaseMapChromeDriver < Capybara::Selenium::Driver
     options.add_argument('--headless')
     options.add_argument("--window-size=#{WINDOW_SIZE.join(',')}")
     options.add_argument("--host-resolver-rules=#{local_only_host_rules}")
+    options.logging_prefs = { browser: 'ALL' }
     options.binary = locator.path if locator.path
     new(app, browser: :chrome, options:)
   end
