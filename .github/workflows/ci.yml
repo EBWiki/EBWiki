@@ -3,6 +3,9 @@ name: CI
 
 on: [pull_request, workflow_dispatch]
 
+permissions:
+  contents: read
+
 jobs:
   rspec:
     runs-on: ubuntu-24.04
@@ -61,11 +64,6 @@ jobs:
           npm run build
           npm test
 
-      - name: Install Chrome for system specs
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y chromium-browser
-
       - name: Setup database
         run: |
           cp config/database.ci.yml config/database.yml
@@ -74,6 +72,29 @@ jobs:
       - name: Run RSpec
         run: |
           bundle exec rspec spec/
+
+      - name: Upload case map screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: case-map-screenshots
+          path: tmp/screenshots/
+          if-no-files-found: ignore
+
+  javascript-unit:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3.7.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run case map unit tests
+        run: node --test spec/javascript/*.test.js
 
   brakeman:
     runs-on: ubuntu-24.04
