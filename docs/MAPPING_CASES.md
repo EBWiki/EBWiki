@@ -122,7 +122,8 @@ map at some zoom levels. It is refused when it:
 - reaches a different host, or no host, once its placeholders are filled (with `{r}` both empty
   and `@2x`).
 
-The classes that do these checks are `Maps::TileTemplateAuthority` (host and port of a
+The classes that do these checks are `Maps::TileTemplateExpansion` (the template filled in with
+sample tile numbers), `Maps::TileTemplateAuthority` (host and port of a
 template), `Maps::BrowserHost` and `Maps::BrowserPorts`, all in `app/services/maps/`. A refused
 setting is logged as a warning and reported through `Rails.error`, and the map falls back to
 OpenStreetMap, so a bad setting never breaks the pages that show a map.

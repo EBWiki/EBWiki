@@ -36,12 +36,6 @@ module Maps
     # Browsers never send what follows "#" to the server, so "/tiles.png#{z}/{x}/{y}" would
     # request the same image for every tile.
     FRAGMENT_MARKER = '#'
-    # Tile numbers used to expand a template into real addresses before accepting it. Leaflet
-    # fills {r} with "@2x" on high-density screens and leaves it empty elsewhere, so the template
-    # is checked both ways.
-    SAMPLE_VALUES = { '{z}' => '1', '{x}' => '1', '{y}' => '1', '{-y}' => '1', '{s}' => 'a',
-                      '{r}' => '' }.freeze
-    RETINA_SAMPLE_VALUES = SAMPLE_VALUES.merge('{r}' => '@2x').freeze
     # OpenStreetMap's own hosts. Its tile policy requires its credit wherever its tiles show.
     OPENSTREETMAP_HOST = /(?:\A|\.)openstreetmap\.org\z/i
 
@@ -84,7 +78,7 @@ module Maps
 
     # @return [Boolean] true when the tiles come from one of OpenStreetMap's own hosts
     def openstreetmap?(template = url_template)
-      host = https_host(expand(template, SAMPLE_VALUES))
+      host = TileTemplateExpansion.new(template).host
       host.present? && host.match?(OPENSTREETMAP_HOST)
     end
 
@@ -153,42 +147,14 @@ module Maps
     # high-density screens elsewhere, and a path on this site must stay one: "/{r}/..." becomes
     # "//..." on an ordinary screen, which browsers read as another host.
     def check_sample_address!(template)
-      expansions = [SAMPLE_VALUES, RETINA_SAMPLE_VALUES].map { |values| expand(template, values) }
-      return if local_path?(template) ? stays_local?(expansions) : same_https_host?(expansions)
+      return if TileTemplateExpansion.new(template).safe?
 
       raise InvalidTemplate,
             'tile URL must expand to a path on this site or an https address with a host'
     end
 
-    def expand(template, values)
-      template.gsub(/\{[^}]*\}/, values)
-    end
-
-    def stays_local?(addresses)
-      addresses.all? { |address| local_path?(address) }
-    end
-
-    def same_https_host?(addresses)
-      hosts = addresses.map { |address| https_host(address) }
-      hosts.all?(&:present?) && hosts.uniq.one?
-    end
-
-    def https_host(address)
-      uri = URI.parse(address)
-      return unless uri.is_a?(URI::HTTPS) && uri.userinfo.nil? && BrowserPorts.usable?(uri.port)
-      return unless uri.host.present? && BrowserHost.valid?(uri.host)
-
-      uri.host
-    rescue URI::InvalidURIError
-      nil
-    end
-
     def secure_or_local?(template)
-      template.start_with?('https://') || local_path?(template)
-    end
-
-    def local_path?(template)
-      template.start_with?('/') && !template.start_with?('//')
+      template.start_with?('https://') || TileTemplateExpansion.local_path?(template)
     end
   end
 end
