@@ -27,10 +27,8 @@ module ShootingRecords
 
     def entries
       @entries ||= Case.where(id: import_xids.keys).order(:id)
-                       .select(:id, :title, 'cases.xmin::text AS row_xid').map do |kase|
-        Entry.new(kase.id, kase.title, edit_count(kase, import_xids.fetch(kase.id)),
-                  kase.comments.count, kase.follows.count)
-      end
+                       .select(:id, :title, 'cases.xmin::text AS row_xid')
+                       .map { |kase| entry_for(kase) }
     end
 
     def untouched
@@ -80,9 +78,16 @@ module ShootingRecords
     # The import wrote each case, its subject, its link and its creation version in one
     # transaction, so all of them carry that transaction's ID (Postgres xmin). Any later
     # save gives a row a new xmin, however soon after the import it happens.
+    def entry_for(kase)
+      Entry.new(kase.id, kase.title, edit_count(kase, import_xids.fetch(kase.id)),
+                kase.comments.count, kase.follows.count)
+    end
+
     def edit_count(kase, import_xid)
-      [kase.versions.where.not(event: 'create').count,
-       kase.row_xid == import_xid ? 0 : 1,
+      versions = kase.versions.where.not(event: 'create').count
+      # A save that wrote a version also changed the row; count it once.
+      [versions,
+       versions.zero? && kase.row_xid != import_xid ? 1 : 0,
        changed_rows(kase.subjects, import_xid),
        changed_rows(kase.links, import_xid),
        kase.case_agencies.count].sum
