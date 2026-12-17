@@ -41,7 +41,8 @@ RSpec.describe ShootingRecords::Record do
     { 'source_url' => 'https://localhost/x' } => 'not an http(s) address',
     { 'name' => '=HYPERLINK("https://e.org")' } => 'spreadsheet formula character',
     { 'source_title' => '@SUM(1)' } => 'spreadsheet formula character',
-    { 'city' => '+1' } => 'spreadsheet formula character'
+    { 'city' => '+1' } => 'spreadsheet formula character',
+    { 'name' => '???' } => 'name has no letters or digits'
   }.each do |change, message|
     it "rejects #{change.inspect}" do
       expect(record(change).errors.join).to include(message)

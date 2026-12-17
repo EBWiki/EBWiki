@@ -57,13 +57,15 @@ module ShootingRecords
 
     private
 
-    # Holds the run's case rows and blocks new comments, followers, subjects, links and
-    # agencies until the transaction ends, so the recheck can't go stale before delete.
+    # Locks the run's case rows first, then blocks new comments, followers, subjects,
+    # links and agencies until the transaction ends, so the recheck can't go stale
+    # before delete. Comments and follows lock their case row before inserting
+    # (LocksParentCase), so both sides take the case row first and can't deadlock.
     def lock_for_delete
+      Case.where(id: created_case_ids).order(:id).lock.pluck(:id)
       ActiveRecord::Base.connection.execute(
         'LOCK TABLE comments, follows, subjects, links, case_agencies IN SHARE MODE'
       )
-      Case.where(id: created_case_ids).order(:id).lock.pluck(:id)
     end
 
     def decide(entry, expected_ids, result)

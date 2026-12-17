@@ -60,9 +60,11 @@ module ShootingRecords
     end
 
     def presence_errors
-      %w[name city source_url].filter_map do |field|
+      errors = %w[name city source_url].filter_map do |field|
         "#{field} is blank" if public_send(field).blank?
       end
+      errors << 'name has no letters or digits' if name.present? && normalized_name.empty?
+      errors
     end
 
     def formula_errors

@@ -42,10 +42,37 @@ RSpec.describe ShootingRecords::Comparison do
     expect(result['Eve Hart'].first(2)).to eq(['existing', kase.id.to_s])
   end
 
-  it 'does not let a title match a shorter name when the subject names disagree' do
-    case_for('John Smith Jones', date: Date.new(2024, 3, 3), title: 'John Smith Jones')
+  it 'marks a title match as ambiguous when the case subjects name someone else' do
+    kase = case_for('John Smith Jones', date: Date.new(2024, 3, 3), title: 'John Smith Jones')
     result = statuses(['John Smith,2024-03-04,Toledo,OH,,https://e.org/js,JS'])
-    expect(result['John Smith'].first).to eq('missing')
+    expect(result['John Smith']).to eq(['ambiguous', kase.id.to_s,
+                                        "the case title names this person but its subjects don't"])
+  end
+
+  it 'still checks the title when the case has a subject with a different name' do
+    kase = case_for('Unknown man', date: Date.new(2024, 4, 4), title: 'Shooting of Kay Lin')
+    result = statuses(['Kay Lin,2024-04-04,Dayton,OH,,https://e.org/kl,KL'])
+    expect(result['Kay Lin'].first(2)).to eq(['ambiguous', kase.id.to_s])
+  end
+
+  it 'reports a match on a case dated before 2020 as ambiguous, not existing' do
+    kase = case_for('Lee Ma', date: Date.new(2019, 12, 30))
+    result = statuses(['Lee Ma,2020-01-02,Dayton,OH,,https://e.org/lm,LM'])
+    expect(result['Lee Ma']).to eq(['ambiguous', kase.id.to_s,
+                                    'the matching case is dated before 2020-01-01'])
+  end
+
+  it 'counts a match on a case dated from 2020 as existing' do
+    kase = case_for('Mo Ny', date: Date.new(2020, 1, 1))
+    result = statuses(['Mo Ny,2020-01-03,Dayton,OH,,https://e.org/mn,MN'])
+    expect(result['Mo Ny'].first(2)).to eq(['existing', kase.id.to_s])
+  end
+
+  it 'does not treat two different names in another script as repeats' do
+    rows = described_class.new(header + "王小明,2024-01-01,Dayton,OH,,https://e.org/w,W\n" \
+                                        '李华,2024-01-01,Austin,TX,,https://e.org/l,L',
+                               today: today).rows
+    expect(rows.map { |row| row['status'] }).to eq(%w[missing missing])
   end
 
   it 'flags a different name on the same date and place as ambiguous' do

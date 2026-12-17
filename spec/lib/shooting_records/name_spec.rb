@@ -11,4 +11,13 @@ RSpec.describe ShootingRecords::Name do
   it 'returns an empty string for nil' do
     expect(described_class.normalize(nil)).to eq('')
   end
+
+  it 'keeps letters from other scripts, so different names stay different' do
+    expect(described_class.normalize('王小明')).to eq('王小明')
+    expect(described_class.normalize('李华')).not_to eq(described_class.normalize('王小明'))
+  end
+
+  it 'returns an empty string when there are no letters or digits' do
+    expect(described_class.normalize('???')).to eq('')
+  end
 end

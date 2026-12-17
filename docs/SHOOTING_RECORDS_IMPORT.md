@@ -32,14 +32,17 @@ database. Each input row gets a `status`:
 
 - `existing`: exactly one case has a subject (or a title) with the same name, a date
   within 7 days and the same state. `case_ids` names it.
-- `ambiguous`: the name matches but the date or state differs, several cases match, or
-  a case on the same date, city and state has a different name. A person decides.
+- `ambiguous`: the name matches but the date or state differs, several cases match,
+  the case title names the person but the case's subjects name someone else, the only
+  match is a case dated before 2020-01-01, or a case on the same date, city and state
+  has a different name. A person decides.
 - `invalid`: a required field is missing or malformed, the date is outside the window,
   or the row repeats an earlier row (same name and date). `reason` says which.
 - `missing`: no case with this name, and no case on the same date and place.
 
 Names are compared after removing case, accents, punctuation, hyphens and the
-suffixes Jr, Sr, II, III and IV.
+suffixes Jr, Sr, II, III and IV. Letters from any script are kept, so names written
+in other scripts stay distinct; a name with no letters or digits is `invalid`.
 
 ## Step 2: review
 
