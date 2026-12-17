@@ -57,7 +57,10 @@ into the app, so the page loads nothing from a third-party script host.
   allowed). It also fills in sample tile numbers and refuses the URL unless the result is an
   https address with a host, no user name or password and a port from 1 to 65535. A port must be
   a fixed number, since a placeholder there, as in `:6553{z}`, could pass the sample and still
-  leave that range at other zooms. It does this
+  leave that range at other zooms. For the same reason `{z}`, `{x}`, `{y}` and `{-y}` must stay
+  out of the host, as in `https://[2001:db8::{x}]/...`; `{s}` is allowed there.
+  `Maps::TileTemplateAuthority` (`app/services/maps/tile_template_authority.rb`) reads the host
+  and port for these two checks. It does this
   twice, with `{r}` empty and with `{r}` as `@2x` (what Leaflet uses on high-density screens),
   and both must reach the same host. A path on this site must still be a path on this site
   both ways, so `/{r}/...`, which becomes `//...` on an ordinary screen, is refused. Pages use
@@ -94,7 +97,7 @@ provider with two environment variables:
 
 | Variable | Meaning |
 | --- | --- |
-| `CASE_MAP_TILE_URL` | Tile URL template. Must start with `https://` or `/`, contain `{z}`, `{x}` and `{y}`, use no other placeholders than `{-y}`, `{s}` and `{r}`, and have no `#`, spaces, backslashes or control characters. A port, if given, must be a fixed number. A value that fails these checks is logged and replaced with OpenStreetMap. |
+| `CASE_MAP_TILE_URL` | Tile URL template. Must start with `https://` or `/`, contain `{z}`, `{x}` and `{y}`, use no other placeholders than `{-y}`, `{s}` and `{r}`, and have no `#`, spaces, backslashes or control characters. A port, if given, must be a fixed number, and `{z}`, `{x}`, `{y}` and `{-y}` must not appear in the host. A value that fails these checks is logged and replaced with OpenStreetMap. |
 | `CASE_MAP_TILE_ATTRIBUTION` | HTML credit shown in the map corner. Defaults to the OpenStreetMap credit. |
 
 The policy forbids automated clients from loading its tiles, so tests never call it.

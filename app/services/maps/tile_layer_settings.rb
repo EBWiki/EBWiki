@@ -84,7 +84,7 @@ module Maps
       check_characters!(template)
       check_fragment!(template)
       check_host!(template)
-      check_fixed_port!(template)
+      check_authority!(template)
       check_placeholders!(template)
       check_sample_address!(template)
     end
@@ -109,15 +109,20 @@ module Maps
 
     # Leaflet fills placeholders for each tile, so a port built from one, such as
     # "https://tiles.example:6553{z}/...", could pass the sample check below and still leave the
-    # valid range at a higher zoom. A fixed port is checked once and holds for every tile.
-    def check_fixed_port!(template)
-      return unless template.start_with?('https://')
+    # valid range at a higher zoom. Tile numbers in the host have the same problem: one digit
+    # passes, but a real tile number can outgrow the four hex digits of a bracketed IPv6 segment
+    # in "https://[2001:db8::{x}]/...". A fixed host and port are checked once and hold for every
+    # tile.
+    def check_authority!(template)
+      authority = TileTemplateAuthority.parse(template)
+      return unless authority
 
-      authority = template.delete_prefix('https://')[%r{\A[^/?]*}].sub(/\A.*@/, '')
-      port = authority.sub(/\A.*\]/, '')[/:(.*)\z/, 1]
-      return unless port&.include?('{')
+      if authority.placeholder_in_port?
+        raise InvalidTemplate, 'tile URL port must be a fixed number, not a placeholder'
+      end
+      return unless authority.tile_number_in_host?
 
-      raise InvalidTemplate, 'tile URL port must be a fixed number, not a placeholder'
+      raise InvalidTemplate, 'tile URL host must not contain {z}, {x}, {y} or {-y}'
     end
 
     def check_placeholders!(template)

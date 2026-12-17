@@ -146,6 +146,20 @@ RSpec.describe Maps::TileLayerSettings do
       end
     end
 
+    it 'rejects tile numbers in the host, which could grow past what the host allows at some zooms' do
+      ['https://[2001:db8::{x}]/{z}/{x}/{y}.png', 'https://t{z}.tiles.example/{z}/{x}/{y}.png',
+       'https://{y}.tiles.example/{z}/{x}/{y}.png', 'https://a{-y}.tiles.example/{z}/{x}/{-y}.png'].each do |template|
+        expect { described_class.new(url_template: template, attribution_html: '') }
+          .to raise_error(described_class::InvalidTemplate, /host must not contain/), template.inspect
+      end
+    end
+
+    it 'accepts tile numbers in the query string after a fixed host' do
+      template = 'https://tiles.example/tile?z={z}&x={x}&y={y}'
+
+      expect(described_class.new(url_template: template, attribution_html: '').url_template).to eq(template)
+    end
+
     it 'accepts a placeholder in the host name next to a fixed port' do
       template = 'https://{s}.tiles.example:8443/{z}/{x}/{y}.png'
 
