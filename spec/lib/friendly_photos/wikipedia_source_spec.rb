@@ -71,12 +71,67 @@ RSpec.describe FriendlyPhotos::WikipediaSource do
 end
 
 RSpec.describe FriendlyPhotos::CommonsRights do
-  it 'matches a file name with underscores to the title Commons returns' do
-    expect(described_class.key('Jane_Doe_portrait.jpg'))
-      .to eq(described_class.key('File:Jane Doe portrait.jpg'))
+  let(:events) { [] }
+
+  def rights_with(body)
+    reply = body
+    http = Object.new.tap { |fake| fake.define_singleton_method(:get_json) { |_url, _params| reply } }
+    recorded = events
+    reporter = Object.new.tap do |fake|
+      fake.define_singleton_method(:report) { |**fields| recorded << fields }
+    end
+    described_class.new(http: http, reporter: reporter)
   end
 
-  it 'treats a lower-case first letter as the same file, as MediaWiki does' do
-    expect(described_class.key('jane_doe.jpg')).to eq('Jane doe.jpg')
+  def page(title, license: nil, license_url: nil, meta: nil)
+    meta ||= {
+      'LicenseShortName' => { 'value' => license },
+      'LicenseUrl' => { 'value' => license_url }
+    }
+    { 'title' => title, 'imageinfo' => [{ 'extmetadata' => meta }] }
+  end
+
+  def reply(pages, normalized: [])
+    { 'query' => { 'normalized' => normalized, 'pages' => pages.each_with_index.to_h { |p, i| [i.to_s, p] } } }
+  end
+
+  it 'matches each requested name to its page through the normalized list' do
+    rights = rights_with(reply(
+                           [page('File:Jane Doe portrait.jpg', license: 'CC BY 4.0')],
+                           normalized: [{ 'from' => 'File:Jane_Doe_portrait.jpg',
+                                          'to' => 'File:Jane Doe portrait.jpg' }]
+                         ))
+
+    expect(rights.call_many(['Jane_Doe_portrait.jpg']))
+      .to eq('Jane_Doe_portrait.jpg' => { license: 'CC BY 4.0', license_url: '' })
+  end
+
+  it 'keeps two files apart when only a local case rule would join them' do
+    rights = rights_with(reply([
+                                 page('File:ßportrait.jpg', license: 'CC BY 4.0'),
+                                 page('File:SSportrait.jpg', license: 'All rights reserved')
+                               ]))
+
+    found = rights.call_many(["ßportrait.jpg", 'SSportrait.jpg'])
+
+    expect(found["ßportrait.jpg"][:license]).to eq('CC BY 4.0')
+    expect(found['SSportrait.jpg'][:license]).to eq('All rights reserved')
+  end
+
+  it 'keeps valid rights when another record in the batch is malformed' do
+    rights = rights_with(reply([
+                                 page('File:Good.jpg', license: 'CC BY-SA 4.0',
+                                                       license_url: 'https://creativecommons.org/licenses/by-sa/4.0/'),
+                                 page('File:Odd.jpg', meta: { 'LicenseUrl' => 'not an object',
+                                                              'LicenseShortName' => ['x'] }),
+                                 'not a page'
+                               ]))
+
+    found = rights.call_many(['Good.jpg', 'Odd.jpg'])
+
+    expect(found['Good.jpg']).to eq(license: 'CC BY-SA 4.0',
+                                    license_url: 'https://creativecommons.org/licenses/by-sa/4.0/')
+    expect(found).not_to have_key('Odd.jpg')
+    expect(events.map { |event| event[:event] }).to eq(['commons_rights_unexpected_page'])
   end
 end
