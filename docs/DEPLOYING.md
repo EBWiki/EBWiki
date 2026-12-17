@@ -96,6 +96,14 @@ railway variables --service ebwiki-web \
 
 To turn the login off again, set `BASIC_AUTH_ENABLED=false`.
 
+The login runs after Rails' HTTPS redirect, so where `force_ssl` is on a visitor
+on plain HTTP is sent to HTTPS before the browser asks for a password.
+
+The login is part of the app's code, not of the platform. If you roll a
+protected deployment back to a build from before this feature, the site opens
+up again even though the variables are still set. Before you roll back that
+far, protect it another way (for example, remove its public domain).
+
 Staging also has its own older login (`STAGING_USERNAME` / `STAGING_PASSWORD`,
 see `lib/staging_basic_auth.rb`). Leave `BASIC_AUTH_ENABLED` off on staging so
 visitors are not asked for two different logins.

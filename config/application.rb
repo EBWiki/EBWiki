@@ -21,9 +21,8 @@ module EBWiki
     config.autoload_lib(ignore: %w[assets tasks])
 
     # Optional HTTP Basic auth for any deployment, switched on by BASIC_AUTH_ENABLED.
-    # See lib/env_basic_auth.rb.
-    config.middleware.insert_before 0, EnvBasicAuth::Middleware,
-                                    **EnvBasicAuth.middleware_options
+    # It runs after the HTTPS redirect. See lib/env_basic_auth.rb.
+    EnvBasicAuth.install(config.middleware)
 
     # Destructive database tasks (db:drop, db:reset, db:purge, db:schema:load,
     # db:structure:load) refuse to run against these environments unless
