@@ -9,6 +9,10 @@ class Follow < ApplicationRecord
   belongs_to :followable, polymorphic: true, counter_cache: true
   belongs_to :follower,   polymorphic: true
 
+  include LocksParentCase
+
+  locks_parent_case :followable
+
   # Scopes
   scope :occurring_by, ->(date) { where(created_at: ...date.end_of_day) }
 

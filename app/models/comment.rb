@@ -4,6 +4,10 @@ class Comment < ApplicationRecord
   belongs_to :commentable, polymorphic: true, optional: true
   belongs_to :user, optional: true
 
+  include LocksParentCase
+
+  locks_parent_case :commentable
+
   # Model Validations
   sanitize :content
 
