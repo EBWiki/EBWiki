@@ -8,12 +8,16 @@ on:
   pull_request_review:
     types: [submitted]
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   droid:
+    # Job-level, so a run whose job is skipped (such as Droid's own placeholder
+    # comment) never joins the group, and a running review is never cancelled.
+    # GitHub keeps at most one waiting run per group: if a review is running and
+    # another is waiting, a third request replaces the waiting one. So repeated
+    # requests are not all queued; the running review and the latest request finish.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number }}
+      cancel-in-progress: false
     if: |
       (
         github.event_name == 'issue_comment' &&
