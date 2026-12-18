@@ -2,6 +2,7 @@
 
 require 'csv'
 
+require_relative 'environment_guard'
 require_relative 'row'
 require_relative 'report'
 require_relative 'row_processor'
@@ -12,6 +13,8 @@ module MpvPhotoImport
   # Auto-accept requires exact normalized name, exact date of death, and the same state.
   # Near matches are stored in +case_mpv_photo_reviews+ for human confirmation.
   # Mugshot and booking-site URLs are rejected using the same rules as PhotoFinder.
+  # Runs only when the app itself runs in staging (see EnvironmentGuard). +call+ reads
+  # Rails.env each time, so a caller can't declare a different environment.
   class Importer
     def initialize(csv_path:, logger: Rails.logger)
       @csv_path = csv_path
@@ -19,7 +22,7 @@ module MpvPhotoImport
     end
 
     def call
-      raise 'MPV photo import runs on staging only' if Rails.env.production?
+      EnvironmentGuard.ensure_allowed!
 
       report = Report.new
       logger.info('[MpvPhotoImport] starting import')

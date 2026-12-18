@@ -26,6 +26,13 @@ report.to_h
 # => { auto_matched:, review_queue:, rejected:, skipped:, kept:, error_count: }
 ```
 
+Both entry points run only when `Rails.env` is `staging` (`MpvPhotoImport::EnvironmentGuard`). Production, development, test and any other environment are refused: the rake task aborts before it reads `CSV_PATH`, and `Importer#call` checks `Rails.env` each time it runs and raises `MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError` before it reads the CSV. Callers can't pass a different environment. The Railway staging image sets `RAILS_ENV=staging` (`Dockerfile.railway`).
+
+The guard checks the Rails environment name, not the database the app is connected to. `RAILS_ENV=staging` with a `DATABASE_URL` that points at another database would still pass, so the guard alone doesn't prove the writes land in the staging database. Before a run:
+
+1. Confirm the target database separately, for example `bin/rails runner 'puts ActiveRecord::Base.connection_db_config.configuration_hash.slice(:host, :database)'`, and check that the host and database name are staging's.
+2. Rehearse the write path on a throwaway database first (a fresh local or CI database loaded with `db:schema:load`, run with `RAILS_ENV=staging`), not on a shared one.
+
 Rake task (staging):
 
 ```bash

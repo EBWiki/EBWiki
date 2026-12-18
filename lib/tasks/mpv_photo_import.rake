@@ -3,7 +3,8 @@
 namespace :mpv_photo_import do
   desc 'Import link-only case photos from a Mapping Police Violence CSV (staging)'
   task run: :environment do
-    abort 'MPV photo import runs on staging only' if Rails.env.production?
+    guard = MpvPhotoImport::EnvironmentGuard
+    abort guard.denied_message unless guard.allowed?
 
     csv_path = ENV.fetch('CSV_PATH', nil)
     abort 'Set CSV_PATH to the MPV export file path' if csv_path.blank?
