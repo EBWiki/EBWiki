@@ -51,6 +51,100 @@ boots from **`DATABASE_URL`** only. The image installs **PostgreSQL client 17**
 (PGDG) so `pg_dump` matches Postgres 17 features in `db/structure.sql` (for
 example `SET transaction_timeout`).
 
+## Review services
+
+Railway reads `railway.toml` at the repo root for every service that builds
+from this repo, unless the service names another file. Config in that file
+overrides the dashboard. So once a review branch pulls in `main`, the root file
+would switch its review service to `Dockerfile.railway` and staging's
+pre-deploy command.
+
+The review services read **`railway.review.toml`** instead:
+
+Expected settings, as saved in Railway on 2026-12-13 (check them again before a
+rollout; a probe that disappears or changes is a regression):
+
+| Service | Project | Config file | Builder | Dockerfile | Start | Pre-deploy | Health check |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ebwiki-web` | `ebwiki-friendly-photos-review` | `/railway.review.toml` | Dockerfile | `Dockerfile.review` | `bundle exec puma -C config/puma.rb` | `bash release-tasks.sh` (dashboard) | none |
+| `ebwiki-maps` | `ebwiki-friendly-photos-review` | `/railway.review.toml` | Dockerfile | `Dockerfile.review` | `bundle exec puma -C config/puma.rb` | `echo skip-migrate` (dashboard) | `/up` |
+| `ebwiki` (staging) | `ebwiki` | `/railway.toml` (default) | Dockerfile | `Dockerfile.railway` | `bundle exec puma -C config/puma.rb` | `bash release-tasks.sh` | `/up` |
+
+For staging, `railway.toml` overrides what is saved in the dashboard, and the
+two differ (read from Railway's saved settings on 2026-12-13):
+
+| Staging setting | Effective now (from `railway.toml`) | Saved in Railway (used after 2027-01-01) |
+| --- | --- | --- |
+| Start | `bundle exec puma -C config/puma.rb` | `doppler run --project ebwiki --config stg -- bundle exec puma -C config/puma.rb` |
+| Pre-deploy | `bash release-tasks.sh` | `doppler run --project ebwiki --config stg -- bash release-tasks.sh` (900 s timeout) |
+| Restart policy | `ON_FAILURE`, 3 retries | 3 retries, no type set |
+| Builder, Dockerfile, health check | Dockerfile, `Dockerfile.railway`, `/up` (300 s) | same |
+
+So on 2027-01-01 staging switches to the Doppler-wrapped commands with no code
+change. Before then, either confirm those commands work on a staging deploy, or
+change the saved settings (or `.railway/railway.ts`) to match. Rollback either
+way: put back the saved values in this table and redeploy the last verified
+revision.
+
+`railway.review.toml` sets `Dockerfile.review` and the Puma start command, and
+deliberately has no `preDeployCommand`, so each review service keeps the one in
+its dashboard.
+
+Neither review branch has `railway.review.toml` yet, and neither service has a
+custom config path set today. Railway says services that never used config as
+code can't start using it, so check that the setting is offered for each service
+before relying on it. Roll it out per service, in this order, before its branch
+pulls in `main`:
+
+1. Land `railway.review.toml` on the branch the service deploys (cherry-pick or
+   merge this file only) and let that deploy finish. Check that it is healthy
+   and write down its commit SHA on the ticket as the **fallback revision**: it
+   has `railway.review.toml` and no root `railway.toml`. If no such deployment
+   is verified and recorded, stop here.
+2. On the service's settings page, set the custom config file to
+   `/railway.review.toml` (Railway wants the absolute path in the repo). If the
+   setting isn't offered, stop: the dashboard settings stay in charge and this
+   file does nothing for that service.
+3. Redeploy, then compare the active deployment's builder, Dockerfile, start
+   command, pre-deploy command and health check with the table above.
+   `ebwiki-web`'s last build used Railpack while its saved builder is
+   Dockerfile, so settle that before bringing in `main`.
+4. Only then merge `main` into the branch.
+
+Rollback: while the custom path is set, redeploy only a revision that contains
+`railway.review.toml`, normally the fallback revision from step 1. Never
+redeploy an older revision with the path still set: the file would be missing.
+Clearing the path while the deployed revision has the root `railway.toml` would
+hand the service to it, so restore the previous saved settings and redeploy the
+fallback revision first. Clear the custom path only when both hold: that rollback is
+verified, and the head of the branch the service watches (the revision Railway
+builds next) has no root `railway.toml`. Check the second in two steps, and
+stop on any error:
+
+```bash
+git fetch origin <branch>                          # must succeed
+git ls-tree --name-only FETCH_HEAD -- railway.toml # must succeed and print nothing
+```
+
+If the fetch fails, `ls-tree` fails, or it prints `railway.toml`, keep the custom
+path set.
+
+`scripts/test/railway-review-config-test.sh` (run by the Infra (staging)
+workflow) fails if either file uses a builder other than `DOCKERFILE`, if the
+review file builds anything but `Dockerfile.review`,
+sets a pre-deploy command, or uses any start command other than the Puma one,
+at the top level or in any `[environments.<name>]` override. It also fails if
+`railway.toml` stops building `Dockerfile.railway`, including through an
+environment override.
+
+Railway stops reading config-as-code files on **2027-01-01**. After that, the
+dashboard settings (or `.railway/railway.ts` for staging) decide, and both files
+can be removed. Remove them in the same change that retires
+`scripts/test/railway-review-config-test.sh`, `scripts/lib/railway_config_check.py`,
+its fixtures and the "Review services keep their own Railway config" step in
+`.github/workflows/infra-staging.yml`. The test opens both files, so removing
+only the files breaks that workflow.
+
 ## Hanami preview is not on main
 
 This Railway service is the Rails archive. It builds `Dockerfile.railway` from

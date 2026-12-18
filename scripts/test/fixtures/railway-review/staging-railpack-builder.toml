@@ -1,0 +1,3 @@
+[build]
+builder = "RAILPACK"
+dockerfilePath = "Dockerfile.railway"

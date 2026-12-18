@@ -19,6 +19,8 @@ on:
       - 'scripts/test/infra-backup-receipt-test.sh'
       - 'Dockerfile.railway'
       - 'railway.toml'
+      - 'railway.review.toml'
+      - 'scripts/test/railway-review-config-test.sh'
       - '.github/workflows/infra-staging.yml'
   workflow_dispatch:
 
@@ -43,6 +45,10 @@ jobs:
       - name: Railway config plan gate tests
         working-directory: .
         run: ./scripts/test/infra-railway-config-test.sh
+
+      - name: Review services keep their own Railway config
+        working-directory: .
+        run: ./scripts/test/railway-review-config-test.sh
 
       - name: Staging OpenTofu plan gate tests
         working-directory: .
