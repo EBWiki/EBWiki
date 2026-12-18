@@ -1,0 +1,37 @@
+{
+  "batchcomplete": "",
+  "query": {
+    "normalized": [
+      { "from": "File:Jane_Doe_portrait.jpg", "to": "File:Jane Doe portrait.jpg" },
+      { "from": "File:Jane_Doe_1999.jpg", "to": "File:Jane Doe 1999.jpg" }
+    ],
+    "pages": {
+      "100": {
+        "pageid": 100,
+        "ns": 6,
+        "title": "File:Jane Doe portrait.jpg",
+        "imageinfo": [
+          {
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY 4.0" },
+              "LicenseUrl": { "value": "https://creativecommons.org/licenses/by/4.0/" }
+            }
+          }
+        ]
+      },
+      "101": {
+        "pageid": 101,
+        "ns": 6,
+        "title": "File:Jane Doe 1999.jpg",
+        "imageinfo": [
+          {
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY-SA 4.0" },
+              "LicenseUrl": { "value": "https://creativecommons.org/licenses/by-sa/4.0/" }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
