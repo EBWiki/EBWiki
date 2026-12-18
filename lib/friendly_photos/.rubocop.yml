@@ -1,0 +1,6 @@
+inherit_from: ../../.rubocop.yml
+
+# lib/friendly_photos is plain Ruby: bin/friendly_photos_image_report loads it
+# without Rails, so Active Support helpers (delegate, index_with) are not there.
+Rails:
+  Enabled: false

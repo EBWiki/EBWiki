@@ -40,7 +40,7 @@ jobs:
 
       - name: install dependencies
         run: |
-          sudo apt-get update && sudo apt-get install libcurl4-gnutls-dev
+          sudo apt-get update && sudo apt-get install -y libcurl4-gnutls-dev imagemagick
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
@@ -58,6 +58,10 @@ jobs:
       - name: Run RSpec
         run: |
           bundle exec rspec spec/
+
+      - name: Run Cucumber
+        run: |
+          bundle exec cucumber --backtrace
 
       - name: Upload case map screenshots
         if: always()
@@ -91,7 +95,7 @@ jobs:
 
       - name: install dependencies
         run: |
-          sudo apt-get update && sudo apt-get install libcurl4-gnutls-dev
+          sudo apt-get update && sudo apt-get install -y libcurl4-gnutls-dev imagemagick
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:

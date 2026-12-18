@@ -93,6 +93,7 @@ end
 
 group :test do
   gem 'capybara', '~> 3.40'
+  gem 'cucumber-rails', '~> 4.2', require: false
   gem 'database_cleaner-active_record', '~> 2.0'
   gem 'launchy', '~> 2.5'
   gem 'selenium-webdriver', '~> 4.54'

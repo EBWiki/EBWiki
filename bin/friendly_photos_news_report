@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Builds the news and memorial photo report from case exports. Plain Ruby
+# plus Nokogiri: no Rails or database connection needed. See
+# FriendlyPhotos::NewsPhotoCli.
+require_relative '../lib/friendly_photos/news_photo_cli'
+
+exit FriendlyPhotos::NewsPhotoCli.call(ARGV)
