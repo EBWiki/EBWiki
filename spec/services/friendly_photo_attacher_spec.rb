@@ -73,10 +73,88 @@ RSpec.describe FriendlyPhotoAttacher, :versioning do
 
   it 'rolls the portrait back when the history write fails' do
     attacher = described_class.new(record: this_case, hit: hit)
-    allow(attacher).to receive(:rewrite_new_version).and_raise(ActiveRecord::ActiveRecordError)
+    allow(attacher).to receive(:record_history_row).and_raise(ActiveRecord::ActiveRecordError)
 
     expect { attacher.call }.to raise_error(ActiveRecord::ActiveRecordError)
     expect(this_case.reload.default_avatar_url).to be_nil
+  end
+
+  # Cases keep PaperTrail's version_limit (3) of ordinary edits. A photo
+  # choice must not push one of those edits out of the history.
+  describe 'history retention' do
+    def edit!(record, summary)
+      record.reload.update!(blurb: "Blurb for #{summary}", summary: summary)
+    end
+
+    def choose!(record, title)
+      chosen = hit.dup.tap do |h|
+        h.title = title
+        h.image_url = "https://upload.wikimedia.org/wikipedia/commons/1/1a/#{title.tr(' ', '_')}.jpg"
+      end
+      described_class.new(record: record.reload, hit: chosen).call
+    end
+
+    def comments(record)
+      record.versions.reorder(id: :asc).pluck(:comment)
+    end
+
+    it 'keeps the last three ordinary edits when photos are chosen after them' do
+      %w[First Second Third].each { |summary| edit!(this_case, "#{summary} edit") }
+      choose!(this_case, 'Portrait A')
+      choose!(this_case, 'Portrait B')
+
+      expect(comments(this_case)).to include('First edit', 'Second edit', 'Third edit')
+      expect(comments(this_case).grep(/Portrait B/)).not_to be_empty
+    end
+
+    it 'keeps the ordinary edits when an already-saved portrait is chosen again' do
+      this_case.update!(default_avatar_url: portrait)
+      %w[First Second Third].each { |summary| edit!(this_case, "#{summary} edit") }
+      3.times { described_class.new(record: this_case.reload, hit: hit).call }
+
+      expect(comments(this_case)).to include('First edit', 'Second edit', 'Third edit')
+    end
+
+    it 'keeps only the three newest photo rows' do
+      ['Portrait A', 'Portrait B', 'Portrait C', 'Portrait D'].each { |title| choose!(this_case, title) }
+      photo_rows = comments(this_case).grep(/\AApplied reviewed profile picture/)
+
+      expect(photo_rows.size).to eq(3)
+      expect(photo_rows.join(' ')).not_to include('Portrait A')
+      expect(photo_rows.last).to include('Portrait D')
+    end
+
+    it 'keeps an ordinary edit whose summary starts like a photo choice' do
+      lookalike = "Applied reviewed profile picture 'Old photo' (added by hand)."
+      edit!(this_case, lookalike)
+      ['Portrait A', 'Portrait B', 'Portrait C', 'Portrait D'].each { |title| choose!(this_case, title) }
+
+      expect(comments(this_case)).to include(lookalike)
+      expect(this_case.versions.where(event: CaseVersion::PHOTO_CHOICE_EVENT).count).to eq(3)
+    end
+
+    it 'marks a repeat choice of the saved portrait as a photo choice' do
+      this_case.update!(default_avatar_url: portrait)
+      described_class.new(record: this_case.reload, hit: hit).call
+
+      newest = this_case.versions.reorder(id: :desc).first
+      expect(newest.event).to eq(CaseVersion::PHOTO_CHOICE_EVENT)
+      expect(this_case.reload.paper_trail_event).to be_nil
+    end
+
+    it 'still drops the oldest ordinary edit past the limit' do
+      %w[First Second Third Fourth].each { |summary| edit!(this_case, "#{summary} edit") }
+
+      expect(comments(this_case)).to include('Second edit', 'Third edit', 'Fourth edit')
+      expect(comments(this_case)).not_to include('First edit')
+    end
+
+    it 'never removes the row that records the case being created' do
+      4.times { |i| edit!(this_case, "Edit #{i}") }
+      4.times { |i| choose!(this_case, "Portrait #{i}") }
+
+      expect(this_case.versions.where(event: 'create')).to exist
+    end
   end
 
   # Two connections: the attacher pauses after its first history read while an
