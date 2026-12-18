@@ -9,6 +9,8 @@ require 'rails/all'
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
+require_relative '../lib/env_basic_auth'
+
 module EBWiki
   class Application < Rails::Application
     # Initialize configuration defaults for Rails 8.1
@@ -17,6 +19,10 @@ module EBWiki
     # Use structure.sql instead of schema.rb for database schema
     config.active_record.schema_format = :sql
     config.autoload_lib(ignore: %w[assets tasks])
+
+    # Optional HTTP Basic auth for any deployment, switched on by BASIC_AUTH_ENABLED.
+    # It runs after the HTTPS redirect. See lib/env_basic_auth.rb.
+    EnvBasicAuth.install(config.middleware)
 
     # Destructive database tasks (db:drop, db:reset, db:purge, db:schema:load,
     # db:structure:load) refuse to run against these environments unless
