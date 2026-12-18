@@ -35,7 +35,8 @@ EBWiki uses one loop: plan → implement → verify → review → ship. Repo ru
 - Do not skip planning on large or multi-area work.
 - Do not invent a UI restyle or archive sweep to accompany a non-UI change.
 - Do not claim done without fresh evidence.
-- CodeRabbit reviews ready pull requests automatically and leaves comments only. Those comments are not an Approve. You may type `@coderabbitai review` for a one-off review, including on a draft. Do not request Factory Droid. Do not request Copilot as an Approver. Do not stack a second required review bot on the human CODEOWNERS Approve (`@gktreviewer`).
+- Open pull requests ready for review, not as drafts, after the self-review in `AGENTS.md` (RuboCop on touched files, relevant specs, a secret scan if available, a security self-check, and a plain-language title and body). Open a draft only when a maintainer asks for one.
+- CodeRabbit reviews ready pull requests automatically and leaves comments only. Those comments are not an Approve. You may type `@coderabbitai review` for a one-off review, including on a draft if a maintainer asked for one. Do not request Factory Droid. Do not request Copilot as an Approver. Do not stack a second required review bot on the human CODEOWNERS Approve (`@gktreviewer`).
 - Do not add Compound branding to GitHub copy.
 - Do not use subagent-driven development unless there is a plan with mostly independent tasks in this session.
 
