@@ -1,0 +1,14 @@
+# Separate Railway service. Do not attach this file to the Rails service.
+# New Railway services do not always read railway.toml on their own.
+# Set the service root to apps/hanami and use the same commands below.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+startCommand = "bundle exec puma -C config/puma.rb"
+healthcheckPath = "/up"
+healthcheckTimeout = 30
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3

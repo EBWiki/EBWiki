@@ -1,0 +1,46 @@
+<h1><%= total_cases %> cases in this database</h1>
+<form class="search" action="/search" method="get">
+  <label>
+    Search cases
+    <input type="search" name="query" placeholder="Name, city, or keyword">
+  </label>
+  <button type="submit">Search</button>
+</form>
+
+<% if cases.empty? %>
+  <p>No cases have been loaded into this database yet.</p>
+<% else %>
+  <ul class="cards">
+    <% cases.each do |this_case| %>
+      <li>
+        <h2><a href="/cases/<%= this_case.slug %>"><%= this_case.title %></a></h2>
+        <p><%= this_case.when_and_where %></p>
+        <% if this_case.subject_names.any? %>
+          <p><%= this_case.subject_names.join(", ") %></p>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+  <nav aria-label="Pagination">
+    <% if page > 1 %>
+      <a href="<%= list_path %>?page=<%= page - 1 %>">Previous</a>
+    <% end %>
+    <span>Page <%= page %> of <%= total_pages %></span>
+    <% if page < total_pages %>
+      <a href="<%= list_path %>?page=<%= page + 1 %>">Next</a>
+    <% end %>
+  </nav>
+<% end %>
+
+<aside>
+  <h2>Recently updated</h2>
+  <% if recently_updated.empty? %>
+    <p>None yet.</p>
+  <% else %>
+    <ul>
+      <% recently_updated.each do |this_case| %>
+        <li><a href="/cases/<%= this_case.slug %>"><%= this_case.title %></a></li>
+      <% end %>
+    </ul>
+  <% end %>
+</aside>
