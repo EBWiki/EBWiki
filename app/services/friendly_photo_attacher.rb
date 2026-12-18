@@ -9,7 +9,7 @@ class FriendlyPhotoAttacher
   end
 
   def call
-    outcome = FriendlyPhotos::ApplyCandidate.new.call(hit: @hit)
+    outcome = FriendlyPhotos::ApplyCandidate.new.call(hit: @hit, record: @record)
     raise ArgumentError, outcome.error unless outcome.success
 
     # Lock the case row so an overlapping edit can't commit its version between

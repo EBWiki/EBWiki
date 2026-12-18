@@ -73,7 +73,14 @@ module FriendlyPhotos
       page = RightsPath.sanitize_url(hit.page_url)
       return "#{title} (no source page)" unless page
 
-      "[#{title}](<#{page.gsub('&', '&amp;')}>)"
+      "[#{title}](<#{escape_entities(page)}>)"
+    end
+
+    # Markdown decodes an entity such as &amp; inside a link, so only an
+    # ampersand that starts one is escaped. A plain query string like a=1&b=2
+    # prints as is, so the link reads correctly in a terminal too.
+    def escape_entities(url)
+      url.gsub(/&(?=#?[[:alnum:]]+;)/, '&amp;')
     end
 
     def rights(hit)

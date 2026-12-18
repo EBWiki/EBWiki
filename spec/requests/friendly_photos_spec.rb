@@ -73,6 +73,40 @@ RSpec.describe 'Friendly photos', type: :request do
         .to be < response.body.index('Jane Doe booking photo')
     end
 
+    it 'says none were found when every result looks like a booking photo' do
+      sign_in user
+      wikipedia = fixture('wikipedia_pageimages.json')
+      wikipedia['query']['pages']['42']['title'] = 'Jane Doe booking photo'
+      stub_sources(wikipedia: wikipedia)
+
+      get case_friendly_photo_path(this_case)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('None found: every result looks like a booking or arrest photo')
+      expect(response.body).not_to include('name="candidate"')
+    end
+
+    it 'does not say none were found when a usable result is listed' do
+      sign_in user
+      stub_sources(commons: fixture('commons_search_public_domain.json'))
+
+      get case_friendly_photo_path(this_case)
+
+      expect(response.body).not_to include('None found')
+    end
+
+    it 'explains and offers no attach button when the case photo was removed in review' do
+      sign_in user
+      this_case.update_columns(photo_status: 'removed')
+      stub_sources(commons: fixture('commons_search_public_domain.json'))
+
+      get case_friendly_photo_path(this_case)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('hidden or removed in review')
+      expect(response.body).not_to include('name="candidate"')
+    end
+
     it 'shows a Wikipedia portrait with unresolved rights but offers no way to apply it' do
       sign_in user
       stub_sources(rights_body: fixture('commons_rights_empty.json'))
@@ -130,6 +164,16 @@ RSpec.describe 'Friendly photos', type: :request do
       post case_friendly_photo_path(this_case), params: { candidate: signed(candidate_fields(**fields)) }
     end
 
+
+    it 'refuses a signed choice when the case photo was hidden in review' do
+      this_case.update_columns(photo_status: 'hidden', default_avatar_url: nil)
+
+      attach(license: 'CC BY 4.0', license_url: rights)
+
+      expect(response).to redirect_to(case_friendly_photo_path(this_case))
+      expect(flash[:error]).to eq(FriendlyPhotos::ApplyCandidate::CASE_PHOTO_WITHHELD_ERROR)
+      expect(this_case.reload.default_avatar_url).to be_nil
+    end
 
     it 'saves the portrait and records the label and rights link in case history' do
       attach(license: 'CC BY 4.0', license_url: rights)

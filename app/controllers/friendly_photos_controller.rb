@@ -38,7 +38,7 @@ class FriendlyPhotosController < ApplicationController
   def rejection(hit)
     return unverified_message if hit.nil?
 
-    FriendlyPhotos::ApplyCandidate.new.call(hit: hit).error
+    FriendlyPhotos::ApplyCandidate.new.call(hit: hit, record: @this_case).error
   end
 
   def unverified_message
