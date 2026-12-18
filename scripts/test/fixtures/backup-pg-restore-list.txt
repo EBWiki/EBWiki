@@ -1,0 +1,29 @@
+;
+; Archive created at 2026-12-01 09:52:25 EST
+;     dbname: railway
+;     TOC Entries: 18
+;     Compression: gzip
+;     Dump Version: 1.15-0
+;     Format: CUSTOM
+;     Integer: 4 bytes
+;     Offset: 8 bytes
+;     Dumped from database version: 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+;     Dumped by pg_dump version: 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+;
+;
+; Selected TOC Entries:
+;
+216; 1259 16386 TABLE public cases postgres
+215; 1259 16385 SEQUENCE public cases_id_seq postgres
+3411; 0 0 SEQUENCE OWNED BY public cases_id_seq postgres
+218; 1259 16395 TABLE public users postgres
+217; 1259 16394 SEQUENCE public users_id_seq postgres
+3412; 0 0 SEQUENCE OWNED BY public users_id_seq postgres
+3252; 2604 16389 DEFAULT public cases id postgres
+3253; 2604 16398 DEFAULT public users id postgres
+3402; 0 16386 TABLE DATA public cases postgres
+3404; 0 16395 TABLE DATA public users postgres
+3413; 0 0 SEQUENCE SET public cases_id_seq postgres
+3414; 0 0 SEQUENCE SET public users_id_seq postgres
+3255; 2606 16393 CONSTRAINT public cases cases_pkey postgres
+3257; 2606 16402 CONSTRAINT public users users_pkey postgres
