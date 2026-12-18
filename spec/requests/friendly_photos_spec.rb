@@ -87,6 +87,25 @@ RSpec.describe 'Friendly photos', type: :request do
       expect(page.css('input[name="candidate"]')).to be_empty
     end
 
+    it 'shows the Commons thumbnail on the card but signs the original for saving' do
+      original = 'https://upload.wikimedia.org/wikipedia/commons/3/3c/Jane_Doe_at_the_library.jpg'
+      preview = 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/' \
+                'Jane_Doe_at_the_library.jpg/640px-Jane_Doe_at_the_library.jpg'
+      sign_in user
+      stub_sources(commons: fixture('commons_search_with_preview.json'))
+
+      get case_friendly_photo_path(this_case)
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("img[src='#{preview}']")).not_to be_nil
+      expect(page.at_css("img[src='#{original}']")).to be_nil
+      tokens = page.css('input[name="candidate"]').map { |input| input['value'] }
+      signer = FriendlyPhotoCandidateSigner.for(this_case)
+      signed_urls = tokens.map { |token| signer.read(token)&.dig(:image_url) }
+      expect(signed_urls).to include(original)
+      expect(signed_urls).not_to include(preview)
+    end
+
     it 'still lists other portraits when Wikipedia fails' do
       sign_in user
       stub_sources(
