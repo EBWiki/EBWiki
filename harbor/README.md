@@ -14,7 +14,7 @@ uv tool install harbor
 
 ## Dataset
 
-`harbor/registry.json` defines the `ebwiki-dev` dataset. It lists only the smoke task for now. Boot and spec-fix are added in a follow-up pull request, together with their entries in `registry.json` and the `TASKS` list in `.github/workflows/harbor.yml`. Paths are in-repo. Run the folder or the registry:
+`harbor/registry.json` defines the `ebwiki-dev` dataset. It lists smoke, boot and spec-fix. A new task needs an entry in `registry.json` and in the `TASKS` list in `.github/workflows/harbor.yml`. Paths are in-repo. Run the folder or the registry:
 
 ```bash
 harbor run --path harbor/tasks --agent oracle --yes
