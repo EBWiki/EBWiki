@@ -1,0 +1,110 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# Edits the case form's three rich-text fields in a real browser (headless Chrome) and saves
+# them through the Rails app.
+RSpec.describe 'Case rich-text editing', type: :system do
+  before do
+    unless ChromeLocator.new.available?
+      raise 'Chrome is required for the case editor system specs in CI' if ENV['CI']
+
+      skip 'Chrome is not installed on this machine'
+    end
+
+    driven_by CaseMapChromeDriver::NAME
+  end
+
+  let(:user) { create(:user) }
+  let!(:this_case) do
+    create(:case, title: 'Trix case',
+                  overview: '<p>Original overview</p>',
+                  litigation: '<p>Original litigation</p>',
+                  community_action: '<p>Original community action</p>')
+  end
+
+  before { login_as(user, scope: :user) }
+
+  def type_into(input_id, text)
+    editor = find("trix-editor[input='#{input_id}']")
+    editor.click
+    editor.send_keys([:control, :end], text)
+  end
+
+  def save_case
+    fill_in 'case_summary', with: 'Edited in the browser'
+    click_button 'Update Case'
+    expect(page).to have_content('Case was updated!')
+    this_case.reload
+  end
+
+  it 'edits and saves all three rich-text fields' do
+    visit "/cases/#{this_case.slug}/edit"
+
+    type_into('case_overview', ' plus a new overview line')
+    type_into('case_litigation', ' plus a new litigation line')
+    type_into('case_community_action', ' plus a new community line')
+    save_case
+
+    expect(this_case.overview).to include('Original overview plus a new overview line')
+    expect(this_case.litigation).to include('Original litigation plus a new litigation line')
+    expect(this_case.community_action)
+      .to include('Original community action plus a new community line')
+  end
+
+  it 'keeps the text of untouched rich-text fields when another field is saved' do
+    visit "/cases/#{this_case.slug}/edit"
+
+    fill_in 'case_title', with: 'Trix case renamed'
+    save_case
+
+    expect(this_case.title).to eq('Trix case renamed')
+    expect(Nokogiri::HTML.fragment(this_case.overview).text).to eq('Original overview')
+    expect(Nokogiri::HTML.fragment(this_case.litigation).text).to eq('Original litigation')
+    expect(Nokogiri::HTML.fragment(this_case.community_action).text)
+      .to eq('Original community action')
+  end
+
+  # trix.css loads after application.css, so the hide rule for the attach button
+  # must outrank its display: flex on every button group.
+  it 'hides the attach button and fits every toolbar button on a phone' do
+    page.driver.browser.execute_cdp(
+      'Emulation.setDeviceMetricsOverride',
+      width: 390, height: 844, deviceScaleFactor: 1, mobile: true
+    )
+    visit "/cases/#{this_case.slug}/edit"
+    expect(page).to have_css('trix-toolbar .trix-button--icon-redo', count: 3)
+
+    toolbars = page.evaluate_script(<<~JS)
+      Array.from(document.querySelectorAll('trix-toolbar')).map((toolbar) => {
+        const row = toolbar.querySelector('.trix-button-row');
+        const rowBox = row.getBoundingClientRect();
+        const outside = Array.from(row.querySelectorAll('.trix-button')).filter((button) => {
+          const box = button.getBoundingClientRect();
+          return box.width > 0 && (box.left < rowBox.left - 1 || box.right > rowBox.right + 1);
+        }).map((button) => button.className);
+        return {
+          fileTools: getComputedStyle(toolbar.querySelector('.trix-button-group--file-tools')).display,
+          overflow: row.scrollWidth - row.clientWidth,
+          outside: outside
+        };
+      })
+    JS
+
+    expect(toolbars.size).to eq(3)
+    toolbars.each do |toolbar|
+      expect(toolbar['fileTools']).to eq('none')
+      expect(toolbar['overflow']).to be <= 1
+      expect(toolbar['outside']).to be_empty
+    end
+  ensure
+    page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
+  end
+
+  it 'loads the case form without script errors in the browser console' do
+    visit "/cases/#{this_case.slug}/edit"
+
+    expect(page).to have_css("trix-editor[input='case_overview'] div", text: 'Original overview')
+    expect(BrowserConsoleErrors.read(page).messages).to be_empty
+  end
+end
