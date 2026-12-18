@@ -12,6 +12,13 @@ module MapsHelper
   CASE_MAP_TILE_ATTRIBUTION =
     '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 
+  # Public case points for the 3D globe, cached for 12 hours.
+  def public_case_points
+    Rails.cache.fetch('public_case_points', expires_in: 12.hours) do
+      Maps::PublicCasePoints.call
+    end
+  end
+
   # Data attributes the browser code reads from a map container. The tile URL is read when this
   # is called, so the browser tests can point it at their local tile stub with stub_const.
   #
