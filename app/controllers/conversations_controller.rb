@@ -25,9 +25,13 @@ class ConversationsController < ApplicationController
   end
 
   def reply
-    current_user.reply_to_conversation(conversation, message_params[:body])
-    flash[:notice] = 'Your reply message was successfully sent!'
-    redirect_to conversation_path(conversation)
+    receipt = send_reply
+    if receipt.persisted?
+      flash[:notice] = 'Your reply message was successfully sent!'
+      redirect_to conversation_path(conversation)
+    else
+      render_unsent_reply(receipt.notification)
+    end
   end
 
   def trash
@@ -59,14 +63,35 @@ class ConversationsController < ApplicationController
     current_user.send_message(recipients, conversation_params[:body], conversation_params[:subject])
   end
 
-  # Mailboxer puts the subject error on the conversation and reports only
-  # "Conversation is invalid" on the message itself.
+  # Mailboxer untrashes the conversation before it validates the reply,
+  # so roll that back when the reply is not saved.
+  def send_reply
+    receipt = nil
+    Mailboxer::Conversation.transaction(requires_new: true) do
+      receipt = current_user.reply_to_conversation(conversation, message_params[:body])
+      raise ActiveRecord::Rollback unless receipt.persisted?
+    end
+    receipt
+  end
+
   def render_unsent(message)
-    errors = message.conversation.errors.full_messages + message.errors.full_messages
     @other_users = other_users
     @draft = conversation_params
-    flash.now[:alert] = errors.excluding('Conversation is invalid').to_sentence
+    flash.now[:alert] = unsent_errors(message)
     render :new, status: :unprocessable_content
+  end
+
+  def render_unsent_reply(message)
+    @receipts = conversation.receipts_for(current_user)
+    flash.now[:alert] = unsent_errors(message)
+    render :show, status: :unprocessable_content
+  end
+
+  # Mailboxer puts the subject error on the conversation and reports only
+  # "Conversation is invalid" on the message itself.
+  def unsent_errors(message)
+    errors = message.conversation.errors.full_messages + message.errors.full_messages
+    errors.excluding('Conversation is invalid').to_sentence
   end
 
   def mailbox
