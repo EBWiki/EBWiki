@@ -47,8 +47,15 @@ const MEMBER = {
 
 const SIGN_IN_NOTICE = 'You need to sign in or sign up before continuing.'
 
-async function login(page, user = ADMIN) {
+async function login(page, user = ADMIN, expectedOrigin) {
   await page.goto('/users/sign_in')
+  if (expectedOrigin) {
+    await expect(page).toHaveURL(new URL('/users/sign_in', expectedOrigin).href)
+    const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Log in' }) })
+    const action = await form.getAttribute('action')
+    expect(new URL(action || page.url(), page.url()).href).toBe(new URL('/users/sign_in', expectedOrigin).href)
+    expect((await form.getAttribute('method'))?.toLowerCase()).toBe('post')
+  }
   await page.getByLabel('Email').fill(user.email)
   await page.getByLabel('Password').fill(user.password)
   await page.getByRole('button', { name: 'Log in' }).click()
