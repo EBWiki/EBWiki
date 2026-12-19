@@ -52,6 +52,10 @@ We also use [Rubocop](https://github.com/bbatsov/rubocop) as part of our contino
 rubocop
 ```
 
+### New Agency on staging
+
+Run `npx playwright test --config=playwright.staging.config.js` after installing the npm dependencies and Playwright Chromium. Supply `STAGING_USERNAME` and `STAGING_PASSWORD` for the staging access gate, and `E2E_STAGING_ADMIN_EMAIL` and `E2E_STAGING_ADMIN_PASSWORD` for a dedicated EBWiki staging admin account. Inject all four through the approved secret store. The check signs in and verifies that the New Agency form opens without submitting it.
+
 ### Continuous Integration (CI)
 Each time a pull request (PR) is opened or updated
 
