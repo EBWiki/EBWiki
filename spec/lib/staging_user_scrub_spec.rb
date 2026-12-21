@@ -14,6 +14,30 @@ RSpec.describe StagingUserScrub do
   let!(:other_user) { create(:user, email: 'analyst@example.org') }
 
   describe '#call' do
+    context 'when Rails is running in staging' do
+      before { allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('staging')) }
+
+      [nil, '', 'a-different-database'].each do |expected|
+        it "refuses before scrubbing when the configured database is #{expected.inspect}" do
+          allow(ENV).to receive(:[]).and_call_original
+          allow(ENV).to receive(:[]).with('STAGING_EXPECTED_POSTGRES_DB').and_return(expected)
+          scrub = described_class.new(environment: 'test')
+          expect(scrub).not_to receive(:scrub_all)
+
+          expect { scrub.call }.to raise_error(StagingUserScrub::RefusedError, /staging database/)
+          expect(user.reload.email).to eq('family@example.com')
+        end
+      end
+
+      it 'allows the scrub on the configured database' do
+        allow(ENV).to receive(:[]).and_call_original
+        allow(ENV).to receive(:[]).with('STAGING_EXPECTED_POSTGRES_DB').and_return(User.connection.current_database)
+
+        described_class.new.call
+        expect(user.reload.email).to eq("user-#{user.id}@example.invalid")
+      end
+    end
+
     it 'rewrites each email to a unique example.invalid address' do
       described_class.new.call
 

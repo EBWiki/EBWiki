@@ -65,7 +65,10 @@ class StagingUserScrub
 
     # requires_new gives the scrub its own savepoint when a caller (or a spec)
     # already holds a transaction, so a failure rolls back every step of it.
-    @users.klass.transaction(requires_new: true) { scrub_all }
+    @users.klass.transaction(requires_new: true) do
+      verify_staging_database if Rails.env.staging? || @environment == 'staging'
+      scrub_all
+    end
     report
   end
 
@@ -92,6 +95,13 @@ class StagingUserScrub
 
     raise RefusedError, "Refusing to scrub users in #{refused.join(' and ')}; " \
                         "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
+  end
+
+  def verify_staging_database
+    expected = ENV['STAGING_EXPECTED_POSTGRES_DB']
+    return if expected.present? && @users.klass.connection.current_database == expected
+
+    raise RefusedError, 'Refusing to scrub: staging database is unconfigured or does not match the active connection'
   end
 
   def update_users(assignments)
