@@ -1,5 +1,5 @@
-# Use Ruby 3.4.13 as base image
-FROM ruby:3.4.13-slim
+# Use Ruby 4.0.10 as base image
+FROM ruby:4.0.10-slim
 
 # Set environment variables
 ENV RAILS_ENV=development
