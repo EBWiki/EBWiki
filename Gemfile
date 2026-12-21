@@ -70,10 +70,10 @@ gem 'statistics'
 gem 'twitter', '~> 7.0'
 
 group :development, :test do
+  gem 'benchmark'
   gem 'debug', '>= 1.0.0'
   gem 'factory_bot_rails', '~> 6.2'
   gem 'faker'
-  gem 'benchmark'
   gem 'mock_redis', '~> 0.56'
   gem 'pre-commit', '~> 0.39'
   gem 'rake', require: false
