@@ -3,19 +3,22 @@
 require Rails.root.join('lib/friendly_photos')
 
 class FriendlyPhotoAttacher
+  class Rejected < ArgumentError; end
+
   def initialize(record:, hit:)
     @record = record
     @hit = hit
   end
 
   def call
-    outcome = FriendlyPhotos::ApplyCandidate.new.call(hit: @hit, record: @record)
-    raise ArgumentError, outcome.error unless outcome.success
-
-    # Lock the case row so an overlapping edit can't commit its version between
-    # the two history reads, even when the portrait URL is already saved and
-    # update! changes nothing.
+    # Lock the case row before checking photo_status and writing so an
+    # overlapping hide/remove or edit can't race with the attach or history
+    # reads, even when the portrait URL is already saved and update! changes
+    # nothing.
     @record.with_lock do
+      outcome = FriendlyPhotos::ApplyCandidate.new.call(hit: @hit, record: @record)
+      raise Rejected, outcome.error unless outcome.success
+
       previous_id = newest_version_id
       @record.portrait_attribution = FriendlyPhotos::Attribution.from_hit(@hit)
       @record.update!(default_avatar_url: @hit.image_url)

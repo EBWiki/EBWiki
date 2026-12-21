@@ -15,10 +15,14 @@ module FriendlyPhotos
     private_constant :Section
     DEFAULT_PER_CASE = 3
     NONE_FOUND = 'None found.'
+    FORMATS = %i[terminal markdown].freeze
 
-    def initialize(search:, per_case: DEFAULT_PER_CASE)
+    def initialize(search:, per_case: DEFAULT_PER_CASE, format: :terminal)
+      raise ArgumentError, "format must be one of #{FORMATS.join(', ')}" unless FORMATS.include?(format)
+
       @search = search
       @per_case = per_case
+      @format = format
     end
 
     def call(entries)
@@ -73,12 +77,13 @@ module FriendlyPhotos
       page = RightsPath.sanitize_url(hit.page_url)
       return "#{title} (no source page)" unless page
 
-      "[#{title}](<#{escape_entities(page)}>)"
+      destination = @format == :markdown ? escape_entities(page) : page
+      "[#{title}](<#{destination}>)"
     end
 
-    # Markdown decodes an entity such as &amp; inside a link, so only an
-    # ampersand that starts one is escaped. A plain query string like a=1&b=2
-    # prints as is, so the link reads correctly in a terminal too.
+    # Markdown renderers decode entities such as &amp; inside a link, so only
+    # Markdown output escapes ampersands that start an entity. Terminal output
+    # preserves the original URL verbatim so copying it stays accurate.
     def escape_entities(url)
       url.gsub(/&(?=#?[[:alnum:]]+;)/, '&amp;')
     end

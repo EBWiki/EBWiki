@@ -175,6 +175,19 @@ RSpec.describe 'Friendly photos', type: :request do
       expect(this_case.reload.default_avatar_url).to be_nil
     end
 
+    it 'returns the refusal message when the photo is hidden before the attacher acquires the row lock' do
+      allow(FriendlyPhotoAttacher).to receive(:new).and_wrap_original do |original, record:, hit:|
+        Case.where(id: record.id).update_all(photo_status: 'hidden', default_avatar_url: nil)
+        original.call(record: record, hit: hit)
+      end
+
+      attach(license: 'CC BY 4.0', license_url: rights)
+
+      expect(response).to redirect_to(case_friendly_photo_path(this_case))
+      expect(flash[:error]).to eq(FriendlyPhotos::ApplyCandidate::CASE_PHOTO_WITHHELD_ERROR)
+      expect(this_case.reload.default_avatar_url).to be_nil
+    end
+
     it 'saves the portrait and records the label and rights link in case history' do
       attach(license: 'CC BY 4.0', license_url: rights)
 

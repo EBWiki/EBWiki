@@ -16,6 +16,8 @@ class FriendlyPhotosController < ApplicationController
 
     FriendlyPhotoAttacher.new(record: @this_case, hit: hit).call
     redirect_to @this_case, flash: { success: applied_message }
+  rescue FriendlyPhotoAttacher::Rejected => e
+    refuse(e.message)
   rescue ActiveRecord::RecordInvalid => e
     refuse(e.record.errors.full_messages.to_sentence)
   end
