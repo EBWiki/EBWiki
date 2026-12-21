@@ -11,7 +11,7 @@ git_source(:github) { |repo_name| "https://github.com/#{repo_name}.git" }
 gem 'active_median', '~> 0.2'
 gem 'activerecord-session_store', '~> 2.3'
 gem 'acts_as_follower', github: 'EBWiki/acts_as_follower', branch: 'main'
-gem 'bootsnap', '~> 1.26', require: false
+gem 'bootsnap', '~> 1.27', require: false
 gem 'bootstrap3-datetimepicker-rails', '~> 4.17'
 gem 'bootstrap-sass', '>= 3.4.1'
 gem 'bullet', '~> 8.3'
@@ -49,7 +49,7 @@ gem 'pundit', '~> 2.1'
 gem 'rack-cors', '~> 1.1', require: 'rack/cors'
 gem 'rack-host-redirect', '~> 1.3'
 # Override action_text-trix to 2.1.17+ for XSS security fix (issue #4317)
-gem 'action_text-trix', '~> 2.1.19'
+gem 'action_text-trix', '~> 2.1.21'
 gem 'administrate', '~> 1.0'
 gem 'rails', '~> 8.1.4'
 gem 'recaptcha', '~> 5.21'
