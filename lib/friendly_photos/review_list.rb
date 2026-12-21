@@ -18,7 +18,9 @@ module FriendlyPhotos
     FORMATS = %i[terminal markdown].freeze
 
     def initialize(search:, per_case: DEFAULT_PER_CASE, format: :terminal)
-      raise ArgumentError, "format must be one of #{FORMATS.join(', ')}" unless FORMATS.include?(format)
+      unless FORMATS.include?(format)
+        raise ArgumentError, "format must be one of #{FORMATS.join(', ')}"
+      end
 
       @search = search
       @per_case = per_case
