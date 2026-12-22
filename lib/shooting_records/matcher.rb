@@ -42,8 +42,6 @@ module ShootingRecords
       ids = [entry.id]
       if subjects_disagree?(entry)
         Result.new('ambiguous', ids, "the case title names this person but its subjects don't")
-      elsif entry.date < EARLIEST_DATE
-        Result.new('ambiguous', ids, "the matching case is dated before #{EARLIEST_DATE}")
       else
         Result.new('existing', ids, 'name, date and state match')
       end

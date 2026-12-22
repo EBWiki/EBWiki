@@ -4,9 +4,11 @@ module ShootingRecords
   # Read-only list of the cases one import run created, split into cases nobody has
   # touched since and cases that gained later work. Later work is a case edit (even
   # a summary-only save), a changed, added or removed subject or link, an agency,
-  # a comment or a follower. Only delete_untouched! deletes, and running it needs the
-  # same approval as the import.
+  # an MPV photo review, a comment or a follower. Only delete_untouched! deletes,
+  # and running it needs the same approval as the import.
   class RollbackPlan
+    LOCK_TABLES = 'comments, follows, subjects, links, case_agencies, case_mpv_photo_reviews'
+
     Entry = Struct.new(:case_id, :title, :edits, :comments, :follows) do
       def untouched?
         edits.zero? && comments.zero? && follows.zero?
@@ -40,13 +42,13 @@ module ShootingRecords
     # A case that gained later work since the plan was read is refused, not deleted.
     # Nothing is saved unless write is true.
     def delete_untouched!(expected_ids:, write: false)
+      parsed_ids = parse_expected_ids(expected_ids)
       result = { deleted: [], refused: [] }
       ActiveRecord::Base.transaction(requires_new: true) do
-        lock_for_delete
+        lock_for_delete if write
         @entries = nil
         @import_xids = nil
-        entries.each { |entry| decide(entry, expected_ids.map(&:to_i), result) }
-        raise ActiveRecord::Rollback unless write
+        entries.each { |entry| decide(entry, parsed_ids, result, write: write) }
       end
       result
     end
@@ -57,20 +59,29 @@ module ShootingRecords
 
     private
 
-    # Locks the run's case rows first, then blocks new comments, followers, subjects,
-    # links and agencies until the transaction ends, so the recheck can't go stale
-    # before delete. Comments and follows lock their case row before inserting
-    # (LocksParentCase), so both sides take the case row first and can't deadlock.
-    def lock_for_delete
-      Case.where(id: created_case_ids).order(:id).lock.pluck(:id)
-      ActiveRecord::Base.connection.execute(
-        'LOCK TABLE comments, follows, subjects, links, case_agencies IN SHARE MODE'
-      )
+    def parse_expected_ids(expected_ids)
+      Array(expected_ids).map do |raw|
+        value = raw.is_a?(Integer) ? raw.to_s : raw.to_s.strip
+        unless value.match?(/\A[1-9]\d*\z/)
+          raise ArgumentError, "Invalid case ID in run file: #{raw.inspect}"
+        end
+
+        value.to_i
+      end
     end
 
-    def decide(entry, expected_ids, result)
+    # Serializes rollback writes with Importer::LOCK_KEY so two rollbacks for disjoint
+    # runs cannot both hold SHARE locks and deadlock on dependent deletes. Locks the
+    # run's case rows first, then blocks new dependent rows until the transaction ends.
+    def lock_for_delete
+      ActiveRecord::Base.connection.execute("SELECT pg_advisory_xact_lock(#{Importer::LOCK_KEY})")
+      Case.where(id: created_case_ids).order(:id).lock.pluck(:id)
+      ActiveRecord::Base.connection.execute("LOCK TABLE #{LOCK_TABLES} IN SHARE MODE")
+    end
+
+    def decide(entry, expected_ids, result, write:)
       if entry.untouched? && expected_ids.include?(entry.case_id)
-        Case.find(entry.case_id).destroy!
+        Case.find(entry.case_id).destroy! if write
         result[:deleted] << entry.case_id
       else
         result[:refused] << entry.case_id
@@ -92,7 +103,8 @@ module ShootingRecords
        versions.zero? && kase.row_xid != import_xid ? 1 : 0,
        changed_rows(kase.subjects, import_xid),
        changed_rows(kase.links, import_xid),
-       kase.case_agencies.count].sum
+       kase.case_agencies.count,
+       CaseMpvPhotoReview.where(case_id: kase.id).count].sum
     end
 
     # The import made exactly one subject and one link; anything else is later work.

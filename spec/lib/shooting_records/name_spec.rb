@@ -17,7 +17,14 @@ RSpec.describe ShootingRecords::Name do
     expect(described_class.normalize('李华')).not_to eq(described_class.normalize('王小明'))
   end
 
+  it 'keeps non-Latin combining vowel signs so distinct names do not collapse' do
+    expect(described_class.normalize('कुल')).to eq('कुल')
+    expect(described_class.normalize('कूल')).to eq('कूल')
+    expect(described_class.normalize('कुल')).not_to eq(described_class.normalize('कूल'))
+  end
+
   it 'returns an empty string when there are no letters or digits' do
     expect(described_class.normalize('???')).to eq('')
+    expect(described_class.normalize("\u0301")).to eq('')
   end
 end

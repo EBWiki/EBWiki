@@ -62,6 +62,22 @@ RSpec.describe ShootingRecords::RollbackPlan, versioning: true do
       .to contain_exactly('Kim Lu', 'Lou Ma', 'Max Ng', 'Ned Oh', 'Ona Pi')
   end
 
+  it 'counts MPV photo review rows as later work and refuses to delete the case' do
+    import('run-mpv', 'Pia Wu', 'Quin Xu')
+    reviewed = Case.find_by!(title: 'Quin Xu')
+    review = CaseMpvPhotoReview.create!(case: reviewed, mpv_name: 'Quin Xu', mpv_state: 'OH',
+                                        victim_image_url: 'https://e.org/quin.jpg',
+                                        match_detail: 'exact match', status: 'pending')
+
+    plan = described_class.new('run-mpv')
+    expect(plan.touched.map(&:title)).to eq(['Quin Xu'])
+
+    result = plan.delete_untouched!(expected_ids: [Case.find_by!(title: 'Pia Wu').id, reviewed.id],
+                                    write: true)
+    expect(result[:refused]).to eq([reviewed.id])
+    expect(CaseMpvPhotoReview.exists?(review.id)).to be(true)
+  end
+
   it 'lists every run with its case count' do
     import('run-a', 'Ola Pe', 'Pat Qi')
     import('run-b', 'Quinn Ra', first_month: 6)
@@ -74,8 +90,18 @@ RSpec.describe ShootingRecords::RollbackPlan, versioning: true do
     let(:ids) { Case.where(title: ['Ray Su', 'Sam Te', 'Tia Ul']).order(:id).pluck(:id) }
 
     it 'deletes nothing on a dry run' do
-      expect { described_class.new('run-d').delete_untouched!(expected_ids: ids) }
+      result = nil
+      expect { result = described_class.new('run-d').delete_untouched!(expected_ids: ids) }
         .not_to(change(Case, :count))
+      expect(result[:deleted]).to eq(ids)
+    end
+
+    it 'rejects malformed run-file case IDs without deleting anything' do
+      expect do
+        described_class.new('run-d').delete_untouched!(expected_ids: ["#{ids.first}abc"],
+                                                       write: true)
+      end.to raise_error(ArgumentError, /Invalid case ID in run file/)
+      expect(Case.where(id: ids).count).to eq(3)
     end
 
     it 'rechecks each case and refuses ones with later work or missing from the run file' do

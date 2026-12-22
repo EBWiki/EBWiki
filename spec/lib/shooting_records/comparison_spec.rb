@@ -55,11 +55,10 @@ RSpec.describe ShootingRecords::Comparison do
     expect(result['Kay Lin'].first(2)).to eq(['ambiguous', kase.id.to_s])
   end
 
-  it 'reports a match on a case dated before 2020 as ambiguous, not existing' do
-    kase = case_for('Lee Ma', date: Date.new(2019, 12, 30))
+  it 'ignores cases dated before 2020 so they do not make in-window records ambiguous' do
+    case_for('Lee Ma', date: Date.new(2019, 12, 30))
     result = statuses(['Lee Ma,2020-01-02,Dayton,OH,,https://e.org/lm,LM'])
-    expect(result['Lee Ma']).to eq(['ambiguous', kase.id.to_s,
-                                    'the matching case is dated before 2020-01-01'])
+    expect(result['Lee Ma'].first).to eq('missing')
   end
 
   it 'counts a match on a case dated from 2020 as existing' do
