@@ -32,11 +32,15 @@ RSpec.describe MpvPhotoImport::Importer do
       stub_rails_env(environment)
       message = 'MPV photo import runs on staging only'
       message += " (current environment: #{environment})" unless environment == 'production'
+      error_class = if environment == 'production'
+                      RuntimeError
+                    else
+                      MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError
+                    end
       importer = described_class.new(csv_path: missing_csv)
 
       expect { importer.call }
-        .to raise_error(MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError,
-                        message)
+        .to raise_error(error_class, message) { |error| expect(error.class).to eq(error_class) }
       expect(Case.where.not(photo_url: nil)).not_to exist
       expect(CaseMpvPhotoReview.count).to eq(0)
     end
