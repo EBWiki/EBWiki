@@ -3,6 +3,8 @@
 require 'rails_helper'
 
 RSpec.describe MpvPhotoImport::Importer do
+  include RailsEnvHelper
+
   let(:csv_path) { Rails.root.join('spec/fixtures/files/mpv_import_sample.csv') }
   let(:california) { create(:state, name: 'California', ansi_code: 'CA') }
   let(:texas) { create(:state, name: 'Texas', ansi_code: 'TX') }
@@ -20,18 +22,47 @@ RSpec.describe MpvPhotoImport::Importer do
     create(:case, title: 'Kelly Exact', date: Date.new(2021, 3, 10), state: create(:state, name: 'Florida', ansi_code: 'FL'))
     create(:case, title: 'Nina Auto Two', date: Date.new(2021, 6, 18), state: california)
     create(:case, title: 'Paula Review Date', date: Date.new(2021, 8, 23), state: new_york)
+    stub_rails_env('staging')
   end
 
-  it 'refuses a direct call in production' do
-    allow(Rails.env).to receive(:production?).and_return(true)
+  %w[production development test review].each do |environment|
+    it "refuses a direct call in #{environment} before reading the CSV" do
+      # A missing file would raise Errno::ENOENT if the CSV were opened first.
+      missing_csv = Rails.root.join('tmp/mpv_import_missing.csv')
+      stub_rails_env(environment)
+      message = 'MPV photo import runs on staging only'
+      message += " (current environment: #{environment})" unless environment == 'production'
+      error_class = if environment == 'production'
+                      RuntimeError
+                    else
+                      MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError
+                    end
+      importer = described_class.new(csv_path: missing_csv)
 
-    expect { described_class.new(csv_path: csv_path).call }
-      .to raise_error(RuntimeError, /staging only/)
-    expect(Case.find_by(title: 'Maria Lopez').photo_url).to be_nil
+      expect { importer.call }
+        .to raise_error(error_class, message) { |error| expect(error.class).to eq(error_class) }
+      expect(Case.where.not(photo_url: nil)).not_to exist
+      expect(CaseMpvPhotoReview.count).to eq(0)
+    end
+  end
+
+  it 'checks Rails.env when call runs, not when the importer is built' do
+    importer = described_class.new(csv_path: csv_path)
+    stub_rails_env('production')
+
+    expect { importer.call }
+      .to raise_error(RuntimeError, 'MPV photo import runs on staging only')
+    expect(Case.where.not(photo_url: nil)).not_to exist
+  end
+
+  it 'does not accept an environment from the caller' do
+    expect { described_class.new(csv_path: csv_path, environment: 'staging') }
+      .to raise_error(ArgumentError, /unknown keyword: :environment/)
   end
 
   it 'imports the fixture with auto matches, review rows, and mugshot rejections' do
     report = described_class.new(csv_path: csv_path).call
+    expect(report.errors).to eq([])
 
     maria = Case.find_by(title: 'Maria Lopez')
     expect(maria.photo_url).to eq('https://example.com/photos/maria-lopez.jpg')
