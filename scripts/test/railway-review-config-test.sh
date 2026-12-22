@@ -61,4 +61,34 @@ expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-boolean-environment.toml"
 expect_rejected "$FIXTURES/staging-boolean-env-deploy.toml" "$ROOT/railway.review.toml" \
   "staging config (environment staging): [deploy] must be a table"
 
+STUB_DIR="$(mktemp -d)"
+trap 'rm -rf -- "$STUB_DIR"' EXIT
+cat > "$STUB_DIR/bundle" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$RELEASE_TEST_LOG"
+EOF
+chmod +x "$STUB_DIR/bundle"
+
+expect_release() {
+  local label="$1" expected_status="$2" expected_calls="$3" status=0
+  shift 3
+  : > "$STUB_DIR/calls"
+  env -u EBWIKI_RUN_RELEASE_MIGRATIONS -u RAILWAY_SERVICE_NAME \
+    PATH="$STUB_DIR:$PATH" RELEASE_TEST_LOG="$STUB_DIR/calls" "$@" \
+    bash "$ROOT/release-tasks.sh" > "$STUB_DIR/output" 2>&1 || status=$?
+  [[ "$status" == "$expected_status" && "$(cat "$STUB_DIR/calls")" == "$expected_calls" ]] \
+    || fail "$label (exit $status): $(cat "$STUB_DIR/output")"
+  pass "$label"
+}
+
+expect_release 'existing release still migrates by default' 0 'exec rails db:migrate'
+expect_release 'review web can run migrations' 0 'exec rails db:migrate' \
+  RAILWAY_SERVICE_NAME=ebwiki-web EBWIKI_RUN_RELEASE_MIGRATIONS=true
+expect_release 'review maps skips migrations with no flag' 0 '' RAILWAY_SERVICE_NAME=ebwiki-maps
+expect_release 'the environment flag skips migrations' 0 '' \
+  RAILWAY_SERVICE_NAME=ebwiki-web EBWIKI_RUN_RELEASE_MIGRATIONS=false
+expect_release 'review maps rejects an attempt to enable migrations' 1 '' \
+  RAILWAY_SERVICE_NAME=ebwiki-maps EBWIKI_RUN_RELEASE_MIGRATIONS=true
+expect_release 'invalid flag stops before Rails starts' 1 '' EBWIKI_RUN_RELEASE_MIGRATIONS=yes
+
 echo "All railway review config tests passed."

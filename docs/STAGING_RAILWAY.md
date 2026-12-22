@@ -90,6 +90,13 @@ revision.
 deliberately has no `preDeployCommand`, so each review service keeps the one in
 its dashboard.
 
+Set `EBWIKI_RUN_RELEASE_MIGRATIONS=false` as a Railway service variable for
+`ebwiki-maps`. The release script also defaults to skipping migrations on that
+service and rejects `true` there. `ebwiki-web` and staging keep running migrations
+when the variable is unset. Any value besides `true` or `false` stops the release
+before Rails runs. The flag controls only the release script. Railway still selects the
+Dockerfile and pre-deploy command from its service settings and configuration.
+
 Neither review branch has `railway.review.toml` yet, and neither service has a
 custom config path set today. Railway says services that never used config as
 code can't start using it, so check that the setting is offered for each service
