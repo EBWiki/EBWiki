@@ -7,11 +7,47 @@ const vm = require('node:vm');
 const scriptPath = path.join(__dirname, '../../app/assets/javascripts/rich_text_editor.js');
 const scriptSource = fs.readFileSync(scriptPath, 'utf8');
 
+function makeFakeTemplate() {
+  let currentHtml = '';
+  const template = {
+    get innerHTML() {
+      return currentHtml;
+    },
+    set innerHTML(value) {
+      currentHtml = String(value);
+    },
+    content: {
+      querySelectorAll(selector) {
+        assert.equal(selector, 'img, [data-trix-attachment]');
+        const matches = [];
+        const figurePattern = /<figure\b[^>]*\bdata-trix-attachment\b[^>]*>[\s\S]*?<\/figure>/gi;
+        const imgPattern = /<img\b[^>]*>/gi;
+        for (const pattern of [figurePattern, imgPattern]) {
+          const found = currentHtml.match(pattern) || [];
+          for (const snippet of found) {
+            matches.push({
+              remove() {
+                currentHtml = currentHtml.replace(snippet, '');
+              },
+            });
+          }
+        }
+        return matches;
+      },
+    },
+  };
+  return template;
+}
+
 function loadGuard() {
   const listeners = new Map();
   const fakeDocument = {
     addEventListener(type, fn) {
       listeners.set(type, fn);
+    },
+    createElement(tag) {
+      assert.equal(tag, 'template');
+      return makeFakeTemplate();
     },
   };
   vm.runInNewContext(scriptSource, { document: fakeDocument, WeakMap, Map });
@@ -90,6 +126,28 @@ test('allows restoring a single stored __proto__ attachment via undo but blocks 
   guard.dispatch('trix-attachment-add', { target, attachment: duplicate });
   assert.equal(duplicate.removed, true);
   assert.equal(attachments.length, 1);
+});
+
+test('strips images and Trix attachments from pasted HTML in trix-before-paste', () => {
+  const guard = loadGuard();
+  const paste = {
+    type: 'text/html',
+    html: '<p>Keep this text <img src="https://example.com/a.png"></p><figure data-trix-attachment="{}"><caption>cap</caption></figure>',
+  };
+
+  guard.dispatch('trix-before-paste', { paste });
+  assert.equal(paste.html, '<p>Keep this text </p>');
+});
+
+test('leaves plain-text pastes untouched in trix-before-paste', () => {
+  const guard = loadGuard();
+  const paste = {
+    type: 'text/plain',
+    string: 'Plain text <img src="x">',
+  };
+
+  guard.dispatch('trix-before-paste', { paste });
+  assert.equal(paste.string, 'Plain text <img src="x">');
 });
 
 test('prevents dropped or pasted files on trix-file-accept', () => {

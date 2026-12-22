@@ -65,6 +65,36 @@ RSpec.describe 'Case rich-text editing', type: :system do
       .to eq('Original community action')
   end
 
+  it 'strips pasted images before insertion so Undo restores the earlier text' do
+    visit "/cases/#{this_case.slug}/edit"
+    expect(page).to have_css("trix-editor[input='case_overview'] div", text: 'Original overview')
+
+    page.execute_script(<<~JS)
+      const editor = document.querySelector("trix-editor[input='case_overview']");
+      editor.focus();
+      editor.editor.setSelectedRange(editor.editor.getDocument().getLength() - 1);
+      const dt = new DataTransfer();
+      dt.setData('text/html', '<p> Pasted words <img src="https://example.com/new.png"></p>');
+      dt.setData('text/plain', ' Pasted words');
+      editor.dispatchEvent(new InputEvent('beforeinput', {
+        inputType: 'insertFromPaste',
+        dataTransfer: dt,
+        bubbles: true,
+        cancelable: true
+      }));
+    JS
+
+    expect(page).to have_css("trix-editor[input='case_overview']", text: 'Original overview')
+    expect(page).to have_css("trix-editor[input='case_overview']", text: 'Pasted words')
+    expect(page).to have_no_css("trix-editor[input='case_overview'] img")
+
+    toolbar_id = find("trix-editor[input='case_overview']")[:toolbar]
+    find("trix-toolbar##{toolbar_id} .trix-button--icon-undo").click
+
+    expect(page).to have_css("trix-editor[input='case_overview']", text: 'Original overview')
+    expect(page).to have_no_css("trix-editor[input='case_overview']", text: 'Pasted words')
+  end
+
   def toolbar_metrics_on_phone(path)
     page.driver.browser.execute_cdp(
       'Emulation.setDeviceMetricsOverride',
@@ -77,12 +107,22 @@ RSpec.describe 'Case rich-text editing', type: :system do
       Array.from(document.querySelectorAll('trix-toolbar')).map((toolbar) => {
         const row = toolbar.querySelector('.trix-button-row');
         const rowBox = row.getBoundingClientRect();
-        const outside = Array.from(row.querySelectorAll('.trix-button')).filter((button) => {
+        const buttons = Array.from(row.querySelectorAll('.trix-button'))
+          .filter((button) => !button.closest('.trix-button-group--file-tools'));
+        const hidden = buttons.filter((button) => {
           const box = button.getBoundingClientRect();
-          return box.width > 0 && (box.left < rowBox.left - 1 || box.right > rowBox.right + 1);
+          return box.width <= 0 || box.height <= 0;
+        }).map((button) => button.className);
+        const outside = buttons.filter((button) => {
+          const box = button.getBoundingClientRect();
+          return box.left < rowBox.left - 1 || box.right > rowBox.right + 1;
         }).map((button) => button.className);
         return {
-          fileTools: getComputedStyle(toolbar.querySelector('.trix-button-group--file-tools')).display,
+          buttonCount: buttons.length,
+          fileTools: getComputedStyle(
+            toolbar.querySelector('.trix-button-group--file-tools')
+          ).display,
+          hidden: hidden,
           overflow: row.scrollWidth - row.clientWidth,
           outside: outside
         };
@@ -99,7 +139,9 @@ RSpec.describe 'Case rich-text editing', type: :system do
       toolbars = toolbar_metrics_on_phone(form_path)
       expect(toolbars.size).to eq(3)
       toolbars.each do |toolbar|
+        expect(toolbar['buttonCount']).to be >= 13
         expect(toolbar['fileTools']).to eq('none')
+        expect(toolbar['hidden']).to be_empty
         expect(toolbar['overflow']).to be <= 1
         expect(toolbar['outside']).to be_empty
       end
