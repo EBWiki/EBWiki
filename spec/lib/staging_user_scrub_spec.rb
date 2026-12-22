@@ -57,7 +57,7 @@ RSpec.describe StagingUserScrub do
       end
 
       it 'refuses a same-name database on a different server before any writes' do
-        allow(described_class).to receive(:active_database_target).and_return(
+        allow(StagingUserScrub::TargetGuard).to receive(:active_target).and_return(
           host: 'prod-db.example.internal',
           db: User.connection.current_database,
           port: '5432'

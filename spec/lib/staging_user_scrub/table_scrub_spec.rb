@@ -96,7 +96,7 @@ RSpec.describe StagingUserScrub::TableScrub do
     end
 
     it 'refuses direct table scrub on a same-name database on a different server before any writes' do
-      allow(StagingUserScrub).to receive(:active_database_target).and_return(
+      allow(StagingUserScrub::TargetGuard).to receive(:active_target).and_return(
         host: 'prod-db.example.internal',
         db: ApplicationRecord.connection.current_database,
         port: '5432'
