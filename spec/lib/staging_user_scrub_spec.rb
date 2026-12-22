@@ -15,15 +15,23 @@ RSpec.describe StagingUserScrub do
 
   describe '#call' do
     context 'when Rails is running in staging' do
+      let(:env_keys) do
+        %w[STAGING_EXPECTED_POSTGRES_DB STAGING_EXPECTED_POSTGRES_HOST STAGING_EXPECTED_POSTGRES_PORT]
+      end
+
       around do |example|
-        previous = ENV.fetch('STAGING_EXPECTED_POSTGRES_DB', nil)
+        previous = env_keys.to_h { |key| [key, ENV.fetch(key, nil)] }
         example.run
       ensure
-        ENV['STAGING_EXPECTED_POSTGRES_DB'] = previous
+        previous.each { |key, value| ENV[key] = value }
       end
 
       before do
         allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('staging'))
+        target = described_class.active_database_target(User.connection)
+        ENV['STAGING_EXPECTED_POSTGRES_DB'] = target[:db]
+        ENV['STAGING_EXPECTED_POSTGRES_HOST'] = target[:host]
+        ENV['STAGING_EXPECTED_POSTGRES_PORT'] = nil
       end
 
       [nil, '', '   ', 'a-different-database'].each do |expected|
@@ -37,9 +45,42 @@ RSpec.describe StagingUserScrub do
         end
       end
 
-      it 'allows the scrub on the configured database' do
-        ENV['STAGING_EXPECTED_POSTGRES_DB'] = User.connection.current_database
+      [nil, '', '   ', 'other-server.example.internal'].each do |expected_host|
+        it "refuses before scrubbing when the configured host is #{expected_host.inspect}" do
+          ENV['STAGING_EXPECTED_POSTGRES_HOST'] = expected_host
+          scrub = described_class.new(environment: 'test')
+          expect(scrub).not_to receive(:scrub_all)
 
+          expect { scrub.call }.to raise_error(StagingUserScrub::RefusedError, /staging database/)
+          expect(user.reload.email).to eq('family@example.com')
+        end
+      end
+
+      it 'refuses a same-name database on a different server before any writes' do
+        allow(described_class).to receive(:active_database_target).and_return(
+          host: 'prod-db.example.internal',
+          db: User.connection.current_database,
+          port: '5432'
+        )
+        ENV['STAGING_EXPECTED_POSTGRES_DB'] = User.connection.current_database
+        ENV['STAGING_EXPECTED_POSTGRES_HOST'] = 'staging-db.example.internal'
+        scrub = described_class.new
+        expect(scrub).not_to receive(:scrub_all)
+
+        expect { scrub.call }.to raise_error(StagingUserScrub::RefusedError, /prod-db\.example\.internal/)
+        expect(user.reload.email).to eq('family@example.com')
+      end
+
+      it 'refuses before scrubbing when an expected port is set and does not match' do
+        ENV['STAGING_EXPECTED_POSTGRES_PORT'] = '65432'
+        scrub = described_class.new
+        expect(scrub).not_to receive(:scrub_all)
+
+        expect { scrub.call }.to raise_error(StagingUserScrub::RefusedError, /staging database/)
+        expect(user.reload.email).to eq('family@example.com')
+      end
+
+      it 'allows the scrub on the configured staging server and database' do
         described_class.new.call
         expect(user.reload.email).to eq("user-#{user.id}@example.invalid")
       end

@@ -14,6 +14,8 @@ class StagingUserScrub
   EMAIL_DOMAIN = 'example.invalid'
   ALLOWED_ENVIRONMENTS = %w[staging test].freeze
   EXPECTED_STAGING_DB_ENV = 'STAGING_EXPECTED_POSTGRES_DB'
+  EXPECTED_STAGING_HOST_ENV = 'STAGING_EXPECTED_POSTGRES_HOST'
+  EXPECTED_STAGING_PORT_ENV = 'STAGING_EXPECTED_POSTGRES_PORT'
   SCRUBBED_COLUMNS =
     "email = 'user-' || id || '@#{EMAIL_DOMAIN}', encrypted_password = '', " \
     'reset_password_token = NULL, reset_password_sent_at = NULL, ' \
@@ -36,13 +38,44 @@ class StagingUserScrub
   class RefusedError < StandardError; end
 
   def self.verify_staging_database!(connection:)
-    expected = ENV.fetch(EXPECTED_STAGING_DB_ENV, nil).to_s.strip
-    current = connection.current_database.to_s
-    return if expected.present? && current == expected
+    target = active_database_target(connection)
+    return if staging_target_matches?(target)
 
     raise RefusedError,
-          "Refusing to scrub: #{EXPECTED_STAGING_DB_ENV} is unset or does not match " \
-          "the active staging database (#{current.presence || 'unknown'})"
+          "Refusing to scrub: #{EXPECTED_STAGING_HOST_ENV}/#{EXPECTED_STAGING_DB_ENV} " \
+          "is unset or does not match the active staging database " \
+          "(#{target[:host].presence || 'unknown'}/#{target[:db].presence || 'unknown'})"
+  end
+
+  def self.active_database_target(connection)
+    {
+      host: active_connection_host(connection),
+      db: connection.current_database.to_s.strip,
+      port: active_connection_port(connection)
+    }
+  end
+
+  def self.staging_target_matches?(target)
+    expected_db = ENV.fetch(EXPECTED_STAGING_DB_ENV, nil).to_s.strip
+    expected_host = ENV.fetch(EXPECTED_STAGING_HOST_ENV, nil).to_s.strip.downcase
+    expected_port = ENV.fetch(EXPECTED_STAGING_PORT_ENV, nil).to_s.strip
+
+    expected_db.present? && target[:db] == expected_db &&
+      expected_host.present? && target[:host] == expected_host &&
+      (expected_port.blank? || target[:port] == expected_port)
+  end
+
+  def self.active_connection_host(connection)
+    raw = connection.respond_to?(:raw_connection) ? connection.raw_connection : nil
+    host = (raw.host if raw.respond_to?(:host)).presence || connection.pool.db_config.host
+    host.to_s.strip.downcase
+  end
+
+  def self.active_connection_port(connection)
+    raw = connection.respond_to?(:raw_connection) ? connection.raw_connection : nil
+    port = (raw.port if raw.respond_to?(:port)).presence ||
+           connection.pool.db_config.configuration_hash[:port]
+    port.to_s.strip
   end
 
   Report = Struct.new(:users, :real_emails, :usable_passwords, :open_tokens, :sign_in_ips,
