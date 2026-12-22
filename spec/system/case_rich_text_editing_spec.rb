@@ -65,17 +65,15 @@ RSpec.describe 'Case rich-text editing', type: :system do
       .to eq('Original community action')
   end
 
-  # trix.css loads after application.css, so the hide rule for the attach button
-  # must outrank its display: flex on every button group.
-  it 'hides the attach button and fits every toolbar button on a phone' do
+  def toolbar_metrics_on_phone(path)
     page.driver.browser.execute_cdp(
       'Emulation.setDeviceMetricsOverride',
       width: 390, height: 844, deviceScaleFactor: 1, mobile: true
     )
-    visit "/cases/#{this_case.slug}/edit"
+    visit path
     expect(page).to have_css('trix-toolbar .trix-button--icon-redo', count: 3)
 
-    toolbars = page.evaluate_script(<<~JS)
+    page.evaluate_script(<<~JS)
       Array.from(document.querySelectorAll('trix-toolbar')).map((toolbar) => {
         const row = toolbar.querySelector('.trix-button-row');
         const rowBox = row.getBoundingClientRect();
@@ -90,15 +88,22 @@ RSpec.describe 'Case rich-text editing', type: :system do
         };
       })
     JS
-
-    expect(toolbars.size).to eq(3)
-    toolbars.each do |toolbar|
-      expect(toolbar['fileTools']).to eq('none')
-      expect(toolbar['overflow']).to be <= 1
-      expect(toolbar['outside']).to be_empty
-    end
   ensure
     page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
+  end
+
+  # trix.css loads after application.css, so the hide rule for the attach button
+  # must outrank its display: flex on every button group.
+  it 'hides the attach button and fits every toolbar button on a phone' do
+    ["/cases/#{this_case.slug}/edit", '/cases/new'].each do |form_path|
+      toolbars = toolbar_metrics_on_phone(form_path)
+      expect(toolbars.size).to eq(3)
+      toolbars.each do |toolbar|
+        expect(toolbar['fileTools']).to eq('none')
+        expect(toolbar['overflow']).to be <= 1
+        expect(toolbar['outside']).to be_empty
+      end
+    end
   end
 
   it 'loads the case form without script errors in the browser console' do

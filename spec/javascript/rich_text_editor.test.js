@@ -1,0 +1,104 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+const scriptPath = path.join(__dirname, '../../app/assets/javascripts/rich_text_editor.js');
+const scriptSource = fs.readFileSync(scriptPath, 'utf8');
+
+function loadGuard() {
+  const listeners = new Map();
+  const fakeDocument = {
+    addEventListener(type, fn) {
+      listeners.set(type, fn);
+    },
+  };
+  vm.runInNewContext(scriptSource, { document: fakeDocument, WeakMap, Map });
+  return {
+    dispatch(type, event) {
+      const fn = listeners.get(type);
+      assert.ok(fn, `expected listener for ${type}`);
+      fn(event);
+    },
+  };
+}
+
+function makeAttachment(url, list) {
+  const attachment = {
+    removed: false,
+    getURL() {
+      return url;
+    },
+    remove() {
+      attachment.removed = true;
+      const idx = list.indexOf(attachment);
+      if (idx !== -1) list.splice(idx, 1);
+    },
+  };
+  return attachment;
+}
+
+function makeEditor(initialUrls) {
+  const attachments = [];
+  for (const url of initialUrls) {
+    attachments.push(makeAttachment(url, attachments));
+  }
+  const target = {
+    editor: {
+      getDocument() {
+        return {
+          getAttachments() {
+            return attachments.slice();
+          },
+        };
+      },
+    },
+  };
+  return { target, attachments };
+}
+
+test('blocks pasted attachments with Object.prototype property names like __proto__ and constructor', () => {
+  const guard = loadGuard();
+  const { target, attachments } = makeEditor([]);
+
+  guard.dispatch('trix-initialize', { target });
+
+  for (const dangerousUrl of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+    const pasted = makeAttachment(dangerousUrl, attachments);
+    attachments.push(pasted);
+    guard.dispatch('trix-attachment-add', { target, attachment: pasted });
+    assert.equal(pasted.removed, true, `expected ${dangerousUrl} to be removed`);
+  }
+  assert.equal(attachments.length, 0);
+});
+
+test('allows restoring a single stored __proto__ attachment via undo but blocks a duplicate paste', () => {
+  const guard = loadGuard();
+  const { target, attachments } = makeEditor(['__proto__']);
+
+  guard.dispatch('trix-initialize', { target });
+
+  // Simulate undo restoring the 1 stored copy
+  const restored = attachments[0];
+  guard.dispatch('trix-attachment-add', { target, attachment: restored });
+  assert.equal(restored.removed, false);
+
+  // Simulate pasting a second copy of __proto__
+  const duplicate = makeAttachment('__proto__', attachments);
+  attachments.push(duplicate);
+  guard.dispatch('trix-attachment-add', { target, attachment: duplicate });
+  assert.equal(duplicate.removed, true);
+  assert.equal(attachments.length, 1);
+});
+
+test('prevents dropped or pasted files on trix-file-accept', () => {
+  const guard = loadGuard();
+  let prevented = false;
+  guard.dispatch('trix-file-accept', {
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true);
+});

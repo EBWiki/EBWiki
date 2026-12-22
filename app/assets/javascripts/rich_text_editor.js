@@ -7,11 +7,11 @@
   var storedCounts = new WeakMap();
 
   function countsIn(editor) {
-    var counts = {};
+    var counts = new Map();
     editor.getDocument().getAttachments().forEach(function (attachment) {
       var url = attachment.getURL();
       if (url) {
-        counts[url] = (counts[url] || 0) + 1;
+        counts.set(url, (counts.get(url) || 0) + 1);
       }
     });
     return counts;
@@ -27,8 +27,9 @@
 
   document.addEventListener('trix-attachment-add', function (event) {
     var url = event.attachment.getURL();
-    var allowed = (storedCounts.get(event.target) || {})[url] || 0;
-    var present = countsIn(event.target.editor)[url] || 0;
+    var stored = storedCounts.get(event.target);
+    var allowed = stored ? (stored.get(url) || 0) : 0;
+    var present = countsIn(event.target.editor).get(url) || 0;
 
     if (!url || present > allowed) {
       event.attachment.remove();
