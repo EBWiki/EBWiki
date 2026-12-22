@@ -30,6 +30,8 @@ module BlankRichText
       next if @preserve_blank_rich_text
 
       attributes.flatten.each do |attribute|
+        next if persisted? && !will_save_change_to_attribute?(attribute)
+
         value = self[attribute]
         self[attribute] = nil if !value.nil? && BlankRichText.blank?(value)
       end
