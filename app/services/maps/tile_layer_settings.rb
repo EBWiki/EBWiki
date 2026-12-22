@@ -79,7 +79,7 @@ module Maps
     # @return [Boolean] true when the tiles come from one of OpenStreetMap's own hosts
     def openstreetmap?(template = url_template)
       host = TileTemplateExpansion.new(template).host
-      host.present? && host.match?(OPENSTREETMAP_HOST)
+      host.present? && host.delete_suffix('.').match?(OPENSTREETMAP_HOST)
     end
 
     private

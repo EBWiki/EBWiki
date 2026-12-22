@@ -15,12 +15,15 @@ RSpec.describe 'Case map', type: :system do
   around do |example|
     original_app = Capybara.app
     original_tile_url = ENV.fetch('CASE_MAP_TILE_URL', nil)
+    original_tile_attribution = ENV.fetch('CASE_MAP_TILE_ATTRIBUTION', nil)
     Capybara.app = CaseMapTileStub.app
     ENV['CASE_MAP_TILE_URL'] = CaseMapTileStub::URL_TEMPLATE
+    ENV['CASE_MAP_TILE_ATTRIBUTION'] = nil
     example.run
   ensure
     Capybara.app = original_app
     ENV['CASE_MAP_TILE_URL'] = original_tile_url
+    ENV['CASE_MAP_TILE_ATTRIBUTION'] = original_tile_attribution
   end
 
   before do

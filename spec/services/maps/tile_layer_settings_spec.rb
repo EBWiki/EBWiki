@@ -51,6 +51,13 @@ RSpec.describe Maps::TileLayerSettings do
       expect(settings).to be_openstreetmap
     end
 
+    it 'keeps the OpenStreetMap credit when the tile host ends with a dot' do
+      settings = described_class.new(url_template: 'https://tile.openstreetmap.org./{z}/{x}/{y}.png',
+                                     attribution_html: 'Someone else')
+
+      expect(settings.attribution_html).to eq(described_class::DEFAULT_ATTRIBUTION)
+    end
+
     it 'lets another https host replace the credit' do
       settings = described_class.new(url_template: 'https://tiles.example.com/{z}/{x}/{y}.png',
                                      attribution_html: 'Example tiles')

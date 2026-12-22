@@ -16,6 +16,9 @@ RSpec.describe 'maps/index.html.erb', type: :view do
   end
 
   it 'renders a labelled map container with its settings' do
+    allow(ENV).to receive(:[]).and_call_original
+    allow(ENV).to receive(:[]).with('CASE_MAP_TILE_URL').and_return(nil)
+
     render
 
     container = Capybara.string(rendered).find('#map-container')
