@@ -64,8 +64,14 @@ RSpec.describe 'Versions revert', type: :request, versioning: true do
           expect(this_case.overview).to eq('<div><br></div>')
         end
 
+        it 'allows subsequent unrelated updates while preserving the restored legacy overview' do
+          expect(this_case.reload.update(blurb: 'Follow-up blurb')).to be(true)
+          expect(this_case.reload.blurb).to eq('Follow-up blurb')
+          expect(this_case.overview).to eq('<div><br></div>')
+        end
+
         it 'still rejects newly submitted markup-only overview HTML on normal updates' do
-          expect(this_case.reload.update(overview: '<div><br></div>')).to be(false)
+          expect(this_case.reload.update(overview: '<p><br></p>')).to be(false)
           expect(this_case.errors[:overview]).to include('An overview of the case is required')
         end
       end
