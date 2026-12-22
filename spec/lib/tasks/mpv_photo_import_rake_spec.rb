@@ -28,11 +28,13 @@ describe 'mpv_photo_import:run' do
   %w[production development test review].each do |environment|
     it "refuses to run in #{environment} before reading CSV_PATH" do
       stub_rails_env(environment)
+      message = 'MPV photo import runs on staging only'
+      message += " (current environment: #{environment})" unless environment == 'production'
       # With CSV_PATH unset, a CSV_PATH check that ran first would abort with its own message.
       ENV.delete('CSV_PATH')
 
       expect { rake['mpv_photo_import:run'].invoke }
-        .to raise_error(SystemExit, /staging only \(current environment: #{environment}\)/)
+        .to raise_error(SystemExit, message)
       expect(MpvPhotoImport::Importer).not_to have_received(:new)
     end
   end

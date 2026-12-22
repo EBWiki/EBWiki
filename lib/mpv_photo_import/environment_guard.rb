@@ -15,7 +15,7 @@ module MpvPhotoImport
     DENIED_MESSAGE = 'MPV photo import runs on staging only'
 
     # Raised by +ensure_allowed!+ when the environment is not staging.
-    class EnvironmentNotAllowedError < StandardError; end
+    class EnvironmentNotAllowedError < RuntimeError; end
 
     # Each method reads Rails.env itself, so no caller can supply a different name.
     def self.allowed?
@@ -23,7 +23,10 @@ module MpvPhotoImport
     end
 
     def self.denied_message
-      "#{DENIED_MESSAGE} (current environment: #{Rails.env})"
+      environment = Rails.env.to_s
+      return DENIED_MESSAGE if environment == 'production'
+
+      "#{DENIED_MESSAGE} (current environment: #{environment})"
     end
 
     def self.ensure_allowed!

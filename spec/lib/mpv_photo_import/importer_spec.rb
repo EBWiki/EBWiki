@@ -30,11 +30,13 @@ RSpec.describe MpvPhotoImport::Importer do
       # A missing file would raise Errno::ENOENT if the CSV were opened first.
       missing_csv = Rails.root.join('tmp/mpv_import_missing.csv')
       stub_rails_env(environment)
+      message = 'MPV photo import runs on staging only'
+      message += " (current environment: #{environment})" unless environment == 'production'
       importer = described_class.new(csv_path: missing_csv)
 
       expect { importer.call }
         .to raise_error(MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError,
-                        /staging only \(current environment: #{environment}\)/)
+                        message)
       expect(Case.where.not(photo_url: nil)).not_to exist
       expect(CaseMpvPhotoReview.count).to eq(0)
     end
@@ -45,8 +47,7 @@ RSpec.describe MpvPhotoImport::Importer do
     stub_rails_env('production')
 
     expect { importer.call }
-      .to raise_error(MpvPhotoImport::EnvironmentGuard::EnvironmentNotAllowedError,
-                      /current environment: production/)
+      .to raise_error(RuntimeError, 'MPV photo import runs on staging only')
     expect(Case.where.not(photo_url: nil)).not_to exist
   end
 
