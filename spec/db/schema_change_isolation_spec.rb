@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'timeout'
 
 RSpec.describe SchemaChangeIsolation do
   describe '.reset!' do
@@ -44,7 +45,7 @@ RSpec.describe SchemaChangeIsolation do
         end
       end
 
-      leased.pop
+      Timeout.timeout(10) { leased.pop }
       expect(other_conn).not_to eq(current_conn)
       allow(current_conn).to receive(:clear_cache!).and_call_original
 
@@ -54,7 +55,7 @@ RSpec.describe SchemaChangeIsolation do
       expect(other_conn).not_to have_received(:clear_cache!)
     ensure
       release << true
-      worker&.join
+      Timeout.timeout(10) { worker&.value }
     end
   end
 
