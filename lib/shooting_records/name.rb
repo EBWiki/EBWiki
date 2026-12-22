@@ -12,8 +12,7 @@ module ShootingRecords
                  .gsub(/(?<=\p{Latin})\p{Mn}+/, '')
                  .unicode_normalize(:nfc)
                  .downcase
-      words = text.gsub(/[^\p{L}\p{M}\p{N}]+/, ' ').split
-                  .select { |word| word.match?(/[\p{L}\p{N}]/) }
+      words = text.gsub(/[^\p{L}\p{M}\p{N}]+/, ' ').split.grep(/[\p{L}\p{N}]/)
       words.reject { |word| SUFFIXES.include?(word) }.join(' ')
     end
   end
