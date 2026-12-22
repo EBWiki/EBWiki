@@ -7,12 +7,12 @@ describe 'mpv_photo_import:run' do
 
   let(:rake) { Rake::Application.new }
   let(:report) { MpvPhotoImport::Report.new }
+  let(:importer) { instance_double(MpvPhotoImport::Importer, call: report) }
 
   before do
     Rake.application = rake
     Rake::Task.define_task(:environment)
     load Rails.root.join('lib/tasks/mpv_photo_import.rake')
-    importer = instance_double(MpvPhotoImport::Importer, call: report)
     allow(MpvPhotoImport::Importer).to receive(:new).and_return(importer)
     stub_rails_env('staging')
   end
@@ -40,6 +40,7 @@ describe 'mpv_photo_import:run' do
   it 'runs the importer in staging with the CSV_PATH file' do
     expect { rake['mpv_photo_import:run'].invoke }.to output.to_stdout
     expect(MpvPhotoImport::Importer).to have_received(:new).with(csv_path: '/tmp/mpv.csv')
+    expect(importer).to have_received(:call).once
   end
 
   it 'prints the counts and succeeds when no row failed' do
