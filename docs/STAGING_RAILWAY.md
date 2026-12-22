@@ -95,10 +95,11 @@ deployment before the review app starts or any migrations run.
 
 Set `EBWIKI_RUN_RELEASE_MIGRATIONS=false` as a Railway service variable for
 `ebwiki-maps`. The release script also defaults to skipping migrations on that
-service and rejects `true` there. `ebwiki-web` and staging keep running migrations
-when the variable is unset. Any value besides `true` or `false` stops the release
-before Rails runs. The flag controls only the release script. Railway still selects the
-Dockerfile and pre-deploy command from its service settings and configuration.
+service and rejects `true` there. In opted-in review deployments, `ebwiki-web`
+runs migrations by default and an invalid value stops the release before Rails
+runs. Standard staging and Heroku release commands always attempt migrations,
+regardless of this variable. Railway still selects the Dockerfile and pre-deploy
+command from its service settings and configuration.
 
 Neither review branch has `railway.review.toml` yet, and neither service has a
 custom config path set today. Railway says services that never used config as
@@ -106,27 +107,30 @@ code can't start using it, so check that the setting is offered for each service
 before relying on it. Roll it out per service, in this order, before its branch
 pulls in `main`:
 
-1. Land `railway.review.toml` and the updated `release-tasks.sh` on the branch
-   the service deploys and let that deploy finish. Check that it is healthy
-   and write down its commit SHA on the ticket as the **fallback revision**: it
-   has `railway.review.toml` and no root `railway.toml`. If no such deployment
-   is verified and recorded, stop here.
+1. Record the current saved dashboard settings. Land `railway.review.toml`,
+   `Dockerfile.review`, and the updated `release-tasks.sh` on the branch the
+   service deploys before it takes in the root `railway.toml`. Let the deploy
+   finish under the saved settings. Record its healthy deployment and full
+   commit SHA as the **fallback candidate**.
 2. On the service's settings page, set the custom config file to
    `/railway.review.toml` (Railway wants the absolute path in the repo). If the
    setting isn't offered, stop: the dashboard settings stay in charge and this
    file does nothing for that service.
 3. On that service only, set `EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true` when
-   ready to activate. Redeploy, then compare the active deployment's builder, Dockerfile, start
-   command, pre-deploy command and health check with the table above.
-   `ebwiki-web`'s last build used Railpack while its saved builder is
-   Dockerfile, so settle that before bringing in `main`.
+   ready to activate. Deploy the exact fallback candidate SHA with the custom
+   config path and the flag on. Verify the active deployment's full SHA,
+   health, builder, Dockerfile, start command, pre-deploy command, and health
+   check against the recorded SHA and the table above. Record that successful
+   deployment on the ticket as the **verified fallback**. If the candidate
+   cannot be deployed and verified under those settings, stop and restore the
+   previous dashboard settings before bringing in `main`. A deployment of a
+   different SHA cannot verify this candidate.
 4. Only then merge `main` into the branch.
 
 Turning the flag off prevents subsequent deployments using the review config.
 It does not stop a deployment that is already serving traffic. To roll back,
-redeploy the verified fallback revision from step 1. While the custom path is
-set, keep the flag on for that rollback and use a revision with both files. Never
-redeploy an older revision with the path still set: the file would be missing.
+redeploy the exact fallback SHA verified in step 3. Keep the custom path and
+flag on for that rollback and confirm the SHA and health after redeploying.
 Clearing the path while the deployed revision has the root `railway.toml` would
 hand the service to it, so restore the previous saved settings and redeploy the
 fallback revision first. Clear the custom path only when both hold: that rollback is

@@ -89,14 +89,11 @@ expect_release() {
 }
 
 expect_release 'existing release still migrates by default' 0 'exec rails db:migrate' standard
-expect_release 'review web can run migrations' 0 'exec rails db:migrate' standard \
-  RAILWAY_SERVICE_NAME=ebwiki-web EBWIKI_RUN_RELEASE_MIGRATIONS=true
-expect_release 'review maps skips migrations with no flag' 0 '' standard RAILWAY_SERVICE_NAME=ebwiki-maps
-expect_release 'the environment flag skips migrations' 0 '' standard \
-  RAILWAY_SERVICE_NAME=ebwiki-web EBWIKI_RUN_RELEASE_MIGRATIONS=false
-expect_release 'review maps rejects an attempt to enable migrations' 1 '' standard \
-  RAILWAY_SERVICE_NAME=ebwiki-maps EBWIKI_RUN_RELEASE_MIGRATIONS=true
-expect_release 'invalid flag stops before Rails starts' 1 '' standard EBWIKI_RUN_RELEASE_MIGRATIONS=yes
+expect_release 'standard release still migrates with the waiver set' 0 'exec rails db:migrate' standard \
+  EBWIKI_RUN_RELEASE_MIGRATIONS=false
+expect_release 'review service variables alone do not waive migrations' 0 'exec rails db:migrate' standard \
+  RAILWAY_PROJECT_NAME=ebwiki-friendly-photos-review RAILWAY_SERVICE_NAME=ebwiki-maps \
+  EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true EBWIKI_RUN_RELEASE_MIGRATIONS=false
 
 REVIEW_PROJECT=RAILWAY_PROJECT_NAME=ebwiki-friendly-photos-review
 REVIEW_OPT_IN=EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true
@@ -112,6 +109,10 @@ expect_release 'review configuration stays off on other services' 1 '' review \
   "$REVIEW_PROJECT" RAILWAY_SERVICE_NAME=ebwiki "$REVIEW_OPT_IN"
 expect_release 'opted-in review web runs migrations' 0 'exec rails db:migrate' review \
   "$REVIEW_PROJECT" RAILWAY_SERVICE_NAME=ebwiki-web "$REVIEW_OPT_IN"
+expect_release 'opted-in review web can skip migrations explicitly' 0 '' review \
+  "$REVIEW_PROJECT" RAILWAY_SERVICE_NAME=ebwiki-web "$REVIEW_OPT_IN" EBWIKI_RUN_RELEASE_MIGRATIONS=false
+expect_release 'opted-in review rejects an invalid migration flag' 1 '' review \
+  "$REVIEW_PROJECT" RAILWAY_SERVICE_NAME=ebwiki-web "$REVIEW_OPT_IN" EBWIKI_RUN_RELEASE_MIGRATIONS=yes
 expect_release 'opted-in review maps skips migrations' 0 '' review \
   "$REVIEW_PROJECT" RAILWAY_SERVICE_NAME=ebwiki-maps "$REVIEW_OPT_IN"
 expect_release 'opted-in review maps still rejects migrations' 1 '' review \

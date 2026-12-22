@@ -6,6 +6,7 @@
 # or production on every deploy.
 set -euo pipefail
 
+run_migrations=true
 if [[ "${1:-}" == "--railway-review" ]]; then
   case "${RAILWAY_PROJECT_NAME:-}:${RAILWAY_SERVICE_NAME:-}" in
     ebwiki-friendly-photos-review:ebwiki-web|ebwiki-friendly-photos-review:ebwiki-maps) ;;
@@ -19,14 +20,15 @@ if [[ "${1:-}" == "--railway-review" ]]; then
     echo 'Set EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true to activate the review configuration' >&2
     exit 1
   fi
-fi
 
-run_migrations="${EBWIKI_RUN_RELEASE_MIGRATIONS-true}"
-if [[ "${RAILWAY_SERVICE_NAME:-}" == "ebwiki-maps" ]]; then
-  run_migrations="${EBWIKI_RUN_RELEASE_MIGRATIONS-false}"
-  if [[ "$run_migrations" == "true" ]]; then
-    echo 'ebwiki-maps must not run release migrations' >&2
-    exit 1
+  if [[ "$RAILWAY_SERVICE_NAME" == "ebwiki-maps" ]]; then
+    run_migrations="${EBWIKI_RUN_RELEASE_MIGRATIONS-false}"
+    if [[ "$run_migrations" == "true" ]]; then
+      echo 'ebwiki-maps must not run release migrations' >&2
+      exit 1
+    fi
+  else
+    run_migrations="${EBWIKI_RUN_RELEASE_MIGRATIONS-true}"
   fi
 fi
 
