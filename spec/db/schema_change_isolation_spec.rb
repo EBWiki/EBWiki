@@ -4,18 +4,57 @@ require 'rails_helper'
 
 RSpec.describe SchemaChangeIsolation do
   describe '.reset!' do
-    it 'clears the cache of every pooled connection and every model column cache' do
-      connections = Array.new(2) do
-        instance_double(ActiveRecord::ConnectionAdapters::PostgreSQLAdapter, clear_cache!: nil)
-      end
+    it 'clears only the current and idle connections under pool.synchronize and resets model columns' do
+      current_conn = instance_double(ActiveRecord::ConnectionAdapters::PostgreSQLAdapter,
+                                     in_use?: true, clear_cache!: nil)
+      idle_conn = instance_double(ActiveRecord::ConnectionAdapters::PostgreSQLAdapter,
+                                  in_use?: false, clear_cache!: nil)
+      other_thread_conn = instance_double(ActiveRecord::ConnectionAdapters::PostgreSQLAdapter,
+                                          in_use?: true, clear_cache!: nil)
       pool = instance_double(ActiveRecord::ConnectionAdapters::ConnectionPool,
-                             connections: connections)
+                             active_connection?: true,
+                             active_connection: current_conn,
+                             connections: [current_conn, idle_conn, other_thread_conn])
+      allow(pool).to receive(:synchronize).and_yield
       model = class_double(Case, reset_column_information: nil)
 
       described_class.reset!(pool: pool, models: [model])
 
-      expect(connections).to all(have_received(:clear_cache!))
+      expect(pool).to have_received(:synchronize)
+      expect(current_conn).to have_received(:clear_cache!)
+      expect(idle_conn).to have_received(:clear_cache!)
+      expect(other_thread_conn).not_to have_received(:clear_cache!)
       expect(model).to have_received(:reset_column_information)
+    end
+
+    it 'does not touch a connection leased by another thread in the real pool' do
+      pool = ActiveRecord::Base.connection_pool
+      current_conn = pool.lease_connection
+      other_conn = nil
+      leased = Queue.new
+      release = Queue.new
+
+      worker = Thread.new do
+        pool.with_connection do |conn|
+          other_conn = conn
+          allow(conn).to receive(:clear_cache!).and_call_original
+          leased << true
+          release.pop
+          conn.select_value('SELECT 1')
+        end
+      end
+
+      leased.pop
+      expect(other_conn).not_to eq(current_conn)
+      allow(current_conn).to receive(:clear_cache!).and_call_original
+
+      described_class.reset!(pool: pool, models: [])
+
+      expect(current_conn).to have_received(:clear_cache!)
+      expect(other_conn).not_to have_received(:clear_cache!)
+    ensure
+      release << true
+      worker&.join
     end
   end
 
@@ -52,12 +91,29 @@ RSpec.describe SchemaChangeIsolation do
     end
 
     def find_in_transaction(id)
-      probe_model.transaction { probe_model.find(id) }
+      probe_model.transaction do
+        expect(connection.open_transactions).to be > 0
+        probe_model.find(id)
+      end
+    end
+
+    def cached_probe_statements_count
+      connection.select_value(<<~SQL.squish).to_i
+        SELECT count(*)
+        FROM pg_prepared_statements
+        WHERE statement LIKE '%schema_change_isolation_probes%'
+      SQL
     end
 
     it 'fails without a reset, which is the CI failure this guards against' do
+      expect(connection.prepared_statements).to be(true),
+        'Expected PostgreSQL prepared_statements to be enabled for the stale-plan negative control'
+
       probe = probe_model.create!(label: 1)
       find_in_transaction(probe.id)
+      expect(cached_probe_statements_count).to be > 0,
+        'Expected PostgreSQL to cache a prepared statement for the probe lookup before ALTER TABLE'
+
       rewrite_label_column
 
       expect { find_in_transaction(probe.id) }

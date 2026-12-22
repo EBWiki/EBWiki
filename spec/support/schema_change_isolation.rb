@@ -7,17 +7,25 @@
 # outside a transaction, so the next spec that loads a Case inside one
 # (user.follow, a save) fails at random, depending on the seed.
 #
-# SchemaChangeIsolation.reset! drops the prepared statements and schema cache
-# of every pooled connection (a feature spec's server thread can hold its own),
-# and the column information every model holds, so the next spec starts from
-# the current schema.
+# SchemaChangeIsolation.reset! acquires the connection pool lock, clears the
+# prepared statements and schema cache of the current execution context's
+# active connection and any idle pooled connections without touching
+# connections leased by other threads, and resets every model's cached column
+# information so the next spec starts from the current schema.
 module SchemaChangeIsolation
   SPEC_PATH = %r{/spec/db/}
 
   module_function
 
   def reset!(pool: ActiveRecord::Base.connection_pool, models: ActiveRecord::Base.descendants)
-    pool.connections.each(&:clear_cache!)
+    pool.synchronize do
+      current = pool.active_connection if pool.active_connection?
+      pool.connections.each do |connection|
+        next if connection.in_use? && connection != current
+
+        connection.clear_cache!
+      end
+    end
     models.each(&:reset_column_information)
   end
 end
