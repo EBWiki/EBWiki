@@ -15,12 +15,20 @@ RSpec.describe StagingUserScrub do
 
   describe '#call' do
     context 'when Rails is running in staging' do
-      before { allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('staging')) }
+      around do |example|
+        previous = ENV.fetch('STAGING_EXPECTED_POSTGRES_DB', nil)
+        example.run
+      ensure
+        ENV['STAGING_EXPECTED_POSTGRES_DB'] = previous
+      end
 
-      [nil, '', 'a-different-database'].each do |expected|
+      before do
+        allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('staging'))
+      end
+
+      [nil, '', '   ', 'a-different-database'].each do |expected|
         it "refuses before scrubbing when the configured database is #{expected.inspect}" do
-          allow(ENV).to receive(:[]).and_call_original
-          allow(ENV).to receive(:[]).with('STAGING_EXPECTED_POSTGRES_DB').and_return(expected)
+          ENV['STAGING_EXPECTED_POSTGRES_DB'] = expected
           scrub = described_class.new(environment: 'test')
           expect(scrub).not_to receive(:scrub_all)
 
@@ -30,8 +38,7 @@ RSpec.describe StagingUserScrub do
       end
 
       it 'allows the scrub on the configured database' do
-        allow(ENV).to receive(:[]).and_call_original
-        allow(ENV).to receive(:[]).with('STAGING_EXPECTED_POSTGRES_DB').and_return(User.connection.current_database)
+        ENV['STAGING_EXPECTED_POSTGRES_DB'] = User.connection.current_database
 
         described_class.new.call
         expect(user.reload.email).to eq("user-#{user.id}@example.invalid")

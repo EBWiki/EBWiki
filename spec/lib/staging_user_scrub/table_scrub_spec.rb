@@ -50,4 +50,39 @@ RSpec.describe StagingUserScrub::TableScrub do
     expect { scrub.call }.not_to raise_error
     expect(scrub.leftover).to eq(0)
   end
+
+  context 'when Rails is running in staging' do
+    around do |example|
+      previous = ENV.fetch('STAGING_EXPECTED_POSTGRES_DB', nil)
+      example.run
+    ensure
+      ENV['STAGING_EXPECTED_POSTGRES_DB'] = previous
+    end
+
+    before do
+      allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('staging'))
+    end
+
+    [nil, '', '   ', 'a-different-database'].each do |expected|
+      it "refuses direct table scrub when the configured database is #{expected.inspect}" do
+        ENV['STAGING_EXPECTED_POSTGRES_DB'] = expected
+        row = versions.create!(item_type: 'Case', item_id: 1, event: 'update', ip: '198.51.100.4')
+        scrub = described_class.new(table: 'versions', label: 'edit-history IPs',
+                                    values: { ip: nil })
+
+        expect { scrub.call }.to raise_error(StagingUserScrub::RefusedError, /staging database/)
+        expect(row.reload.ip.to_s).to eq('198.51.100.4')
+      end
+    end
+
+    it 'allows direct table scrub on the configured database' do
+      ENV['STAGING_EXPECTED_POSTGRES_DB'] = ApplicationRecord.connection.current_database
+      row = versions.create!(item_type: 'Case', item_id: 1, event: 'update', ip: '198.51.100.4')
+      scrub = described_class.new(table: 'versions', label: 'edit-history IPs',
+                                  values: { ip: nil })
+
+      scrub.call
+      expect(row.reload.ip).to be_nil
+    end
+  end
 end

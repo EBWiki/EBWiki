@@ -13,6 +13,7 @@ require_relative 'staging_user_scrub/table_scrub'
 class StagingUserScrub
   EMAIL_DOMAIN = 'example.invalid'
   ALLOWED_ENVIRONMENTS = %w[staging test].freeze
+  EXPECTED_STAGING_DB_ENV = 'STAGING_EXPECTED_POSTGRES_DB'
   SCRUBBED_COLUMNS =
     "email = 'user-' || id || '@#{EMAIL_DOMAIN}', encrypted_password = '', " \
     'reset_password_token = NULL, reset_password_sent_at = NULL, ' \
@@ -33,6 +34,16 @@ class StagingUserScrub
   ].freeze
 
   class RefusedError < StandardError; end
+
+  def self.verify_staging_database!(connection:)
+    expected = ENV.fetch(EXPECTED_STAGING_DB_ENV, nil).to_s.strip
+    current = connection.current_database.to_s
+    return if expected.present? && current == expected
+
+    raise RefusedError,
+          "Refusing to scrub: #{EXPECTED_STAGING_DB_ENV} is unset or does not match " \
+          "the active staging database (#{current.presence || 'unknown'})"
+  end
 
   Report = Struct.new(:users, :real_emails, :usable_passwords, :open_tokens, :sign_in_ips,
                       :other_records, keyword_init: true) do
@@ -98,10 +109,7 @@ class StagingUserScrub
   end
 
   def verify_staging_database
-    expected = ENV['STAGING_EXPECTED_POSTGRES_DB']
-    return if expected.present? && @users.klass.connection.current_database == expected
-
-    raise RefusedError, 'Refusing to scrub: staging database is unconfigured or does not match the active connection'
+    self.class.verify_staging_database!(connection: @users.klass.connection)
   end
 
   def update_users(assignments)
