@@ -12,6 +12,7 @@ STAGING_DOCKERFILE = "Dockerfile.railway"
 REVIEW_DOCKERFILE = "Dockerfile.review"
 PUMA_START = "bundle exec puma -C config/puma.rb"
 BUILDER = "DOCKERFILE"
+REVIEW_PREDEPLOY = ["bash release-tasks.sh --railway-review"]
 
 
 def load(path):
@@ -74,9 +75,10 @@ def review_problems(config):
         path = build.get("dockerfilePath")
         if (top or path is not None) and path != REVIEW_DOCKERFILE:
             problems.append(f"review config ({label}) must build {REVIEW_DOCKERFILE}")
-        if "preDeployCommand" in deploy:
+        predeploy = deploy.get("preDeployCommand")
+        if (top or "preDeployCommand" in deploy) and predeploy != REVIEW_PREDEPLOY:
             problems.append(
-                f"review config ({label}) must not set preDeployCommand (each service keeps its own)"
+                f"review config ({label}) must run release-tasks.sh --railway-review before deploy"
             )
         start = deploy.get("startCommand")
         if (top or start is not None) and start != PUMA_START:

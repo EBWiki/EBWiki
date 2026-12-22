@@ -6,6 +6,21 @@
 # or production on every deploy.
 set -euo pipefail
 
+if [[ "${1:-}" == "--railway-review" ]]; then
+  case "${RAILWAY_PROJECT_NAME:-}:${RAILWAY_SERVICE_NAME:-}" in
+    ebwiki-friendly-photos-review:ebwiki-web|ebwiki-friendly-photos-review:ebwiki-maps) ;;
+    *)
+      echo 'Review configuration requires an EBWiki Railway review service' >&2
+      exit 1
+      ;;
+  esac
+
+  if [[ "${EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG:-}" != "true" ]]; then
+    echo 'Set EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true to activate the review configuration' >&2
+    exit 1
+  fi
+fi
+
 run_migrations="${EBWIKI_RUN_RELEASE_MIGRATIONS-true}"
 if [[ "${RAILWAY_SERVICE_NAME:-}" == "ebwiki-maps" ]]; then
   run_migrations="${EBWIKI_RUN_RELEASE_MIGRATIONS-false}"

@@ -61,13 +61,13 @@ pre-deploy command.
 
 The review services read **`railway.review.toml`** instead:
 
-Expected settings, as saved in Railway on 2026-12-13 (check them again before a
-rollout; a probe that disappears or changes is a regression):
+Expected settings after opting in. Recheck the current service settings before
+rollout, including each health check.
 
 | Service | Project | Config file | Builder | Dockerfile | Start | Pre-deploy | Health check |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ebwiki-web` | `ebwiki-friendly-photos-review` | `/railway.review.toml` | Dockerfile | `Dockerfile.review` | `bundle exec puma -C config/puma.rb` | `bash release-tasks.sh` (dashboard) | none |
-| `ebwiki-maps` | `ebwiki-friendly-photos-review` | `/railway.review.toml` | Dockerfile | `Dockerfile.review` | `bundle exec puma -C config/puma.rb` | `echo skip-migrate` (dashboard) | `/up` |
+| `ebwiki-web` | `ebwiki-friendly-photos-review` | `/railway.review.toml` | Dockerfile | `Dockerfile.review` | `bundle exec puma -C config/puma.rb` | `bash release-tasks.sh --railway-review` (migrate after opt-in) | none |
+| `ebwiki-maps` | `ebwiki-friendly-photos-review` | `/railway.review.toml` | Dockerfile | `Dockerfile.review` | `bundle exec puma -C config/puma.rb` | `bash release-tasks.sh --railway-review` (skip migrations after opt-in) | `/up` |
 | `ebwiki` (staging) | `ebwiki` | `/railway.toml` (default) | Dockerfile | `Dockerfile.railway` | `bundle exec puma -C config/puma.rb` | `bash release-tasks.sh` | `/up` |
 
 For staging, `railway.toml` overrides what is saved in the dashboard, and the
@@ -86,9 +86,12 @@ change the saved settings (or `.railway/railway.ts`) to match. Rollback either
 way: put back the saved values in this table and redeploy the last verified
 revision.
 
-`railway.review.toml` sets `Dockerfile.review` and the Puma start command, and
-deliberately has no `preDeployCommand`, so each review service keeps the one in
-its dashboard.
+`railway.review.toml` sets `Dockerfile.review`, the Puma start command, and a
+pre-deploy check. The check permits a new deployment only in the
+`ebwiki-friendly-photos-review` project on `ebwiki-web` or `ebwiki-maps`, and
+only when `EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true` is set on that service.
+If the flag is missing or off, Railway may build the image but stops the
+deployment before the review app starts or any migrations run.
 
 Set `EBWIKI_RUN_RELEASE_MIGRATIONS=false` as a Railway service variable for
 `ebwiki-maps`. The release script also defaults to skipping migrations on that
@@ -103,8 +106,8 @@ code can't start using it, so check that the setting is offered for each service
 before relying on it. Roll it out per service, in this order, before its branch
 pulls in `main`:
 
-1. Land `railway.review.toml` on the branch the service deploys (cherry-pick or
-   merge this file only) and let that deploy finish. Check that it is healthy
+1. Land `railway.review.toml` and the updated `release-tasks.sh` on the branch
+   the service deploys and let that deploy finish. Check that it is healthy
    and write down its commit SHA on the ticket as the **fallback revision**: it
    has `railway.review.toml` and no root `railway.toml`. If no such deployment
    is verified and recorded, stop here.
@@ -112,14 +115,17 @@ pulls in `main`:
    `/railway.review.toml` (Railway wants the absolute path in the repo). If the
    setting isn't offered, stop: the dashboard settings stay in charge and this
    file does nothing for that service.
-3. Redeploy, then compare the active deployment's builder, Dockerfile, start
+3. On that service only, set `EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true` when
+   ready to activate. Redeploy, then compare the active deployment's builder, Dockerfile, start
    command, pre-deploy command and health check with the table above.
    `ebwiki-web`'s last build used Railpack while its saved builder is
    Dockerfile, so settle that before bringing in `main`.
 4. Only then merge `main` into the branch.
 
-Rollback: while the custom path is set, redeploy only a revision that contains
-`railway.review.toml`, normally the fallback revision from step 1. Never
+Turning the flag off prevents subsequent deployments using the review config.
+It does not stop a deployment that is already serving traffic. To roll back,
+redeploy the verified fallback revision from step 1. While the custom path is
+set, keep the flag on for that rollback and use a revision with both files. Never
 redeploy an older revision with the path still set: the file would be missing.
 Clearing the path while the deployed revision has the root `railway.toml` would
 hand the service to it, so restore the previous saved settings and redeploy the
@@ -139,7 +145,7 @@ path set.
 `scripts/test/railway-review-config-test.sh` (run by the Infra (staging)
 workflow) fails if either file uses a builder other than `DOCKERFILE`, if the
 review file builds anything but `Dockerfile.review`,
-sets a pre-deploy command, or uses any start command other than the Puma one,
+changes or removes the review pre-deploy check, or changes the Puma start command,
 at the top level or in any `[environments.<name>]` override. It also fails if
 `railway.toml` stops building `Dockerfile.railway`, including through an
 environment override.

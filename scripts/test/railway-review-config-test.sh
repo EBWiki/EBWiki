@@ -34,14 +34,16 @@ START_MSG="review config (top level) must set startCommand to 'bundle exec puma 
 expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-uses-staging-dockerfile.toml" \
   "review config (top level) must build Dockerfile.review"
 expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-sets-predeploy.toml" \
-  "review config (top level) must not set preDeployCommand"
+  "review config (top level) must run release-tasks.sh --railway-review before deploy"
+expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-no-start.toml" \
+  "review config (top level) must run release-tasks.sh --railway-review before deploy"
 expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-no-start.toml" "$START_MSG"
 expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-boolean-start.toml" "$START_MSG"
 expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-blank-start.toml" "$START_MSG"
 expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-env-dockerfile-override.toml" \
   "review config (environment production) must build Dockerfile.review"
 expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-env-predeploy-override.toml" \
-  "review config (environment production) must not set preDeployCommand"
+  "review config (environment production) must run release-tasks.sh --railway-review before deploy"
 expect_rejected "$FIXTURES/staging-wrong-dockerfile.toml" "$ROOT/railway.review.toml" \
   "staging config must build Dockerfile.railway"
 expect_rejected "$FIXTURES/staging-env-dockerfile-override.toml" "$ROOT/railway.review.toml" \
@@ -70,25 +72,49 @@ EOF
 chmod +x "$STUB_DIR/bundle"
 
 expect_release() {
-  local label="$1" expected_status="$2" expected_calls="$3" status=0
-  shift 3
+  local label="$1" expected_status="$2" expected_calls="$3" mode="$4" status=0
+  local args=()
+  shift 4
+  if [[ "$mode" == 'review' ]]; then
+    args+=(--railway-review)
+  fi
   : > "$STUB_DIR/calls"
-  env -u EBWIKI_RUN_RELEASE_MIGRATIONS -u RAILWAY_SERVICE_NAME \
+  env -u EBWIKI_RUN_RELEASE_MIGRATIONS -u EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG \
+    -u RAILWAY_PROJECT_NAME -u RAILWAY_SERVICE_NAME \
     PATH="$STUB_DIR:$PATH" RELEASE_TEST_LOG="$STUB_DIR/calls" "$@" \
-    bash "$ROOT/release-tasks.sh" > "$STUB_DIR/output" 2>&1 || status=$?
+    bash "$ROOT/release-tasks.sh" "${args[@]}" > "$STUB_DIR/output" 2>&1 || status=$?
   [[ "$status" == "$expected_status" && "$(cat "$STUB_DIR/calls")" == "$expected_calls" ]] \
     || fail "$label (exit $status): $(cat "$STUB_DIR/output")"
   pass "$label"
 }
 
-expect_release 'existing release still migrates by default' 0 'exec rails db:migrate'
-expect_release 'review web can run migrations' 0 'exec rails db:migrate' \
+expect_release 'existing release still migrates by default' 0 'exec rails db:migrate' standard
+expect_release 'review web can run migrations' 0 'exec rails db:migrate' standard \
   RAILWAY_SERVICE_NAME=ebwiki-web EBWIKI_RUN_RELEASE_MIGRATIONS=true
-expect_release 'review maps skips migrations with no flag' 0 '' RAILWAY_SERVICE_NAME=ebwiki-maps
-expect_release 'the environment flag skips migrations' 0 '' \
+expect_release 'review maps skips migrations with no flag' 0 '' standard RAILWAY_SERVICE_NAME=ebwiki-maps
+expect_release 'the environment flag skips migrations' 0 '' standard \
   RAILWAY_SERVICE_NAME=ebwiki-web EBWIKI_RUN_RELEASE_MIGRATIONS=false
-expect_release 'review maps rejects an attempt to enable migrations' 1 '' \
+expect_release 'review maps rejects an attempt to enable migrations' 1 '' standard \
   RAILWAY_SERVICE_NAME=ebwiki-maps EBWIKI_RUN_RELEASE_MIGRATIONS=true
-expect_release 'invalid flag stops before Rails starts' 1 '' EBWIKI_RUN_RELEASE_MIGRATIONS=yes
+expect_release 'invalid flag stops before Rails starts' 1 '' standard EBWIKI_RUN_RELEASE_MIGRATIONS=yes
+
+REVIEW_PROJECT=RAILWAY_PROJECT_NAME=ebwiki-friendly-photos-review
+REVIEW_OPT_IN=EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true
+expect_release 'review configuration defaults off' 1 '' review \
+  "$REVIEW_PROJECT" RAILWAY_SERVICE_NAME=ebwiki-web
+expect_release 'review configuration set to false stops the deploy' 1 '' review \
+  "$REVIEW_PROJECT" RAILWAY_SERVICE_NAME=ebwiki-maps EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=false
+expect_release 'review configuration rejects a flag typo' 1 '' review \
+  "$REVIEW_PROJECT" RAILWAY_SERVICE_NAME=ebwiki-web EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=yes
+expect_release 'review configuration stays off outside the review project' 1 '' review \
+  RAILWAY_PROJECT_NAME=ebwiki RAILWAY_SERVICE_NAME=ebwiki-web "$REVIEW_OPT_IN"
+expect_release 'review configuration stays off on other services' 1 '' review \
+  "$REVIEW_PROJECT" RAILWAY_SERVICE_NAME=ebwiki "$REVIEW_OPT_IN"
+expect_release 'opted-in review web runs migrations' 0 'exec rails db:migrate' review \
+  "$REVIEW_PROJECT" RAILWAY_SERVICE_NAME=ebwiki-web "$REVIEW_OPT_IN"
+expect_release 'opted-in review maps skips migrations' 0 '' review \
+  "$REVIEW_PROJECT" RAILWAY_SERVICE_NAME=ebwiki-maps "$REVIEW_OPT_IN"
+expect_release 'opted-in review maps still rejects migrations' 1 '' review \
+  "$REVIEW_PROJECT" RAILWAY_SERVICE_NAME=ebwiki-maps "$REVIEW_OPT_IN" EBWIKI_RUN_RELEASE_MIGRATIONS=true
 
 echo "All railway review config tests passed."
