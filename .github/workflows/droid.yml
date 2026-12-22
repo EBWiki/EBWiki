@@ -12,9 +12,9 @@ jobs:
   droid:
     # Job-level, so a run whose job is skipped (such as Droid's own placeholder
     # comment) never joins the group, and a running review is never cancelled.
-    # GitHub keeps at most one waiting run per group: if a review is running and
-    # another is waiting, a third request replaces the waiting one. So repeated
-    # requests are not all queued; the running review and the latest request finish.
+    # By default, GitHub keeps one pending job per group. An eligible job
+    # replaces any pending job without cancelling the running job.
+    # Execution order is not guaranteed.
     concurrency:
       group: ${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number }}
       cancel-in-progress: false

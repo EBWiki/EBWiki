@@ -17,8 +17,9 @@ RSpec.describe '.github/workflows/droid.yml' do
   end
 
   it 'groups runs per pull request on the droid job' do
-    expect(job_concurrency['group'])
-      .to include('github.event.issue.number', 'github.event.pull_request.number')
+    expect(job_concurrency['group']).to eq(
+      '${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number }}'
+    )
   end
 
   it 'never cancels a review that is already running' do
