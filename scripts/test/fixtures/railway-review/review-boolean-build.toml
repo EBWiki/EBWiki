@@ -1,0 +1,4 @@
+build = true
+
+[deploy]
+startCommand = "bundle exec puma -C config/puma.rb"

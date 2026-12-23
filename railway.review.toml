@@ -1,0 +1,13 @@
+# Railway config for the review services (ebwiki-web and ebwiki-maps in the
+# ebwiki-friendly-photos-review project). Staging reads the root railway.toml.
+# Each review service must point its "Config file" setting at
+# /railway.review.toml, or the root file takes over once its branch pulls main.
+# Review deployments require EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true.
+# See docs/STAGING_RAILWAY.md, "Review services".
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile.review"
+
+[deploy]
+preDeployCommand = ["bash release-tasks.sh --railway-review"]
+startCommand = "bundle exec puma -C config/puma.rb"

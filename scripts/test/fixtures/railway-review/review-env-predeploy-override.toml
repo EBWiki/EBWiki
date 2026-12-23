@@ -1,0 +1,9 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile.review"
+
+[deploy]
+startCommand = "bundle exec puma -C config/puma.rb"
+
+[environments.production.deploy]
+preDeployCommand = ["bash", "release-tasks.sh"]

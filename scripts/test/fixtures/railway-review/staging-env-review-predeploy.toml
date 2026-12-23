@@ -1,0 +1,9 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile.railway"
+
+[deploy]
+preDeployCommand = ["bash", "release-tasks.sh"]
+
+[environments.staging.deploy]
+preDeployCommand = ["bash", "release-tasks.sh", "--railway-review"]

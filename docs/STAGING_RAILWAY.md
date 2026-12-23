@@ -51,6 +51,143 @@ boots from **`DATABASE_URL`** only. The image installs **PostgreSQL client 17**
 (PGDG) so `pg_dump` matches Postgres 17 features in `db/structure.sql` (for
 example `SET transaction_timeout`).
 
+## Review services
+
+Railway reads `railway.toml` at the repo root for every service that builds
+from this repo, unless the service names another file. Config in that file
+overrides the dashboard. So once a review branch pulls in `main`, the root file
+would switch its review service to `Dockerfile.railway` and staging's
+pre-deploy command.
+
+The review services read **`railway.review.toml`** instead:
+
+Expected settings after opting in. Recheck the current service settings before
+rollout, including each health check.
+
+| Service | Project | Config file | Builder | Dockerfile | Start | Pre-deploy | Health check |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `ebwiki-web` | `ebwiki-friendly-photos-review` | `/railway.review.toml` | Dockerfile | `Dockerfile.review` | `bundle exec puma -C config/puma.rb` | `bash release-tasks.sh --railway-review` (migrate after opt-in) | none |
+| `ebwiki-maps` | `ebwiki-friendly-photos-review` | `/railway.review.toml` | Dockerfile | `Dockerfile.review` | `bundle exec puma -C config/puma.rb` | `bash release-tasks.sh --railway-review` (skip migrations after opt-in) | `/up` |
+| `ebwiki` (staging) | `ebwiki` | `/railway.toml` (default) | Dockerfile | `Dockerfile.railway` | `bundle exec puma -C config/puma.rb` | `bash release-tasks.sh` | `/up` |
+
+For staging, `railway.toml` overrides what is saved in the dashboard, and the
+two differ (read from Railway's saved settings on 2026-12-13):
+
+| Staging setting | Effective now (from `railway.toml`) | Saved in Railway (used after 2027-01-01) |
+| --- | --- | --- |
+| Start | `bundle exec puma -C config/puma.rb` | `doppler run --project ebwiki --config stg -- bundle exec puma -C config/puma.rb` |
+| Pre-deploy | `bash release-tasks.sh` | `doppler run --project ebwiki --config stg -- bash release-tasks.sh` (900 s timeout) |
+| Restart policy | `ON_FAILURE`, 3 retries | 3 retries, no type set |
+| Builder, Dockerfile, health check | Dockerfile, `Dockerfile.railway`, `/up` (300 s) | same |
+
+When Railway stops reading the legacy file on 2027-01-01, it uses the saved
+settings unless infrastructure as code supplies replacements. Before the
+cutoff, verify staging in the configuration mode that will apply afterward.
+Record the exact revision and deployment ID together with the effective
+builder, Dockerfile, start and pre-deploy commands, timeout, restart policy and
+health check. Confirm that migrations succeed against the staging database
+and the deployed app passes its health check and a representative staging
+flow.
+
+If the cutover fails, restore the settings from that verified pair and redeploy
+its exact revision. Verify the effective settings, migration result and app
+behavior again. A prior green deploy that still used the legacy TOML does
+not establish a working recovery pair for the new mode. If no working pair
+has been verified, stop the rollout and resolve that gap before proceeding.
+
+`railway.review.toml` sets `Dockerfile.review`, the Puma start command, and a
+pre-deploy check. The check permits a new deployment only in the
+`ebwiki-friendly-photos-review` project on `ebwiki-web` or `ebwiki-maps`, and
+only when `EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true` is set on that service.
+If the flag is missing or off, Railway may build the image but stops the
+deployment before the review app starts or any migrations run.
+
+Set `EBWIKI_RUN_RELEASE_MIGRATIONS=false` as a Railway service variable for
+`ebwiki-maps`. The release script also defaults to skipping migrations on that
+service and rejects `true` there. In opted-in review deployments, `ebwiki-web`
+runs migrations by default and an invalid value stops the release before Rails
+runs. Standard staging and Heroku release commands always attempt migrations,
+regardless of this variable. Railway still selects the Dockerfile and pre-deploy
+command from its service settings and configuration.
+
+Neither review branch has `railway.review.toml` yet, and neither service has a
+custom config path set today. Railway says services that never used config as
+code can't start using it, so check that the setting is offered for each service
+before relying on it. Roll it out per service, in this order, before its branch
+pulls in `main`:
+
+1. Record and verify the saved dashboard settings before pushing to the
+   watched branch. Confirm the intended builder, start command, pre-deploy
+   command and health check for each service. Verify that the effective web
+   command runs the intended migrations and the effective maps command skips
+   them. Stop if those commands or their source cannot be verified.
+   Land `railway.review.toml`,
+   `Dockerfile.review`, and the updated `release-tasks.sh` on the branch the
+   service deploys before it takes in the root `railway.toml`. Let the deploy
+   finish under the saved settings. Record its healthy deployment and full
+   commit SHA as the **fallback candidate**.
+2. On the service's settings page, set the custom config file to
+   `/railway.review.toml` (Railway wants the absolute path in the repo). If the
+   setting isn't offered, stop: the dashboard settings stay in charge and this
+   file does nothing for that service.
+3. On that service only, set `EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true` when
+   ready to activate. Deploy the exact fallback candidate SHA with the custom
+   config path and the flag on. Verify the active deployment's full SHA,
+   health, builder, Dockerfile, start command, pre-deploy command, and health
+   check against the recorded SHA and the table above. Record that successful
+   deployment on the ticket as the **verified fallback**. If the candidate
+   cannot be deployed and verified under those settings, stop before bringing
+   in `main`. Restore dashboard settings only through the guarded handback
+   procedure below. A deployment of a different SHA cannot verify this candidate.
+4. Only then merge `main` into the branch.
+
+Turning the flag off prevents subsequent deployments using the review config.
+It does not stop a deployment that is already serving traffic. To roll back,
+redeploy the exact fallback SHA verified in step 3. Keep the custom path and
+flag on for that rollback and confirm the SHA and health after redeploying.
+Keep the custom path and the flag on after rollback. The rollback is complete
+when the verified fallback SHA is healthy with its review settings still in
+effect. A clean snapshot of the watched branch is insufficient grounds for
+clearing the path: a newer push can bring in the root `railway.toml` before
+Railway builds the next revision.
+
+Treat any return to dashboard settings, including the legacy-config cutoff, as
+a separate rollout. Before handing back control, coordinate a hold on writes to
+the watched branch and automatic deployments for that review service. Confirm
+the exact planned revision and verify the saved builder, Dockerfile, start
+command, pre-deploy command and health check for each service. Save
+`bash release-tasks.sh --railway-review` or an equivalent enforced pre-deploy
+guard that requires explicit review opt-in and prevents maps from migrating.
+If the legacy root config can still take precedence on the planned revision,
+keep the custom path or use a separate target where the root config cannot
+apply.
+
+While the hold is in place, verify a deployment of the planned revision under
+dashboard settings in the isolated review environment. Read back its SHA,
+health and effective commands. Verify that web runs the intended migrations
+and maps skips them. Resume automatic deploys and branch updates only after
+that verification succeeds and subsequent watched revisions will preserve the
+same guard. If any prerequisite cannot be met, stop the handback. Keep the
+verified custom configuration while supported, or keep automatic deployments
+paused until a supported guarded configuration is verified.
+
+`scripts/test/railway-review-config-test.sh` (run by the Infra (staging)
+workflow) fails if either file uses a builder other than `DOCKERFILE`, if the
+review file builds anything but `Dockerfile.review`,
+changes or removes the review pre-deploy check, or changes the Puma start command,
+at the top level or in any `[environments.<name>]` override. It also fails if
+`railway.toml` stops building `Dockerfile.railway`, including through an
+environment override.
+
+Railway stops reading config-as-code files on **2027-01-01**. After that, the
+dashboard settings (or `.railway/railway.ts` for staging) decide. Complete the
+review-service handback checks above before relying on those saved settings or
+removing the legacy files. Remove both files in the same change that retires
+`scripts/test/railway-review-config-test.sh`, `scripts/lib/railway_config_check.py`,
+its fixtures and the "Review services keep their own Railway config" step in
+`.github/workflows/infra-staging.yml`. The test opens both files, so removing
+only the files breaks that workflow.
+
 ## Hanami preview is not on main
 
 This Railway service is the Rails archive. It builds `Dockerfile.railway` from
