@@ -63,6 +63,11 @@ expect_rejected "$ROOT/railway.toml" "$FIXTURES/review-boolean-environment.toml"
 expect_rejected "$FIXTURES/staging-boolean-env-deploy.toml" "$ROOT/railway.review.toml" \
   "staging config (environment staging): [deploy] must be a table"
 
+expect_rejected "$FIXTURES/staging-review-predeploy.toml" "$ROOT/railway.review.toml" \
+  "staging config (top level) must not use --railway-review"
+expect_rejected "$FIXTURES/staging-env-review-predeploy.toml" "$ROOT/railway.review.toml" \
+  "staging config (environment staging) must not use --railway-review"
+
 STUB_DIR="$(mktemp -d)"
 trap 'rm -rf -- "$STUB_DIR"' EXIT
 cat > "$STUB_DIR/bundle" <<'EOF'

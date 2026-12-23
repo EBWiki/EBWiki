@@ -59,10 +59,18 @@ def staging_problems(config):
     problems = builder_problems("staging", config)
     if config.get("build", {}).get("dockerfilePath") != STAGING_DOCKERFILE:
         problems.append(f"staging config must build {STAGING_DOCKERFILE}")
-    for label, section in list(scopes(config))[1:]:
+    for label, section in scopes(config):
         path = section.get("build", {}).get("dockerfilePath")
-        if path is not None and path != STAGING_DOCKERFILE:
+        if label != "top level" and path is not None and path != STAGING_DOCKERFILE:
             problems.append(f"staging config ({label}) must build {STAGING_DOCKERFILE}")
+        predeploy = section.get("deploy", {}).get("preDeployCommand", [])
+        if isinstance(predeploy, str):
+            predeploy = [predeploy]
+        if isinstance(predeploy, list) and any(
+            isinstance(command, str) and "--railway-review" in command
+            for command in predeploy
+        ):
+            problems.append(f"staging config ({label}) must not use --railway-review")
     return problems
 
 
