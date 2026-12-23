@@ -80,11 +80,20 @@ two differ (read from Railway's saved settings on 2026-12-13):
 | Restart policy | `ON_FAILURE`, 3 retries | 3 retries, no type set |
 | Builder, Dockerfile, health check | Dockerfile, `Dockerfile.railway`, `/up` (300 s) | same |
 
-So on 2027-01-01 staging switches to the Doppler-wrapped commands with no code
-change. Before then, either confirm those commands work on a staging deploy, or
-change the saved settings (or `.railway/railway.ts`) to match. Rollback either
-way: put back the saved values in this table and redeploy the last verified
-revision.
+When Railway stops reading the legacy file on 2027-01-01, it uses the saved
+settings unless infrastructure as code supplies replacements. Before the
+cutoff, verify staging in the configuration mode that will apply afterward.
+Record the exact revision and deployment ID together with the effective
+builder, Dockerfile, start and pre-deploy commands, timeout, restart policy and
+health check. Confirm that migrations succeed against the staging database
+and the deployed app passes its health check and a representative staging
+flow.
+
+If the cutover fails, restore the settings from that verified pair and redeploy
+its exact revision. Verify the effective settings, migration result and app
+behavior again. A prior green deploy that still used the legacy TOML does
+not establish a working recovery pair for the new mode. If no working pair
+has been verified, stop the rollout and resolve that gap before proceeding.
 
 `railway.review.toml` sets `Dockerfile.review`, the Puma start command, and a
 pre-deploy check. The check permits a new deployment only in the

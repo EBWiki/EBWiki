@@ -77,6 +77,13 @@ cp "$ROOT/railway.toml" "$STUB_DIR/staging-override.toml"
 printf '\n[environments.staging.deploy]\npreDeployCommand = ["echo skipped"]\n' >> "$STUB_DIR/staging-override.toml"
 expect_rejected "$STUB_DIR/staging-override.toml" "$ROOT/railway.review.toml" \
   "staging config (environment staging) must run bash release-tasks.sh before deploy"
+sed '/^\[deploy\]/a healthcheckPath = "/up"' "$ROOT/railway.review.toml" > "$STUB_DIR/shared-health.toml"
+expect_rejected "$ROOT/railway.toml" "$STUB_DIR/shared-health.toml" \
+  "review config (top level) must inherit service health checks"
+cp "$ROOT/railway.review.toml" "$STUB_DIR/override-health.toml"
+printf '\n[environments.review.deploy]\nhealthcheckTimeout = 90\n' >> "$STUB_DIR/override-health.toml"
+expect_rejected "$ROOT/railway.toml" "$STUB_DIR/override-health.toml" \
+  "review config (environment review) must inherit service health checks"
 cat > "$STUB_DIR/bundle" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$RELEASE_TEST_LOG"

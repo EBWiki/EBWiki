@@ -86,6 +86,8 @@ def review_problems(config):
             problems.append(
                 f"review config ({label}) must run release-tasks.sh --railway-review before deploy"
             )
+        if {"healthcheckPath", "healthcheckTimeout"} & deploy.keys():
+            problems.append(f"review config ({label}) must inherit service health checks")
         start = deploy.get("startCommand")
         if (top or start is not None) and start != PUMA_START:
             problems.append(f"review config ({label}) must set startCommand to '{PUMA_START}'")
