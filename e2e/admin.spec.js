@@ -21,18 +21,21 @@ test.describe('admin dashboard', () => {
   })
 })
 
+async function selectAgencyState(page) {
+  const state = page.getByRole('textbox', { name: 'State', exact: true })
+  await state.click()
+  await state.press('ArrowDown')
+  await state.press('Enter')
+  await expect(page.locator('#agency_state_id')).not.toHaveValue('')
+}
+
 test.describe('admin agency create', () => {
   test('happy path: admin creates an agency', async ({ page }) => {
     await login(page, ADMIN)
     await page.goto('/admin/agencies/new')
     const name = unique('Admin Agency')
     await page.getByLabel('Name').fill(name)
-    const state = page.getByLabel('State')
-    if (await state.count()) {
-      const options = await state.locator('option').allTextContents()
-      const texas = options.find((label) => label.includes('Texas'))
-      if (texas) await state.selectOption({ label: texas.trim() })
-    }
+    await selectAgencyState(page)
     await page.getByRole('button', { name: /Create Agency/i }).click()
     await expect(page.getByText(/Agency was successfully created|successfully created/i)).toBeVisible()
     await expect(page.getByText(name)).toBeVisible()
@@ -47,11 +50,12 @@ test.describe('admin agency create', () => {
   test('error: blank name is rejected', async ({ page }) => {
     await login(page, ADMIN)
     await page.goto('/admin/agencies/new')
+    await selectAgencyState(page)
     const form = page.locator('form').filter({ has: page.getByRole('button', { name: /Create Agency/i }) })
     await form.evaluate((el) => {
       el.noValidate = true
     })
     await page.getByRole('button', { name: /Create Agency/i }).click()
-    await expect(page.getByText(/Please enter a name|can't be blank|prohibited/i)).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ hasText: 'Please enter a name.' })).toBeVisible()
   })
 })
