@@ -39,7 +39,7 @@ test.describe('sign up', () => {
     await page.goto('/users/sign_up')
     await page.getByLabel('Name').fill('E2E Signup')
     await page.getByLabel('Email').fill(email)
-    await page.getByLabel('Password', { exact: true }).fill('password12')
+    await page.locator('input[name="user[password]"]').fill('password12')
     await page.getByLabel('Password confirmation').fill('password12')
     await page.getByRole('button', { name: 'Sign up' }).click()
     await expect(
@@ -51,20 +51,20 @@ test.describe('sign up', () => {
     await page.goto('/users/sign_up')
     await page.getByLabel('Name').fill('E2E Mismatch')
     await page.getByLabel('Email').fill(`mismatch-${Date.now()}@example.com`)
-    await page.getByLabel('Password', { exact: true }).fill('password12')
+    await page.locator('input[name="user[password]"]').fill('password12')
     await page.getByLabel('Password confirmation').fill('password99')
     await page.getByRole('button', { name: 'Sign up' }).click()
-    await expect(page.getByText(/Password confirmation doesn't match Password/i)).toBeVisible()
+    await expect(page.locator('.user_password_confirmation').getByText("doesn't match Password", { exact: true })).toBeVisible()
   })
 
   test('error: email already taken', async ({ page }) => {
     await page.goto('/users/sign_up')
     await page.getByLabel('Name').fill('E2E Duplicate')
     await page.getByLabel('Email').fill(ADMIN.email)
-    await page.getByLabel('Password', { exact: true }).fill('password12')
+    await page.locator('input[name="user[password]"]').fill('password12')
     await page.getByLabel('Password confirmation').fill('password12')
     await page.getByRole('button', { name: 'Sign up' }).click()
-    await expect(page.getByText(/Email has already been taken/i)).toBeVisible()
+    await expect(page.locator('.user_email').getByText('has already been taken', { exact: true })).toBeVisible()
   })
 })
 

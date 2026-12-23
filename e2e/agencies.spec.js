@@ -2,7 +2,6 @@ const { test, expect } = require('@playwright/test')
 const {
   login,
   expectAuthRequired,
-  expectNotFound,
   expectFlash,
   disableHtml5,
   unique
@@ -18,8 +17,8 @@ test.describe('list and view agencies', () => {
   })
 
   test('error: unknown agency slug is not found', async ({ page }) => {
-    await page.goto('/agencies/not-a-real-agency')
-    await expectNotFound(page)
+    const response = await page.goto('/agencies/not-a-real-agency')
+    expect(response.status()).toBe(404)
   })
 
   test('error: guest cannot open the new agency form', async ({ page }) => {
