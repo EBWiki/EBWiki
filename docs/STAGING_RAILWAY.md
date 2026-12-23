@@ -131,20 +131,31 @@ Turning the flag off prevents subsequent deployments using the review config.
 It does not stop a deployment that is already serving traffic. To roll back,
 redeploy the exact fallback SHA verified in step 3. Keep the custom path and
 flag on for that rollback and confirm the SHA and health after redeploying.
-Clearing the path while the deployed revision has the root `railway.toml` would
-hand the service to it, so restore the previous saved settings and redeploy the
-fallback revision first. Clear the custom path only when both hold: that rollback is
-verified, and the head of the branch the service watches (the revision Railway
-builds next) has no root `railway.toml`. Check the second in two steps, and
-stop on any error:
+Keep the custom path and the flag on after rollback. The rollback is complete
+when the verified fallback SHA is healthy with its review settings still in
+effect. A clean snapshot of the watched branch is insufficient grounds for
+clearing the path: a newer push can bring in the root `railway.toml` before
+Railway builds the next revision.
 
-```bash
-git fetch origin <branch>                          # must succeed
-git ls-tree --name-only FETCH_HEAD -- railway.toml # must succeed and print nothing
-```
+Treat any return to dashboard settings, including the legacy-config cutoff, as
+a separate rollout. Before handing back control, coordinate a hold on writes to
+the watched branch and automatic deployments for that review service. Confirm
+the exact planned revision and verify the saved builder, Dockerfile, start
+command, pre-deploy command and health check for each service. Save
+`bash release-tasks.sh --railway-review` or an equivalent enforced pre-deploy
+guard that requires explicit review opt-in and prevents maps from migrating.
+If the legacy root config can still take precedence on the planned revision,
+keep the custom path or use a separate target where the root config cannot
+apply.
 
-If the fetch fails, `ls-tree` fails, or it prints `railway.toml`, keep the custom
-path set.
+While the hold is in place, verify a deployment of the planned revision under
+dashboard settings in the isolated review environment. Read back its SHA,
+health and effective commands. Verify that web runs the intended migrations
+and maps skips them. Resume automatic deploys and branch updates only after
+that verification succeeds and subsequent watched revisions will preserve the
+same guard. If any prerequisite cannot be met, stop the handback. Keep the
+verified custom configuration while supported, or keep automatic deployments
+paused until a supported guarded configuration is verified.
 
 `scripts/test/railway-review-config-test.sh` (run by the Infra (staging)
 workflow) fails if either file uses a builder other than `DOCKERFILE`, if the
@@ -155,8 +166,9 @@ at the top level or in any `[environments.<name>]` override. It also fails if
 environment override.
 
 Railway stops reading config-as-code files on **2027-01-01**. After that, the
-dashboard settings (or `.railway/railway.ts` for staging) decide, and both files
-can be removed. Remove them in the same change that retires
+dashboard settings (or `.railway/railway.ts` for staging) decide. Complete the
+review-service handback checks above before relying on those saved settings or
+removing the legacy files. Remove both files in the same change that retires
 `scripts/test/railway-review-config-test.sh`, `scripts/lib/railway_config_check.py`,
 its fixtures and the "Review services keep their own Railway config" step in
 `.github/workflows/infra-staging.yml`. The test opens both files, so removing
