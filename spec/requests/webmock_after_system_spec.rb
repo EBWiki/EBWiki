@@ -10,6 +10,9 @@ RSpec.describe 'WebMock after system examples', order: :defined do
   it 'runs a system example so Capybara hooks execute', type: :system do
     visit root_path
     expect(page).to have_current_path(root_path, ignore_query: true)
+  ensure
+    # Reset driver after system examples so later feature specs stay on rack_test.
+    Capybara.current_driver = Capybara.default_driver
   end
 
   it 'blocks non-localhost HTTP after system teardown', type: :request,
