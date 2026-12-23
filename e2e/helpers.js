@@ -23,7 +23,7 @@ async function login(page, user = ADMIN) {
 
 async function logout(page, user = ADMIN) {
   await page.locator('a.dropdown-toggle', { hasText: user.email }).click()
-  await page.getByRole('button', { name: 'Log Out' }).click()
+  await page.getByRole('link', { name: 'Log Out', exact: true }).click()
   await expectSignedOut(page)
 }
 

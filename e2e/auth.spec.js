@@ -76,7 +76,7 @@ test.describe('sign out', () => {
 
   test('error: guest has no log out control', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('button', { name: 'Log Out' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Log Out', exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Login' }).first()).toBeVisible()
   })
 
