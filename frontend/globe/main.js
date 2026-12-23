@@ -3,6 +3,7 @@
 // https://github.com/bilawalsidhu/gods-eye-view
 import { loadCases } from './casesApi.js';
 import { applyKeylessImageryStack } from './mapStack.js';
+import { awaitParallelBootStep, createCanUseViewer } from './viewerGuard.js';
 
 const CASE_LINK_ATTRS = 'target="_top" rel="noopener noreferrer"';
 
@@ -189,7 +190,11 @@ async function bootGlobe() {
 
   Cesium.Ion.defaultAccessToken = '';
 
+  const viewerRef = { current: null };
+  const abortedRef = { current: false };
+  const canUseViewer = createCanUseViewer(viewerRef, abortedRef);
   let viewer;
+  let imageryPromise;
   try {
     viewer = new Cesium.Viewer(viewport, {
       animation: false,
@@ -205,12 +210,13 @@ async function bootGlobe() {
       baseLayer: false,
       terrainProvider: new Cesium.EllipsoidTerrainProvider(),
     });
+    viewerRef.current = viewer;
 
     const casesPromise = loadCases(config.casesUrl);
-    const imageryPromise = applyKeylessImageryStack(viewer);
+    imageryPromise = applyKeylessImageryStack(viewer, canUseViewer);
 
     const cases = await casesPromise;
-    await imageryPromise;
+    await awaitParallelBootStep(imageryPromise, canUseViewer);
 
     const dataSource = await addCaseEntities(viewer, cases);
     const entityCount = dataSource.entities.values.length;
@@ -239,8 +245,10 @@ async function bootGlobe() {
       viewer.selectedEntity = dataSource.entities.values[0];
     }
   } catch (error) {
-    if (viewer && !viewer.isDestroyed()) {
-      viewer.destroy();
+    abortedRef.current = true;
+    if (imageryPromise) void imageryPromise.catch(() => {});
+    if (viewerRef.current && !viewerRef.current.isDestroyed()) {
+      viewerRef.current.destroy();
     }
     throw error;
   }
