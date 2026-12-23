@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Commits report files in data/friendly_photos and pushes them, rebasing on
+# anything that landed on the branch meanwhile (the other report job, or a
+# person's push). Used by the Friendly photo report workflow.
+#   bin/friendly_photos_commit_report MESSAGE BRANCH FILE...
+set -euo pipefail
+
+message="$1"
+branch="$2"
+shift 2
+
+git config user.name "github-actions[bot]"
+git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+for file in "$@"; do
+  git add "data/friendly_photos/${file}"
+done
+if git diff --cached --quiet; then
+  echo "Report unchanged."
+  exit 0
+fi
+git commit -m "${message}"
+for attempt in 1 2 3; do
+  git pull --rebase origin "${branch}"
+  if git push origin "HEAD:${branch}"; then
+    exit 0
+  fi
+  echo "Push rejected (try ${attempt}), retrying."
+  sleep $((attempt * 5))
+done
+exit 1
