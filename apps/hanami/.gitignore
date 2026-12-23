@@ -1,0 +1,7 @@
+.bundle/
+.env.local
+.env.*.local
+spec/examples.txt
+tmp/
+log/
+vendor/

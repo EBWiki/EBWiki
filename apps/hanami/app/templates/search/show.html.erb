@@ -1,0 +1,30 @@
+<h1>Search</h1>
+<form class="search" action="/search" method="get">
+  <label>
+    Search cases
+    <input type="search" name="query" value="<%= query.text %>">
+  </label>
+  <button type="submit">Search</button>
+</form>
+<% if notice %>
+  <p><%= notice %></p>
+<% end %>
+<% if results.any? %>
+  <ul class="cards">
+    <% results.each do |this_case| %>
+      <li>
+        <h2><a href="/cases/<%= this_case.slug %>"><%= this_case.title %></a></h2>
+        <p><%= this_case.city %> <%= this_case.state_label %></p>
+      </li>
+    <% end %>
+  </ul>
+  <nav aria-label="Pagination">
+    <% if page > 1 %>
+      <a href="/search?query=<%= URI.encode_www_form_component(query.text) %>&page=<%= page - 1 %>">Previous</a>
+    <% end %>
+    <span>Page <%= page %> of <%= total_pages %></span>
+    <% if page < total_pages %>
+      <a href="/search?query=<%= URI.encode_www_form_component(query.text) %>&page=<%= page + 1 %>">Next</a>
+    <% end %>
+  </nav>
+<% end %>

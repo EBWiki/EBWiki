@@ -1,0 +1,58 @@
+name: Hanami
+
+on: [pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+# The preview suite uses a throwaway local Postgres with trust authentication.
+# It refuses any other DATABASE_URL before it loads tables.
+
+jobs:
+  rspec:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: apps/hanami
+
+    env:
+      HANAMI_ENV: test
+      DATABASE_URL: postgres://postgres@127.0.0.1:5432/ebwiki_hanami_test
+      BUNDLE_IGNORE_FUNDING_REQUESTS: 1
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3.7.0
+
+      - name: Install Postgres client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: 3.4.2
+          bundler-cache: true
+          working-directory: apps/hanami
+
+      - name: Check style
+        run: bundle exec standardrb
+
+      - name: Check dependencies
+        run: bundle exec bundler-audit check --update
+
+      - name: Run RSpec
+        run: bundle exec rspec
