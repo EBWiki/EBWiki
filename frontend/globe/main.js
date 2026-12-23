@@ -4,6 +4,8 @@
 import { loadCases } from './casesApi.js';
 import { applyKeylessImageryStack } from './mapStack.js';
 
+const CASE_LINK_ATTRS = 'target="_top" rel="noopener noreferrer"';
+
 function readConfig() {
   const node = document.getElementById('globe-config');
   if (!node) return {};
@@ -71,6 +73,37 @@ function locationLabel(point) {
   return parts.join(', ');
 }
 
+function caseOpenLink(url, label = 'Open case') {
+  return `<a href="${escapeHtml(url)}" ${CASE_LINK_ATTRS}>${escapeHtml(label)}</a>`;
+}
+
+function caseInfoDescription(point) {
+  return `
+    <div class="globe-case-info">
+      <strong>${escapeHtml(point.name)}</strong><br/>
+      ${escapeHtml(formatDate(point.date))}<br/>
+      ${escapeHtml(locationLabel(point))}<br/>
+      ${caseOpenLink(point.url)}
+    </div>
+  `;
+}
+
+function clusterInfoDescription(entities) {
+  const items = entities
+    .map((entity) => {
+      const url = entity.properties?.caseUrl?.getValue();
+      const name = entity.properties?.caseName?.getValue() || 'Case';
+      return `<li>${caseOpenLink(url, name)}</li>`;
+    })
+    .join('');
+  return `
+    <div class="globe-case-info">
+      <p>${entities.length} cases at this location:</p>
+      <ul>${items}</ul>
+    </div>
+  `;
+}
+
 async function addCaseEntities(viewer, cases) {
   const dataSource = new Cesium.CustomDataSource('ebwiki-cases');
   dataSource.clustering.enabled = true;
@@ -88,14 +121,7 @@ async function addCaseEntities(viewer, cases) {
         outlineWidth: 2,
         disableDepthTestDistance: Number.POSITIVE_INFINITY,
       },
-      description: `
-        <div class="globe-case-info">
-          <strong>${escapeHtml(point.name)}</strong><br/>
-          ${escapeHtml(formatDate(point.date))}<br/>
-          ${escapeHtml(locationLabel(point))}<br/>
-          <a href="${escapeHtml(point.url)}">Open case</a>
-        </div>
-      `,
+      description: caseInfoDescription(point),
       properties: {
         caseUrl: point.url,
         caseName: point.name,
@@ -121,9 +147,34 @@ async function addCaseEntities(viewer, cases) {
     cluster.point.outlineColor = Cesium.Color.WHITE;
     cluster.point.outlineWidth = 2;
     cluster.point.disableDepthTestDistance = Number.POSITIVE_INFINITY;
+    cluster.properties = new Cesium.PropertyBag({
+      ebwikiCluster: true,
+      clusteredEntities,
+    });
   });
 
+  attachClusterClickHandler(viewer);
   return dataSource;
+}
+
+function clusteredEntitiesFromPick(picked) {
+  if (!picked?.id?.properties?.ebwikiCluster) return null;
+  const members = picked.id.properties.clusteredEntities?.getValue();
+  return Array.isArray(members) && members.length > 0 ? members : null;
+}
+
+function attachClusterClickHandler(viewer) {
+  const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+  handler.setInputAction((movement) => {
+    const picked = viewer.scene.pick(movement.position);
+    const clustered = clusteredEntitiesFromPick(picked);
+    if (!clustered) return;
+
+    viewer.selectedEntity = new Cesium.Entity({
+      name: `${clustered.length} cases`,
+      description: clusterInfoDescription(clustered),
+    });
+  }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 }
 
 async function bootGlobe() {
@@ -138,47 +189,60 @@ async function bootGlobe() {
 
   Cesium.Ion.defaultAccessToken = '';
 
-  const viewer = new Cesium.Viewer(viewport, {
-    animation: false,
-    timeline: false,
-    geocoder: false,
-    homeButton: true,
-    sceneModePicker: true,
-    baseLayerPicker: false,
-    navigationHelpButton: false,
-    fullscreenButton: true,
-    infoBox: true,
-    selectionIndicator: true,
-    baseLayer: false,
-    terrainProvider: new Cesium.EllipsoidTerrainProvider(),
-  });
-
-  await applyKeylessImageryStack(viewer);
-
-  const cases = await loadCases(config.casesUrl);
-  const dataSource = await addCaseEntities(viewer, cases);
-  const entityCount = dataSource.entities.values.length;
-
-  window.__ebwikiGlobeViewer = viewer;
-  window.__ebwikiGlobeEntityCount = entityCount;
-  window.__ebwikiGlobeReady = true;
-  viewport.dataset.caseCount = String(entityCount);
-
-  if (entityCount > 0) {
-    const positions = dataSource.entities.values.map((entity) => entity.position.getValue(Cesium.JulianDate.now()));
-    const boundingSphere = Cesium.BoundingSphere.fromPoints(positions);
-    viewer.camera.flyToBoundingSphere(boundingSphere, {
-      duration: 0,
-      offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-35), boundingSphere.radius * 2.5),
+  let viewer;
+  try {
+    viewer = new Cesium.Viewer(viewport, {
+      animation: false,
+      timeline: false,
+      geocoder: false,
+      homeButton: true,
+      sceneModePicker: true,
+      baseLayerPicker: false,
+      navigationHelpButton: false,
+      fullscreenButton: true,
+      infoBox: true,
+      selectionIndicator: true,
+      baseLayer: false,
+      terrainProvider: new Cesium.EllipsoidTerrainProvider(),
     });
-  } else {
-    viewer.camera.setView({
-      destination: Cesium.Cartesian3.fromDegrees(-98.58333, 39.83333, 8_000_000),
-    });
-  }
 
-  if (config.openFirstCase && entityCount > 0) {
-    viewer.selectedEntity = dataSource.entities.values[0];
+    const casesPromise = loadCases(config.casesUrl);
+    const imageryPromise = applyKeylessImageryStack(viewer);
+
+    const cases = await casesPromise;
+    await imageryPromise;
+
+    const dataSource = await addCaseEntities(viewer, cases);
+    const entityCount = dataSource.entities.values.length;
+
+    window.__ebwikiGlobeViewer = viewer;
+    window.__ebwikiGlobeEntityCount = entityCount;
+    window.__ebwikiGlobeReady = true;
+    viewport.dataset.caseCount = String(entityCount);
+
+    if (entityCount > 0) {
+      const positions = dataSource.entities.values.map((entity) =>
+        entity.position.getValue(Cesium.JulianDate.now()),
+      );
+      const boundingSphere = Cesium.BoundingSphere.fromPoints(positions);
+      viewer.camera.flyToBoundingSphere(boundingSphere, {
+        duration: 0,
+        offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-35), boundingSphere.radius * 2.5),
+      });
+    } else {
+      viewer.camera.setView({
+        destination: Cesium.Cartesian3.fromDegrees(-98.58333, 39.83333, 8_000_000),
+      });
+    }
+
+    if (config.openFirstCase && entityCount > 0) {
+      viewer.selectedEntity = dataSource.entities.values[0];
+    }
+  } catch (error) {
+    if (viewer && !viewer.isDestroyed()) {
+      viewer.destroy();
+    }
+    throw error;
   }
 }
 

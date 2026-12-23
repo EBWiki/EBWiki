@@ -5,13 +5,15 @@ module Maps
   class PublicCasePoints
     PUBLIC_FIELDS = %i[id name date city state lat lng url].freeze
 
-    def self.call(cases: Case.with_location.includes(:state))
-      new(cases: cases).as_json
+    def self.call(cases: Case.with_location.includes(:state), exact_coordinates: false)
+      new(cases: cases, exact_coordinates:).as_json
     end
 
-    def initialize(cases:, url_helpers: Rails.application.routes.url_helpers)
+    def initialize(cases:, url_helpers: Rails.application.routes.url_helpers,
+                   exact_coordinates: false)
       @cases = cases
       @url_helpers = url_helpers
+      @exact_coordinates = exact_coordinates
     end
 
     def as_json
@@ -27,20 +29,24 @@ module Maps
     end
 
     def mappable?(record)
-      record.latitude.present? && record.longitude.present?
+      Maps::CasePin.mappable?(record.latitude, record.longitude)
     end
 
     def public_point(record)
+      lat, lng = coordinates_for(record)
       {
-        id: record.id,
-        name: record.title,
-        date: record.date&.iso8601,
-        city: record.city,
-        state: state_label(record),
-        lat: record.latitude.to_f,
-        lng: record.longitude.to_f,
+        id: record.id, name: record.title, date: record.date&.iso8601,
+        city: record.city, state: state_label(record), lat:, lng:,
         url: @url_helpers.case_path(record)
       }
+    end
+
+    def coordinates_for(record)
+      if @exact_coordinates
+        [record.latitude.to_f, record.longitude.to_f]
+      else
+        PublicCoordinate.coarsen(record.latitude, record.longitude)
+      end
     end
 
     def state_label(record)

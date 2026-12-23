@@ -25,7 +25,7 @@ class MapsController < ApplicationController
   end
 
   def cases
-    render json: public_case_points
+    render json: public_case_points(exact_coordinates: user_signed_in?)
   end
 
   def after_sign_up_path_for(resource)

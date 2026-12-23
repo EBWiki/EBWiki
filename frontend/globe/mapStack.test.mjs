@@ -19,5 +19,5 @@ test('globe code does not reach into the credit container to remove credits', ()
 test('mapStack still adds the Esri and OpenStreetMap credits', () => {
   const mapStack = globeSources.find(({ name }) => name === 'mapStack.js').text;
   assert.match(mapStack, /addStaticCredit\(\s*new Cesium\.Credit\(ESRI_ATTRIBUTION_HTML, true\)/);
-  assert.match(mapStack, /addStaticCredit\(\s*new Cesium\.Credit\('© OpenStreetMap contributors', true\)/);
+  assert.match(mapStack, /addStaticCredit\(\s*new Cesium\.Credit\(OSM_ATTRIBUTION_HTML, true\)/);
 });

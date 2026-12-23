@@ -5,10 +5,13 @@ import * as Cesium from 'cesium';
 export const ESRI_ATTRIBUTION_HTML =
   '<a href="https://www.esri.com" target="_blank" rel="noopener">Powered by Esri</a>';
 
+export const OSM_ATTRIBUTION_HTML =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
 export function createOsmImagery() {
   return new Cesium.OpenStreetMapImageryProvider({
     url: 'https://tile.openstreetmap.org/',
-    credit: '© OpenStreetMap contributors',
+    credit: OSM_ATTRIBUTION_HTML,
   });
 }
 
