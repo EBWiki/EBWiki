@@ -5,19 +5,19 @@ describe 'friendly_photos:review_list' do
 
   before { allow(FriendlyPhotoReviewList).to receive(:call).and_return("# list\n") }
 
-  it 'prints the review list with the service default when no count is given' do
+  it 'prints the terminal review list with the service default when no count is given' do
     expect { subject.invoke }.to output("# list\n").to_stdout
-    expect(FriendlyPhotoReviewList).to have_received(:call).with(no_args)
+    expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal)
   end
 
   it 'passes a given limit' do
     expect { subject.invoke('3') }.to output.to_stdout
-    expect(FriendlyPhotoReviewList).to have_received(:call).with(limit: 3)
+    expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal, limit: 3)
   end
 
   it 'parses a leading-zero count as decimal' do
     expect { subject.invoke('010') }.to output.to_stdout
-    expect(FriendlyPhotoReviewList).to have_received(:call).with(limit: 10)
+    expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal, limit: 10)
   end
 
   context 'when the service refuses the count' do
