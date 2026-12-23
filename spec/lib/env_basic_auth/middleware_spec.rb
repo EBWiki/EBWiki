@@ -15,10 +15,12 @@ RSpec.describe EnvBasicAuth::Middleware do
     Rack::Lint.new(described_class.new(Rack::Lint.new(inner_app), settings: settings))
   end
 
+  # Requests go over HTTPS unless a full http:// URL is given.
   def get(app, path, user: nil, password: nil)
     headers = {}
     headers['HTTP_AUTHORIZATION'] = "Basic #{Base64.strict_encode64("#{user}:#{password}")}" if user
-    Rack::MockRequest.new(app).get(path, headers)
+    url = path.start_with?('http') ? path : "https://example.org#{path}"
+    Rack::MockRequest.new(app).get(url, headers)
   end
 
   context 'when disabled' do
@@ -45,7 +47,7 @@ RSpec.describe EnvBasicAuth::Middleware do
     end
 
     it 'answers 401 for a non-Basic scheme' do
-      response = Rack::MockRequest.new(app).get('/', 'HTTP_AUTHORIZATION' => 'Bearer abc')
+      response = Rack::MockRequest.new(app).get('https://example.org/', 'HTTP_AUTHORIZATION' => 'Bearer abc')
 
       expect(response.status).to eq(401)
     end
@@ -59,6 +61,46 @@ RSpec.describe EnvBasicAuth::Middleware do
 
     it 'keeps the health check open' do
       expect(get(app, '/up').status).to eq(200)
+    end
+
+    it 'keeps the health check open over plain HTTP' do
+      expect(get(app, 'http://example.org/up').status).to eq(200)
+    end
+  end
+
+  context 'when enabled and the request is plain HTTP' do
+    let(:app) { stack(enabled_settings) }
+
+    it 'sends a GET to HTTPS before asking for a login' do
+      response = get(app, 'http://example.org/cases?page=2')
+
+      expect(response.status).to eq(301)
+      expect(response.headers['location']).to eq('https://example.org/cases?page=2')
+      expect(response.headers).not_to have_key('www-authenticate')
+    end
+
+    it 'keeps the method of a POST with a 307' do
+      response = Rack::MockRequest.new(app).post('http://example.org/cases', input: 'title=x')
+
+      expect(response.status).to eq(307)
+      expect(response.headers['location']).to eq('https://example.org/cases')
+    end
+
+    it 'redirects even when the login is right, so the password is never accepted over HTTP' do
+      expect(get(app, 'http://example.org/', user: 'reviewer', password: 'secret').status).to eq(301)
+    end
+
+    it 'trusts X-Forwarded-Proto from a proxy that ended TLS' do
+      response = Rack::MockRequest.new(app).get('http://example.org/', 'HTTP_X_FORWARDED_PROTO' => 'https')
+
+      expect(response.status).to eq(401)
+    end
+
+    it 'asks for the login over HTTP when BASIC_AUTH_ALLOW_HTTP is on' do
+      settings = EnvBasicAuth::Settings.new(enabled: true, username: 'reviewer', password: 'secret',
+                                            allow_http: true)
+
+      expect(get(stack(settings), 'http://example.org/').status).to eq(401)
     end
   end
 

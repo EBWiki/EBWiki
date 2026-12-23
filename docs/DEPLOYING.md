@@ -80,6 +80,7 @@ switch it on with environment variables:
 | `BASIC_AUTH_USERNAME` | The login name. |
 | `BASIC_AUTH_PASSWORD` | The password. Keep it in Railway or Doppler, never in code. |
 | `BASIC_AUTH_REALM` | Optional name the browser shows. Defaults to `EBWiki`. |
+| `BASIC_AUTH_ALLOW_HTTP` | Optional. Leave it off. Turn it on only for local development without HTTPS. |
 
 If the login is on but the username or password is blank, every page answers
 401, so a half-finished setup never leaves the site open. `/up` stays open so
@@ -96,8 +97,10 @@ railway variables --service ebwiki-web \
 
 To turn the login off again, set `BASIC_AUTH_ENABLED=false`.
 
-The login runs after Rails' HTTPS redirect, so where `force_ssl` is on a visitor
-on plain HTTP is sent to HTTPS before the browser asks for a password.
+The login never asks for a password over plain HTTP. It sends an `http://`
+visitor to the same page on `https://` first, even where Rails does not force
+HTTPS, so the password is never sent unencrypted. Behind a proxy that ends
+HTTPS, the app reads the original scheme from the `X-Forwarded-Proto` header.
 
 The login is part of the app's code, not of the platform. If you roll a
 protected deployment back to a build from before this feature, the site opens
@@ -117,3 +120,5 @@ visitors are not asked for two different logins.
    `www-authenticate: Basic realm="EBWiki"` header.
 5. `curl -sI -u "<user>:<password>" https://<host>/` shows `HTTP/2 200`.
 6. `curl -sI https://<host>/up` shows `HTTP/2 200` with no login.
+7. `curl -sI http://<host>/cases` shows a `301` with
+   `location: https://<host>/cases` and no `www-authenticate` header.

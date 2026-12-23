@@ -22,7 +22,7 @@ RSpec.describe 'EnvBasicAuth in a Rack stack' do
   end
 
   it 'challenges an anonymous visitor' do
-    get '/'
+    get 'https://example.org/'
 
     expect(last_response.status).to eq(401)
     expect(last_response.headers['www-authenticate']).to eq('Basic realm="EBWiki"')
@@ -30,10 +30,17 @@ RSpec.describe 'EnvBasicAuth in a Rack stack' do
 
   it 'serves the page after login' do
     basic_authorize 'reviewer', 'secret'
-    get '/'
+    get 'https://example.org/'
 
     expect(last_response.status).to eq(200)
     expect(last_response.body).to include('EBWiki')
+  end
+
+  it 'sends a plain-HTTP visitor to HTTPS first' do
+    get 'http://example.org/cases'
+
+    expect(last_response.status).to eq(301)
+    expect(last_response.headers['location']).to eq('https://example.org/cases')
   end
 
   it 'keeps the health check reachable for the platform' do

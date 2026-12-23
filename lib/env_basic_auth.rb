@@ -13,6 +13,8 @@ require_relative 'env_basic_auth/middleware'
 #   BASIC_AUTH_USERNAME  the login name
 #   BASIC_AUTH_PASSWORD  the password
 #   BASIC_AUTH_REALM     optional, shown by the browser (default "EBWiki")
+#   BASIC_AUTH_ALLOW_HTTP optional; only for local development without HTTPS.
+#                         Otherwise plain-HTTP requests are sent to HTTPS first.
 #
 # The login sits just before Rack::Sendfile, which Rails always includes. That
 # keeps it after ActionDispatch::SSL, so on a deployment with force_ssl a plain
