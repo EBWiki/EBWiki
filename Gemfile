@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-ruby '3.4.13'
+ruby '4.0.10'
 
 source 'https://rubygems.org'
 gem 'concurrent-ruby', '1.3.8'
@@ -70,6 +70,7 @@ gem 'statistics'
 gem 'twitter', '~> 7.0'
 
 group :development, :test do
+  gem 'benchmark'
   gem 'debug', '>= 1.0.0'
   gem 'factory_bot_rails', '~> 6.2'
   gem 'faker'

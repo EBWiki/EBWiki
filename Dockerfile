@@ -1,10 +1,10 @@
-# Use Ruby 3.4.13 as base image
-FROM ruby:3.4.13-slim
+# Use Ruby 4.0.10 as base image
+FROM ruby:4.0.10-slim
 
 # Set environment variables
 ENV RAILS_ENV=development
 ENV BUNDLE_PATH=/usr/local/bundle
-ENV BUNDLE_WITHOUT=""
+ENV BUNDLE_WITHOUT="test:production"
 
 # Install system dependencies
 RUN apt-get update -qq && apt-get install -y \
@@ -22,7 +22,7 @@ COPY Gemfile Gemfile.lock ./
 
 # Install gems
 RUN bundle config --global frozen 1 && \
-    bundle install --without test production
+    bundle install
 
 # Copy application code
 COPY . .

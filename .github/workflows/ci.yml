@@ -52,7 +52,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.4.13
+          ruby-version: 4.0.10
 
       - name: Install gems
         run: bundle install
@@ -122,7 +122,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.4.13
+          ruby-version: 4.0.10
           cache-version: 1
 
       - name: Install gems
@@ -160,7 +160,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: 3.4.13
+          ruby-version: 4.0.10
 
       - name: Install gems
         run: bundle install
