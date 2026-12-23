@@ -11,8 +11,9 @@ class DopplerAccountsSecrets
   CONFIG_ENV = 'DOPPLER_ACCOUNTS_CONFIG'
   DEFAULT_PROJECT = 'ebwiki'
   DEFAULT_CONFIG = 'stg_accounts'
-  EMAIL_SECRET = 'STAGING_ADMIN_EMAIL'
-  PASSWORD_SECRET = 'STAGING_ADMIN_PASSWORD'
+  # Names of the Doppler variables, not their values.
+  ADMIN_EMAIL_VAR = 'STAGING_ADMIN_EMAIL'
+  ADMIN_PASS_VAR = 'STAGING_ADMIN_PASSWORD'
 
   class Error < StandardError; end
   class MissingTokenError < Error; end
@@ -32,8 +33,8 @@ class DopplerAccountsSecrets
     raise MissingTokenError, "Set #{TOKEN_ENV} before running this task." if @token.blank?
 
     response = post_secrets(
-      EMAIL_SECRET => email,
-      PASSWORD_SECRET => password
+      ADMIN_EMAIL_VAR => email,
+      ADMIN_PASS_VAR => password
     )
     return if response.is_a?(Net::HTTPSuccess)
 
