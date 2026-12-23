@@ -6,9 +6,16 @@
 # or production on every deploy.
 set -euo pipefail
 
+review_service="${RAILWAY_PROJECT_NAME:-}:${RAILWAY_SERVICE_NAME:-}"
+if [[ "$review_service" == "ebwiki-friendly-photos-review:ebwiki-maps" &&
+      "${1:-}" != "--railway-review" ]]; then
+  echo 'ebwiki-maps must use the guarded review release command' >&2
+  exit 1
+fi
+
 run_migrations=true
 if [[ "${1:-}" == "--railway-review" ]]; then
-  case "${RAILWAY_PROJECT_NAME:-}:${RAILWAY_SERVICE_NAME:-}" in
+  case "$review_service" in
     ebwiki-friendly-photos-review:ebwiki-web|ebwiki-friendly-photos-review:ebwiki-maps) ;;
     *)
       echo 'Review configuration requires an EBWiki Railway review service' >&2

@@ -64,12 +64,19 @@ expect_rejected "$FIXTURES/staging-boolean-env-deploy.toml" "$ROOT/railway.revie
   "staging config (environment staging): [deploy] must be a table"
 
 expect_rejected "$FIXTURES/staging-review-predeploy.toml" "$ROOT/railway.review.toml" \
-  "staging config (top level) must not use --railway-review"
+  "staging config (top level) must run bash release-tasks.sh before deploy"
 expect_rejected "$FIXTURES/staging-env-review-predeploy.toml" "$ROOT/railway.review.toml" \
-  "staging config (environment staging) must not use --railway-review"
+  "staging config (environment staging) must run bash release-tasks.sh before deploy"
 
 STUB_DIR="$(mktemp -d)"
 trap 'rm -rf -- "$STUB_DIR"' EXIT
+sed '/^preDeployCommand =/d' "$ROOT/railway.toml" > "$STUB_DIR/staging-no-hook.toml"
+expect_rejected "$STUB_DIR/staging-no-hook.toml" "$ROOT/railway.review.toml" \
+  "staging config (top level) must run bash release-tasks.sh before deploy"
+cp "$ROOT/railway.toml" "$STUB_DIR/staging-override.toml"
+printf '\n[environments.staging.deploy]\npreDeployCommand = ["echo skipped"]\n' >> "$STUB_DIR/staging-override.toml"
+expect_rejected "$STUB_DIR/staging-override.toml" "$ROOT/railway.review.toml" \
+  "staging config (environment staging) must run bash release-tasks.sh before deploy"
 cat > "$STUB_DIR/bundle" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$RELEASE_TEST_LOG"
@@ -96,9 +103,13 @@ expect_release() {
 expect_release 'existing release still migrates by default' 0 'exec rails db:migrate' standard
 expect_release 'standard release still migrates with the waiver set' 0 'exec rails db:migrate' standard \
   EBWIKI_RUN_RELEASE_MIGRATIONS=false
-expect_release 'review service variables alone do not waive migrations' 0 'exec rails db:migrate' standard \
+expect_release 'ordinary command rejects review maps with no review flags' 1 '' standard \
+  RAILWAY_PROJECT_NAME=ebwiki-friendly-photos-review RAILWAY_SERVICE_NAME=ebwiki-maps
+expect_release 'ordinary command rejects review maps with review flags set' 1 '' standard \
   RAILWAY_PROJECT_NAME=ebwiki-friendly-photos-review RAILWAY_SERVICE_NAME=ebwiki-maps \
   EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true EBWIKI_RUN_RELEASE_MIGRATIONS=false
+expect_release 'ordinary command retains review web migrations during fallback capture' 0 'exec rails db:migrate' standard \
+  RAILWAY_PROJECT_NAME=ebwiki-friendly-photos-review RAILWAY_SERVICE_NAME=ebwiki-web
 
 REVIEW_PROJECT=RAILWAY_PROJECT_NAME=ebwiki-friendly-photos-review
 REVIEW_OPT_IN=EBWIKI_ENABLE_RAILWAY_REVIEW_CONFIG=true

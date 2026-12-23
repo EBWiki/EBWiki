@@ -107,7 +107,12 @@ code can't start using it, so check that the setting is offered for each service
 before relying on it. Roll it out per service, in this order, before its branch
 pulls in `main`:
 
-1. Record the current saved dashboard settings. Land `railway.review.toml`,
+1. Record and verify the saved dashboard settings before pushing to the
+   watched branch. Confirm the intended builder, start command, pre-deploy
+   command and health check for each service. Verify that the effective web
+   command runs the intended migrations and the effective maps command skips
+   them. Stop if those commands or their source cannot be verified.
+   Land `railway.review.toml`,
    `Dockerfile.review`, and the updated `release-tasks.sh` on the branch the
    service deploys before it takes in the root `railway.toml`. Let the deploy
    finish under the saved settings. Record its healthy deployment and full
@@ -122,9 +127,9 @@ pulls in `main`:
    health, builder, Dockerfile, start command, pre-deploy command, and health
    check against the recorded SHA and the table above. Record that successful
    deployment on the ticket as the **verified fallback**. If the candidate
-   cannot be deployed and verified under those settings, stop and restore the
-   previous dashboard settings before bringing in `main`. A deployment of a
-   different SHA cannot verify this candidate.
+   cannot be deployed and verified under those settings, stop before bringing
+   in `main`. Restore dashboard settings only through the guarded handback
+   procedure below. A deployment of a different SHA cannot verify this candidate.
 4. Only then merge `main` into the branch.
 
 Turning the flag off prevents subsequent deployments using the review config.

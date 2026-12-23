@@ -12,6 +12,7 @@ STAGING_DOCKERFILE = "Dockerfile.railway"
 REVIEW_DOCKERFILE = "Dockerfile.review"
 PUMA_START = "bundle exec puma -C config/puma.rb"
 BUILDER = "DOCKERFILE"
+STAGING_PREDEPLOY = ["bash", "release-tasks.sh"]
 REVIEW_PREDEPLOY = ["bash release-tasks.sh --railway-review"]
 
 
@@ -63,14 +64,11 @@ def staging_problems(config):
         path = section.get("build", {}).get("dockerfilePath")
         if label != "top level" and path is not None and path != STAGING_DOCKERFILE:
             problems.append(f"staging config ({label}) must build {STAGING_DOCKERFILE}")
-        predeploy = section.get("deploy", {}).get("preDeployCommand", [])
-        if isinstance(predeploy, str):
-            predeploy = [predeploy]
-        if isinstance(predeploy, list) and any(
-            isinstance(command, str) and "--railway-review" in command
-            for command in predeploy
-        ):
-            problems.append(f"staging config ({label}) must not use --railway-review")
+        deploy = section.get("deploy", {})
+        if (label == "top level" or "preDeployCommand" in deploy) and deploy.get(
+            "preDeployCommand"
+        ) != STAGING_PREDEPLOY:
+            problems.append(f"staging config ({label}) must run bash release-tasks.sh before deploy")
     return problems
 
 
