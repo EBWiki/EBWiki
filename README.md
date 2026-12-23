@@ -46,6 +46,8 @@ rspec spec/
 
 More information on how to use RSpec, shoulda-matchers, and FactoryBot can be found at the links above.
 
+See [DEVELOPMENT.md](DEVELOPMENT.md) for database migration test isolation and focused checks.
+
 We also use [Rubocop](https://github.com/bbatsov/rubocop) as part of our continous integration process in Github Actions.  To run Rubocop locally, enter
 
 ```
