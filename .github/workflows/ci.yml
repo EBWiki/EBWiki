@@ -1,7 +1,14 @@
 ---
 name: CI
 
-on: [pull_request, workflow_dispatch]
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 'Optional RSpec seed, to replay the order of an earlier run'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -70,8 +77,14 @@ jobs:
           bundle exec bin/rails db:prepare
 
       - name: Run RSpec
+        env:
+          RSPEC_SEED: ${{ inputs.seed }}
         run: |
-          bundle exec rspec spec/
+          if [ -n "$RSPEC_SEED" ]; then
+            bundle exec rspec spec/ --seed "$RSPEC_SEED"
+          else
+            bundle exec rspec spec/
+          fi
 
       - name: Run Cucumber
         run: |
