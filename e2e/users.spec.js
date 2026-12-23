@@ -19,8 +19,7 @@ test.describe('user profile', () => {
   })
 
   test('error: unknown user is not found', async ({ page }) => {
-    await page.goto('/users/999999')
-    await expectNotFound(page)
+    await expectNotFound(page, '/users/999999')
   })
 
   test('error: non-admin cannot edit another profile', async ({ page }) => {

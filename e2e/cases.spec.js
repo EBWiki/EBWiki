@@ -17,8 +17,7 @@ test.describe('browse cases', () => {
   })
 
   test('error: unknown case slug is not found', async ({ page }) => {
-    await page.goto('/cases/this-case-does-not-exist')
-    await expectNotFound(page)
+    await expectNotFound(page, '/cases/this-case-does-not-exist')
   })
 
   test('error: empty high pagination page has no cases', async ({ page }) => {
@@ -37,13 +36,11 @@ test.describe('view case', () => {
   })
 
   test('error: unknown slug is not found', async ({ page }) => {
-    await page.goto('/cases/missing-person-case')
-    await expectNotFound(page)
+    await expectNotFound(page, '/cases/missing-person-case')
   })
 
   test('error: numeric id that does not exist is not found', async ({ page }) => {
-    await page.goto('/cases/999999')
-    await expectNotFound(page)
+    await expectNotFound(page, '/cases/999999')
   })
 })
 
@@ -127,13 +124,11 @@ test.describe('case followers', () => {
   })
 
   test('error: unknown slug is not found', async ({ page }) => {
-    await page.goto('/cases/missing-case/followers')
-    await expectNotFound(page)
+    await expectNotFound(page, '/cases/missing-case/followers')
   })
 
   test('error: follow from the followers page still requires a real case', async ({ page }) => {
-    await page.goto('/cases/999999/followers')
-    await expectNotFound(page)
+    await expectNotFound(page, '/cases/999999/followers')
   })
 })
 
@@ -160,7 +155,6 @@ test.describe('follow case', () => {
 
   test('error: follow on an unknown case is not found', async ({ page }) => {
     await login(page)
-    await page.goto('/cases/999999')
-    await expectNotFound(page)
+    await expectNotFound(page, '/cases/999999')
   })
 })

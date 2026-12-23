@@ -23,8 +23,7 @@ test.describe('static pages', () => {
   })
 
   test('error: unknown path is not found', async ({ page }) => {
-    await page.goto('/this-page-is-not-a-real-route')
-    await expectNotFound(page)
+    await expectNotFound(page, '/this-page-is-not-a-real-route')
   })
 
   test('error: guidelines is not the accordion instructions page', async ({ page }) => {

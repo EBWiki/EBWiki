@@ -27,7 +27,6 @@ test.describe('organizations', () => {
   })
 
   test('error: unknown organization is not found', async ({ page }) => {
-    await page.goto('/organizations/999999')
-    await expectNotFound(page)
+    await expectNotFound(page, '/organizations/999999')
   })
 })

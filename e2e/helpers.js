@@ -12,7 +12,6 @@ const MEMBER = {
 }
 
 const SIGN_IN_NOTICE = 'You need to sign in or sign up before continuing.'
-const NOT_FOUND = /Couldn't find|RecordNotFound|doesn't exist/i
 
 async function login(page, user = ADMIN) {
   await page.goto('/users/sign_in')
@@ -38,8 +37,9 @@ async function expectAuthRequired(page) {
   await expect(page.getByText(SIGN_IN_NOTICE)).toBeVisible()
 }
 
-async function expectNotFound(page) {
-  await expect(page.getByText(NOT_FOUND)).toBeVisible()
+async function expectNotFound(page, path) {
+  const response = await page.goto(path)
+  expect(response.status()).toBe(404)
 }
 
 async function expectFlash(page, text) {

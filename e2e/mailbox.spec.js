@@ -95,7 +95,6 @@ test.describe('reply and trash', () => {
 
   test('error: unknown conversation is not found', async ({ page }) => {
     await login(page, ADMIN)
-    await page.goto('/conversations/999999')
-    await expectNotFound(page)
+    await expectNotFound(page, '/conversations/999999')
   })
 })
