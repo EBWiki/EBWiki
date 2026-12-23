@@ -1,0 +1,26 @@
+{
+  "batchcomplete": "",
+  "query": {
+    "pages": {
+      "300": {
+        "pageid": 300,
+        "title": "File:Jane_Doe_at_the_library.jpg",
+        "imageinfo": [
+          {
+            "url": "https://upload.wikimedia.org/wikipedia/commons/3/3c/Jane_Doe_at_the_library.jpg",
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Jane_Doe_at_the_library.jpg/640px-Jane_Doe_at_the_library.jpg",
+            "thumbwidth": 640,
+            "thumbheight": 853,
+            "mime": "image/jpeg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Jane_Doe_at_the_library.jpg",
+            "extmetadata": {
+              "LicenseShortName": { "value": "CC BY 4.0" },
+              "LicenseUrl": { "value": "https://creativecommons.org/licenses/by/4.0/" },
+              "Artist": { "value": "Library staff" }
+            }
+          }
+        ]
+      }
+    }
+  }
+}
