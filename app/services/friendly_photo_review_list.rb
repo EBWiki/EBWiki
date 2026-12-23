@@ -16,8 +16,8 @@ class FriendlyPhotoReviewList
   private_constant :HOST_LABEL
   private_constant :HOSTNAME
 
-  def self.call(limit: DEFAULT_LIMIT, finder: FriendlyPhotoFinder)
-    new(limit: limit, finder: finder).call
+  def self.call(limit: DEFAULT_LIMIT, finder: FriendlyPhotoFinder, format: :markdown)
+    new(limit: limit, finder: finder).call(format: format)
   end
 
   def self.search_name(this_case)
@@ -43,7 +43,7 @@ class FriendlyPhotoReviewList
     @finder = finder
   end
 
-  def call
+  def call(format: :markdown)
     configured_hosts = %w[HOST RAILWAY_PUBLIC_DOMAIN].filter_map do |key|
       StagingRailwayHosts.normalize_host(ENV.fetch(key, nil))
     end
@@ -51,7 +51,8 @@ class FriendlyPhotoReviewList
     raise ArgumentError, 'Set HOST or RAILWAY_PUBLIC_DOMAIN to the site hostname' unless host
 
     ActiveRecord::Base.while_preventing_writes do
-      FriendlyPhotos::ReviewList.new(search: @finder.method(:call)).call(entries(host))
+      FriendlyPhotos::ReviewList.new(search: @finder.method(:call),
+                                     format: format).call(entries(host))
     end
   end
 

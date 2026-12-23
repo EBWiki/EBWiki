@@ -7,7 +7,8 @@ namespace :friendly_photos do
     # default and the allowed range, and its error message is shown as is.
     given = args[:limit].presence
     given = given.to_i if given&.match?(/\A[0-9]+\z/)
-    options = given.nil? ? {} : { limit: given }
+    options = { format: :terminal }
+    options[:limit] = given unless given.nil?
 
     puts FriendlyPhotoReviewList.call(**options)
   rescue FriendlyPhotoReviewList::InvalidLimit => e

@@ -22,13 +22,13 @@ RSpec.describe FriendlyPhotos::ReviewList do
                                name: name, city: city)
   end
 
-  def list_for(results, per_case: described_class::DEFAULT_PER_CASE, format: :terminal)
+  def list_for(results, per_case: described_class::DEFAULT_PER_CASE, **options)
     searches = []
     search = lambda do |name:, city:|
       searches << [name, city]
       results.fetch(name, [])
     end
-    [described_class.new(search: search, per_case: per_case, format: format), searches]
+    [described_class.new(search: search, per_case: per_case, **options), searches]
   end
 
   it 'searches each case by its name and city' do
@@ -96,16 +96,16 @@ RSpec.describe FriendlyPhotos::ReviewList do
 
   it 'preserves entity-shaped URL segments verbatim in terminal output' do
     url = 'https://commons.wikimedia.org/wiki/File:Alice&amp;Bob.jpg'
-    list, = list_for({ 'Jane Roe' => [hit(page_url: url)] })
+    list, = list_for({ 'Jane Roe' => [hit(page_url: url)] }, format: :terminal)
     text = list.call([entry])
 
     expect(text).to include("(<#{url}>)")
     expect(text).not_to include('File:Alice&amp;amp;Bob.jpg')
   end
 
-  it 'escapes entity-shaped URL segments when rendering Markdown links' do
+  it 'escapes entity-shaped URL segments in Markdown links by default' do
     url = 'https://commons.wikimedia.org/wiki/File:Alice&amp;Bob.jpg'
-    list, = list_for({ 'Jane Roe' => [hit(page_url: url)] }, format: :markdown)
+    list, = list_for({ 'Jane Roe' => [hit(page_url: url)] })
 
     expect(list.call([entry])).to include('File:Alice&amp;amp;Bob.jpg')
   end
