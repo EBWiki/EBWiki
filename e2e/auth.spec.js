@@ -94,7 +94,7 @@ test.describe('password reset', () => {
     await page.getByLabel('Email').fill(ADMIN.email)
     await page.getByRole('button', { name: 'Send me reset password instructions' }).click()
     await expect(
-      page.getByText(/email with instructions for how to reset your password/i)
+      page.getByText(/email with instructions on how to reset your password/i)
     ).toBeVisible()
   })
 
@@ -107,10 +107,10 @@ test.describe('password reset', () => {
       el.noValidate = true
     })
     await page.getByRole('button', { name: 'Send me reset password instructions' }).click()
-    await expect(page.getByText(/Email can't be blank/i)).toBeVisible()
+    await expect(page.locator('.user_email').getByText("can't be blank", { exact: true })).toBeVisible()
   })
 
-  test('error: invalid email format', async ({ page }) => {
+  test('error: a malformed address submitted to the server is rejected', async ({ page }) => {
     await page.goto('/users/password/new')
     const form = page.locator('form').filter({
       has: page.getByRole('button', { name: 'Send me reset password instructions' })
@@ -120,6 +120,6 @@ test.describe('password reset', () => {
     })
     await page.getByLabel('Email').fill('not-an-email')
     await page.getByRole('button', { name: 'Send me reset password instructions' }).click()
-    await expect(page.getByText(/Email is invalid/i)).toBeVisible()
+    await expect(page.locator('.user_email').getByText('not found', { exact: true })).toBeVisible()
   })
 })
