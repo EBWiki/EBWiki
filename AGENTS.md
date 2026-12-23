@@ -28,6 +28,10 @@ Before committing Ruby changes, run `bundle exec rubocop -a` on the changed file
 
 ### 5. Review
 
+Open pull requests ready for review, not as drafts. Before you open one, run a self-review: RuboCop on the files you touched, the relevant RSpec examples, a secret scan if the repo has one, a security self-check (no secrets in the diff), and a plain-language pass on the title and body (complete sentences, no em dashes). Put the commands and results in the pull request body. Open a draft only when a maintainer asks for one.
+
+
+
 Request review when the named change is verified. Receive review by checking the codebase, not by performative agreement. Merge Approve is a human in CODEOWNERS (`@gktreviewer`). Cursor implements. CodeRabbit and Factory Droid review ready pull requests automatically and leave first-pass comments only. Those comments are not an Approve. You may type `@coderabbitai review` or `@droid` for a one-off review, including on a draft. Do not request Copilot as an Approver. Do not self-Approve.
 
 Subagent-driven development only when there is an implementation plan with mostly independent tasks in this session. Do not spawn subagents for a tightly coupled one-concern change.
