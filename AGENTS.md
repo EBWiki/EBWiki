@@ -38,6 +38,29 @@ A landing PR is the named change plus the smallest unlock. If the diff is mixed 
 
 PR title and body are project writing: complete sentences, name the change, no chat or first-person asides. Follow `ce-commit-push-pr` conventions when that skill is available. Do not add Compound Engineering branding unless `.compound-engineering/config.yaml` explicitly turns it on (this repo keeps it off).
 
+## Merging PRs
+
+Every agent that approves or merges a pull request in this repo follows the same merge gate, including Claude and OpenBot. No agent gets a lighter gate because it runs outside Grok Bot. Cloud coding agents never approve or merge.
+
+On the latest commit, all of these must hold before a merge:
+
+- An outside review agent (Droid, Bugbot, CodeRabbit or Copilot) finished clean on that commit. A skipped, quota-limited or neutral run does not count, and neither does a review of an earlier commit.
+- A fresh review with the code review rubric is Approve-recommended with no hard blockers. The full rubric lives in the private skills repo mnyon-grandkru/skills at `grok-bot/code-review-rubric/SKILL.md`.
+- Zero open review threads.
+- CI is green.
+- gktreviewer approved, or a substitute that is not the author and is logged in the Linear ticket with its login, the reason and the commit. Every approval body records the rubric verdict and the score out of 18.
+- A visual proof of success comment is on the pull request for that commit (see below).
+
+Still needs Mark's own go: EBWiki go-live, publishing to a live client domain, production deploys, DNS, paid hosting, and database wipe or reseed.
+
+### Visual proof of success
+
+Every pull request carries screenshots that show the change working.
+
+- Post one pull request comment titled `Visual proof @ <short sha>` with embedded screenshots that show the change working on the latest commit, and one line per image saying what it shows. A new push needs a new proof comment on the new commit.
+- After merge, add a screenshot of the live path (the staging or production page, or the merged file on main) to the same thread or a follow-up comment.
+- A missing image, an image of the wrong commit, or an image that does not show the change working blocks the merge.
+
 ## Writing for people
 
 Before writing any PR title, PR description, commit message, or doc, follow `.cursor/skills/humanify/SKILL.md`.
