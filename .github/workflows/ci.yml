@@ -104,7 +104,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
 
       - name: Run case map unit tests
         run: node --test spec/javascript/*.test.js
