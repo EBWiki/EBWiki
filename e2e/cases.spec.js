@@ -13,7 +13,7 @@ test.describe('browse cases', () => {
     await page.goto('/')
     await expect(page.getByRole('heading', { name: /cases of people killed by police/i })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Recently Updated' })).toBeVisible()
-    await expect(page.getByRole('link', { name: /Sven Svensson/ })).toBeVisible()
+    await expect(page.locator('#front-gallery').getByRole('link', { name: /Sven Svensson/ })).toBeVisible()
   })
 
   test('error: unknown case slug is not found', async ({ page }) => {
