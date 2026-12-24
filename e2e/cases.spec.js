@@ -22,7 +22,9 @@ test.describe('browse cases', () => {
 
   test('error: empty high pagination page has no cases', async ({ page }) => {
     await page.goto('/?page=999')
-    await expect(page.getByText(/No (entries|cases) found|Displaying .* 0/i)).toBeVisible()
+    const gallery = page.locator('#front-gallery')
+    await expect(gallery).toBeAttached()
+    await expect(gallery.getByRole('listitem')).toHaveCount(0)
   })
 })
 
