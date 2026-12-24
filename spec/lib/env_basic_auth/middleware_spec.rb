@@ -96,11 +96,35 @@ RSpec.describe EnvBasicAuth::Middleware do
       expect(response.status).to eq(401)
     end
 
-    it 'asks for the login over HTTP when BASIC_AUTH_ALLOW_HTTP is on' do
-      settings = EnvBasicAuth::Settings.new(enabled: true, username: 'reviewer', password: 'secret',
-                                            allow_http: true)
+    it 'keeps the request\'s own host when a forwarded header names another one' do
+      response = Rack::MockRequest.new(app).get('http://example.org/cases',
+                                                'HTTP_X_FORWARDED_HOST' => 'evil.example')
 
-      expect(get(stack(settings), 'http://example.org/').status).to eq(401)
+      expect(response.headers['location']).to eq('https://example.org/cases')
+    end
+
+    it 'drops the port from the redirect host' do
+      response = get(app, 'http://example.org:8080/cases')
+
+      expect(response.headers['location']).to eq('https://example.org/cases')
+    end
+  end
+
+  context 'when answering HEAD requests' do
+    let(:app) { stack(enabled_settings) }
+
+    it 'sends the HTTPS redirect with no body' do
+      response = Rack::MockRequest.new(app).head('http://example.org/')
+
+      expect(response.status).to eq(301)
+      expect(response.body).to eq('')
+    end
+
+    it 'sends the 401 with no body' do
+      response = Rack::MockRequest.new(app).head('https://example.org/')
+
+      expect(response.status).to eq(401)
+      expect(response.body).to eq('')
     end
   end
 

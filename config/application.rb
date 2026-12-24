@@ -22,7 +22,7 @@ module EBWiki
 
     # Optional HTTP Basic auth for any deployment, switched on by BASIC_AUTH_ENABLED.
     # It runs after the HTTPS redirect. See lib/env_basic_auth.rb.
-    EnvBasicAuth.install(config.middleware)
+    EnvBasicAuth.install(config.middleware, rails_env: Rails.env)
 
     # Destructive database tasks (db:drop, db:reset, db:purge, db:schema:load,
     # db:structure:load) refuse to run against these environments unless

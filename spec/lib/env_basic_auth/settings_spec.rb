@@ -31,11 +31,6 @@ RSpec.describe EnvBasicAuth::Settings do
       expect([settings.username, settings.password, settings.realm]).to eq(%w[reviewer secret Preview])
     end
 
-    it 'sends plain HTTP to HTTPS unless BASIC_AUTH_ALLOW_HTTP is on' do
-      expect(described_class.from_env({ 'BASIC_AUTH_ENABLED' => 'true' })).not_to be_allow_http
-      expect(described_class.from_env({ 'BASIC_AUTH_ALLOW_HTTP' => 'yes' })).to be_allow_http
-    end
-
     it 'supports another prefix' do
       settings = described_class.from_env({ 'PREVIEW_AUTH_ENABLED' => 'on' }, prefix: 'PREVIEW_AUTH')
 

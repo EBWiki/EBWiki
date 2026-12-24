@@ -19,7 +19,7 @@ module EnvBasicAuthHttpsRedirectHelpers
       middleware.use Rack::Sendfile
     end
     proxy = Rails::Configuration::MiddlewareStackProxy.new
-    EnvBasicAuth.install(proxy, ENABLED_ENV)
+    EnvBasicAuth.install(proxy, ENABLED_ENV, rails_env: 'production')
     proxy.merge_into(stack).build(INNER_APP)
   end
 

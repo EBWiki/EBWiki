@@ -80,7 +80,6 @@ switch it on with environment variables:
 | `BASIC_AUTH_USERNAME` | The login name. |
 | `BASIC_AUTH_PASSWORD` | The password. Keep it in Railway or Doppler, never in code. |
 | `BASIC_AUTH_REALM` | Optional name the browser shows. Defaults to `EBWiki`. |
-| `BASIC_AUTH_ALLOW_HTTP` | Optional. Leave it off. Turn it on only for local development without HTTPS. |
 
 If the login is on but the username or password is blank, every page answers
 401, so a half-finished setup never leaves the site open. `/up` stays open so
@@ -100,16 +99,19 @@ To turn the login off again, set `BASIC_AUTH_ENABLED=false`.
 The login never asks for a password over plain HTTP. It sends an `http://`
 visitor to the same page on `https://` first, even where Rails does not force
 HTTPS, so the password is never sent unencrypted. Behind a proxy that ends
-HTTPS, the app reads the original scheme from the `X-Forwarded-Proto` header.
+HTTPS, the app reads the original scheme from the `X-Forwarded-Proto` header,
+as Rails' own HTTPS redirect does. The redirect keeps the visitor's own host
+name; it ignores `X-Forwarded-Host`.
 
 The login is part of the app's code, not of the platform. If you roll a
 protected deployment back to a build from before this feature, the site opens
 up again even though the variables are still set. Before you roll back that
 far, protect it another way (for example, remove its public domain).
 
-Staging also has its own older login (`STAGING_USERNAME` / `STAGING_PASSWORD`,
-see `lib/staging_basic_auth.rb`). Leave `BASIC_AUTH_ENABLED` off on staging so
-visitors are not asked for two different logins.
+Staging has its own older login (`STAGING_USERNAME` / `STAGING_PASSWORD`, see
+`lib/staging_basic_auth.rb`), so this login is never installed there, even if
+`BASIC_AUTH_ENABLED` is set. Two logins with different passwords would lock
+everyone out.
 
 ### Manual test
 
