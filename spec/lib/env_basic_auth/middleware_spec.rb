@@ -11,8 +11,17 @@ RSpec.describe EnvBasicAuth::Middleware do
     EnvBasicAuth::Settings.new(enabled: true, username: 'reviewer', password: 'secret', realm: 'Preview')
   end
 
+  # Real servers set HTTP_HOST from the request line; Rack::MockRequest only
+  # sets SERVER_NAME and SERVER_PORT, so copy them in the way a server would.
+  def with_host_header(app)
+    lambda do |env|
+      env['HTTP_HOST'] ||= "#{env['SERVER_NAME']}:#{env['SERVER_PORT']}"
+      app.call(env)
+    end
+  end
+
   def stack(settings)
-    Rack::Lint.new(described_class.new(Rack::Lint.new(inner_app), settings: settings))
+    with_host_header(Rack::Lint.new(described_class.new(Rack::Lint.new(inner_app), settings: settings)))
   end
 
   # Requests go over HTTPS unless a full http:// URL is given.

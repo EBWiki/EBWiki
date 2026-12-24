@@ -96,14 +96,19 @@ railway variables --service ebwiki-web \
 
 To turn the login off again, set `BASIC_AUTH_ENABLED=false`.
 
-The login does not ask for a password over plain HTTP. It sends an `http://`
-visitor to the same page on `https://` first, even where Rails does not force
-HTTPS. Behind a proxy that ends HTTPS, the app learns the original scheme from
-the `X-Forwarded-Proto` header, as Rails' own HTTPS redirect does, so this only
-holds when the proxy sets that header itself and does not pass on a value the
-visitor sent. Railway's edge always sets it to `https`. The redirect uses the
-request's own `Host` header and ignores `X-Forwarded-Host`. A request with no
-usable host name gets `400 Bad Request` instead of a redirect.
+The login does not ask for a password over plain HTTP. Where Rails forces
+HTTPS (`config.force_ssl`, on in production), Rails' own redirect sends an
+`http://` visitor to `https://` before the login runs, exactly as on `main`.
+Where Rails does not force HTTPS, the login does that redirect itself. Either
+way, behind a proxy that ends HTTPS, the app learns the original scheme from
+the `X-Forwarded-Proto` header, so this only holds when the proxy sets that
+header itself and does not pass on a value the visitor sent. Railway's edge
+always sets it to `https`.
+
+When the login does the redirect itself (no `force_ssl`), it uses the
+request's own `Host` header, ignores `X-Forwarded-Host`, and answers
+`400 Bad Request` when the `Host` header is missing or not a valid host name.
+Rails' redirect in production follows its own rules for both.
 
 The login is part of the app's code, not of the platform. If you roll a
 protected deployment back to a build from before this feature, the site opens

@@ -1,35 +1,27 @@
 # frozen_string_literal: true
 
 module EnvBasicAuth
-  # The host name to put in the HTTPS redirect, taken from the request's own
-  # Host header (or SERVER_NAME), never from X-Forwarded-Host. The port is
-  # dropped. Returns nil when no usable host name is present, so the caller
-  # can refuse the request instead of redirecting to "https:///path".
+  # The host name to put in this login's HTTPS redirect, taken from the
+  # request's own Host header only: never X-Forwarded-Host, and no fallback to
+  # SERVER_NAME (servers derive that from the same header and can cut a bad
+  # value into a plausible one). The port is dropped. Returns nil when the
+  # header is missing or is not a host name or bracketed IPv6 address, so the
+  # caller can refuse the request instead of redirecting somewhere odd.
   class RequestHost
-    NAME = /\A[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?\z/
-    IPV6 = /\A\[[0-9A-Fa-f:.]+\]\z/
+    # Letters, digits, hyphens, underscores and dots; an optional trailing dot.
+    NAME = /\A[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?\.?\z/
+    IPV6 = /\A\[[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*\]\z/
     PORT_SUFFIX = /:\d*\z/
 
     def self.for(env)
-      [env['HTTP_HOST'], env['SERVER_NAME']].each do |raw|
-        host = parse(raw)
-        return host if host
-      end
-      nil
+      parse(env['HTTP_HOST'])
     end
 
     def self.parse(raw)
-      value = raw.to_s.strip
-      return nil if value.empty?
+      host = raw.to_s.strip.sub(PORT_SUFFIX, '')
+      return nil if host.empty?
 
-      host = bare_ipv6?(value) ? "[#{value}]" : value.sub(PORT_SUFFIX, '')
       host if host.match?(NAME) || host.match?(IPV6)
     end
-
-    # An IPv6 address without brackets, as SERVER_NAME can hold it.
-    def self.bare_ipv6?(value)
-      !value.start_with?('[') && value.count(':') > 1
-    end
-    private_class_method :bare_ipv6?
   end
 end

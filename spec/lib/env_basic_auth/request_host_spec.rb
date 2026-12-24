@@ -11,14 +11,16 @@ RSpec.describe EnvBasicAuth::RequestHost do
       ' Example.ORG ' => 'Example.ORG',
       '[::1]:3000' => '[::1]',
       '[2001:db8::1]' => '[2001:db8::1]',
-      '::1' => '[::1]'
+      'my_app.test' => 'my_app.test',
+      'example.org.' => 'example.org.'
     }.each do |raw, expected|
       it "reads #{raw.inspect} as #{expected.inspect}" do
         expect(described_class.parse(raw)).to eq(expected)
       end
     end
 
-    ['', '   ', nil, ':8080', 'evil.example/path', 'user@evil.example', '-bad.example', 'a b'].each do |raw|
+    ['', '   ', nil, ':8080', 'evil.example/path', 'user@evil.example', 'user:pw@other.example',
+     '-bad.example', 'a b', '[abc]', '::1'].each do |raw|
       it "rejects #{raw.inspect}" do
         expect(described_class.parse(raw)).to be_nil
       end
@@ -26,12 +28,12 @@ RSpec.describe EnvBasicAuth::RequestHost do
   end
 
   describe '.for' do
-    it 'prefers the Host header' do
+    it 'reads the Host header' do
       expect(described_class.for('HTTP_HOST' => 'a.example', 'SERVER_NAME' => 'b.example')).to eq('a.example')
     end
 
-    it 'falls back to SERVER_NAME when the Host header is empty' do
-      expect(described_class.for('HTTP_HOST' => '', 'SERVER_NAME' => 'b.example')).to eq('b.example')
+    it 'does not fall back to SERVER_NAME when the Host header is rejected' do
+      expect(described_class.for('HTTP_HOST' => 'user:pw@other.example', 'SERVER_NAME' => 'user')).to be_nil
     end
 
     it 'never reads X-Forwarded-Host' do
@@ -40,8 +42,8 @@ RSpec.describe EnvBasicAuth::RequestHost do
       expect(described_class.for(env)).to eq('a.example')
     end
 
-    it 'is nil when neither gives a usable host' do
-      expect(described_class.for('HTTP_HOST' => '', 'SERVER_NAME' => '')).to be_nil
+    it 'is nil when there is no Host header' do
+      expect(described_class.for('SERVER_NAME' => 'b.example')).to be_nil
     end
   end
 end
