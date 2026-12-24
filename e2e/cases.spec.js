@@ -64,7 +64,7 @@ test.describe('create case', () => {
   test('error: future date is rejected', async ({ page }) => {
     await login(page)
     await page.goto('/cases/new')
-    await fillNewCase(page, { date: '2099-01-01' })
+    await fillNewCase(page, { date: '01/01/2099' })
     await page.getByRole('button', { name: 'Create Case' }).click()
     await expect(page.getByRole('heading', { name: 'New Case' })).toBeVisible()
     await expect(page.locator('#error_explanation')).toContainText(/must be in the past/i)
