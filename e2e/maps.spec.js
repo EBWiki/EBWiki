@@ -18,7 +18,7 @@ test.describe('maps', () => {
   test('error: signed-in user no longer sees the guest login prompt on the map', async ({ page }) => {
     await login(page)
     await page.goto('/maps')
-    await expect(page.getByText(/Click the follow button below the image/)).toBeVisible()
+    await expect(page.locator('.ebwiki-map-intro')).toContainText(/follow button/i)
     await expect(page.getByText(/follow specific cases and we will update you/)).toHaveCount(0)
   })
 })
