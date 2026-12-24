@@ -65,7 +65,7 @@ async function fillTrix(page, inputId, text) {
 
 async function fillNewCase(page, overrides = {}) {
   const title = overrides.title || `E2E Case ${Date.now()}`
-  await page.getByLabel('Title').fill(title)
+  await page.locator('#case_title').fill(title)
   await page.locator('#case_date').fill(overrides.date || '2018-06-15')
   await page.locator('#case_cause_of_death').selectOption(overrides.cause || 'shooting')
   await page.getByRole('link', { name: 'Add a Subject' }).click()

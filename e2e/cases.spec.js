@@ -92,7 +92,7 @@ test.describe('edit case', () => {
     await page.goto('/cases/sven-svensson/edit')
     const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Update Case' }) })
     await disableHtml5(form)
-    await page.getByLabel('Title').fill('')
+    await page.locator('#case_title').fill('')
     await page.getByLabel('Summary').fill('Tried to clear the title')
     await page.getByRole('button', { name: 'Update Case' }).click()
     await expect(page.locator('#error_explanation')).toContainText('Please specify a title')
