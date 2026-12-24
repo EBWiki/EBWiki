@@ -74,11 +74,11 @@ test.describe('reply and trash', () => {
     await expect(page.getByText('Thanks for reading.')).toBeVisible()
 
     page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Move to trash' }).click()
+    await page.getByRole('link', { name: 'Move to trash' }).click()
     await expect(page).toHaveURL(/\/mailbox\/inbox/)
     await page.getByRole('link', { name: 'Trash' }).click()
-    await page.getByRole('link', { name: subject }).click()
-    await page.getByRole('button', { name: 'Untrash' }).click()
+    await page.locator('.media-body').filter({ hasText: subject }).getByRole('link', { name: 'View', exact: true }).click()
+    await page.getByRole('link', { name: 'Untrash' }).click()
     await expect(page).toHaveURL(/\/mailbox\/inbox/)
   })
 
