@@ -13,8 +13,7 @@ test.describe('user profile', () => {
     await login(page, ADMIN)
     await page.locator('a.dropdown-toggle', { hasText: ADMIN.email }).click()
     await page.getByRole('link', { name: 'Profile' }).click()
-    await expect(page.getByText(/John Doe/)).toBeVisible()
-    await expect(page.getByText(/bio:/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: `${ADMIN.name}'s bio:`, exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Edit profile' })).toBeVisible()
   })
 
