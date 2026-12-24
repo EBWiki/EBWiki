@@ -30,7 +30,7 @@ Each use case has a happy path plus two primary errors (auth, validation, empty 
   - Member: `jsmith@example.com` / `password`
   - Case titles such as `Sven Svensson`, `Janez Novak`, `Kari Holm`
   - Agencies `City of Houston Police Department` and `City of Beaumont Police Department`
-- `SKIP_GEOCODE=1` on the Rails process so create/update does not call an external geocoder
+- Start the isolated test server with `bundle exec ruby e2e/rails.rb server`. Use the same entry point for seed tasks to disable external address lookups.
 
 ## Run in a Cloud / web agent
 
@@ -67,4 +67,3 @@ BASE_URL=http://127.0.0.1:3000 bin/e2e
 | `E2E_MEMBER_EMAIL` | `jsmith@example.com` | Seeded non-admin login |
 | `E2E_MEMBER_PASSWORD` | `password` | Seeded non-admin login |
 | `PW_CHANNEL` | system Chrome when available | `chrome` uses the host browser; unset in CI |
-| `SKIP_GEOCODE` | unset | Set on the Rails server so writes do not call an external geocoder |

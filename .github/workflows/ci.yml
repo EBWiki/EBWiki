@@ -121,7 +121,6 @@ jobs:
     env:
       RAILS_ENV: development
       BUNDLE_IGNORE_FUNDING_REQUESTS: 1
-      SKIP_GEOCODE: "1"
       BASE_URL: http://127.0.0.1:3000
       REDIS_URL: redis://localhost:6379/0
 
@@ -176,11 +175,11 @@ jobs:
       - name: Setup database
         run: |
           cp config/database.ci.yml config/database.yml
-          bundle exec bin/rails db:reset
+          bundle exec ruby e2e/rails.rb db:reset
 
       - name: Start Rails
         run: |
-          bundle exec rails server -b 127.0.0.1 -p 3000 --pid tmp/pids/e2e-server.pid > log/e2e-server.log 2>&1 &
+          bundle exec ruby e2e/rails.rb server -b 127.0.0.1 -p 3000 --pid tmp/pids/e2e-server.pid > log/e2e-server.log 2>&1 &
           for i in $(seq 1 30); do
             if curl -fsS "$BASE_URL" >/dev/null; then
               exit 0
