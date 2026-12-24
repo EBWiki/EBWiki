@@ -52,17 +52,6 @@ async function disableHtml5(form) {
   })
 }
 
-async function fillTrix(page, inputId, text) {
-  const editor = page.locator(`trix-editor[input="${inputId}"]`)
-  await editor.waitFor()
-  await page.evaluate(
-    ({ id, value }) => {
-      document.querySelector(`trix-editor[input="${id}"]`).editor.loadHTML(value)
-    },
-    { id: inputId, value: text }
-  )
-}
-
 async function fillNewCase(page, overrides = {}) {
   const title = overrides.title || `E2E Case ${Date.now()}`
   await page.locator('#case_title').fill(title)
@@ -72,7 +61,10 @@ async function fillNewCase(page, overrides = {}) {
   await page.locator('.nested-fields input[name*="[name]"]').first().fill(overrides.subject || 'E2E Victim')
   await page.getByLabel('City').fill(overrides.city || 'Houston')
   await page.locator('#case_state_id').selectOption({ label: overrides.state || 'Texas' })
-  await fillTrix(page, 'case_overview', overrides.overview || 'Overview of the incident for e2e.')
+  const overview = page.getByRole('application', { name: 'Rich Text Editor, case_overview', exact: true })
+  await overview.frameLocator('iframe').locator('body[contenteditable=true]').fill(
+    overrides.overview || 'Overview of the incident for e2e.'
+  )
   await page.getByLabel('Blurb').fill(overrides.blurb || 'A short blurb about the case.')
   await page.getByLabel('Summary').fill(overrides.summary || 'Created via Playwright e2e.')
   return title
@@ -93,7 +85,6 @@ module.exports = {
   expectFlash,
   expectSignedOut,
   disableHtml5,
-  fillTrix,
   fillNewCase,
   unique
 }
