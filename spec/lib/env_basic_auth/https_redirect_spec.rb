@@ -15,7 +15,7 @@ module EnvBasicAuthHttpsRedirectHelpers
 
   def production_like_app
     stack = ActionDispatch::MiddlewareStack.new do |middleware|
-      middleware.use ActionDispatch::SSL
+      middleware.use ActionDispatch::SSL, ssl_default_redirect_status: 308
       middleware.use Rack::Sendfile
     end
     proxy = Rails::Configuration::MiddlewareStackProxy.new

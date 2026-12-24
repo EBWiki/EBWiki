@@ -20,7 +20,8 @@ RSpec.describe EnvBasicAuth::RequestHost do
     end
 
     ['', '   ', nil, ':8080', 'evil.example/path', 'user@evil.example', 'user:pw@other.example',
-     '-bad.example', 'a b', '[abc]', '::1', '[a:b]', '[:::]', 'a..b', '.example'].each do |raw|
+     '-bad.example', 'a b', '[abc]', '::1', '[a:b]', '[:::]', 'a..b', '.example',
+     '[[::1]]', '[::1/64]', '[fe80::1%eth0]', "#{'a' * 250}.example"].each do |raw|
       it "rejects #{raw.inspect}" do
         expect(described_class.parse(raw)).to be_nil
       end

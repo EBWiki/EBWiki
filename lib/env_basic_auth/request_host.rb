@@ -14,7 +14,9 @@ module EnvBasicAuth
     # with an optional trailing dot. No empty labels, so "a..b" is rejected.
     LABEL = /[A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?/
     NAME = /\A#{LABEL}(?:\.#{LABEL})*\.?\z/
-    IPV6_IN_BRACKETS = /\A\[(.+)\]\z/
+    # Hex digits, colons and dots only: no prefix length, zone or nested brackets.
+    IPV6_IN_BRACKETS = /\A\[([0-9A-Fa-f:.]{2,45})\]\z/
+    MAX_LENGTH = 255
     PORT_SUFFIX = /:\d*\z/
 
     def self.for(env)
@@ -23,12 +25,13 @@ module EnvBasicAuth
 
     def self.parse(raw)
       host = raw.to_s.strip.sub(PORT_SUFFIX, '')
-      return nil if host.empty?
+      return nil if host.empty? || host.length > MAX_LENGTH
 
       host if host.match?(NAME) || ipv6_literal?(host)
     end
 
-    # "[2001:db8::1]" yes; "[a:b]", "[:::]" and "[abc]" no.
+    # "[2001:db8::1]" yes; "[a:b]", "[:::]", "[abc]", "[::1/64]",
+    # "[fe80::1%eth0]" and "[[::1]]" no.
     def self.ipv6_literal?(host)
       inner = host[IPV6_IN_BRACKETS, 1]
       return false unless inner&.include?(':')
