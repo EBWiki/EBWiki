@@ -4,6 +4,7 @@ require 'rack/auth/basic'
 require 'rack/request'
 require_relative 'settings'
 require_relative 'credential_check'
+require_relative 'request_host'
 
 module EnvBasicAuth
   # Rack middleware that asks for HTTP Basic auth when Settings say so.
@@ -47,9 +48,17 @@ module EnvBasicAuth
     # 301 for GET and HEAD, 307 otherwise so the method and body are kept,
     # matching ActionDispatch::SSL.
     def redirect_to_https(request)
+      host = RequestHost.for(request.env)
+      return bad_request(request) unless host
+
       status = SAFE_METHODS.include?(request.request_method) ? 301 : 307
-      headers = { 'content-type' => 'text/plain', 'location' => "https://#{own_host(request)}#{request.fullpath}" }
+      headers = { 'content-type' => 'text/plain', 'location' => "https://#{host}#{request.fullpath}" }
       [status, headers, body_for(request, 'Use HTTPS')]
+    end
+
+    # No usable Host header, so there is nowhere safe to redirect to.
+    def bad_request(request)
+      [400, { 'content-type' => 'text/plain' }, body_for(request, 'Bad Request')]
     end
 
     def unauthorized(request)
@@ -59,13 +68,6 @@ module EnvBasicAuth
         'cache-control' => 'no-store'
       }
       [401, headers, body_for(request, 'Unauthorized')]
-    end
-
-    # The Host header the client sent, without its port. Not request.host,
-    # which would prefer X-Forwarded-Host.
-    def own_host(request)
-      host = request.get_header('HTTP_HOST') || request.get_header('SERVER_NAME').to_s
-      host.sub(/:\d+\z/, '')
     end
 
     # A response to HEAD carries no body.

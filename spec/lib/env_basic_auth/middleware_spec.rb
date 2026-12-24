@@ -103,6 +103,15 @@ RSpec.describe EnvBasicAuth::Middleware do
       expect(response.headers['location']).to eq('https://example.org/cases')
     end
 
+    it 'refuses with 400 instead of redirecting when the request has no usable host' do
+      env = Rack::MockRequest.env_for('http://example.org/cases', 'HTTP_HOST' => '', 'SERVER_NAME' => '')
+      status, headers, = described_class.new(inner_app, settings: enabled_settings).call(env)
+
+      expect(status).to eq(400)
+      expect(headers).not_to have_key('location')
+      expect(headers).not_to have_key('www-authenticate')
+    end
+
     it 'drops the port from the redirect host' do
       response = get(app, 'http://example.org:8080/cases')
 

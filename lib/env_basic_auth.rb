@@ -2,6 +2,7 @@
 
 require_relative 'env_basic_auth/settings'
 require_relative 'env_basic_auth/credential_check'
+require_relative 'env_basic_auth/request_host'
 require_relative 'env_basic_auth/middleware'
 
 # HTTP Basic auth that any deployment can switch on with environment variables,

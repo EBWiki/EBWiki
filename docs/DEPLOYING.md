@@ -70,7 +70,7 @@ status.
 And with that, we're done!
 ## Putting a deployment behind a login (HTTP Basic auth)
 
-Any deployment, whatever its `RAILS_ENV`, can ask visitors for a username and
+Any deployment except staging (see below) can ask visitors for a username and
 password. The check lives in `lib/env_basic_auth.rb` and is off until you
 switch it on with environment variables:
 
@@ -96,12 +96,14 @@ railway variables --service ebwiki-web \
 
 To turn the login off again, set `BASIC_AUTH_ENABLED=false`.
 
-The login never asks for a password over plain HTTP. It sends an `http://`
+The login does not ask for a password over plain HTTP. It sends an `http://`
 visitor to the same page on `https://` first, even where Rails does not force
-HTTPS, so the password is never sent unencrypted. Behind a proxy that ends
-HTTPS, the app reads the original scheme from the `X-Forwarded-Proto` header,
-as Rails' own HTTPS redirect does. The redirect keeps the visitor's own host
-name; it ignores `X-Forwarded-Host`.
+HTTPS. Behind a proxy that ends HTTPS, the app learns the original scheme from
+the `X-Forwarded-Proto` header, as Rails' own HTTPS redirect does, so this only
+holds when the proxy sets that header itself and does not pass on a value the
+visitor sent. Railway's edge always sets it to `https`. The redirect uses the
+request's own `Host` header and ignores `X-Forwarded-Host`. A request with no
+usable host name gets `400 Bad Request` instead of a redirect.
 
 The login is part of the app's code, not of the platform. If you roll a
 protected deployment back to a build from before this feature, the site opens
