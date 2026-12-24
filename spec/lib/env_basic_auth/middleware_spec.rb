@@ -88,10 +88,10 @@ RSpec.describe EnvBasicAuth::Middleware do
       expect(response.headers).not_to have_key('www-authenticate')
     end
 
-    it 'keeps the method of a POST with a 307' do
+    it 'keeps the method of a POST with a 308' do
       response = Rack::MockRequest.new(app).post('http://example.org/cases', input: 'title=x')
 
-      expect(response.status).to eq(307)
+      expect(response.status).to eq(308)
       expect(response.headers['location']).to eq('https://example.org/cases')
     end
 
@@ -119,6 +119,15 @@ RSpec.describe EnvBasicAuth::Middleware do
       expect(status).to eq(400)
       expect(headers).not_to have_key('location')
       expect(headers).not_to have_key('www-authenticate')
+    end
+
+    it 'refuses with 400 when the request has no Host header at all' do
+      env = Rack::MockRequest.env_for('http://example.org/cases')
+      env.delete('HTTP_HOST')
+      status, headers, = described_class.new(inner_app, settings: enabled_settings).call(env)
+
+      expect(status).to eq(400)
+      expect(headers).not_to have_key('location')
     end
 
     it 'drops the port from the redirect host' do

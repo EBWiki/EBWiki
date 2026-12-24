@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'ipaddr'
+
 module EnvBasicAuth
   # The host name to put in this login's HTTPS redirect, taken from the
   # request's own Host header only: never X-Forwarded-Host, and no fallback to
@@ -8,9 +10,11 @@ module EnvBasicAuth
   # header is missing or is not a host name or bracketed IPv6 address, so the
   # caller can refuse the request instead of redirecting somewhere odd.
   class RequestHost
-    # Letters, digits, hyphens, underscores and dots; an optional trailing dot.
-    NAME = /\A[A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_])?\.?\z/
-    IPV6 = /\A\[[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*\]\z/
+    # Dot-separated labels of letters, digits, underscores and inner hyphens,
+    # with an optional trailing dot. No empty labels, so "a..b" is rejected.
+    LABEL = /[A-Za-z0-9_](?:[A-Za-z0-9_-]*[A-Za-z0-9_])?/
+    NAME = /\A#{LABEL}(?:\.#{LABEL})*\.?\z/
+    IPV6_IN_BRACKETS = /\A\[(.+)\]\z/
     PORT_SUFFIX = /:\d*\z/
 
     def self.for(env)
@@ -21,7 +25,18 @@ module EnvBasicAuth
       host = raw.to_s.strip.sub(PORT_SUFFIX, '')
       return nil if host.empty?
 
-      host if host.match?(NAME) || host.match?(IPV6)
+      host if host.match?(NAME) || ipv6_literal?(host)
     end
+
+    # "[2001:db8::1]" yes; "[a:b]", "[:::]" and "[abc]" no.
+    def self.ipv6_literal?(host)
+      inner = host[IPV6_IN_BRACKETS, 1]
+      return false unless inner&.include?(':')
+
+      IPAddr.new(inner).ipv6?
+    rescue IPAddr::InvalidAddressError
+      false
+    end
+    private_class_method :ipv6_literal?
   end
 end

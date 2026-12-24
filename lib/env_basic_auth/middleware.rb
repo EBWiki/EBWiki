@@ -45,13 +45,13 @@ module EnvBasicAuth
       @check.match?(username, password)
     end
 
-    # 301 for GET and HEAD, 307 otherwise so the method and body are kept,
-    # matching ActionDispatch::SSL.
+    # 301 for GET and HEAD, 308 otherwise so the method and body are kept,
+    # matching ActionDispatch::SSL under Rails 8.1 defaults.
     def redirect_to_https(request)
       host = RequestHost.for(request.env)
       return bad_request(request) unless host
 
-      status = SAFE_METHODS.include?(request.request_method) ? 301 : 307
+      status = SAFE_METHODS.include?(request.request_method) ? 301 : 308
       headers = { 'content-type' => 'text/plain', 'location' => "https://#{host}#{request.fullpath}" }
       [status, headers, body_for(request, 'Use HTTPS')]
     end
