@@ -68,3 +68,70 @@ blocks the new image depends on the platform's treatment of the script's exit
 status.
 
 And with that, we're done!
+## Putting a deployment behind a login (HTTP Basic auth)
+
+Any deployment except staging (see below) can ask visitors for a username and
+password. The check lives in `lib/env_basic_auth.rb` and is off until you
+switch it on with environment variables:
+
+| Variable | What it does |
+| --- | --- |
+| `BASIC_AUTH_ENABLED` | `true`, `1`, `yes` or `on` turns the login on. Anything else leaves it off. |
+| `BASIC_AUTH_USERNAME` | The login name. |
+| `BASIC_AUTH_PASSWORD` | The password. Keep it in Railway or Doppler, never in code. |
+| `BASIC_AUTH_REALM` | Optional name the browser shows. Defaults to `EBWiki`. |
+
+If the login is on but the username or password is blank, every page answers
+401, so a half-finished setup never leaves the site open. `/up` stays open so
+the platform's health check keeps passing.
+
+On Railway, set the variables on the service and it redeploys by itself:
+
+```sh
+railway variables --service ebwiki-web \
+  --set BASIC_AUTH_ENABLED=true \
+  --set BASIC_AUTH_USERNAME=ebwiki \
+  --set "BASIC_AUTH_PASSWORD=$(openssl rand -base64 24)"
+```
+
+To turn the login off again, set `BASIC_AUTH_ENABLED=false`.
+
+The login does not ask for a password over plain HTTP. Where Rails forces
+HTTPS (`config.force_ssl`, on in production), Rails' own redirect sends an
+`http://` visitor to `https://` before the login runs, exactly as on `main`.
+Where Rails does not force HTTPS, the login does that redirect itself. Either
+way, behind a proxy that ends HTTPS, the app learns the original scheme from
+the proxy's headers, as Rails does. Rack reads four of them: `X-Forwarded-Proto`,
+`Forwarded` (its `proto=` part), `X-Forwarded-SSL` and, when no
+`X-Forwarded-Proto` arrives, `X-Forwarded-Scheme`. This only holds when the
+proxy always sets `X-Forwarded-Proto` itself and removes the other three, never
+passing on values the visitor sent; otherwise a visitor on plain HTTP can claim
+to be on HTTPS. Railway's edge always sets `X-Forwarded-Proto` to `https`; check
+that a proxy in front of any other deployment does the same.
+
+When the login does the redirect itself (no `force_ssl`), it uses the
+request's own `Host` header, ignores `X-Forwarded-Host`, and answers
+`400 Bad Request` when the `Host` header is missing or not a valid host name.
+Rails' redirect in production follows its own rules for both.
+
+The login is part of the app's code, not of the platform. If you roll a
+protected deployment back to a build from before this feature, the site opens
+up again even though the variables are still set. Before you roll back that
+far, protect it another way (for example, remove its public domain).
+
+Staging has its own older login (`STAGING_USERNAME` / `STAGING_PASSWORD`, see
+`lib/staging_basic_auth.rb`), so this login is never installed there, even if
+`BASIC_AUTH_ENABLED` is set. Two logins with different passwords would lock
+everyone out.
+
+### Manual test
+
+1. Open the site in a private browser window. The browser asks for a login.
+2. Press Cancel. The page reads `Unauthorized`.
+3. Reload and enter the username and password. The home page loads.
+4. From a terminal, `curl -sI https://<host>/` shows `HTTP/2 401` and a
+   `www-authenticate: Basic realm="EBWiki"` header.
+5. `curl -sI -u "<user>:<password>" https://<host>/` shows `HTTP/2 200`.
+6. `curl -sI https://<host>/up` shows `HTTP/2 200` with no login.
+7. `curl -sI http://<host>/cases` shows a `301` with
+   `location: https://<host>/cases` and no `www-authenticate` header.
