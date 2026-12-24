@@ -54,8 +54,10 @@ test.describe('compose message', () => {
   test('error: blank subject and body are rejected', async ({ page }) => {
     await login(page, ADMIN)
     await page.goto('/conversations/new')
+    await page.locator('select[name="conversation[recipients][]"]').selectOption({ label: MEMBER.name })
     await page.getByRole('button', { name: 'Send Message' }).click()
-    await expect(page.getByText('Subject and message are required.')).toBeVisible()
+    await expect(page.getByText("Subject can't be blank", { exact: false })).toBeVisible()
+    await expect(page.getByText("Body can't be blank", { exact: false })).toBeVisible()
   })
 })
 
