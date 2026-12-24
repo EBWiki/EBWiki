@@ -102,8 +102,8 @@ test.describe('edit case', () => {
 test.describe('case history', () => {
   test('happy path: history lists versions', async ({ page }) => {
     await page.goto('/cases/sven-svensson/history')
-    await expect(page.getByRole('heading', { name: 'History' })).toBeVisible()
-    await expect(page.getByText('Description of changes:')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'History', exact: true })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: 'Description of changes:' }).first()).toBeVisible()
   })
 
   test('error: unknown slug has no history', async ({ page }) => {
@@ -113,7 +113,7 @@ test.describe('case history', () => {
 
   test('error: legacy article history still resolves or reports missing', async ({ page }) => {
     await page.goto('/articles/not-a-real-case/history')
-    await expect(page.getByRole('heading', { name: /History|There is no history for this case/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'There is no history for this case.', exact: true })).toBeVisible()
   })
 })
 
