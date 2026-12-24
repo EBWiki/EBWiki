@@ -19,8 +19,31 @@
       "user_input": ":admin",
       "confidence": "High",
       "note": "\"Authentication and authorization restrictions updates of admin status to other admins\""
+    },
+    {
+      "warning_type": "Weak Hash",
+      "warning_code": 90,
+      "fingerprint": "02b959aa80ced2d7f3b32fe77f00262844192a6df244c6104555b1b350e84b45",
+      "check_name": "WeakHash",
+      "message": "Weak hashing algorithm used: MD5",
+      "file": "app/services/maps/case_pin_source.rb",
+      "line": 218,
+      "link": "https://brakemanscanner.org/docs/warning_types/weak_hash/",
+      "code": "Digest::MD5.hexdigest(rows.map(&:fingerprint_row).join(\",\"))",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Maps::CasePinSource",
+        "method": "digest"
+      },
+      "user_input": null,
+      "confidence": "Medium",
+      "cwe_id": [
+        328
+      ],
+      "note": "Change detection only; must match Postgres md5(). Not a security use."
     }
   ],
-  "updated": "2019-04-07 00:52:26 -0500",
-  "brakeman_version": "4.5.0"
+  "updated": "2026-12-17 06:07:00 -0500",
+  "brakeman_version": "8.1.1"
 }
