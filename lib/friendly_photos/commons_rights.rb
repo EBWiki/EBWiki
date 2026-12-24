@@ -85,17 +85,22 @@ module FriendlyPhotos
 
     def normalized_titles(data)
       Array(data.dig('query', 'normalized')).each_with_object({}) do |entry, renamed|
-        renamed[entry['from']] = entry['to'] if entry.is_a?(Hash)
+        from, to = entry.values_at('from', 'to') if entry.is_a?(Hash)
+        renamed[from] = to if to.is_a?(String)
       end
     end
 
     def rights_by_title(pages)
       pages.each_with_object({}) do |page, by_title|
-        next report(EVENTS[:unexpected]) unless page.is_a?(Hash)
+        next report(EVENTS[:unexpected]) unless titled?(page)
 
         rights = rights_for(page)
         by_title[page['title']] = rights if rights
       end
+    end
+
+    def titled?(page)
+      page.is_a?(Hash) && page['title'].is_a?(String)
     end
 
     def rights_for(page)

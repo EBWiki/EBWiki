@@ -135,6 +135,14 @@ RSpec.describe FriendlyPhotos::CommonsRights do
     expect(events.map { |event| event[:event] }).to eq(['commons_rights_unexpected_page'])
   end
 
+  it 'never joins a missing normalization target to a record with no title' do
+    rights = rights_with(reply([page('File:Good.jpg', license: 'CC BY 4.0'), page(nil, license: 'CC0')],
+                               normalized: [{ 'from' => 'File:Broken.jpg' }]))
+
+    expect(rights.call_many(['Good.jpg', 'Broken.jpg']).keys).to eq(['Good.jpg'])
+    expect(events.map { |event| event[:event] }).to eq(['commons_rights_unexpected_page'])
+  end
+
   it 'treats a license value that is not text as missing, so the file gets no rights' do
     rights = rights_with(reply([
                                  page('File:Good.jpg', license: 'CC BY 4.0'),
