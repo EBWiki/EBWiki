@@ -14,38 +14,46 @@ describe 'friendly_photos:review_list' do
   before { allow(FriendlyPhotoReviewList).to receive(:call).and_return("# list\n") }
 
   context 'when stdout is a terminal' do
-    before { allow(STDOUT).to receive(:tty?).and_return(true) }
+    let(:tty_stdout) { StringIO.new }
+
+    around do |example|
+      previous_stdout = $stdout
+      allow(tty_stdout).to receive(:tty?).and_return(true)
+      $stdout = tty_stdout
+      example.run
+    ensure
+      $stdout = previous_stdout
+    end
 
     it 'prints the terminal review list with the service default when no count is given' do
-      expect { subject.invoke }.to output("# list\n").to_stdout
+      subject.invoke
+      expect(tty_stdout.string).to eq("# list\n")
       expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal)
     end
 
     it 'passes a given limit' do
-      expect { subject.invoke('3') }.to output.to_stdout
+      subject.invoke('3')
       expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal, limit: 3)
     end
 
     it 'parses a leading-zero count as decimal' do
-      expect { subject.invoke('010') }.to output.to_stdout
+      subject.invoke('010')
       expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal, limit: 10)
     end
 
     it 'uses markdown format when requested via the task argument' do
-      expect { subject.invoke('3', 'markdown') }.to output.to_stdout
+      subject.invoke('3', 'markdown')
       expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :markdown, limit: 3)
     end
 
     it 'uses markdown format when requested via FORMAT=markdown' do
       ENV['FORMAT'] = 'markdown'
-      expect { subject.invoke }.to output.to_stdout
+      subject.invoke
       expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :markdown)
     end
   end
 
   context 'when stdout is redirected to a file or pipe' do
-    before { allow(STDOUT).to receive(:tty?).and_return(false) }
-
     it 'defaults to markdown format so saved files preserve exact link destinations' do
       expect { subject.invoke }.to output("# list\n").to_stdout
       expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :markdown)

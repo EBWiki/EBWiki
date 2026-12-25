@@ -7,8 +7,8 @@ namespace :friendly_photos do
     # default and the allowed range, and its error message is shown as is.
     given = args[:limit].presence
     given = given.to_i if given&.match?(/\A[0-9]+\z/)
-    explicit_format = (args[:format].presence || ENV.fetch('FORMAT', nil).presence)&.downcase&.to_sym
-    format = explicit_format || (STDOUT.tty? ? :terminal : :markdown)
+    raw_format = args[:format].presence || ENV.fetch('FORMAT', nil).presence
+    format = raw_format ? raw_format.downcase.to_sym : ($stdout.tty? ? :terminal : :markdown)
     formats = %i[terminal markdown]
     abort("format must be one of #{formats.join(', ')}") unless formats.include?(format)
 
