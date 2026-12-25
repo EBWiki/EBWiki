@@ -125,11 +125,12 @@
   // Trix replaces the selection with whatever a paste leaves behind. The editor refuses
   // images and files, so stop a paste that would leave nothing and the selected text stays.
   // The clipboard's HTML is not parsed here: its plain text tells whether there is
-  // anything to read.
+  // anything to read, and is inserted directly when Trix would take the file instead.
   function cancelAttachmentOnlyPaste(event) {
     var data = event.clipboardData || event.dataTransfer;
     var target = event.target;
-    if (!data || !target || !target.closest || !target.closest('trix-editor')) return;
+    var editorElement = data && target && target.closest && target.closest('trix-editor');
+    if (!editorElement) return;
     // Trix turns a pasted URL into a link, so that paste does insert something.
     if (data.getData('URL')) return;
 
@@ -141,10 +142,17 @@
     // from Microsoft Office. Otherwise it takes the file, which the editor refuses.
     var insertsText = !hasFiles || !html ||
       html.indexOf('urn:schemas-microsoft-com:office:office') !== -1;
-    if (insertsText && hasReadableText(data.getData('text/plain'))) return;
+    var plain = data.getData('text/plain');
+    var readable = hasReadableText(plain);
+    if (insertsText && readable) return;
 
     event.preventDefault();
     event.stopImmediatePropagation();
+
+    if (readable && editorElement.editor) {
+      editorElement.editor.recordUndoEntry('Paste');
+      editorElement.editor.insertString(plain.replace(/\r\n?/g, '\n'));
+    }
   }
 
   // Capture phase, so this runs before Trix's own handlers on the editor.

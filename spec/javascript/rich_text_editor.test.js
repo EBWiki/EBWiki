@@ -164,9 +164,7 @@ test('cancels a paste that holds only an image or file, so the selection stays',
   for (const clipboard of [{ html: img }, { html: img, files: [{}] }, { files: [{}] }, { html: `${img}\u200B`, text: '\u200B' },
     { html: `${img}&#x200B;&zwnj;&#xA0;`, text: '\u200B\u200C\u00A0' }, { html: '<img alt="a > b" src="a.png">' },
     { html: `<meta charset="utf-8"><!--StartFragment--><style>p{}</style>&nbsp;${img}` },
-    { html: '<figure data-trix-attachment="{}"></figure>', text: '\uFFFC' },
-    // Beside a file, Trix takes the file and drops this HTML, so nothing would be inserted.
-    { html: '<p>Words</p>', text: 'Words', files: [{}] }]) {
+    { html: '<figure data-trix-attachment="{}"></figure>', text: '\uFFFC' }]) {
     const event = pasteEvent(clipboard);
     guard.dispatch('paste', event);
     assert.deepEqual(event.calls, ['preventDefault', 'stop']);
@@ -187,6 +185,20 @@ test('lets pastes with text or a link through to Trix', () => {
     guard.dispatch('paste', event);
     assert.deepEqual(event.calls, []);
   }
+});
+
+test('inserts the plain text when Trix would take the file and drop it', () => {
+  const guard = loadGuard();
+  const event = pasteEvent({ html: '<table><td>Words</td></table>', text: 'Words\r\nmore', files: [{}] });
+  const inserted = [];
+  const editor = {
+    recordUndoEntry: (name) => inserted.push(name),
+    insertString: (string) => inserted.push(string),
+  };
+  event.target = { closest: () => ({ editor }) };
+  guard.dispatch('paste', event);
+  assert.deepEqual(event.calls, ['preventDefault', 'stop']);
+  assert.deepEqual(inserted, ['Paste', 'Words\nmore']);
 });
 
 test('keeps the words when stripping an attachment would leave nothing', () => {
