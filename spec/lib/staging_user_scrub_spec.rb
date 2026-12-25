@@ -72,7 +72,8 @@ RSpec.describe StagingUserScrub do
       end
 
       it 'refuses before scrubbing when an expected port is set and does not match' do
-        ENV['STAGING_EXPECTED_POSTGRES_PORT'] = '65432'
+        actual_port = User.connection.raw_connection.port.to_i
+        ENV['STAGING_EXPECTED_POSTGRES_PORT'] = (actual_port + 1).to_s
         scrub = described_class.new
         expect(scrub).not_to receive(:scrub_all)
 

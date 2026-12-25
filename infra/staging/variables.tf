@@ -83,3 +83,9 @@ variable "staging_expected_postgres_host" {
   description = "PostgreSQL server host expected by StagingUserScrub on staging (synced to ebwiki/stg from ebwiki/infra, independent of DATABASE_URL)."
   default     = null
 }
+
+variable "staging_expected_postgres_port" {
+  type        = string
+  description = "Optional PostgreSQL server port expected by StagingUserScrub on staging (synced to ebwiki/stg from ebwiki/infra, independent of DATABASE_URL)."
+  default     = null
+}

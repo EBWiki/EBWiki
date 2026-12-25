@@ -24,6 +24,9 @@ infra_export_tf_vars_from_infra_config() {
   if [ -n "${STAGING_EXPECTED_POSTGRES_HOST:-}" ]; then
     export TF_VAR_staging_expected_postgres_host="$STAGING_EXPECTED_POSTGRES_HOST"
   fi
+  if [ -n "${STAGING_EXPECTED_POSTGRES_PORT:-}" ]; then
+    export TF_VAR_staging_expected_postgres_port="$STAGING_EXPECTED_POSTGRES_PORT"
+  fi
 }
 
 infra_require_bootstrap_migrate_tf_vars() {

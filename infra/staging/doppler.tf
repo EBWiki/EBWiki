@@ -25,7 +25,7 @@ resource "doppler_secret" "staging_host" {
 }
 
 resource "doppler_secret" "staging_expected_postgres_db" {
-  count   = var.staging_expected_postgres_db != null && trimspace(var.staging_expected_postgres_db) != "" ? 1 : 0
+  count   = trimspace(coalesce(var.staging_expected_postgres_db, " ")) != "" ? 1 : 0
   project = var.doppler_project
   config  = var.doppler_config
   name    = "STAGING_EXPECTED_POSTGRES_DB"
@@ -33,9 +33,17 @@ resource "doppler_secret" "staging_expected_postgres_db" {
 }
 
 resource "doppler_secret" "staging_expected_postgres_host" {
-  count   = var.staging_expected_postgres_host != null && trimspace(var.staging_expected_postgres_host) != "" ? 1 : 0
+  count   = trimspace(coalesce(var.staging_expected_postgres_host, " ")) != "" ? 1 : 0
   project = var.doppler_project
   config  = var.doppler_config
   name    = "STAGING_EXPECTED_POSTGRES_HOST"
   value   = var.staging_expected_postgres_host
+}
+
+resource "doppler_secret" "staging_expected_postgres_port" {
+  count   = trimspace(coalesce(var.staging_expected_postgres_port, " ")) != "" ? 1 : 0
+  project = var.doppler_project
+  config  = var.doppler_config
+  name    = "STAGING_EXPECTED_POSTGRES_PORT"
+  value   = var.staging_expected_postgres_port
 }

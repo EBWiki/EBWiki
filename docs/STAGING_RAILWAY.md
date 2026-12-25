@@ -105,7 +105,8 @@ Run the restore and scrub in order:
    `POSTGRES_DB` against `STAGING_EXPECTED_POSTGRES_DB`).
 2. In the staging Rails service shell, confirm `STAGING_EXPECTED_POSTGRES_HOST`
    and `STAGING_EXPECTED_POSTGRES_DB` are present in the process environment
-   (with no `PGHOSTADDR` or `hostaddr` override), then run:
+   (plus `STAGING_EXPECTED_POSTGRES_PORT` if it is set in `ebwiki/infra`, and
+   with no `PGHOSTADDR` or `hostaddr` override), then run:
 
 ```bash
 bundle exec rails staging:scrub_users

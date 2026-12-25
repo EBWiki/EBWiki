@@ -66,6 +66,10 @@ class StagingUserScrub
       port.to_s.strip
     end
 
+    # conninfo's hostaddr is not checked: ruby-pg fills it in itself after it
+    # resolves the host name, so it is set on ordinary connections. Known limit:
+    # a PGHOSTADDR that was set when the connection opened and then cleared in
+    # the same process is not seen.
     def address_override(connection)
       raw = raw_connection_for(connection)
       conninfo = (raw.conninfo_hash if raw.respond_to?(:conninfo_hash)) || {}
