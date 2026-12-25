@@ -112,7 +112,8 @@
     if (!data || !target || !target.closest || !target.closest('trix-editor')) return;
 
     var hasFiles = Boolean(data.files && data.files.length);
-    if (!hasFiles && data.getData('URL')) return;
+    // Trix turns a pasted URL into a link, so that paste does insert something.
+    if (data.getData('URL')) return;
 
     var template = document.createElement('template');
     template.innerHTML = data.getData('text/html');
@@ -123,7 +124,8 @@
     for (i = 0; i < attachments.length; i += 1) { attachments[i].remove(); }
     var hidden = template.content.querySelectorAll('style, script');
     for (i = 0; i < hidden.length; i += 1) { hidden[i].remove(); }
-    if (template.content.textContent.trim()) return;
+    // Characters that show nothing, such as a zero-width space, do not count as text.
+    if (template.content.textContent.replace(/[\s\u200B-\u200F\u2060-\u2064\uFEFF]/g, '')) return;
 
     event.preventDefault();
     event.stopImmediatePropagation();
