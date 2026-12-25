@@ -3,21 +3,67 @@
 describe 'friendly_photos:review_list' do
   include_context 'rake'
 
+  around do |example|
+    previous = ENV.fetch('FORMAT', nil)
+    ENV['FORMAT'] = nil
+    example.run
+  ensure
+    ENV['FORMAT'] = previous
+  end
+
   before { allow(FriendlyPhotoReviewList).to receive(:call).and_return("# list\n") }
 
-  it 'prints the terminal review list with the service default when no count is given' do
-    expect { subject.invoke }.to output("# list\n").to_stdout
-    expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal)
+  context 'when stdout is a terminal' do
+    before { allow(STDOUT).to receive(:tty?).and_return(true) }
+
+    it 'prints the terminal review list with the service default when no count is given' do
+      expect { subject.invoke }.to output("# list\n").to_stdout
+      expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal)
+    end
+
+    it 'passes a given limit' do
+      expect { subject.invoke('3') }.to output.to_stdout
+      expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal, limit: 3)
+    end
+
+    it 'parses a leading-zero count as decimal' do
+      expect { subject.invoke('010') }.to output.to_stdout
+      expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal, limit: 10)
+    end
+
+    it 'uses markdown format when requested via the task argument' do
+      expect { subject.invoke('3', 'markdown') }.to output.to_stdout
+      expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :markdown, limit: 3)
+    end
+
+    it 'uses markdown format when requested via FORMAT=markdown' do
+      ENV['FORMAT'] = 'markdown'
+      expect { subject.invoke }.to output.to_stdout
+      expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :markdown)
+    end
   end
 
-  it 'passes a given limit' do
-    expect { subject.invoke('3') }.to output.to_stdout
-    expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal, limit: 3)
+  context 'when stdout is redirected to a file or pipe' do
+    before { allow(STDOUT).to receive(:tty?).and_return(false) }
+
+    it 'defaults to markdown format so saved files preserve exact link destinations' do
+      expect { subject.invoke }.to output("# list\n").to_stdout
+      expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :markdown)
+    end
+
+    it 'allows overriding back to terminal format via FORMAT=terminal' do
+      ENV['FORMAT'] = 'terminal'
+      expect { subject.invoke }.to output.to_stdout
+      expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal)
+    end
   end
 
-  it 'parses a leading-zero count as decimal' do
-    expect { subject.invoke('010') }.to output.to_stdout
-    expect(FriendlyPhotoReviewList).to have_received(:call).with(format: :terminal, limit: 10)
+  context 'when an unsupported format is given' do
+    it 'exits with an error naming the allowed formats' do
+      ENV['FORMAT'] = 'html'
+      expect { expect { subject.invoke }.to raise_error(SystemExit) }
+        .to output(/format must be one of terminal, markdown/).to_stderr
+    end
   end
 
   context 'when the service refuses the count' do
