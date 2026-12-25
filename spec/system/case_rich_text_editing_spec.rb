@@ -95,6 +95,28 @@ RSpec.describe 'Case rich-text editing', type: :system do
     expect(page).to have_no_css("trix-editor[input='case_overview']", text: 'Pasted words')
   end
 
+  it 'keeps the selected text when the clipboard holds only an image' do
+    visit "/cases/#{this_case.slug}/edit"
+    expect(page).to have_css("trix-editor[input='case_overview'] div", text: 'Original overview')
+
+    page.execute_script(<<~JS)
+      const editor = document.querySelector("trix-editor[input='case_overview']");
+      editor.focus();
+      editor.editor.setSelectedRange([0, editor.editor.getDocument().getLength() - 1]);
+      const dt = new DataTransfer();
+      dt.setData('text/html', '<img src="https://example.com/new.png">');
+      editor.dispatchEvent(new InputEvent('beforeinput', {
+        inputType: 'insertFromPaste',
+        dataTransfer: dt,
+        bubbles: true,
+        cancelable: true
+      }));
+    JS
+    save_case
+
+    expect(Nokogiri::HTML.fragment(this_case.overview).text).to eq('Original overview')
+  end
+
   def toolbar_metrics_on_phone(path)
     page.driver.browser.execute_cdp(
       'Emulation.setDeviceMetricsOverride',

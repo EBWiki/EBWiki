@@ -104,6 +104,37 @@
     });
   });
 
+  // Trix replaces the selection with whatever a paste leaves behind. When that is only an
+  // image or file, which the editor refuses, stop the paste so the selected text stays.
+  function cancelAttachmentOnlyPaste(event) {
+    var data = event.clipboardData || event.dataTransfer;
+    var target = event.target;
+    if (!data || !target || !target.closest || !target.closest('trix-editor')) return;
+
+    var hasFiles = Boolean(data.files && data.files.length);
+    if (!hasFiles && data.getData('URL')) return;
+
+    var template = document.createElement('template');
+    template.innerHTML = data.getData('text/html');
+    var attachments = template.content.querySelectorAll('img, [data-trix-attachment]');
+    if (!hasFiles && !attachments.length) return;
+
+    var i;
+    for (i = 0; i < attachments.length; i += 1) { attachments[i].remove(); }
+    var hidden = template.content.querySelectorAll('style, script');
+    for (i = 0; i < hidden.length; i += 1) { hidden[i].remove(); }
+    if (template.content.textContent.trim()) return;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+
+  // Capture phase, so this runs before Trix's own handlers on the editor.
+  document.addEventListener('paste', cancelAttachmentOnlyPaste, true);
+  document.addEventListener('beforeinput', function (event) {
+    if (event.inputType === 'insertFromPaste') cancelAttachmentOnlyPaste(event);
+  }, true);
+
   document.addEventListener('trix-initialize', function (event) {
     remember(event.target);
   });

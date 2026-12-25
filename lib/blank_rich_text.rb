@@ -19,27 +19,39 @@ module BlankRichText
 
     private
 
-    def keep_stored_line_endings(attribute)
+    def keep_stored_value(attribute)
       stored = attribute_in_database(attribute)
-      return unless BlankRichText.only_line_endings_differ?(self[attribute], stored)
+      return unless BlankRichText.only_whitespace_edges_differ?(self[attribute], stored)
 
       self[attribute] = stored
     end
   end
 
-  def self.only_line_endings_differ?(submitted, stored)
+  # Browsers submit CRLF line breaks, and AttributeSanitizer trims the value before this runs.
+  # Neither is an edit, so both sides are compared without them.
+  def self.only_whitespace_edges_differ?(submitted, stored)
     return false if submitted.nil? || stored.nil?
 
-    submitted.gsub(/\r\n?/, "\n") == stored.gsub(/\r\n?/, "\n")
+    submitted.gsub(/\r\n?/, "\n").strip == stored.gsub(/\r\n?/, "\n").strip
   end
 
   def self.blank?(html)
-    fragment = Nokogiri::HTML::DocumentFragment.parse(html.to_s)
+    fragment = visible_fragment(html)
     return false if fragment.css('img[src]').any? { |image| image['src'].strip.present? }
 
     # \p{Cf} covers characters that show nothing, such as a zero-width space.
     fragment.text.gsub(/[[:space:]\u00a0\p{Cf}]/, '').empty?
   end
+
+  # What the case page will show: style and script contents are dropped, then the same
+  # sanitizer as the view removes unsafe image sources.
+  def self.visible_fragment(html)
+    source = Nokogiri::HTML::DocumentFragment.parse(html.to_s)
+    source.css('style, script').remove
+    safe = ActionController::Base.helpers.sanitize(source.to_html)
+    Nokogiri::HTML::DocumentFragment.parse(safe.to_s)
+  end
+  private_class_method :visible_fragment
 
   def clear_blank_rich_text(*attributes)
     include Preservation
@@ -48,7 +60,7 @@ module BlankRichText
       next if @preserve_blank_rich_text
 
       attributes.flatten.each do |attribute|
-        keep_stored_line_endings(attribute)
+        keep_stored_value(attribute)
         next if persisted? && !will_save_change_to_attribute?(attribute)
 
         value = self[attribute]

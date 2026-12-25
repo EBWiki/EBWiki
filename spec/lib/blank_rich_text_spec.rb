@@ -33,20 +33,30 @@ RSpec.describe BlankRichText do
       end
     end
 
+    it 'is true for an image whose source the sanitizer removes' do
+      expect(described_class.blank?('<div><img src="javascript:void(0)"></div>')).to be(true)
+    end
+
+    it 'is true when the only text is inside style or script' do
+      ['<div><style>p{}</style></div>', '<div><script>var a;</script><br></div>'].each do |html|
+        expect(described_class.blank?(html)).to be(true), "expected #{html.inspect} to be blank"
+      end
+    end
+
     it 'is false when such characters sit inside text' do
       expect(described_class.blank?("<div>Vigil\u200Bheld</div>")).to be(false)
     end
   end
 
-  describe '.only_line_endings_differ?' do
+  describe '.only_whitespace_edges_differ?' do
     it 'treats CRLF, CR and LF as the same line break' do
-      expect(described_class.only_line_endings_differ?("a\r\nb\r\nc", "a\nb\rc")).to be(true)
+      expect(described_class.only_whitespace_edges_differ?("a\r\nb\r\nc", "a\nb\rc")).to be(true)
     end
 
     it 'is false when the text differs or a value is missing' do
-      expect(described_class.only_line_endings_differ?("a\r\nb", "a\nc")).to be(false)
-      expect(described_class.only_line_endings_differ?(nil, 'a')).to be(false)
-      expect(described_class.only_line_endings_differ?('a', nil)).to be(false)
+      expect(described_class.only_whitespace_edges_differ?("a\r\nb", "a\nc")).to be(false)
+      expect(described_class.only_whitespace_edges_differ?(nil, 'a')).to be(false)
+      expect(described_class.only_whitespace_edges_differ?('a', nil)).to be(false)
     end
   end
 
@@ -59,6 +69,15 @@ RSpec.describe BlankRichText do
       expect(record.update(title: 'Corrected title')).to be(true)
       expect(record.reload.title).to eq('Corrected title')
       expect(record.overview).to eq('<p><br></p>')
+    end
+
+    it 'allows unrelated updates when a legacy markup-only overview ends with a newline' do
+      record = create(:case)
+      record.update_column(:overview, "<p><br></p>\n")
+      record.reload
+
+      expect(record.update(title: 'Corrected title', overview: "<p><br></p>\r\n")).to be(true)
+      expect(record.reload.overview).to eq("<p><br></p>\n")
     end
 
     it 'still rejects newly submitted blank HTML on an existing case' do
