@@ -77,7 +77,8 @@ RSpec.describe StagingUserScrub do
         scrub = described_class.new
         expect(scrub).not_to receive(:scrub_all)
 
-        expect { scrub.call }.to raise_error(StagingUserScrub::RefusedError, /staging database/)
+        expect { scrub.call }.to raise_error(StagingUserScrub::RefusedError,
+                                             /STAGING_EXPECTED_POSTGRES_PORT.*:#{actual_port}\//)
         expect(user.reload.email).to eq('family@example.com')
       end
 

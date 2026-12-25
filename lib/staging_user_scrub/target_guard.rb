@@ -96,10 +96,11 @@ class StagingUserScrub
       end
 
       host = target[:host].presence || 'unknown'
+      port = target[:port].presence || 'unknown'
       db = target[:db].presence || 'unknown'
-      "Refusing to scrub: #{EXPECTED_HOST_ENV}/#{EXPECTED_DB_ENV} " \
-        'is unset or does not match the active staging database ' \
-        "(#{host}/#{db})"
+      "Refusing to scrub: #{EXPECTED_HOST_ENV}/#{EXPECTED_DB_ENV} is unset, " \
+        "or they or #{EXPECTED_PORT_ENV} do not match the active staging database " \
+        "(#{host}:#{port}/#{db})"
     end
   end
 end

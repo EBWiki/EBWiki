@@ -106,13 +106,14 @@ Run the restore and scrub in order:
    `ebwiki/infra` variables. First confirm the expected database name is set
    there, because the script falls back to `railway` when it is missing. The
    script prints the Railway project id and stops until `CONFIRM_RESTORE`
-   matches it:
+   matches it. Set `DUMP_KEY` to the full key of the approved dump, for
+   example `staging/db-snapshots/20261225T120000Z.dump`:
 
    ```bash
    doppler run --project ebwiki --config infra -- sh -ec \
      ': "${STAGING_EXPECTED_POSTGRES_DB:?not set in ebwiki/infra}"; echo "$STAGING_EXPECTED_POSTGRES_DB"'
    doppler run --project ebwiki --config infra -- \
-     env CONFIRM_RESTORE="<project-id>" ./scripts/staging-db-restore.sh staging/db-snapshots/<timestamp>.dump
+     env CONFIRM_RESTORE="<project-id>" ./scripts/staging-db-restore.sh "${DUMP_KEY:?set the approved R2 object key}"
    ```
 
 2. In the staging Rails service shell, confirm `STAGING_EXPECTED_POSTGRES_HOST`
