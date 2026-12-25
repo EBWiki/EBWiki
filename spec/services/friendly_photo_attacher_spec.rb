@@ -16,6 +16,26 @@ RSpec.describe FriendlyPhotoAttacher, :versioning do
     )
   end
 
+  it 'refuses to attach when the case photo was hidden in review, and saves nothing' do
+    this_case.update_columns(photo_status: 'hidden', default_avatar_url: nil)
+    versions_before = this_case.versions.count
+
+    expect { described_class.new(record: this_case, hit: hit).call }
+      .to raise_error(ArgumentError, FriendlyPhotos::ApplyCandidate::CASE_PHOTO_WITHHELD_ERROR)
+    expect(this_case.reload.default_avatar_url).to be_nil
+    expect(this_case.versions.count).to eq(versions_before)
+  end
+
+  it 'rechecks photo_status under the row lock when another editor hides the photo concurrently' do
+    versions_before = this_case.versions.count
+    Case.where(id: this_case.id).update_all(photo_status: 'hidden', default_avatar_url: nil)
+
+    expect { described_class.new(record: this_case, hit: hit).call }
+      .to raise_error(FriendlyPhotoAttacher::Rejected, FriendlyPhotos::ApplyCandidate::CASE_PHOTO_WITHHELD_ERROR)
+    expect(this_case.reload.default_avatar_url).to be_nil
+    expect(this_case.versions.count).to eq(versions_before)
+  end
+
   it 'saves the creator, source page and license with a named-creator CC BY portrait' do
     credited = hit.dup.tap { |h| h.author = 'Jane Photographer' }
     described_class.new(record: this_case, hit: credited).call

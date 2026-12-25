@@ -29,8 +29,18 @@ module FriendlyPhotosHelper
     nil
   end
 
-  def friendly_photo_rejection(hit)
-    FriendlyPhotos::ApplyCandidate.new.call(hit: hit).error
+  def friendly_photo_rejection(hit, record: nil)
+    FriendlyPhotos::ApplyCandidate.new.call(hit: hit, record: record).error
+  end
+
+  def friendly_photo_case_withheld(record)
+    FriendlyPhotos::ApplyCandidate.case_rejection(record)
+  end
+
+  # True when the search found results but every one looks like a booking
+  # photo, so the page has nothing an editor can use.
+  def friendly_photo_all_flagged?(hits)
+    hits.any? && hits.all?(&:likely_mugshot)
   end
 
   def friendly_photo_token(hit, record:)
