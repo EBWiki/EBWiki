@@ -16,7 +16,8 @@ RSpec.describe StagingUserScrub do
   describe '#call' do
     context 'when Rails is running in staging' do
       let(:env_keys) do
-        %w[STAGING_EXPECTED_POSTGRES_DB STAGING_EXPECTED_POSTGRES_HOST STAGING_EXPECTED_POSTGRES_PORT]
+        %w[STAGING_EXPECTED_POSTGRES_DB STAGING_EXPECTED_POSTGRES_HOST
+           STAGING_EXPECTED_POSTGRES_PORT PGHOSTADDR PGSERVICE]
       end
 
       around do |example|
@@ -32,6 +33,8 @@ RSpec.describe StagingUserScrub do
         ENV['STAGING_EXPECTED_POSTGRES_DB'] = target[:db]
         ENV['STAGING_EXPECTED_POSTGRES_HOST'] = target[:host]
         ENV['STAGING_EXPECTED_POSTGRES_PORT'] = nil
+        ENV['PGHOSTADDR'] = nil
+        ENV['PGSERVICE'] = nil
       end
 
       [nil, '', '   ', 'a-different-database'].each do |expected|
