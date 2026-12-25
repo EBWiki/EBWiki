@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'staging_user_scrub/table_scrub'
+require_relative 'staging_user_scrub/target_guard'
 
 # Removes personal data from every user row after a copy of real data has been
 # restored onto staging. Case data is not touched.
@@ -13,6 +14,9 @@ require_relative 'staging_user_scrub/table_scrub'
 class StagingUserScrub
   EMAIL_DOMAIN = 'example.invalid'
   ALLOWED_ENVIRONMENTS = %w[staging test].freeze
+  EXPECTED_STAGING_DB_ENV = 'STAGING_EXPECTED_POSTGRES_DB'
+  EXPECTED_STAGING_HOST_ENV = 'STAGING_EXPECTED_POSTGRES_HOST'
+  EXPECTED_STAGING_PORT_ENV = 'STAGING_EXPECTED_POSTGRES_PORT'
   SCRUBBED_COLUMNS =
     "email = 'user-' || id || '@#{EMAIL_DOMAIN}', encrypted_password = '', " \
     'reset_password_token = NULL, reset_password_sent_at = NULL, ' \
@@ -33,6 +37,14 @@ class StagingUserScrub
   ].freeze
 
   class RefusedError < StandardError; end
+
+  def self.verify_staging_database!(connection:)
+    TargetGuard.verify!(connection: connection)
+  end
+
+  def self.active_database_target(connection)
+    TargetGuard.active_target(connection)
+  end
 
   Report = Struct.new(:users, :real_emails, :usable_passwords, :open_tokens, :sign_in_ips,
                       :other_records, keyword_init: true) do
@@ -65,7 +77,10 @@ class StagingUserScrub
 
     # requires_new gives the scrub its own savepoint when a caller (or a spec)
     # already holds a transaction, so a failure rolls back every step of it.
-    @users.klass.transaction(requires_new: true) { scrub_all }
+    @users.klass.transaction(requires_new: true) do
+      verify_staging_database if Rails.env.staging? || @environment == 'staging'
+      scrub_all
+    end
     report
   end
 
@@ -92,6 +107,10 @@ class StagingUserScrub
 
     raise RefusedError, "Refusing to scrub users in #{refused.join(' and ')}; " \
                         "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
+  end
+
+  def verify_staging_database
+    self.class.verify_staging_database!(connection: @users.klass.connection)
   end
 
   def update_users(assignments)

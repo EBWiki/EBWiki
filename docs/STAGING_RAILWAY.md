@@ -89,9 +89,41 @@ restricted to development and test.
 
 ## Scrub user data after a restore
 
-A dump of real data carries real user emails, password hashes and tokens. Run
-the scrub in the staging service shell straight after
-`scripts/staging-db-restore.sh` finishes:
+A dump of real data carries real user emails, password hashes and tokens.
+Before restoring or scrubbing, confirm the independent target-guard variables
+are set in Doppler `ebwiki/stg` (synced from `ebwiki/infra` via
+`infra/staging/doppler.tf`, never derived from `DATABASE_URL`) and match the
+approved staging Postgres service:
+
+- `STAGING_EXPECTED_POSTGRES_HOST`: expected staging Postgres server host, as a
+  network name or address (Unix socket connections are refused)
+- `STAGING_EXPECTED_POSTGRES_DB`: exact server-reported staging database name
+- `STAGING_EXPECTED_POSTGRES_PORT`: optional expected Postgres port
+
+Run the restore and scrub in order:
+
+1. Restore the approved dump with `scripts/staging-db-restore.sh` (which checks
+   `POSTGRES_DB` against `STAGING_EXPECTED_POSTGRES_DB`). Run it with the
+   `ebwiki/infra` variables. The command below stops before the restore when
+   the expected database name is not set there, because the script would
+   otherwise fall back to `railway`. The script prints the Railway project id
+   and stops until `CONFIRM_RESTORE` matches it. Set `DUMP_KEY` to the full
+   key of the approved dump, for example
+   `staging/db-snapshots/20261225T120000Z.dump`:
+
+   ```bash
+   doppler run --project ebwiki --config infra -- sh -ec \
+     ': "${STAGING_EXPECTED_POSTGRES_DB:?not set in ebwiki/infra}"
+      echo "Expected database: $STAGING_EXPECTED_POSTGRES_DB"
+      exec env CONFIRM_RESTORE="$2" ./scripts/staging-db-restore.sh "$1"' \
+     sh "${DUMP_KEY:?set the approved R2 object key}" "<project-id>"
+   ```
+
+2. In the staging Rails service shell, confirm `STAGING_EXPECTED_POSTGRES_HOST`
+   and `STAGING_EXPECTED_POSTGRES_DB` are present in the process environment
+   (plus `STAGING_EXPECTED_POSTGRES_PORT` if it is set in `ebwiki/infra`, and
+   with no `PGHOSTADDR`, `hostaddr`, `PGSERVICE` or `service` override), then
+   run:
 
 ```bash
 bundle exec rails staging:scrub_users

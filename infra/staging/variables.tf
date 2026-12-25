@@ -71,3 +71,21 @@ variable "railway_service_domain_fqdn" {
   type        = string
   description = "Existing Railway public hostname for import. Set TF_VAR_railway_service_domain_fqdn (not committed)."
 }
+
+variable "staging_expected_postgres_db" {
+  type        = string
+  description = "Exact PostgreSQL database name expected by StagingUserScrub on staging (synced to ebwiki/stg from ebwiki/infra, independent of DATABASE_URL)."
+  default     = null
+}
+
+variable "staging_expected_postgres_host" {
+  type        = string
+  description = "PostgreSQL server host expected by StagingUserScrub on staging (synced to ebwiki/stg from ebwiki/infra, independent of DATABASE_URL)."
+  default     = null
+}
+
+variable "staging_expected_postgres_port" {
+  type        = string
+  description = "Optional PostgreSQL server port expected by StagingUserScrub on staging (synced to ebwiki/stg from ebwiki/infra, independent of DATABASE_URL)."
+  default     = null
+}
