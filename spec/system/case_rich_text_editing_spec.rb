@@ -165,11 +165,16 @@ RSpec.describe 'Case rich-text editing', type: :system do
       document.addEventListener('trix-before-initialize', function (event) {
         var element = event.target;
         if (element.getAttribute('input') !== 'case_overview') return;
-        setTimeout(function () {
-          window.editedEarly = !window.overviewReady;
-          element.editor.setSelectedRange(element.editor.getDocument().getLength() - 1);
-          element.editor.insertString(' early words');
-        }, 0);
+        // This listener is added before the app's, so one microtask would run before the
+        // app records the field. A second one runs after it and still before the next
+        // frame, which is when Trix sends trix-initialize. A timer can lose that race.
+        queueMicrotask(function () {
+          queueMicrotask(function () {
+            window.editedEarly = !window.overviewReady;
+            element.editor.setSelectedRange(element.editor.getDocument().getLength() - 1);
+            element.editor.insertString(' early words');
+          });
+        });
       });
     JS
   end
