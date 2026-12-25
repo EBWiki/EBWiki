@@ -31,6 +31,43 @@ RSpec.describe 'Case map', type: :system do
     page.evaluate_script('window.scrollY')
   end
 
+  # Swipes one finger up over the element, as a reader on a phone does to scroll down. The swipe
+  # starts below the element's centre, so it misses the pin.
+  def swipe_up_over(selector, distance)
+    finger = Selenium::WebDriver::Interactions.pointer(:touch, name: 'finger')
+    page.driver.browser.action(devices: [finger])
+        .move_to(find(selector).native, 0, 60)
+        .pointer_down(:left)
+        .move_by(0, -distance)
+        .pointer_up(:left)
+        .perform
+  end
+
+  # Tells Chrome whether it has a touch screen, so pages see a coarse pointer.
+  def emulate_touch_screen(enabled)
+    page.driver.browser.execute_cdp('Emulation.setTouchEmulationEnabled',
+                                    enabled: enabled, maxTouchPoints: 5)
+  end
+
+  # Drags with the mouse, starting below the element's centre so the drag misses the pin.
+  # A positive distance pulls the map to the right, which moves the view west.
+  def drag_sideways(selector, distance)
+    page.driver.browser.action
+        .move_to(find(selector).native, 0, 60)
+        .click_and_hold
+        .move_by(distance, 0)
+        .release
+        .perform
+  end
+
+  def map_longitude
+    page.evaluate_script('EBWiki.CaseMap.maps[0].getCenter().lng')
+  end
+
+  def map_west_edge
+    page.evaluate_script('EBWiki.CaseMap.maps[0].getBounds().getWest()')
+  end
+
   # Waits until the block's value differs from the given one, and returns the new value.
   def wait_for_change(from)
     value = from
@@ -111,6 +148,41 @@ RSpec.describe 'Case map', type: :system do
 
     find('#case-location-map .leaflet-control-zoom-in').click
     expect(wait_for_change(zoom_before) { map_zoom }).to eq(zoom_before + 1)
+  end
+
+  it 'lets a touch swipe over a case page map scroll the page and leaves the map where it was' do
+    emulate_touch_screen(true)
+    visit "/cases/#{new_york_case.slug}"
+    find('#case-location-map[data-case-map-state="ready"]')
+    centre_in_window('#case-location-map')
+    longitude_before = map_longitude
+    scroll_before = window_scroll
+
+    swipe_up_over('#case-location-map', 200)
+
+    expect(wait_for_change(scroll_before) { window_scroll }).to be > scroll_before
+    expect(map_longitude).to eq(longitude_before)
+  ensure
+    emulate_touch_screen(false)
+  end
+
+  it 'stops a mouse drag of a case page map at the edge of the world' do
+    aleutian_case = create(:case, title: 'Aleutian case').tap do |record|
+      record.update_columns(latitude: 51.88, longitude: -179.9)
+    end
+    visit "/cases/#{aleutian_case.slug}"
+    find('#case-location-map[data-case-map-state="ready"]')
+    centre_in_window('#case-location-map')
+    longitude_before = map_longitude
+
+    drag_sideways('#case-location-map', -200)
+
+    expect(wait_for_change(longitude_before) { map_longitude }).to be > longitude_before
+
+    drag_sideways('#case-location-map', 300)
+    sleep 0.5 # longer than the glide Leaflet adds after a drag
+
+    expect(map_west_edge).to be_within(0.001).of(-180)
   end
 
   it 'zooms the /maps map under the mouse wheel' do
