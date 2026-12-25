@@ -1,0 +1,173 @@
+const { test, expect } = require('./fixtures')
+const {
+  login,
+  expectAuthRequired,
+  expectNotFound,
+  expectFlash,
+  disableHtml5,
+  fillNewCase
+} = require('./helpers')
+
+test.describe('browse cases', () => {
+  test('happy path: home page lists tracked cases', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: /cases of people killed by police/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Recently Updated' })).toBeVisible()
+    await expect(page.locator('#front-gallery').getByRole('link', { name: /Sven Svensson/ })).toBeVisible()
+  })
+
+  test('error: unknown case slug is not found', async ({ page }) => {
+    await expectNotFound(page, '/cases/this-case-does-not-exist')
+  })
+
+  test('error: empty high pagination page has no cases', async ({ page }) => {
+    await page.goto('/?page=999')
+    const gallery = page.locator('#front-gallery')
+    await expect(gallery).toBeAttached()
+    await expect(gallery.getByRole('listitem')).toHaveCount(0)
+  })
+})
+
+test.describe('view case', () => {
+  test('happy path: case show renders', async ({ page }) => {
+    await page.goto('/cases/sven-svensson')
+    await expect(page).toHaveTitle(/Sven Svensson/)
+    await expect(page.getByText(/Cause of death/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'History' })).toBeVisible()
+  })
+
+  test('error: unknown slug is not found', async ({ page }) => {
+    await expectNotFound(page, '/cases/missing-person-case')
+  })
+
+  test('error: numeric id that does not exist is not found', async ({ page }) => {
+    await expectNotFound(page, '/cases/999999')
+  })
+})
+
+test.describe('create case', () => {
+  test('happy path: signed-in user creates a case', async ({ page }) => {
+    await login(page)
+    await page.goto('/cases/new')
+    const title = await fillNewCase(page)
+    await page.getByRole('button', { name: 'Create Case' }).click()
+    await expectFlash(page, 'Case was created!')
+    await expect(page).toHaveTitle(new RegExp(title))
+  })
+
+  test('error: guest is sent to sign in', async ({ page }) => {
+    await page.goto('/cases/new')
+    await expectAuthRequired(page)
+  })
+
+  test('error: future date is rejected', async ({ page }) => {
+    await login(page)
+    await page.goto('/cases/new')
+    await fillNewCase(page, { date: '01/01/2099' })
+    await page.getByRole('button', { name: 'Create Case' }).click()
+    await expect(page.getByRole('heading', { name: 'New Case' })).toBeVisible()
+    await expect(page.locator('#error_explanation')).toContainText(/must be in the past/i)
+  })
+})
+
+test.describe('edit case', () => {
+  test('happy path: signed-in user updates a case', async ({ page }) => {
+    await login(page)
+    await page.goto('/cases/sven-svensson/edit')
+    await expect(page.getByRole('heading', { name: /Editing Case Sven Svensson/ })).toBeVisible()
+    // Summary is cleared on every edit, so the saved value is checked on Blurb.
+    const blurb = `E2E blurb ${Date.now()}`
+    await page.locator('#case_blurb').fill(blurb)
+    await page.getByLabel('Summary').fill(`E2E edit ${Date.now()}`)
+    await page.getByRole('button', { name: 'Update Case' }).click()
+    await expectFlash(page, 'Case was updated!')
+    await expect(page).toHaveTitle(/Sven Svensson/)
+    await page.goto('/cases/sven-svensson/edit')
+    await expect(page.locator('#case_blurb')).toHaveValue(blurb)
+  })
+
+  test('error: guest is sent to sign in', async ({ page }) => {
+    await page.goto('/cases/sven-svensson/edit')
+    await expectAuthRequired(page)
+  })
+
+  test('error: blank title is rejected', async ({ page }) => {
+    await login(page)
+    await page.goto('/cases/sven-svensson/edit')
+    const form = page.locator('form').filter({ has: page.getByRole('button', { name: 'Update Case' }) })
+    await disableHtml5(form)
+    await page.locator('#case_title').fill('')
+    await page.getByLabel('Summary').fill('Tried to clear the title')
+    await page.getByRole('button', { name: 'Update Case' }).click()
+    await expect(page.locator('#error_explanation')).toContainText('Please specify a title')
+  })
+})
+
+test.describe('case history', () => {
+  test('happy path: history lists versions', async ({ page }) => {
+    await page.goto('/cases/sven-svensson/history')
+    await expect(page.getByRole('heading', { name: 'History', exact: true })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: 'Description of changes:' }).first()).toBeVisible()
+  })
+
+  test('error: unknown slug has no history', async ({ page }) => {
+    await page.goto('/cases/not-a-real-case/history')
+    await expect(page.getByRole('heading', { name: 'There is no history for this case.' })).toBeVisible()
+  })
+
+  test('error: legacy article history still resolves or reports missing', async ({ page }) => {
+    await page.goto('/articles/not-a-real-case/history')
+    await expect(page.getByRole('heading', { name: 'There is no history for this case.', exact: true })).toBeVisible()
+  })
+})
+
+test.describe('case followers', () => {
+  test('happy path: empty followers state', async ({ page }) => {
+    await page.goto('/cases/janez-novak/followers')
+    await expect(
+      page.getByRole('heading', { name: /no one currently following this case/i })
+    ).toBeVisible()
+  })
+
+  test('error: unknown slug is not found', async ({ page }) => {
+    await expectNotFound(page, '/cases/missing-case/followers')
+  })
+
+  test('error: follow from the followers page still requires a real case', async ({ page }) => {
+    await expectNotFound(page, '/cases/999999/followers')
+  })
+})
+
+test.describe('follow case', () => {
+  test('happy path: signed-in user follows and unfollows', async ({ page }) => {
+    await login(page)
+    await page.goto('/cases/kari-holm')
+    if (await page.getByRole('button', { name: 'Unfollow' }).isVisible()) {
+      page.once('dialog', (dialog) => dialog.accept())
+      await page.getByRole('button', { name: 'Unfollow' }).click()
+    }
+    await page.getByRole('button', { name: 'Follow', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Unfollow' })).toBeVisible()
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Unfollow' }).click()
+    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+  })
+
+  test('error: guest follow is sent to sign in', async ({ page }) => {
+    await page.goto('/cases/sven-svensson')
+    await page.getByRole('button', { name: 'Follow', exact: true }).click()
+    await expect(page).toHaveURL(/\/users\/sign_in/)
+  })
+
+  test('error: follow on an unknown case is not found', async ({ page }) => {
+    await login(page)
+    // The token is absent when the server runs with forgery protection off.
+    const token = await page.evaluate(() => document.querySelector('meta[name="csrf-token"]')?.content)
+    const response = await page.request.post('/cases/999999/follows', {
+      form: { authenticity_token: token || '' },
+      maxRedirects: 0
+    })
+    expect(response.status()).toBe(404)
+  })
+})

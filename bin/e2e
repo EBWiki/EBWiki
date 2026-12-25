@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Run Playwright against a running EBWiki server.
+# Browsers stay in CI / a Cloud Agent. Outside CI nothing is downloaded unless
+# you ask for it with PW_INSTALL=1.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ ! -d node_modules/@playwright/test || ! -d node_modules/ckeditor ]]; then
+  npm ci
+fi
+
+# Same browser choice as playwright.config.js: a named channel wins, and a local
+# run uses an installed Google Chrome, so there is nothing to download.
+channel="${PW_CHANNEL:-}"
+if [[ -z "$channel" && -z "${CI:-}" && -e /usr/bin/google-chrome ]]; then
+  channel=chrome
+fi
+
+if [[ "$channel" != "chrome" ]]; then
+  if [[ -n "${CI:-}" || "${PW_INSTALL:-}" == "1" ]]; then
+    # A cache folder can hold an older browser than this Playwright needs. The
+    # install command does nothing when the right one is already there.
+    npx playwright install chromium
+  else
+    echo "bin/e2e: not downloading a browser. If Chromium is missing, set PW_CHANNEL=chrome to use an installed Chrome, or PW_INSTALL=1 to download it." >&2
+  fi
+fi
+
+exec npx playwright test "$@"
