@@ -110,8 +110,10 @@ without a trailing dot. A name that only resembles it, such as `notopenstreetmap
 as another provider.
 
 `CASE_MAP_TILE_URL` must be an `https://` template. The template is checked the way a
-browser reads it, so a setting that passes can't load tiles from an unexpected host or break the
-map at some zoom levels. It is refused when it:
+browser reads it, so that a setting that passes sends its tile requests to the host written in
+it and doesn't break the map at some zoom levels. Only the address in the setting is checked: if
+the provider redirects a tile request somewhere else, the browser follows it and the map keeps
+the provider's credit, so use a provider you trust not to do that. It is refused when it:
 
 - doesn't start with `https://` (so `http://`, `//` and paths on this site are refused), or puts
   a user name or password before the host;
@@ -128,7 +130,8 @@ map at some zoom levels. It is refused when it:
 
 The classes that do these checks are `Maps::TileTemplateExpansion` (the template filled in with
 sample tile numbers), `Maps::TileTemplateAuthority` (host and port of a
-template), `Maps::BrowserHost` and `Maps::BrowserPorts`, all in `app/services/maps/`. A refused
+template), `Maps::BrowserHost` and `Maps::BrowserPorts`, all in `app/services/maps/`. A tile URL
+or credit holding broken text (bytes that aren't valid UTF-8) is refused too. A refused
 setting is logged as a warning and reported through `Rails.error`, and the map falls back to
 OpenStreetMap, so a bad setting never breaks the pages that show a map.
 

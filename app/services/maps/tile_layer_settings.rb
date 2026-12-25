@@ -42,14 +42,25 @@ module Maps
 
     # @param env [#[]] where to read CASE_MAP_TILE_URL and CASE_MAP_TILE_ATTRIBUTION
     # @return [Maps::TileLayerSettings]
-    # @raise [InvalidTemplate] when CASE_MAP_TILE_URL is set but unusable
+    # @raise [InvalidTemplate] when CASE_MAP_TILE_URL is set but unusable, or a setting that is
+    #   read holds broken text
     def self.from_env(env = ENV)
-      url = env['CASE_MAP_TILE_URL'].presence
+      url = read_setting(env, 'CASE_MAP_TILE_URL')
       return default unless url
 
       new(url_template: url,
-          attribution_html: env['CASE_MAP_TILE_ATTRIBUTION'].presence || DEFAULT_ATTRIBUTION)
+          attribution_html: read_setting(env, 'CASE_MAP_TILE_ATTRIBUTION') || DEFAULT_ATTRIBUTION)
     end
+
+    # A blank setting counts as unset. Bytes that are not valid in the text's encoding are refused
+    # here, because `presence` raises a plain ArgumentError on them, which would break the page.
+    def self.read_setting(env, name)
+      value = env[name]
+      return value.presence if value.nil? || value.valid_encoding?
+
+      raise InvalidTemplate, "#{name} is not valid #{value.encoding}"
+    end
+    private_class_method :read_setting
 
     # Like {.from_env}, but an unusable CASE_MAP_TILE_URL falls back to {.default} and is reported,
     # so a bad setting costs the map its custom tiles rather than breaking the pages that show it.

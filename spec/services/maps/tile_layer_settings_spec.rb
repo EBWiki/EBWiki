@@ -276,6 +276,20 @@ RSpec.describe Maps::TileLayerSettings do
       expect(logger).to have_received(:warn).with(/host/)
     end
 
+    it 'falls back to OpenStreetMap for a setting with broken text' do
+      broken = "tiles \xFF"
+      url = 'https://t.example/{z}/{x}/{y}.png'
+
+      [{ 'CASE_MAP_TILE_URL' => broken },
+       { 'CASE_MAP_TILE_URL' => url, 'CASE_MAP_TILE_ATTRIBUTION' => broken }].each do |env|
+        settings = described_class.from_env_or_default(env, logger: logger, error_reporter: error_reporter)
+
+        expect(settings).to eq(described_class.default)
+      end
+      expect(logger).to have_received(:warn).with(/CASE_MAP_TILE_URL is not valid UTF-8/)
+      expect(logger).to have_received(:warn).with(/CASE_MAP_TILE_ATTRIBUTION is not valid UTF-8/)
+    end
+
     it 'falls back to OpenStreetMap and reports an unusable setting' do
       settings = described_class.from_env_or_default({ 'CASE_MAP_TILE_URL' => 'http://tiles.example/{z}/{x}/{y}.png' },
                                                      logger: logger, error_reporter: error_reporter)
