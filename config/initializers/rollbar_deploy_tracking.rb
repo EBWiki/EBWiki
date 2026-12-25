@@ -17,17 +17,17 @@ Rails.application.config.after_initialize do
   environment = Rollbar.configuration.environment.to_s
 
   Thread.new do
-    uri = URI('https://api.rollbar.com/api/1/deploys/')
+    uri = URI('https://api.rollbar.com/api/1/deploy/')
     body = {
-      access_token: token,
       environment: environment,
       revision: rev,
       local_username: ENV['DEPLOY_USER'].presence || 'railway'
     }
 
+    headers = { 'Content-Type' => 'application/json', 'X-Rollbar-Access-Token' => token }
     response = Net::HTTP.start(uri.host, uri.port, use_ssl: true,
                                                    open_timeout: 5, read_timeout: 5) do |http|
-      http.post(uri.path, body.to_json, 'Content-Type' => 'application/json')
+      http.post(uri.path, body.to_json, headers)
     end
 
     Rails.logger.info("[boot] deploy recorded rev=#{rev} status=#{response.code}")

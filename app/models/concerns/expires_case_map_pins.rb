@@ -18,7 +18,7 @@
 module ExpiresCaseMapPins
   extend ActiveSupport::Concern
 
-  PIN_ATTRIBUTES = %w[title slug city latitude longitude].freeze
+  PIN_ATTRIBUTES = %w[title slug city latitude longitude date state_id].freeze
 
   included do
     after_save :expire_case_map_pins_on_commit, if: :case_map_pin_saved?
@@ -34,6 +34,15 @@ module ExpiresCaseMapPins
   def expire_case_map_pins_on_commit
     self.class.current_transaction.after_commit do
       Rails.error.handle(severity: :warning, context: { case_id: id }) { Maps::CasePinSource.expire }
+      Rails.error.handle(severity: :warning, context: { case_id: id }) do
+        expire_public_case_points_cache
+      end
     end
+  end
+
+  def expire_public_case_points_cache
+    prefix = MapsHelper::PUBLIC_CASE_POINTS_CACHE_PREFIX
+    Rails.cache.delete("#{prefix}/coarse")
+    Rails.cache.delete("#{prefix}/exact")
   end
 end
