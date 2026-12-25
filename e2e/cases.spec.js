@@ -76,13 +76,15 @@ test.describe('edit case', () => {
     await login(page)
     await page.goto('/cases/sven-svensson/edit')
     await expect(page.getByRole('heading', { name: /Editing Case Sven Svensson/ })).toBeVisible()
-    const summary = `E2E edit ${Date.now()}`
-    await page.getByLabel('Summary').fill(summary)
+    // Summary is cleared on every edit, so the saved value is checked on Blurb.
+    const blurb = `E2E blurb ${Date.now()}`
+    await page.locator('#case_blurb').fill(blurb)
+    await page.getByLabel('Summary').fill(`E2E edit ${Date.now()}`)
     await page.getByRole('button', { name: 'Update Case' }).click()
     await expectFlash(page, 'Case was updated!')
     await expect(page).toHaveTitle(/Sven Svensson/)
     await page.goto('/cases/sven-svensson/edit')
-    await expect(page.getByLabel('Summary')).toHaveValue(summary)
+    await expect(page.locator('#case_blurb')).toHaveValue(blurb)
   })
 
   test('error: guest is sent to sign in', async ({ page }) => {
