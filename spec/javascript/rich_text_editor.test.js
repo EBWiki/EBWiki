@@ -17,11 +17,7 @@ function makeFakeTemplate() {
       currentHtml = String(value);
     },
     content: {
-      get textContent() {
-        return currentHtml.split(/<[^>]*>/).join('');
-      },
       querySelectorAll(selector) {
-        if (selector === 'style, script') return [];
         assert.equal(selector, 'img, [data-trix-attachment]');
         const matches = [];
         const figurePattern = /<figure\b[^>]*\bdata-trix-attachment\b[^>]*>[\s\S]*?<\/figure>/gi;
@@ -56,14 +52,7 @@ function loadGuard() {
   };
   const microtasks = [];
   const queueMicrotask = (task) => microtasks.push(task);
-  // Stands in for the browser parser, on top of the same fake template.
-  class DOMParser {
-    parseFromString(html) {
-      const { content } = Object.assign(makeFakeTemplate(), { innerHTML: html });
-      return { querySelectorAll: (selector) => content.querySelectorAll(selector), body: content };
-    }
-  }
-  vm.runInNewContext(scriptSource, { document: fakeDocument, DOMParser, WeakMap, Map, queueMicrotask });
+  vm.runInNewContext(scriptSource, { document: fakeDocument, WeakMap, Map, queueMicrotask });
   return {
     runMicrotasks() {
       while (microtasks.length) microtasks.shift()();
@@ -169,7 +158,9 @@ function pasteEvent({ html = '', url = '', files = [] }) {
 test('cancels a paste that holds only an image or file, so the selection stays', () => {
   const guard = loadGuard();
   const img = '<img src="https://example.com/a.png">';
-  for (const clipboard of [{ html: img }, { html: img, files: [{}] }, { files: [{}] }, { html: `${img}\u200B` }, { html: `${img}\u202E` }]) {
+  for (const clipboard of [{ html: img }, { html: img, files: [{}] }, { files: [{}] }, { html: `${img}\u200B` }, { html: `${img}\u202E` },
+    { html: `<meta charset="utf-8"><!--StartFragment--><style>p{}</style>&nbsp;${img}` },
+    { html: '<figure data-trix-attachment="{}"><figcaption>cap</figcaption></figure>' }]) {
     const event = pasteEvent(clipboard);
     guard.dispatch('paste', event);
     assert.deepEqual(event.calls, ['preventDefault', 'stop']);

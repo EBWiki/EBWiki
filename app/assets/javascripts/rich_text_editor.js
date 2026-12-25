@@ -104,6 +104,21 @@
     });
   });
 
+  // The text a paste would leave once images and attachments are gone. The clipboard is read
+  // as a string and never turned into elements.
+  var UNSEEN_MARKUP = new RegExp([
+    '<!--[\\s\\S]*?--!?>',
+    '<(?:style|script)\\b[\\s\\S]*?</(?:style|script)[^>]*>',
+    '<figure\\b[^>]*data-trix-attachment[\\s\\S]*?</figure[^>]*>',
+    '<[^>]*>',
+    '&(?:nbsp|#160|#8203|ZeroWidthSpace);'
+  ].join('|'), 'i');
+
+  function visiblePastedText(html) {
+    // Characters that show nothing, such as a zero-width space, do not count as text.
+    return html.split(UNSEEN_MARKUP).join('').replace(/[\s\p{Cf}]/gu, '');
+  }
+
   // Trix replaces the selection with whatever a paste leaves behind. When that is only an
   // image or file, which the editor refuses, stop the paste so the selected text stays.
   function cancelAttachmentOnlyPaste(event) {
@@ -115,17 +130,9 @@
     // Trix turns a pasted URL into a link, so that paste does insert something.
     if (data.getData('URL')) return;
 
-    // A parsed document is inert: nothing in the clipboard runs or loads.
-    var parsed = new DOMParser().parseFromString(data.getData('text/html'), 'text/html');
-    var attachments = parsed.querySelectorAll('img, [data-trix-attachment]');
-    if (!hasFiles && !attachments.length) return;
-
-    var i;
-    for (i = 0; i < attachments.length; i += 1) { attachments[i].remove(); }
-    var hidden = parsed.querySelectorAll('style, script');
-    for (i = 0; i < hidden.length; i += 1) { hidden[i].remove(); }
-    // Characters that show nothing, such as a zero-width space, do not count as text.
-    if (parsed.body.textContent.replace(/[\s\p{Cf}]/gu, '')) return;
+    var html = data.getData('text/html');
+    if (!hasFiles && !/<img\b|data-trix-attachment/i.test(html)) return;
+    if (visiblePastedText(html)) return;
 
     event.preventDefault();
     event.stopImmediatePropagation();
