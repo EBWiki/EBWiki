@@ -11,6 +11,7 @@ class StagingUserScrub
     EXPECTED_HOST_ENV = 'STAGING_EXPECTED_POSTGRES_HOST'
     EXPECTED_PORT_ENV = 'STAGING_EXPECTED_POSTGRES_PORT'
     HOSTADDR_ENV = 'PGHOSTADDR'
+    SERVICE_ENV = 'PGSERVICE'
 
     module_function
 
@@ -25,14 +26,14 @@ class StagingUserScrub
       db = connection.current_database.to_s
       {
         host: active_host(connection),
-        hostaddr: hostaddr_override(connection),
+        override: address_override(connection),
         db: db,
         port: active_port(connection)
       }
     end
 
     def matches?(target)
-      target[:hostaddr].blank? &&
+      target[:override].blank? &&
         db_matches?(target[:db]) &&
         host_matches?(target[:host]) &&
         port_matches?(target[:port])
@@ -65,12 +66,13 @@ class StagingUserScrub
       port.to_s.strip
     end
 
-    def hostaddr_override(connection)
+    def address_override(connection)
       raw = raw_connection_for(connection)
       conninfo = (raw.conninfo_hash if raw.respond_to?(:conninfo_hash)) || {}
       config = config_hash_for(connection)
-      [conninfo[:hostaddr], conninfo['hostaddr'], config[:hostaddr], config['hostaddr'],
-       ENV.fetch(HOSTADDR_ENV, nil)].find(&:present?).to_s.strip
+      [config[:hostaddr], config['hostaddr'], ENV.fetch(HOSTADDR_ENV, nil),
+       conninfo[:service], conninfo['service'], config[:service], config['service'],
+       ENV.fetch(SERVICE_ENV, nil)].find(&:present?).to_s.strip
     end
 
     def raw_connection_for(connection)
@@ -84,8 +86,9 @@ class StagingUserScrub
     end
 
     def refusal_message(target)
-      if target[:hostaddr].present?
-        return "Refusing to scrub: unverified PostgreSQL address override (#{target[:hostaddr]}) is active"
+      if target[:override].present?
+        return 'Refusing to scrub: unverified PostgreSQL address override ' \
+               "(#{target[:override]}) is active"
       end
 
       host = target[:host].presence || 'unknown'
