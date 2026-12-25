@@ -154,4 +154,67 @@ RSpec.describe 'Case rich-text editing', type: :system do
     expect(page).to have_css("trix-editor[input='case_overview'] div", text: 'Original overview')
     expect(BrowserConsoleErrors.read(page).messages).to be_empty
   end
+
+  describe 'preserving legacy HTML in untouched rich-text fields' do
+    let(:legacy_overview) { '<h2>Overview heading</h2><p>Overview text<sup>1</sup></p><hr>' }
+    let(:legacy_litigation) { '<h2>Litigation heading</h2><p>Litigation text<sup>2</sup></p><hr>' }
+    let(:legacy_community) do
+      '<h2>Community heading</h2><p>Community text<sup>3</sup></p><hr>'
+    end
+    let!(:legacy_case) do
+      create(:case, title: 'Legacy markup case',
+                    overview: legacy_overview,
+                    litigation: legacy_litigation,
+                    community_action: legacy_community)
+    end
+
+    def save_legacy_case
+      fill_in 'case_summary', with: 'Saved in legacy preservation check'
+      click_button 'Update Case'
+      expect(page).to have_content('Case was updated!')
+      legacy_case.reload
+    end
+
+    it 'preserves stored and rendered legacy markup across all three fields on an unrelated edit' do
+      visit "/cases/#{legacy_case.slug}/edit"
+      expect(page).to have_css("trix-editor[input='case_overview']", text: 'Overview text')
+
+      fill_in 'case_title', with: 'Legacy markup case renamed'
+      save_legacy_case
+
+      expect(legacy_case.title).to eq('Legacy markup case renamed')
+      expect(legacy_case.overview).to eq(legacy_overview)
+      expect(legacy_case.litigation).to eq(legacy_litigation)
+      expect(legacy_case.community_action).to eq(legacy_community)
+
+      visit "/cases/#{legacy_case.slug}"
+      expect(page).to have_css('.case-rich-text h2', text: 'Overview heading')
+      expect(page).to have_css('.case-rich-text sup', text: '1')
+      expect(page).to have_css('.case-rich-text h2', text: 'Litigation heading')
+      expect(page).to have_css('.case-rich-text sup', text: '2')
+      expect(page).to have_css('.case-rich-text h2', text: 'Community heading')
+      expect(page).to have_css('.case-rich-text sup', text: '3')
+      expect(page).to have_css('.case-rich-text hr', count: 3)
+    end
+
+    it 'preserves untouched fields verbatim when editing only one rich-text section' do
+      visit "/cases/#{legacy_case.slug}/edit"
+      expect(page).to have_css("trix-editor[input='case_overview']", text: 'Overview text')
+
+      type_into('case_overview', ' updated')
+      save_legacy_case
+
+      expect(legacy_case.overview).to include('updated')
+      expect(legacy_case.litigation).to eq(legacy_litigation)
+      expect(legacy_case.community_action).to eq(legacy_community)
+
+      visit "/cases/#{legacy_case.slug}"
+      expect(page).to have_css('.case-rich-text', text: 'updated')
+      expect(page).to have_css('.case-rich-text h2', text: 'Litigation heading')
+      expect(page).to have_css('.case-rich-text sup', text: '2')
+      expect(page).to have_css('.case-rich-text h2', text: 'Community heading')
+      expect(page).to have_css('.case-rich-text sup', text: '3')
+      expect(page).to have_css('.case-rich-text hr', count: 2)
+    end
+  end
 end

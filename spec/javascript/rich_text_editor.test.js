@@ -160,3 +160,57 @@ test('prevents dropped or pasted files on trix-file-accept', () => {
   });
   assert.equal(prevented, true);
 });
+
+test('preserves untouched legacy HTML across initialization and initial trix-change', () => {
+  const guard = loadGuard();
+  const legacyHtml = '<h2>Background</h2><p>Text<sup>2</sup></p><hr>';
+  const trixNormalized = '<h1>Background</h1><div>Text2</div>';
+  const input = { value: legacyHtml, defaultValue: legacyHtml };
+  const { target } = makeEditor([]);
+  target.inputElement = input;
+
+  guard.dispatch('trix-before-initialize', { target });
+  input.value = trixNormalized;
+  guard.dispatch('trix-initialize', { target });
+  assert.equal(input.value, legacyHtml);
+
+  // Trix may fire an initial trix-change carrying its normalized HTML.
+  input.value = trixNormalized;
+  guard.dispatch('trix-change', { target });
+  assert.equal(input.value, legacyHtml);
+});
+
+test('submits Trix HTML once the editor is edited and restores legacy HTML if undone', () => {
+  const guard = loadGuard();
+  const legacyHtml = '<h2>Background</h2><p>Text<sup>2</sup></p><hr>';
+  const trixNormalized = '<h1>Background</h1><div>Text2</div>';
+  const trixEdited = '<h1>Background</h1><div>Text2 updated</div>';
+  const input = { value: legacyHtml, defaultValue: legacyHtml };
+  const { target } = makeEditor([]);
+  target.inputElement = input;
+
+  guard.dispatch('trix-before-initialize', { target });
+  input.value = trixNormalized;
+  guard.dispatch('trix-initialize', { target });
+  assert.equal(input.value, legacyHtml);
+
+  input.value = trixEdited;
+  guard.dispatch('trix-change', { target });
+  assert.equal(input.value, trixEdited);
+
+  input.value = trixNormalized;
+  guard.dispatch('trix-change', { target });
+  assert.equal(input.value, legacyHtml);
+});
+
+test('falls back to defaultValue when trix-before-initialize was not observed', () => {
+  const guard = loadGuard();
+  const legacyHtml = '<h2>Summary</h2><p>Note<sup>1</sup></p><hr>';
+  const trixNormalized = '<h1>Summary</h1><div>Note1</div>';
+  const input = { value: trixNormalized, defaultValue: legacyHtml };
+  const { target } = makeEditor([]);
+  target.inputElement = input;
+
+  guard.dispatch('trix-initialize', { target });
+  assert.equal(input.value, legacyHtml);
+});
