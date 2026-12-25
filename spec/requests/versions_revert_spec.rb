@@ -46,6 +46,36 @@ RSpec.describe 'Versions revert', type: :request, versioning: true do
         end
       end
 
+      context 'reverting a legacy version with markup-only overview HTML' do
+        before do
+          # rubocop:disable Rails/SkipsModelValidations
+          this_case.update_column(:overview, '<div><br></div>')
+          # rubocop:enable Rails/SkipsModelValidations
+          this_case.reload
+          this_case.update!(blurb: 'Updated blurb', overview: '<p>Current overview</p>')
+          version_id = this_case.versions.last.id
+          post revert_path(this_case, version_id), params: {}, headers: { 'HTTP_REFERER' => '/' }
+        end
+
+        it 'restores unrelated attributes alongside the legacy overview' do
+          expect(response).to redirect_to(case_path(this_case))
+          this_case.reload
+          expect(this_case.blurb).to eq('Original blurb')
+          expect(this_case.overview).to eq('<div><br></div>')
+        end
+
+        it 'allows subsequent unrelated updates while preserving the restored legacy overview' do
+          expect(this_case.reload.update(blurb: 'Follow-up blurb')).to be(true)
+          expect(this_case.reload.blurb).to eq('Follow-up blurb')
+          expect(this_case.overview).to eq('<div><br></div>')
+        end
+
+        it 'still rejects newly submitted markup-only overview HTML on normal updates' do
+          expect(this_case.reload.update(overview: '<p><br></p>')).to be(false)
+          expect(this_case.errors[:overview]).to include('An overview of the case is required')
+        end
+      end
+
       context 'when the version belongs to another case' do
         let(:other_case) { create(:case, blurb: 'Other original') }
 
