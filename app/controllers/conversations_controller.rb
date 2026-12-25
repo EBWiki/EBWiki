@@ -28,8 +28,7 @@ class ConversationsController < ApplicationController
     return reject_reply('Reply cannot be blank.') if message_params[:body].blank?
 
     receipt = current_user.reply_to_conversation(conversation, message_params[:body])
-    errors = receipt.notification.errors
-    return reject_reply(errors.full_messages.to_sentence) unless receipt.persisted?
+    return reject_unsaved(receipt) unless receipt.persisted?
 
     flash[:notice] = 'Your reply message was successfully sent!'
     redirect_to conversation_path(conversation)
@@ -61,6 +60,10 @@ class ConversationsController < ApplicationController
 
   def reject_reply(reason)
     redirect_to conversation_path(conversation), alert: reason
+  end
+
+  def reject_unsaved(receipt)
+    reject_reply(receipt.notification.errors.full_messages.to_sentence)
   end
 
   def send_new_message
