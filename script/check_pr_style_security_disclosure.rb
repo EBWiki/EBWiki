@@ -41,8 +41,12 @@ unless diff_status.success?
   exit 1
 end
 
-checker = Ebwiki::PullRequest::StyleSecurityDisclosure.new(body: body, changed_files: files,
-                                                           dependency_diff: dependency_diff)
+checker = Ebwiki::PullRequest::StyleSecurityDisclosure.new(
+  body: body,
+  changed_files: files,
+  dependency_diff: dependency_diff,
+  repo_root: repo_root
+)
 
 if checker.required? && !checker.satisfied?
   warn checker.failure_message

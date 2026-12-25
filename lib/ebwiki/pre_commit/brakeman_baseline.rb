@@ -52,6 +52,7 @@ module Ebwiki
       end
 
       def load_json_object(relative_path)
+        reject_symlink_segments!(relative_path)
         path = File.join(@repo_root, relative_path)
         parsed = JSON.parse(File.read(path))
         return parsed if parsed.is_a?(Hash)
@@ -67,6 +68,19 @@ module Ebwiki
         )
       rescue JSON::ParserError => e
         raise UserFacingError.new("Invalid #{relative_path}.", instructions: e.message)
+      end
+
+      def reject_symlink_segments!(relative_path)
+        current = @repo_root
+        relative_path.split('/').each do |segment|
+          current = File.join(current, segment)
+          next unless File.symlink?(current)
+
+          raise UserFacingError.new(
+            "Invalid #{relative_path}.",
+            instructions: "#{relative_path} must be a regular file inside the snapshot."
+          )
+        end
       end
 
       def parse_approved_fingerprints(data)

@@ -282,6 +282,11 @@ RSpec.describe 'GKT-1499 review repairs' do
           workspace.join('lib/ebwiki/pull_request/style_security_disclosure.rb'),
           File.join(root, 'lib/ebwiki/pull_request/style_security_disclosure.rb')
         )
+        FileUtils.mkdir_p(File.join(root, 'lib/ebwiki/pre_commit'))
+        FileUtils.cp(
+          workspace.join('lib/ebwiki/pre_commit/rubocop_config_resolver.rb'),
+          File.join(root, 'lib/ebwiki/pre_commit/rubocop_config_resolver.rb')
+        )
         FileUtils.mkdir_p(File.join(root, 'script'))
         FileUtils.cp(
           workspace.join('script/check_pr_style_security_disclosure.rb'),
@@ -323,6 +328,145 @@ RSpec.describe 'GKT-1499 review repairs' do
       ci_wf = File.read(workspace.join('.github/workflows/ci.yml'))
       expect(ci_wf).to include('--exclude-pattern "spec/pre_commit/**/*_spec.rb"')
       expect(ci_wf).not_to include('pr-style-security-disclosure:')
+    end
+  end
+
+  describe 'CodeRabbit hardening on 6c0d4d2' do
+    it 'materializes raw staged bytes without gitattributes EOL or smudge conversions' do
+      with_pre_commit_repo do |root|
+        stage_file(root, '.gitattributes', "*.rb text eol=crlf filter=cleanfix\n")
+        stage_file(root, 'app/models/raw.rb', "# frozen_string_literal: true\n\nx=1\n")
+        run_git(root, 'config', 'filter.cleanfix.smudge', "sed 's/x=1/x = 1/g'")
+        run_git(root, 'config', 'filter.cleanfix.clean', 'cat')
+
+        write_file(root, '.gitattributes', "*.rb text eol=crlf\n")
+
+        stage_file(root, 'bin/helper', "#!/bin/sh\necho ok\n")
+        run_git(root, 'update-index', '--chmod=+x', 'bin/helper')
+        File.symlink('README.md', File.join(root, 'README_LINK.md'))
+        run_git(root, 'add', 'README_LINK.md')
+
+        Ebwiki::PreCommit::Snapshot.new(repo_root: root).with_staged_app do |snap|
+          raw = File.binread(File.join(snap, 'app/models/raw.rb'))
+          expect(raw).to eq("# frozen_string_literal: true\n\nx=1\n")
+          expect(raw).not_to include("\r\n")
+          expect(File.executable?(File.join(snap, 'bin/helper'))).to be(true)
+          expect(File.symlink?(File.join(snap, 'README_LINK.md'))).to be(true)
+          expect(File.readlink(File.join(snap, 'README_LINK.md'))).to eq('README.md')
+        end
+      end
+    end
+
+    it 'expands inherit_from globs and runs full-tree RuboCop when a matching file is staged' do
+      with_pre_commit_repo do |root|
+        stage_file(root, '.rubocop.yml', "inherit_from:\n  - config/style/*.yml\n")
+        stage_file(root, 'config/style/rules.yml', "Style/StringLiterals:\n  Enabled: false\n")
+        stage_file(root, 'app/models/legacy.rb', "# frozen_string_literal: true\n\nNAME = \"double\"\n")
+        run_git(root, 'commit', '-m', 'add globbed config and legacy file')
+
+        stage_file(root, 'config/style/rules.yml', "Style/StringLiterals:\n  Enabled: true\n")
+        expect(run_static(root)).to be(false)
+      end
+    end
+
+    it 'fails closed when a staged filename contains a newline' do
+      with_pre_commit_repo do |root|
+        stage_file(root, "app/models/new\nline.rb", "# frozen_string_literal: true\n\nx=1\n")
+        expect(run_static(root)).to be(false)
+      end
+    end
+
+    it 'rejects symlinked Brakeman baseline or ignore policy files in the snapshot' do
+      with_pre_commit_repo do |root|
+        Dir.mktmpdir do |outside|
+          outside_file = File.join(outside, 'baseline.json')
+          File.write(outside_file, '{"approved_fingerprints":[]}')
+          File.delete(File.join(root, 'config/brakeman.baseline.json'))
+          File.symlink(outside_file, File.join(root, 'config/brakeman.baseline.json'))
+
+          baseline = Ebwiki::PreCommit::BrakemanBaseline.new(repo_root: root)
+          expect { baseline.validate! }.to raise_error(
+            Ebwiki::PreCommit::UserFacingError,
+            %r{Invalid config/brakeman\.baseline\.json}
+          )
+        end
+      end
+    end
+
+    it 'requires PR disclosure for inherited RuboCop configs while exempting unrelated YAML' do
+      with_pre_commit_repo do |root|
+        write_file(root, '.rubocop.yml', "inherit_from:\n  - config/style/*.yml\n")
+        write_file(root, 'config/style/base.yml', "AllCops:\n  NewCops: enable\n")
+        write_file(root, 'config/unrelated.yml', "key: value\n")
+
+        none = "## Style/security rule changes\n\nNone\n"
+        inherited = Ebwiki::PullRequest::StyleSecurityDisclosure.new(
+          body: none,
+          changed_files: ['config/style/base.yml'],
+          repo_root: root
+        )
+        expect(inherited).to be_required
+        expect(inherited).not_to be_satisfied
+
+        unrelated = Ebwiki::PullRequest::StyleSecurityDisclosure.new(
+          body: none,
+          changed_files: ['config/unrelated.yml'],
+          repo_root: root
+        )
+        expect(unrelated).not_to be_required
+        expect(unrelated).to be_satisfied
+      end
+    end
+
+    it 'preserves HTML comment markers inside fenced and inline code spans while stripping real comments' do
+      fenced_comment = <<~MD
+        ```html
+        <!--
+        ```
+
+        ## Style/security rule changes
+
+        Enabled Layout/LineLength and verified the affected files.
+      MD
+      inline_comment = <<~MD
+        ## Style/security rule changes
+
+        Removed `<!--` placeholder and enabled Layout/LineLength.
+      MD
+      hidden_comment = <<~MD
+        <!--
+        ## Style/security rule changes
+
+        Enabled Layout/LineLength.
+        -->
+      MD
+
+      expect(Ebwiki::PullRequest::StyleSecurityDisclosure.new(
+        body: fenced_comment, changed_files: ['.rubocop.yml']
+      )).to be_satisfied
+      expect(Ebwiki::PullRequest::StyleSecurityDisclosure.new(
+        body: inline_comment, changed_files: ['.rubocop.yml']
+      )).to be_satisfied
+      expect(Ebwiki::PullRequest::StyleSecurityDisclosure.new(
+        body: hidden_comment, changed_files: ['.rubocop.yml']
+      )).not_to be_satisfied
+    end
+
+    it 'does not close a Markdown fence when trailing non-whitespace text follows the marker' do
+      fake_close = <<~MD
+        ```markdown
+        ```not-a-closing-fence
+        ## Style/security rule changes
+
+        Enabled Layout/LineLength.
+        ```
+      MD
+
+      checker = Ebwiki::PullRequest::StyleSecurityDisclosure.new(
+        body: fake_close,
+        changed_files: ['.rubocop.yml']
+      )
+      expect(checker).not_to be_satisfied
     end
   end
 end

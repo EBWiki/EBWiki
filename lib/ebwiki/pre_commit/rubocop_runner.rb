@@ -2,8 +2,7 @@
 
 require 'bundler'
 require 'open3'
-require 'pathname'
-require 'yaml'
+require_relative 'rubocop_config_resolver'
 
 module Ebwiki
   module PreCommit
@@ -40,34 +39,8 @@ module Ebwiki
       end
 
       def full_tree?(root, staged)
-        staged.rubocop_full_tree? || staged.paths.intersect?(inherited_config_paths(root))
-      end
-
-      # Every file reached through inherit_from, at any depth, from a RuboCop config in the copy.
-      def inherited_config_paths(root)
-        queue = Dir.glob('**/.rubocop*', File::FNM_DOTMATCH, base: root)
-        found = []
-        until queue.empty?
-          (inherit_from_entries(root, queue.shift) - found).each do |path|
-            found << path
-            queue << path
-          end
-        end
-        found
-      end
-
-      def inherit_from_entries(root, config_path)
-        file = File.join(root, config_path)
-        return [] unless File.file?(file)
-
-        parsed = YAML.safe_load_file(file, permitted_classes: [Regexp, Symbol], aliases: true)
-        return [] unless parsed.is_a?(Hash)
-
-        Array(parsed['inherit_from']).grep(String).grep_v(%r{\Ahttps?://}).map do |entry|
-          Pathname.new(File.join(File.dirname(config_path), entry)).cleanpath.to_s
-        end
-      rescue Psych::Exception
-        [] # RuboCop loads the same file next and reports what is wrong with it.
+        staged.rubocop_full_tree? ||
+          staged.paths.intersect?(RubocopConfigResolver.inherited_paths(root))
       end
 
       def run_full_tree(logger, root)
@@ -86,6 +59,8 @@ module Ebwiki
       end
 
       def discover_staged_targets(root, lintable_paths)
+        refuse_multiline_paths!(lintable_paths)
+
         stdout, stderr, status = capture_rubocop(root, ['--list-target-files'])
         unless status.success?
           raise ToolFailedError.new('RuboCop failed discovering targets.',
@@ -95,6 +70,17 @@ module Ebwiki
         staged_set = lintable_paths.to_set
         # chomp, not strip: a leading or trailing space is part of the file name.
         stdout.each_line.map(&:chomp).select { |path| staged_set.include?(path) }
+      end
+
+      def refuse_multiline_paths!(paths)
+        unsafe = paths.select { |path| path.include?("\n") || path.include?("\r") }
+        return if unsafe.empty?
+
+        raise ToolFailedError.new(
+          'RuboCop target discovery cannot safely verify filenames containing line breaks.',
+          instructions: 'Rename staged path(s) without line breaks: ' \
+                        "#{unsafe.map(&:inspect).join(', ')}"
+        )
       end
 
       def execute_rubocop(root, args)
