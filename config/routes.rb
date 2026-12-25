@@ -23,6 +23,7 @@ Rails.application.routes.draw do
   root 'cases#index'
 
   resources :cases do
+    resource :friendly_photo, only: %i[show create]
     member do
       post 'follows', to: 'follows#create'
       delete 'follows', to: 'follows#destroy'
@@ -47,7 +48,12 @@ Rails.application.routes.draw do
 
   resources :agencies
   resources :organizations
-  resources :maps
+  resources :maps, only: %i[index show] do
+    collection do
+      get :globe
+      get :cases
+    end
+  end
 
   devise_for :users, controllers: { registrations: 'users/registrations' }
   resources :users, only: %i[show edit update]

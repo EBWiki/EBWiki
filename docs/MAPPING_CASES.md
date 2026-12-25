@@ -1,67 +1,156 @@
-# EBWiki Maps:
+# EBWiki case map
 
-## Purpose
+## What it does
 
-The purpose of this document is to describe the re-implementation of 
-mapping cases on [EBWIki.org](https://ebwiki.org). We'll discuss the
-considerations behind the decisions made for the current implementation. The next
-section outlines all parts of the maps deliverable, in order to help people who
-wants to understand how all parts of the solution fit together. Finally, notable
-information and gotchas are reviewed.
+`/maps` shows every case that has a location as a pin on a map of the United States. The first
+view fits the 48 contiguous states to the screen, so a phone sees both coasts. Pins
+that sit close together are grouped into a numbered cluster, which splits apart as you zoom
+in. Clicking a pin opens a popup with the case title, the city and a link to the case page.
 
-### Motivations
+`/maps/:id` has no page of its own. Older links to it show the full map.
 
-EBWiki once used Google Maps for a mapping solution, but the Gmaps4Rails plugin
-we had been using was no longer being maintained. While looking at mapping
-solutions, we decided to try [HERE Maps](https://developer.here.com) as a
-provider of mapping services. We also wanted to remove the reliance on a gem as 
-an interface to mapping solutions, having been affected by the lack of 
-maintenance on the [Gmaps4Rails](https://github.com/apneadiving/Google-Maps-for-Rails).
-While there does exist a viable alternative in [google-maps-services-ruby](https://github.com/edwardsamuel/google-maps-services-ruby) for those who want to use Google Maps, the exploration of 
-alternate mapping providers does fulfill other reqirements.
+## Why Leaflet and OpenStreetMap
 
-### Mapping Solution
+EBWiki used Google Maps through the Gmaps4Rails gem until that gem stopped being maintained,
+then the HERE JavaScript SDK, which needed a paid API key. The map now uses
+[Leaflet](https://leafletjs.com) with the
+[Leaflet.markercluster](https://github.com/Leaflet/Leaflet.markercluster) plugin and
+OpenStreetMap tiles. All three are free and open source and need no API key. Leaflet and
+Leaflet.markercluster are vendored into the app, so the page loads no script from a third-party
+host. The tile images come from OpenStreetMap's own tile server.
 
-#### HERE Maps
+## How the parts fit together
 
-We incorporated the [HERE JavaScript SDK](https://developer.here.com/documentation/maps/3.1.19.0/dev_guide/index.html)
-mapping, ui and marker clustering libraries. HERE Technologies has a suite of
-mapping and geo services available that we can use if needed.
+### Server side
 
-#### Maps Cache
+- `Maps::CasePin` (`app/services/maps/case_pin.rb`) is one case as the map sees it:
+  latitude, longitude, title, city and the path to the case page. `CasePin.for_case`
+  returns nil for a case without usable coordinates.
+- `Maps::CasePinSource` (`app/services/maps/case_pin_source.rb`) builds a pin for every case
+  in `Case.with_location` (or a scope passed in, read through a subquery so its order and
+  limit are kept) and caches the list for 12 hours under a key that starts with
+  `maps/case_pins/v1/` and ends with a digest of the scope's SQL, so a source given a narrower
+  scope never shares pins with the full map. Bump the version in the key when the pin shape
+  changes. Removing a case, or changing its title, slug, city or coordinates, retires that
+  cache straight away (a commit callback on `Case`), so a removed case drops off the
+  map at once. Each save that touches one of those fields registers the expiry on the
+  transaction it ran in, so a title change followed by another save in the same transaction
+  still retires the cache, and a nested savepoint that rolls back drops only its own changes.
+  If the cache cannot be written when the expiry runs, for example a full or read-only file
+  cache, the error is reported through `Rails.error` and the saved change still succeeds; the
+  fingerprint check below removes the stale pins within a minute.
+  The payload is stored with the generation number it was built for, and `expire` moves the
+  generation on. A read serves the stored pins only when their generation is current, so a
+  request that read the cases just before an edit cannot bring the old pins back. The pins
+  are also stored with a fingerprint of the cases (an MD5 digest the database computes over
+  every case's id, slug, title, city and coordinates, written as one JSON array per case), and a read rebuilds when the database no
+  longer matches it. A rebuild reads the pins and their fingerprint rows in one query, so the
+  stored fingerprint always describes exactly the stored pins. So a removed or edited case
+  leaves the map even if the callback never ran, for example after a crash between the commit
+  and the expiry, or when an older build without the callback made the change. The
+  fingerprint reads every located case, so after a read checks it, reads in the next minute
+  trust the stored pins without checking again. A change made through the callback still
+  shows at once, since it moves the generation on; only a change that skipped the callback
+  can wait up to a minute. A check renews only its own time, not the payload's 12-hour
+  lifetime, so pins are rebuilt 12 hours after they were built however often they are read.
+  A check is stamped with the time its read began, so the minute counts from what the database
+  showed. A read leaves the cache alone when the pins' lifetime ran out during its check, or
+  when another read already stored a later check of the same generation, so a slow check
+  cannot put back a case that a later read removed. Rails gives each request its own copy of
+  the cache keys it has read from Redis, which would repeat the request's first read, so the
+  source reads past that copy (`Maps::SharedCache`, `app/services/maps/shared_cache.rb`) and sees what other requests
+  stored since. There is one
+  payload key, so retired payloads are overwritten rather than left behind in a file cache.
+  Every cache write is best effort: when the cache refuses one, for example a full or read-only
+  file cache, the error is reported through `Rails.error` and the map is drawn from the
+  database instead of failing.
+- `MapsController#index` puts the pins in `@case_pins`. `MapsHelper` turns the tile server,
+  its credit and the marker image paths into data attributes.
+- `app/views/maps/index.html.erb` writes the pins into a
+  `<script type="application/json" data-case-map-pins>` block, escaped with `json_escape`
+  so a case title cannot close the script tag.
+- `app/views/maps/_assets.html.erb` adds the map's script and stylesheet to the page head
+  through `content_for :head`. Pages without a map load neither.
 
-The Cases cache is a JSON of latitude & longitude for all cases that had
-coordinate information. Cases without that data won't be included in the JSON
-document, with a 2 hour [Time To Live (TTL)](https://en.wikipedia.org/wiki/Time_to_live). 
+### Browser side
 
-#### Maps Controller
+- `lib/assets/javascripts/case_map.js` is the bundle: Leaflet, the cluster plugin and
+  `case_map/case_map.js`.
+- `lib/assets/javascripts/case_map/case_map.js` reads the data attributes and the pin JSON,
+  checks every pin, builds popups from DOM text nodes (never from HTML strings) and draws the
+  maps. When a map is drawn, its container gets `data-case-map-state="ready"` and
+  `data-marker-count`, and the Leaflet map is kept in `EBWiki.CaseMap.maps`. Leaflet would
+  repeat the tiles east and west of the first world but not the markers, so the map shows
+  one world: `maxBounds` stops panning at its edges and the tile layer's `noWrap` draws it
+  once, even zoomed all the way out.
+- A pin opened with Enter moves keyboard focus to the case link in its popup. Escape closes
+  the popup, and focus goes back to the pin when the popup closes while focus is still in it.
+  This follows the WAI-ARIA dialog pattern, linked from `KeyboardPopupFocus` in the script.
+- `lib/assets/stylesheets/case_map.scss` bundles the Leaflet styles and points Leaflet's
+  image rules at the fingerprinted images.
+- The vendored files and their licences are in `vendor/assets/*/leaflet`. See
+  `vendor/assets/javascripts/leaflet/README.md` for versions and how to upgrade.
 
-The controller gets cases from either the database or cache and then sends
-a string of coordinates that is interpreted in maps.js in order to
-display a map centered on the United States with cases clustered and numbered. The
-map also has a zoom control that changes and updates the number in the
-cluster based upon how many cases fit in the area.
+## Tile server
 
-#### Maps Helper
+The map loads tiles from `https://tile.openstreetmap.org/{z}/{x}/{y}.png` and shows
+"© OpenStreetMap contributors" linked to the copyright page, as the
+[OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/) asks. Both
+are constants in `MapsHelper`. That server is run by volunteers for light use. Tiles from
+another provider, with its own credit, are tracked in
+[GKT-2295](https://linear.app/gkt/issue/GKT-2295).
 
-Contains `fetch_cases`, the method to get cases from the db or cache and
-creates a JSON of the case latitude & longitude. 
+The policy forbids automated clients from loading its tiles, so tests never call it. The
+browser tests replace `MapsHelper::CASE_MAP_TILE_URL` with a local stub.
 
-#### maps.js
+## Tests
 
-This contains code that gets the list of case coordinates from the cases index
-template as well as the HERE Maps API Key. The coordinates are turned into
-DataPoints which can be put into a Cluster which is then used in the Layer
-that is added to the map.
+| Level | Where | What it covers |
+| --- | --- | --- |
+| Unit (Ruby) | `spec/services/maps/` | Pin building, range checks, caching |
+| Unit (JavaScript) | `spec/javascript/case_map.test.js` | Pin parsing, popup escaping, map drawing and popup keyboard focus with a fake Leaflet |
+| Helper and view | `spec/helpers/maps_helper_spec.rb`, `spec/views/maps/` | Data attributes and embedded JSON |
+| Request | `spec/requests/maps_spec.rb` | `/maps`, `/maps/:id`, no map assets on case pages (with or without a location) or the home page, a hostile title |
+| End to end | `spec/system/case_map_spec.rb` | Headless Chrome draws tiles, markers and popups, keeps one world, moves keyboard focus, shows no script errors in the console, and leaves the map off case pages; screenshots of `/maps`, a popup and a case page go to `tmp/screenshots` |
 
-### Notes & Gotchas
+Run them with:
 
-- The MAPS API Key is stored in a Rails ENV Variable ("HERE_MAPS_API_KEY") that
-  is attached to the window object when the application template is rendered.
+```sh
+bundle exec rspec spec/services/maps spec/helpers/maps_helper_spec.rb spec/views/maps spec/requests/maps_spec.rb spec/system/case_map_spec.rb
+node --test spec/javascript/*.test.js
+```
 
-- The logic for parsing JSON sent from the controller could be improved, and 
-  I am looking into making improvements to that.
+The system specs need Chrome. `ChromeLocator` (`spec/support/chrome_locator.rb`) looks for it
+on PATH and in the default macOS and Windows install folders. The specs are skipped on a
+machine without it and fail in CI without it. They serve blank tiles from `/tiles` (`spec/support/case_map_tile_stub.rb`).
 
-- We should define a cache purging strategy and figure out whether the TTL
-  should be improved. A dyno restart will suffice to empty the cache, so 
-  the barrier to reset the cache is not high.
+They run in their own Capybara driver, `CaseMapChromeDriver` (`spec/support/case_map_chrome_driver.rb`),
+which starts the Chrome binary `ChromeLocator` found. That driver alone carries the fix in
+`spec/support/capybara_chrome_storage_reset.rb` for Capybara 3.40.0, whose session reset sends
+Chrome an origin of `*` that current Chrome rejects. No other driver is changed, and the fix
+switches itself off on newer Capybara versions. The driver also tells Chrome to resolve no host
+but localhost and the Capybara server's address, so the layout's CKEditor script from its CDN, or any other off-site request,
+fails at once instead of stalling the specs. WebMock cannot stop requests Chrome makes itself.
+Chrome keeps its console log, and `BrowserConsoleErrors` (`spec/support/browser_console_errors.rb`)
+reads it for errors, leaving out those blocked off-site requests.
+
+## Manual test steps
+
+Use a browser on staging (sign in with the staging basic auth when asked) or on a local
+server.
+
+1. Open `/maps`. Map tiles of the United States appear within a few seconds, and the corner
+   shows "© OpenStreetMap contributors".
+2. Look for numbered clusters. Zoom in on one; it splits into smaller clusters and then
+   single pins.
+3. Click a single pin. A popup shows the case title as a link and the city under it.
+4. Click the title in the popup. The case page opens.
+5. On that case page, the page source has no `case_map` script or stylesheet.
+6. Open the home page. The page source has no `case_map` script or stylesheet.
+7. Open `/maps/1`. The full map appears, not an error page.
+8. Narrow the browser to phone width and reload. The map fills the width, the page does not
+   scroll sideways, and the first view shows both coasts.
+9. Zoom all the way out. The world shows once, with grey on either side, and never a second
+   copy. Drag it sideways; it stops at the world's edge and the pins stay on their cities.
+10. Press Tab until a single pin has focus, then press Enter. The popup opens with focus on the
+    case title. Press Escape. The popup closes and focus is back on the pin.
