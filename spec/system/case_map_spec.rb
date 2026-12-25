@@ -201,10 +201,14 @@ RSpec.describe 'Case map', type: :system do
     find('#case-location-map[data-case-map-state="ready"]')
     centre_in_window('#case-location-map')
     zoom_before = map_zoom
+    page_scale = -> { page.evaluate_script('window.visualViewport.scale') }
+    scale_before = page_scale.call
 
     pinch_out_over('#case-location-map', 80)
-    sleep 0.5 # longer than Leaflet's zoom animation
 
+    # The page zooming shows the pinch was delivered, so an unmoved map means something.
+    expect(wait_for_change(scale_before) { page_scale.call }).to be > scale_before
+    sleep 0.5 # longer than Leaflet's zoom animation
     expect(map_zoom).to eq(zoom_before)
     # 'auto' lets the browser handle the pinch. Leaflet narrows it when the map takes pinches.
     expect(find('#case-location-map').style('touch-action')).to eq('touch-action' => 'auto')
