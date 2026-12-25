@@ -125,7 +125,7 @@
     var hidden = parsed.querySelectorAll('style, script');
     for (i = 0; i < hidden.length; i += 1) { hidden[i].remove(); }
     // Characters that show nothing, such as a zero-width space, do not count as text.
-    if (parsed.body.textContent.replace(/[\s\u200B-\u200F\u2060-\u2064\uFEFF]/g, '')) return;
+    if (parsed.body.textContent.replace(/[\s\p{Cf}]/gu, '')) return;
 
     event.preventDefault();
     event.stopImmediatePropagation();

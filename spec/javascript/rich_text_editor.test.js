@@ -169,7 +169,7 @@ function pasteEvent({ html = '', url = '', files = [] }) {
 test('cancels a paste that holds only an image or file, so the selection stays', () => {
   const guard = loadGuard();
   const img = '<img src="https://example.com/a.png">';
-  for (const clipboard of [{ html: img }, { html: img, files: [{}] }, { files: [{}] }, { html: `${img}\u200B` }]) {
+  for (const clipboard of [{ html: img }, { html: img, files: [{}] }, { files: [{}] }, { html: `${img}\u200B` }, { html: `${img}\u202E` }]) {
     const event = pasteEvent(clipboard);
     guard.dispatch('paste', event);
     assert.deepEqual(event.calls, ['preventDefault', 'stop']);
