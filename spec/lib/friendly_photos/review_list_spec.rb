@@ -110,6 +110,16 @@ RSpec.describe FriendlyPhotos::ReviewList do
     expect(list.call([entry])).to include('File:Alice&amp;amp;Bob.jpg')
   end
 
+  it 'escapes entity-shaped segments in the rights link for Markdown only' do
+    url = 'https://creativecommons.org/licenses/by-sa/4.0/?a=1&amp;b=2'
+    portrait = hit(license_url: url)
+    markdown, = list_for({ 'Jane Roe' => [portrait] })
+    terminal, = list_for({ 'Jane Roe' => [portrait] }, format: :terminal)
+
+    expect(markdown.call([entry])).to include('<https://creativecommons.org/licenses/by-sa/4.0/?a=1&amp;amp;b=2>')
+    expect(terminal.call([entry])).to include("<#{url}>")
+  end
+
   it 'prints a plain ampersand in a source URL as is' do
     url = 'https://commons.wikimedia.org/w/index.php?title=File:Jane.jpg&oldid=12'
     list, = list_for({ 'Jane Roe' => [hit(page_url: url)] })

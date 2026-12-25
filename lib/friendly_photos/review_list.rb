@@ -79,13 +79,16 @@ module FriendlyPhotos
       page = RightsPath.sanitize_url(hit.page_url)
       return "#{title} (no source page)" unless page
 
-      destination = @format == :markdown ? escape_entities(page) : page
-      "[#{title}](<#{destination}>)"
+      "[#{title}](<#{destination(page)}>)"
     end
 
     # Markdown renderers decode entities such as &amp; inside a link, so only
     # Markdown output escapes ampersands that start an entity. Terminal output
     # preserves the original URL verbatim so copying it stays accurate.
+    def destination(url)
+      @format == :markdown ? escape_entities(url) : url
+    end
+
     def escape_entities(url)
       url.gsub(/&(?=#?[[:alnum:]]+;)/, '&amp;')
     end
@@ -95,7 +98,7 @@ module FriendlyPhotos
       url = RightsPath.sanitize_url(hit.license_url)
       return 'rights: not recorded' if label.empty? && url.nil?
 
-      ['rights:', label, url && "<#{url}>"].compact.reject(&:empty?).join(' ')
+      ['rights:', label, url && "<#{destination(url)}>"].compact.reject(&:empty?).join(' ')
     end
 
     def clean(value)
