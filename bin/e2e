@@ -15,7 +15,9 @@ if [[ -z "$channel" && -z "${CI:-}" && -e /usr/bin/google-chrome ]]; then
   channel=chrome
 fi
 
-if [[ "$channel" != "chrome" && ! -d "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" ]]; then
+if [[ "$channel" != "chrome" ]]; then
+  # A cache folder can hold an older browser than this Playwright needs. The
+  # install command does nothing when the right one is already there.
   npx playwright install chromium
 fi
 

@@ -11,8 +11,12 @@ test.describe('maps', () => {
 
   test('error: guest is prompted to log in instead of seeing follow instructions', async ({ page }) => {
     await page.goto('/maps')
-    await expect(page.getByRole('link', { name: 'Login' }).first()).toBeVisible()
-    await expect(page.getByText(/follow specific cases/i)).toBeVisible()
+    // Look inside the map introduction: the page header has its own Login link.
+    // This one reads "Login" and opens the sign-up page.
+    const intro = page.locator('.ebwiki-map-intro')
+    await expect(intro).toContainText(/follow specific cases/i)
+    await intro.getByRole('link', { name: 'Login' }).click()
+    await expect(page).toHaveURL(/\/users\/sign_up$/)
   })
 
   test('error: signed-in user no longer sees the guest login prompt on the map', async ({ page }) => {

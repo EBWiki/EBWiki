@@ -8,6 +8,9 @@ unless ARGV.first == 'server' || database_task
   abort 'e2e/rails.rb runs "server", or "db:reset" and "db:seed" with E2E_THROWAWAY_DB=1.'
 end
 
+# In development, Rails also resets the test database unless told not to.
+ENV['SKIP_TEST_DATABASE'] = '1' if database_task
+
 require_relative '../config/boot'
 require 'rails'
 require 'geocoder'
