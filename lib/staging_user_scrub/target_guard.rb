@@ -34,6 +34,7 @@ class StagingUserScrub
 
     def matches?(target)
       target[:override].blank? &&
+        !socket_host?(target[:host]) &&
         db_matches?(target[:db]) &&
         host_matches?(target[:host]) &&
         port_matches?(target[:port])
@@ -47,6 +48,12 @@ class StagingUserScrub
     def host_matches?(current_host)
       expected = ENV.fetch(EXPECTED_HOST_ENV, nil).to_s.strip.downcase
       expected.present? && current_host == expected
+    end
+
+    # Staging connects over the network. A Unix socket host is a file path, where
+    # letter case matters, so it is refused outright.
+    def socket_host?(current_host)
+      current_host.to_s.start_with?('/', '@')
     end
 
     def port_matches?(current_port)
@@ -93,6 +100,11 @@ class StagingUserScrub
       if target[:override].present?
         return 'Refusing to scrub: unverified PostgreSQL address override ' \
                "(#{target[:override]}) is active"
+      end
+
+      if socket_host?(target[:host])
+        return 'Refusing to scrub: the database connection uses a Unix socket ' \
+               "(#{target[:host]}); staging must connect over the network"
       end
 
       host = target[:host].presence || 'unknown'

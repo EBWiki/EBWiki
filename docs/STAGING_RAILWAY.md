@@ -95,7 +95,8 @@ are set in Doppler `ebwiki/stg` (synced from `ebwiki/infra` via
 `infra/staging/doppler.tf`, never derived from `DATABASE_URL`) and match the
 approved staging Postgres service:
 
-- `STAGING_EXPECTED_POSTGRES_HOST`: expected staging Postgres server host
+- `STAGING_EXPECTED_POSTGRES_HOST`: expected staging Postgres server host, as a
+  network name or address (Unix socket connections are refused)
 - `STAGING_EXPECTED_POSTGRES_DB`: exact server-reported staging database name
 - `STAGING_EXPECTED_POSTGRES_PORT`: optional expected Postgres port
 

@@ -51,6 +51,15 @@ RSpec.describe StagingUserScrub::TargetGuard do
     end
   end
 
+  it 'refuses a Unix socket connection even when the expected value looks the same' do
+    ENV['STAGING_EXPECTED_POSTGRES_HOST'] = '/run/pg/staging'
+    ['/run/pg/staging', '/run/pg/Staging', '@pg-staging'].each do |socket|
+      conn = fake_connection(host: socket)
+      expect { described_class.verify!(connection: conn) }
+        .to raise_error(StagingUserScrub::RefusedError, /Unix socket/)
+    end
+  end
+
   it 'refuses when the live raw connection cannot report the connected host' do
     conn = fake_connection(raw_present: false)
     expect { described_class.verify!(connection: conn) }
