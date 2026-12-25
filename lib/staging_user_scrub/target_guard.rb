@@ -97,16 +97,23 @@ class StagingUserScrub
     end
 
     def refusal_message(target)
-      if target[:override].present?
-        return 'Refusing to scrub: unverified PostgreSQL address override ' \
-               "(#{target[:override]}) is active"
-      end
+      return override_message(target[:override]) if target[:override].present?
+      return socket_message(target[:host]) if socket_host?(target[:host])
 
-      if socket_host?(target[:host])
-        return 'Refusing to scrub: the database connection uses a Unix socket ' \
-               "(#{target[:host]}); staging must connect over the network"
-      end
+      mismatch_message(target)
+    end
 
+    def override_message(override)
+      'Refusing to scrub: unverified PostgreSQL address override ' \
+        "(#{override}) is active"
+    end
+
+    def socket_message(host)
+      'Refusing to scrub: the database connection uses a Unix socket ' \
+        "(#{host}); staging must connect over the network"
+    end
+
+    def mismatch_message(target)
       host = target[:host].presence || 'unknown'
       port = target[:port].presence || 'unknown'
       db = target[:db].presence || 'unknown'
