@@ -9,7 +9,7 @@ GIT
 GEM
   remote: https://rubygems.org/
   specs:
-    action_text-trix (2.1.19)
+    action_text-trix (2.1.21)
       railties
     actioncable (8.1.4.1)
       actionpack (= 8.1.4.1)
@@ -693,7 +693,7 @@ PLATFORMS
   x86_64-linux-musl
 
 DEPENDENCIES
-  action_text-trix (~> 2.1.19)
+  action_text-trix (~> 2.1.20)
   active_median (~> 0.2)
   activerecord-session_store (~> 2.3)
   acts_as_follower!
