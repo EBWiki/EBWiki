@@ -117,6 +117,36 @@ RSpec.describe 'Case rich-text editing', type: :system do
     expect(Nokogiri::HTML.fragment(this_case.overview).text).to eq('Original overview')
   end
 
+  it 'inserts copied text once when a picture of it rides along' do
+    visit "/cases/#{this_case.slug}/edit"
+    expect(page).to have_css("trix-editor[input='case_overview'] div", text: 'Original overview')
+
+    page.execute_script(<<~JS)
+      const editor = document.querySelector("trix-editor[input='case_overview']");
+      editor.focus();
+      editor.editor.setSelectedRange([0, editor.editor.getDocument().getLength() - 1]);
+      const dt = new DataTransfer();
+      dt.setData('text/html', '<table><tr><td>Cell words</td></tr></table>');
+      dt.setData('text/plain', 'Cell words');
+      dt.items.add(new File(['preview'], 'preview.png', { type: 'image/png' }));
+      const paste = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+      if (editor.dispatchEvent(paste)) {
+        editor.dispatchEvent(new InputEvent('beforeinput', {
+          inputType: 'insertFromPaste', dataTransfer: dt, bubbles: true, cancelable: true
+        }));
+      }
+    JS
+
+    editor = find("trix-editor[input='case_overview']")
+    expect(editor).to have_text('Cell words')
+    expect(editor.text.strip).to eq('Cell words')
+
+    find("trix-toolbar##{editor[:toolbar]} .trix-button--icon-undo").click
+
+    expect(editor).to have_text('Original overview')
+    expect(editor).to have_no_text('Cell words')
+  end
+
   def toolbar_metrics_on_phone(path)
     page.driver.browser.execute_cdp(
       'Emulation.setDeviceMetricsOverride',
