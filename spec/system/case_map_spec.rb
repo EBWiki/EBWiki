@@ -12,6 +12,98 @@ RSpec.describe 'Case map', type: :system do
     page.save_screenshot(Rails.root.join("tmp/screenshots/#{name}.png").to_s)
   end
 
+  # Puts the element in the middle of the window, so wheel input over it can scroll either way.
+  def centre_in_window(selector)
+    page.execute_script("arguments[0].scrollIntoView({ block: 'center' })", find(selector))
+  end
+
+  # Sends real mouse wheel input with the pointer over the element's centre.
+  def wheel_over(selector, delta_y)
+    origin = Selenium::WebDriver::WheelActions::ScrollOrigin.element(find(selector).native)
+    page.driver.browser.action.scroll_from(origin, 0, delta_y).perform
+  end
+
+  def map_zoom
+    page.evaluate_script('EBWiki.CaseMap.maps[0].getZoom()')
+  end
+
+  def window_scroll
+    page.evaluate_script('window.scrollY')
+  end
+
+  # Swipes one finger up over the element, as a reader on a phone does to scroll down. The swipe
+  # starts below the element's centre, so it misses the pin.
+  def swipe_up_over(selector, distance)
+    finger = Selenium::WebDriver::Interactions.pointer(:touch, name: 'finger')
+    page.driver.browser.action(devices: [finger])
+        .move_to(find(selector).native, 0, 60)
+        .pointer_down(:left)
+        .move_by(0, -distance)
+        .pointer_up(:left)
+        .perform
+  end
+
+  # Spreads two fingers apart over the element, as a reader on a phone does to zoom the page. Both
+  # fingers start below the element's centre, so they miss the pin.
+  def pinch_out_over(selector, distance)
+    element = find(selector).native
+    fingers = %w[left_finger right_finger].map do |name|
+      Selenium::WebDriver::Interactions.pointer(:touch, name: name)
+    end
+    actions = page.driver.browser.action(devices: fingers)
+    { 'left_finger' => -1, 'right_finger' => 1 }.each do |name, side|
+      actions.move_to(element, side * 20, 60, device: name).pointer_down(:left, device: name)
+    end
+    { 'left_finger' => -1, 'right_finger' => 1 }.each do |name, side|
+      actions.move_by(side * distance, 0, device: name)
+    end
+    fingers.each { |finger| actions.pointer_up(:left, device: finger.name) }
+    actions.perform
+  end
+
+  # Adds room below the page, so a case page can scroll whatever the size of the window.
+  def make_page_scrollable
+    page.execute_script("document.body.style.paddingBottom = '2000px'")
+  end
+
+  # Tells Chrome whether it has a touch screen, so pages see a coarse pointer.
+  def emulate_touch_screen(enabled)
+    page.driver.browser.execute_cdp('Emulation.setTouchEmulationEnabled',
+                                    enabled: enabled, maxTouchPoints: 5)
+  end
+
+  # Drags with the mouse, starting below the element's centre so the drag misses the pin.
+  # A positive distance pulls the map to the right, which moves the view west.
+  def drag_sideways(selector, distance)
+    page.driver.browser.action
+        .move_to(find(selector).native, 0, 60)
+        .click_and_hold
+        .move_by(distance, 0)
+        .release
+        .perform
+  end
+
+  def map_centre
+    page.evaluate_script('Object.values(EBWiki.CaseMap.maps[0].getCenter())')
+  end
+
+  def map_longitude
+    page.evaluate_script('EBWiki.CaseMap.maps[0].getCenter().lng')
+  end
+
+  def map_west_edge
+    page.evaluate_script('EBWiki.CaseMap.maps[0].getBounds().getWest()')
+  end
+
+  # Waits until the block's value differs from the given one, and returns the new value.
+  def wait_for_change(from)
+    value = from
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 while (value = yield) == from
+    end
+    value
+  end
+
   around do |example|
     original_app = Capybara.app
     Capybara.app = CaseMapTileStub.app
@@ -38,9 +130,14 @@ RSpec.describe 'Case map', type: :system do
     end
   end
 
+  let!(:unlocated_case) do
+    create(:case, title: 'Case without a location').tap do |record|
+      record.update_columns(latitude: nil, longitude: nil)
+    end
+  end
+
   before do
     create(:case, title: 'Houston case').update_columns(latitude: 29.8159954, longitude: -95.9617495)
-    create(:case, title: 'Case without a location').update_columns(latitude: nil, longitude: nil)
   end
 
   it 'draws tiles and one marker per located case on /maps' do
@@ -63,11 +160,98 @@ RSpec.describe 'Case map', type: :system do
     expect(BrowserConsoleErrors.read(page).messages).to be_empty
   end
 
-  it 'shows a case page without the case map' do
+  it 'scrolls a case page under the mouse wheel without zooming its map, and keeps the zoom buttons' do
     visit "/cases/#{new_york_case.slug}"
+    find('#case-location-map[data-case-map-state="ready"]')
+    make_page_scrollable
+    centre_in_window('#case-location-map')
+    zoom_before = map_zoom
+    scroll_before = window_scroll
 
-    expect(page).to have_title(/New York case/)
+    wheel_over('#case-location-map', 200)
+
+    expect(wait_for_change(scroll_before) { window_scroll }).to be > scroll_before
+    sleep 0.5 # longer than Leaflet's wheel debounce and zoom animation
+    expect(map_zoom).to eq(zoom_before)
+
+    find('#case-location-map .leaflet-control-zoom-in').click
+    expect(wait_for_change(zoom_before) { map_zoom }).to eq(zoom_before + 1)
+  end
+
+  it 'lets a touch swipe over a case page map scroll the page and leaves the map where it was' do
+    emulate_touch_screen(true)
+    visit "/cases/#{new_york_case.slug}"
+    find('#case-location-map[data-case-map-state="ready"]')
+    make_page_scrollable
+    centre_in_window('#case-location-map')
+    centre_before = map_centre
+    scroll_before = window_scroll
+
+    swipe_up_over('#case-location-map', 200)
+
+    expect(wait_for_change(scroll_before) { window_scroll }).to be > scroll_before
+    expect(map_centre).to eq(centre_before)
+  ensure
+    emulate_touch_screen(false)
+  end
+
+  it 'leaves a two-finger pinch over a case page map to the page' do
+    emulate_touch_screen(true)
+    visit "/cases/#{new_york_case.slug}"
+    find('#case-location-map[data-case-map-state="ready"]')
+    centre_in_window('#case-location-map')
+    zoom_before = map_zoom
+    page_scale = -> { page.evaluate_script('window.visualViewport.scale') }
+    scale_before = page_scale.call
+
+    pinch_out_over('#case-location-map', 80)
+
+    # The page zooming shows the pinch was delivered, so an unmoved map means something.
+    expect(wait_for_change(scale_before) { page_scale.call }).to be > scale_before
+    sleep 0.5 # longer than Leaflet's zoom animation
+    expect(map_zoom).to eq(zoom_before)
+    # 'auto' lets the browser handle the pinch. Leaflet narrows it when the map takes pinches.
+    expect(find('#case-location-map').style('touch-action')).to eq('touch-action' => 'auto')
+  ensure
+    emulate_touch_screen(false)
+  end
+
+  it 'stops a mouse drag of a case page map at the edge of the world' do
+    aleutian_case = create(:case, title: 'Aleutian case').tap do |record|
+      record.update_columns(latitude: 51.88, longitude: -179.9)
+    end
+    visit "/cases/#{aleutian_case.slug}"
+    find('#case-location-map[data-case-map-state="ready"]')
+    centre_in_window('#case-location-map')
+    longitude_before = map_longitude
+
+    drag_sideways('#case-location-map', -200)
+
+    expect(wait_for_change(longitude_before) { map_longitude }).to be > longitude_before
+
+    drag_sideways('#case-location-map', 300)
+    sleep 0.5 # longer than the glide Leaflet adds after a drag
+
+    expect(map_west_edge).to be_within(0.001).of(-180)
+  end
+
+  it 'zooms the /maps map under the mouse wheel' do
+    visit '/maps'
+    find('#map-container[data-case-map-state="ready"]')
+    centre_in_window('#map-container')
+    zoom_before = map_zoom
+
+    wheel_over('#map-container', -300)
+
+    expect(wait_for_change(zoom_before) { map_zoom }).to be > zoom_before
+  end
+
+  it 'shows a case page with no location without any map' do
+    visit "/cases/#{unlocated_case.slug}"
+
+    expect(page).to have_title(/Case without a location/)
     expect(page).to have_no_css('#map-container')
+    expect(page).to have_no_css('#case-location-map')
     expect(page.evaluate_script('typeof window.L')).to eq('undefined')
     save_evidence('case_page')
   end
@@ -146,5 +330,16 @@ RSpec.describe 'Case map', type: :system do
 
     click_link 'New York case'
     expect(page).to have_current_path("/cases/#{new_york_case.slug}")
+  end
+
+  it 'draws a one-pin location map on a case page' do
+    visit "/cases/#{new_york_case.slug}"
+
+    map = find('#case-location-map[data-case-map-state="ready"]')
+    expect(map['data-marker-count']).to eq('1')
+    expect(page).to have_css('#case-location-map .leaflet-marker-icon[title="New York case"]')
+    expect(page).to have_no_css('#map-container')
+    expect(BrowserConsoleErrors.read(page).messages).to be_empty
+    save_evidence('case_location_map')
   end
 end
