@@ -81,6 +81,12 @@ RSpec.describe StagingUserScrub do
         expect(user.reload.email).to eq('family@example.com')
       end
 
+      it 'allows the scrub when the expected port is the connected one' do
+        ENV['STAGING_EXPECTED_POSTGRES_PORT'] = User.connection.raw_connection.port.to_s
+        described_class.new.call
+        expect(user.reload.email).to eq("user-#{user.id}@example.invalid")
+      end
+
       it 'allows the scrub on the configured staging server and database' do
         described_class.new.call
         expect(user.reload.email).to eq("user-#{user.id}@example.invalid")

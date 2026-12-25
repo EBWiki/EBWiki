@@ -102,11 +102,24 @@ approved staging Postgres service:
 Run the restore and scrub in order:
 
 1. Restore the approved dump with `scripts/staging-db-restore.sh` (which checks
-   `POSTGRES_DB` against `STAGING_EXPECTED_POSTGRES_DB`).
+   `POSTGRES_DB` against `STAGING_EXPECTED_POSTGRES_DB`). Run it with the
+   `ebwiki/infra` variables. First confirm the expected database name is set
+   there, because the script falls back to `railway` when it is missing. The
+   script prints the Railway project id and stops until `CONFIRM_RESTORE`
+   matches it:
+
+   ```bash
+   doppler run --project ebwiki --config infra -- sh -ec \
+     ': "${STAGING_EXPECTED_POSTGRES_DB:?not set in ebwiki/infra}"; echo "$STAGING_EXPECTED_POSTGRES_DB"'
+   doppler run --project ebwiki --config infra -- \
+     env CONFIRM_RESTORE="<project-id>" ./scripts/staging-db-restore.sh staging/db-snapshots/<timestamp>.dump
+   ```
+
 2. In the staging Rails service shell, confirm `STAGING_EXPECTED_POSTGRES_HOST`
    and `STAGING_EXPECTED_POSTGRES_DB` are present in the process environment
    (plus `STAGING_EXPECTED_POSTGRES_PORT` if it is set in `ebwiki/infra`, and
-   with no `PGHOSTADDR` or `hostaddr` override), then run:
+   with no `PGHOSTADDR`, `hostaddr`, `PGSERVICE` or `service` override), then
+   run:
 
 ```bash
 bundle exec rails staging:scrub_users

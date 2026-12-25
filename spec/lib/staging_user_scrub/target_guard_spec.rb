@@ -38,6 +38,11 @@ RSpec.describe StagingUserScrub::TargetGuard do
     expect { described_class.verify!(connection: fake_connection) }.not_to raise_error
   end
 
+  it 'allows the hostaddr that ruby-pg fills in after resolving the host name' do
+    conn = fake_connection(conninfo: { hostaddr: '203.0.113.10' })
+    expect { described_class.verify!(connection: conn) }.not_to raise_error
+  end
+
   it 'refuses when the server-reported database name differs by whitespace or case' do
     ['ebwiki ', ' ebwiki', 'EBWiki'].each do |reported_db|
       conn = fake_connection(db: reported_db)
