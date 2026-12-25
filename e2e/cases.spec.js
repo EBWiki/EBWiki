@@ -126,7 +126,7 @@ test.describe('case followers', () => {
   test('happy path: empty followers state', async ({ page }) => {
     await page.goto('/cases/janez-novak/followers')
     await expect(
-      page.getByRole('heading', { name: /no one currently following this case|follower/i })
+      page.getByRole('heading', { name: /no one currently following this case/i })
     ).toBeVisible()
   })
 
@@ -162,6 +162,12 @@ test.describe('follow case', () => {
 
   test('error: follow on an unknown case is not found', async ({ page }) => {
     await login(page)
-    await expectNotFound(page, '/cases/999999')
+    // The token is absent when the server runs with forgery protection off.
+    const token = await page.evaluate(() => document.querySelector('meta[name="csrf-token"]')?.content)
+    const response = await page.request.post('/cases/999999/follows', {
+      form: { authenticity_token: token || '' },
+      maxRedirects: 0
+    })
+    expect(response.status()).toBe(404)
   })
 })

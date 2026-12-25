@@ -8,7 +8,14 @@ if [[ ! -d node_modules/@playwright/test ]]; then
   npm ci
 fi
 
-if [[ "${PW_CHANNEL:-}" != "chrome" && ! -d "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" ]]; then
+# Same browser choice as playwright.config.js: a named channel wins, and a local
+# run uses an installed Google Chrome, so there is nothing to download.
+channel="${PW_CHANNEL:-}"
+if [[ -z "$channel" && -z "${CI:-}" && -e /usr/bin/google-chrome ]]; then
+  channel=chrome
+fi
+
+if [[ "$channel" != "chrome" && ! -d "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" ]]; then
   npx playwright install chromium
 fi
 

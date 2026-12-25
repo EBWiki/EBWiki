@@ -82,6 +82,15 @@ test.describe('reply and trash', () => {
     await page.locator('.media-body').filter({ hasText: subject }).getByRole('link', { name: 'View', exact: true }).click()
     await page.getByRole('link', { name: 'Untrash' }).click()
     await expect(page).toHaveURL(/\/mailbox\/inbox/)
+
+    // The signed-in user started this thread, so it belongs in Sent once restored.
+    const thread = page.locator('.media-body').filter({ hasText: subject })
+    await page.getByRole('link', { name: 'Trash' }).click()
+    await expect(page).toHaveURL(/\/mailbox\/trash/)
+    await expect(thread).toHaveCount(0)
+    await page.getByRole('link', { name: 'Sent' }).click()
+    await expect(page).toHaveURL(/\/mailbox\/sent/)
+    await expect(thread).toBeVisible()
   })
 
   test('error: blank reply is rejected', async ({ page }) => {
