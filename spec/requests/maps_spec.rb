@@ -40,6 +40,9 @@ RSpec.describe 'Maps', type: :request do
     end
 
     it 'points the map at the OpenStreetMap tile server with its credit' do
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with('CASE_MAP_TILE_URL').and_return(nil)
+
       get '/maps'
 
       expect(response.body).to include('data-tile-url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"')

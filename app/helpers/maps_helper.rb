@@ -3,6 +3,16 @@
 # View helpers for the case map. The data comes from the Maps services; these helpers only
 # shape it for the templates in app/views/maps.
 module MapsHelper
+  PUBLIC_CASE_POINTS_CACHE_PREFIX = 'public_case_points/v2'
+
+  # Public case points for the 3D globe, cached for 12 hours.
+  def public_case_points(exact_coordinates: false)
+    cache_key = "#{PUBLIC_CASE_POINTS_CACHE_PREFIX}/#{exact_coordinates ? 'exact' : 'coarse'}"
+    Rails.cache.fetch(cache_key, expires_in: 12.hours) do
+      Maps::PublicCasePoints.call(exact_coordinates:)
+    end
+  end
+
   # Data attributes the browser code reads from a map container.
   #
   # @param settings [Maps::TileLayerSettings]

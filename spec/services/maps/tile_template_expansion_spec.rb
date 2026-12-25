@@ -39,17 +39,8 @@ RSpec.describe Maps::TileTemplateExpansion do
       expect(described_class.new('https://:443/{z}/{x}/{y}.png')).not_to be_safe
     end
 
-    it 'accepts a path on this site that stays one, and refuses one that {r} turns into a host' do
-      expect(described_class.new('/tiles/{z}/{x}/{y}{r}.png')).to be_safe
-      expect(described_class.new('/{r}/tiles.example/{z}/{x}/{y}.png')).not_to be_safe
-    end
-  end
-
-  describe '.local_path?' do
-    it 'tells a path on this site from a protocol-relative address' do
-      expect(described_class.local_path?('/tiles/1/1/1.png')).to be(true)
-      expect(described_class.local_path?('//tiles.example/1/1/1.png')).to be(false)
-      expect(described_class.local_path?('https://tiles.example/1/1/1.png')).to be(false)
+    it 'refuses a path on this site' do
+      expect(described_class.new('/tiles/{z}/{x}/{y}{r}.png')).not_to be_safe
     end
   end
 end

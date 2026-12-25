@@ -6,17 +6,18 @@ module Maps
   # change from tile to tile.
   #
   # @example
-  #   authority = Maps::TileTemplateAuthority.parse('https://{s}.tile.example:8443/{z}/{x}/{y}.png')
-  #   authority.host # => "{s}.tile.example"
+  #   authority = Maps::TileTemplateAuthority.parse('https://tile.example:8443/{z}/{x}/{y}.png')
+  #   authority.host # => "tile.example"
   #   authority.port # => "8443"
   TileTemplateAuthority = Data.define(:host, :port)
 
   # Reopened to add parsing and checks to the value class above.
   class TileTemplateAuthority
     SCHEME = 'https://'
-    # Placeholders Leaflet fills with tile numbers, which grow with zoom. "{s}" and "{r}" are not
-    # here: Leaflet fills "{s}" from a fixed list of subdomains, and "{r}" is either empty or "@2x".
-    COORDINATE_PLACEHOLDERS = %w[{z} {x} {y} {-y}].freeze
+    # Placeholders that would make the host change from tile to tile: tile numbers, and "{s}",
+    # which Leaflet fills from a list of subdomains. "{r}" is not here: the sample expansion
+    # checks that it leaves the host unchanged.
+    HOST_PLACEHOLDERS = %w[{s} {z} {x} {y} {-y}].freeze
 
     # @param template [String] a tile URL template
     # @return [Maps::TileTemplateAuthority, nil] nil unless the template starts with https://
@@ -35,9 +36,9 @@ module Maps
       port.to_s.include?('{')
     end
 
-    # @return [Boolean] true when the host holds a tile number placeholder, as in "[2001:db8::{x}]"
-    def tile_number_in_host?
-      COORDINATE_PLACEHOLDERS.any? { |placeholder| host.include?(placeholder) }
+    # @return [Boolean] true when the host holds a changing placeholder, as in "{s}.tiles.example"
+    def placeholder_in_host?
+      HOST_PLACEHOLDERS.any? { |placeholder| host.include?(placeholder) }
     end
   end
 end

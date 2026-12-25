@@ -44,16 +44,16 @@ RSpec.describe Maps::TileTemplateAuthority do
     end
   end
 
-  describe '#tile_number_in_host?' do
-    it 'is true for each tile number placeholder in the host' do
-      %w[{z} {x} {y} {-y}].each do |placeholder|
+  describe '#placeholder_in_host?' do
+    it 'is true for {s} and each tile number placeholder in the host' do
+      %w[{s} {z} {x} {y} {-y}].each do |placeholder|
         expect(described_class.parse("https://t#{placeholder}.tiles.example/{z}/{x}/{y}.png"))
-          .to be_tile_number_in_host, placeholder
+          .to be_placeholder_in_host, placeholder
       end
     end
 
-    it 'is false for a subdomain placeholder or tile numbers only in the path' do
-      expect(described_class.parse('https://{s}.tiles.example/{z}/{x}/{y}.png')).not_to be_tile_number_in_host
+    it 'is false for placeholders only in the path' do
+      expect(described_class.parse('https://tiles.example/{s}/{z}/{x}/{y}.png')).not_to be_placeholder_in_host
     end
   end
 end

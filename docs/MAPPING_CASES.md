@@ -105,12 +105,16 @@ provider with two environment settings; no code change is needed:
 | `CASE_MAP_TILE_URL` | The tile template, for example `https://tiles.example.com/{z}/{x}/{y}.png`. Unset or blank means OpenStreetMap. |
 | `CASE_MAP_TILE_ATTRIBUTION` | The credit shown in the map's corner, as HTML. Used only for tiles from a host that isn't OpenStreetMap's: with OpenStreetMap's tiles, its own credit and copyright link always show. Unset means OpenStreetMap's credit. |
 
-`CASE_MAP_TILE_URL` must be an `https://` template, or a path on this site such as
-`/tiles/{z}/{x}/{y}.png` (the browser tests use that form). The template is checked the way a
+OpenStreetMap's tiles means a host of `openstreetmap.org` or one of its subdomains, with or
+without a trailing dot. A name that only resembles it, such as `notopenstreetmap.org`, counts
+as another provider.
+
+`CASE_MAP_TILE_URL` must be an `https://` template. The template is checked the way a
 browser reads it, so a setting that passes can't load tiles from an unexpected host or break the
 map at some zoom levels. It is refused when it:
 
-- uses `http://`, starts with `//`, or puts a user name or password before the host;
+- doesn't start with `https://` (so `http://`, `//` and paths on this site are refused), or puts
+  a user name or password before the host;
 - has spaces, tabs, newlines, control characters, a backslash or `#`;
 - is missing `{z}`, `{x}` or `{y}`, or uses a placeholder Leaflet can't fill
   (Leaflet fills `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}`);
@@ -118,7 +122,7 @@ map at some zoom levels. It is refused when it:
   built from a placeholder instead of a fixed number;
 - has a host a browser wouldn't accept as written. Allowed: a plain domain, an IPv4 address or a
   bracketed IPv6 address. Refused: percent-encoded hosts and `xn--` labels;
-- has `{z}`, `{x}`, `{y}` or `{-y}` in the host;
+- has `{s}`, `{z}`, `{x}`, `{y}` or `{-y}` in the host (`{s}` is fine in the path or query);
 - reaches a different host, or no host, once its placeholders are filled (with `{r}` both empty
   and `@2x`).
 
@@ -131,7 +135,8 @@ OpenStreetMap, so a bad setting never breaks the pages that show a map.
 A paid tile provider is a spending decision for Mark.
 
 The OpenStreetMap policy forbids automated clients from loading its tiles, so tests never call
-it. The browser tests set `CASE_MAP_TILE_URL` to a local stub (`spec/support/case_map_tile_stub.rb`).
+it. The browser tests replace the tile settings with a local stub (`spec/support/case_map_tile_stub.rb`),
+because the setting itself only takes `https://` addresses.
 
 ## Tests
 

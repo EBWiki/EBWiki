@@ -6,9 +6,9 @@ module Maps
   # The default is OpenStreetMap's own tile server, used as its tile policy asks: the single
   # https host with no a/b/c subdomains, and a visible credit linking to the copyright page.
   # A different tile server can be set with CASE_MAP_TILE_URL and CASE_MAP_TILE_ATTRIBUTION,
-  # for example a paid provider in production or a local stub in tests. While the tiles come
-  # from OpenStreetMap, its credit and copyright link always show: CASE_MAP_TILE_ATTRIBUTION
-  # replaces the credit only for tiles from another host.
+  # for example a paid provider in production. While the tiles come from OpenStreetMap, its credit
+  # and copyright link always show: CASE_MAP_TILE_ATTRIBUTION replaces the credit only for tiles
+  # from another host.
   #
   # @see https://operations.osmfoundation.org/policies/tiles/
   #
@@ -30,8 +30,9 @@ module Maps
     # drawing tiles, so the map would show no pins.
     # @see https://leafletjs.com/reference.html#tilelayer-url-template
     SUPPORTED_PLACEHOLDERS = %w[{z} {x} {y} {-y} {s} {r}].freeze
-    # Browsers read a backslash as a slash and drop tabs and newlines, so "/\host/..." would
-    # load tiles from another host. Spaces and control characters are never needed in a template.
+    # Browsers read a backslash as a slash and drop tabs and newlines, so a template could load
+    # tiles from a host other than the one it seems to name. Spaces and control characters are
+    # never needed in a template.
     UNSAFE_CHARACTERS = /[\\\s[:cntrl:]]/
     # Browsers never send what follows "#" to the server, so "/tiles.png#{z}/{x}/{y}" would
     # request the same image for every tile.
@@ -106,17 +107,17 @@ module Maps
     end
 
     def check_host!(template)
-      return if secure_or_local?(template)
+      return if template.start_with?('https://')
 
-      raise InvalidTemplate, 'tile URL must start with https:// or be a path on this site'
+      raise InvalidTemplate, 'tile URL must start with https://'
     end
 
     # Leaflet fills placeholders for each tile, so a port built from one, such as
     # "https://tiles.example:6553{z}/...", could pass the sample check below and still leave the
     # valid range at a higher zoom. Tile numbers in the host have the same problem: one digit
     # passes, but a real tile number can outgrow the four hex digits of a bracketed IPv6 segment
-    # in "https://[2001:db8::{x}]/...". A fixed host and port are checked once and hold for every
-    # tile.
+    # in "https://[2001:db8::{x}]/...". "{s}" in the host would spread tiles over several hosts.
+    # A fixed host and port are checked once and hold for every tile.
     def check_authority!(template)
       authority = TileTemplateAuthority.parse(template)
       return unless authority
@@ -124,9 +125,9 @@ module Maps
       if authority.placeholder_in_port?
         raise InvalidTemplate, 'tile URL port must be a fixed number, not a placeholder'
       end
-      return unless authority.tile_number_in_host?
+      return unless authority.placeholder_in_host?
 
-      raise InvalidTemplate, 'tile URL host must not contain {z}, {x}, {y} or {-y}'
+      raise InvalidTemplate, 'tile URL host must not contain {s}, {z}, {x}, {y} or {-y}'
     end
 
     def check_placeholders!(template)
@@ -140,21 +141,15 @@ module Maps
             "tile URL has placeholders Leaflet cannot fill: #{unsupported.join(', ')}"
     end
 
-    # The prefix checks allow "https://:443/{z}/{x}/{y}.png", which expands to an address with no
+    # The prefix check allows "https://:443/{z}/{x}/{y}.png", which expands to an address with no
     # host. Expanding the template with sample tile numbers catches that and anything else that
     # is not a real https address, such as credentials before the host or a port browsers refuse.
     # Both expansions must reach the same host, so "{r}" in the host name cannot send
-    # high-density screens elsewhere, and a path on this site must stay one: "/{r}/..." becomes
-    # "//..." on an ordinary screen, which browsers read as another host.
+    # high-density screens elsewhere.
     def check_sample_address!(template)
       return if TileTemplateExpansion.new(template).safe?
 
-      raise InvalidTemplate,
-            'tile URL must expand to a path on this site or an https address with a host'
-    end
-
-    def secure_or_local?(template)
-      template.start_with?('https://') || TileTemplateExpansion.local_path?(template)
+      raise InvalidTemplate, 'tile URL must expand to an https address with a host'
     end
   end
 end
