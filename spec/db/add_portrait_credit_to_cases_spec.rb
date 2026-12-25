@@ -16,10 +16,16 @@ RSpec.describe AddPortraitCreditToCases do
     connection.columns(:cases).select { |column| credit_columns.include?(column.name) }
   end
 
-  after do
-    # The suite doesn't wrap examples in a transaction, so put the columns
-    # back if an expectation failed between down and up.
-    migrate(:up) if credit_columns_present.empty?
+  around do |example|
+    # The suite doesn't wrap examples in a transaction. Postgres can roll back
+    # schema changes, so the down/up cycle never outlives the example, even
+    # when it stops halfway.
+    ActiveRecord::Base.transaction(requires_new: true) do
+      example.run
+      raise ActiveRecord::Rollback
+    end
+  ensure
+    Case.reset_column_information
   end
 
   it 'drops the four credit columns on the way down and adds them back as strings on the way up' do

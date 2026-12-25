@@ -37,9 +37,9 @@ RSpec.describe 'Friendly photo search over the GKT-175 sample set' do
     # True when the provider at host was asked about name. Commons takes the
     # name in gsrsearch and Openverse in q.
     def searched_on?(host, name)
+      key = { 'commons.wikimedia.org' => :gsrsearch, 'api.openverse.org' => :q }.fetch(host)
       @calls.any? do |call|
-        URI.parse(call[:url]).host == host &&
-          call[:params].values_at(:gsrsearch, :q).compact.any? { |query| query.include?(name) }
+        URI.parse(call[:url]).host == host && call[:params][key].to_s.include?(name)
       end
     end
 
