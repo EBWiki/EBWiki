@@ -65,16 +65,23 @@ module Ebwiki
       def pump_batch_stream(stdin, stdout, entries)
         stdin.binmode
         stdout.binmode
-        writer = Thread.new do
-          entries.each { |entry| stdin.write("#{entry[:oid]}\n") }
-          stdin.close
-        end
+        writer = Thread.new { write_oids(stdin, entries) }
         entries.each { |entry| yield entry, read_blob(stdout, entry) }
         nil
       rescue StandardError => e
         e
       ensure
+        # Closing our end first stops git after a failed read. Otherwise git waits for us to read,
+        # the writer waits for git to read, and the commit hangs.
+        stdout.close
         writer&.join
+      end
+
+      def write_oids(stdin, entries)
+        entries.each { |entry| stdin.write("#{entry[:oid]}\n") }
+        stdin.close
+      rescue IOError, Errno::EPIPE
+        nil # git stopped reading; the reading side reports why.
       end
 
       def read_blob(stdout, entry)

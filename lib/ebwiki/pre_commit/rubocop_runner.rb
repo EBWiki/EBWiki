@@ -40,7 +40,7 @@ module Ebwiki
 
       def full_tree?(root, staged)
         staged.rubocop_full_tree? ||
-          staged.paths.intersect?(RubocopConfigResolver.inherited_paths(root))
+          RubocopConfigResolver.inherited_change?(root, staged.paths)
       end
 
       def run_full_tree(logger, root)
@@ -94,10 +94,25 @@ module Ebwiki
           return Open3.capture3(BUNDLE_ENV, 'bundle', 'exec', 'rubocop', *args, chdir: root)
         end
 
+        env = BUNDLE_ENV.merge(local_bundle_env, 'BUNDLE_GEMFILE' => gemfile)
         Bundler.with_unbundled_env do
-          Open3.capture3(BUNDLE_ENV.merge('BUNDLE_GEMFILE' => gemfile),
-                         'bundle', 'exec', 'rubocop', *args, chdir: root)
+          Open3.capture3(env, 'bundle', 'exec', 'rubocop', *args, chdir: root)
         end
+      end
+
+      # The snapshot has no .bundle/config, so hand the child the repository's install settings.
+      # The path is made absolute, or Bundler would look for the gems inside the snapshot.
+      def local_bundle_env
+        config = File.expand_path(ENV.fetch('BUNDLE_APP_CONFIG', '.bundle'), @repo_root)
+        settings = Bundler::Settings.new(config)
+        env = {}
+        path = settings[:path]
+        env['BUNDLE_PATH'] = File.expand_path(path.to_s, @repo_root) if path
+        %i[without with].each do |key|
+          groups = Array(settings[key])
+          env["BUNDLE_#{key.upcase}"] = groups.join(':') unless groups.empty?
+        end
+        env
       end
 
       def report_result(logger, scope_label, success, output)

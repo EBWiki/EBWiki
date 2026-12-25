@@ -187,6 +187,7 @@ module Ebwiki
         @changed_files = changed_files
         @dependency_diff = dependency_diff
         @inherited_rubocop_paths = resolve_inherited_paths(repo_root, inherited_rubocop_paths)
+        @inherited_rubocop_globs = resolve_inherited_globs(repo_root, inherited_rubocop_paths)
       end
 
       def required?
@@ -229,10 +230,22 @@ module Ebwiki
         Ebwiki::PreCommit::RubocopConfigResolver.inherited_paths(repo_root)
       end
 
+      def resolve_inherited_globs(repo_root, explicit_paths)
+        return [] unless explicit_paths.nil? && repo_root
+
+        Ebwiki::PreCommit::RubocopConfigResolver.inherited_globs(repo_root)
+      end
+
       def rule_path?(path)
         RULE_PATH_PATTERNS.include?(path) || POLICY_PATHS.include?(path) ||
           path.start_with?(POLICY_DIR) || File.basename(path).start_with?('.rubocop') ||
-          @inherited_rubocop_paths.include?(path)
+          inherited_rubocop_path?(path)
+      end
+
+      # A glob also covers a rule file this pull request deletes.
+      def inherited_rubocop_path?(path)
+        @inherited_rubocop_paths.include?(path) ||
+          Ebwiki::PreCommit::RubocopConfigResolver.glob_match?(@inherited_rubocop_globs, path)
       end
 
       def rule_tool_dependency_change?

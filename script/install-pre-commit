@@ -30,6 +30,13 @@ is_stock_pre_commit_gem_hook() {
   return 1
 }
 
+# Writing the hook follows a link and would overwrite its target, so leave any link alone.
+if [[ -L "$HOOK_PATH" ]]; then
+  echo "Existing pre-commit hook at $HOOK_PATH is a symbolic link and was left unchanged."
+  echo "Run static checks manually with: bundle exec ruby bin/ebwiki-pre-commit"
+  exit 0
+fi
+
 if [[ -f "$HOOK_PATH" ]]; then
   if ! grep -qxF "# $MARKER" "$HOOK_PATH" && ! is_stock_pre_commit_gem_hook "$HOOK_PATH"; then
     echo "Existing pre-commit hook at $HOOK_PATH was left unchanged."
