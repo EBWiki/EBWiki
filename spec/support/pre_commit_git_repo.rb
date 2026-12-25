@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'fileutils'
+require 'pathname'
 require 'shellwords'
 require 'tmpdir'
 
@@ -27,6 +28,9 @@ module PreCommitGitRepo
     YAML
     write_file(root, 'config/brakeman.baseline.json', <<~JSON)
       {"approved_fingerprints": []}
+    JSON
+    write_file(root, 'config/brakeman.ignore', <<~JSON)
+      {"ignored_warnings": []}
     JSON
     write_file(root, 'README.md', "# test\n")
     run_git(root, 'add', '.')

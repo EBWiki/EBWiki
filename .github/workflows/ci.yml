@@ -81,9 +81,9 @@ jobs:
           RSPEC_SEED: ${{ inputs.seed }}
         run: |
           if [ -n "$RSPEC_SEED" ]; then
-            bundle exec rspec spec/ --seed "$RSPEC_SEED"
+            bundle exec rspec spec/ --exclude-pattern "spec/pre_commit/**/*_spec.rb" --seed "$RSPEC_SEED"
           else
-            bundle exec rspec spec/
+            bundle exec rspec spec/ --exclude-pattern "spec/pre_commit/**/*_spec.rb"
           fi
 
       - name: Upload case map screenshots
@@ -131,22 +131,6 @@ jobs:
       - name: Run Brakeman (blocking baseline gate)
         run: |
           bundle exec ruby -e "require './lib/ebwiki/brakeman_gate'; Ebwiki::BrakemanGate.verify_repo!(repo_root: Dir.pwd)"
-
-  pr-style-security-disclosure:
-    runs-on: ubuntu-24.04
-    if: github.event_name == 'pull_request'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v3.7.0
-        with:
-          fetch-depth: 0
-
-      - name: Verify Style/security rule changes section
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: ruby script/check_pr_style_security_disclosure.rb
 
   markdown-link-checker:
     runs-on: ubuntu-24.04

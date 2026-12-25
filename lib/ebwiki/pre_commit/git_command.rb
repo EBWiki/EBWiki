@@ -9,22 +9,18 @@ module Ebwiki
         @repo_root = repo_root
       end
 
-      def run(*args, allow_failure: false)
+      def run!(*args)
         stdout, stderr, status = Open3.capture3(
           { 'GIT_TERMINAL_PROMPT' => '0' },
           'git', *args,
           chdir: @repo_root
         )
-        return [stdout, stderr, status] if allow_failure || status.success?
+        return stdout if status.success?
 
         raise ToolFailedError.new(
           "git #{args.join(' ')} failed (exit #{status.exitstatus})",
           instructions: stderr.empty? ? stdout : stderr
         )
-      end
-
-      def run!(*)
-        run(*).first
       end
 
       def staged_name_status
@@ -33,7 +29,21 @@ module Ebwiki
       end
 
       def staged_paths
-        run!('diff', '--cached', '--name-only', '-z').split("\0").reject(&:empty?)
+        staged_name_status.flat_map { |entry| [entry[:old_path], entry[:path]].compact }.uniq
+      end
+
+      def index_entry(path)
+        out = run!('ls-files', '--stage', '-z', '--', path)
+        record = out.split("\0").reject(&:empty?).first
+        return nil unless record
+
+        meta = record.split("\t", 2).first
+        mode, sha, stage = meta.split(' ', 3)
+        { mode: mode, sha: sha, stage: stage }
+      end
+
+      def index_paths
+        run!('ls-files', '-z').split("\0").reject(&:empty?)
       end
 
       def blob_at_index(path)
@@ -52,14 +62,11 @@ module Ebwiki
           status = tokens[i]
           i += 1
           if status.start_with?('R', 'C')
-            old_path = tokens[i]
-            new_path = tokens[i + 1]
+            entries << { status: status, path: tokens[i + 1], old_path: tokens[i] }
             i += 2
-            entries << { status: status, path: new_path, old_path: old_path }
           else
-            path = tokens[i]
+            entries << { status: status, path: tokens[i] }
             i += 1
-            entries << { status: status, path: path }
           end
         end
         entries

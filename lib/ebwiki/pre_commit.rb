@@ -20,16 +20,19 @@ module Ebwiki
 
     LOCKFILE_PATHS = %w[Gemfile Gemfile.lock].freeze
 
+    RUBY_VERSION_PATHS = %w[.ruby-version].freeze
+
     # Files whose staged changes require a Brakeman scan of a full app snapshot.
     BRAKEMAN_TRIGGER_GLOBS = [
       'app/**/*.rb',
       'app/views/**/*.{erb,haml,slim}',
       'config/**/*.rb',
-      'config/routes.rb',
       'lib/**/*.rb',
       'db/migrate/**/*.rb',
       'Gemfile',
       'Gemfile.lock',
+      '.ruby-version',
+      'config/brakeman.yml',
       'config/brakeman.ignore',
       'config/brakeman.baseline.json'
     ].freeze
@@ -41,10 +44,8 @@ module Ebwiki
       'COPYING'
     ].freeze
 
-    UNSUPPORTED_STYLE_PATHS = [
-      'JavaScript/TypeScript (no ESLint script in package.json)',
-      'CSS/SCSS (legacy CSSLint config only; not installed)',
-      'CoffeeScript, Slim, ERB templates (not covered by RuboCop in this hook)'
-    ].freeze
+    def self.rubocop_config_path?(path)
+      RUBOCOP_CONFIG_PATHS.include?(path) || File.basename(path).start_with?('.rubocop')
+    end
   end
 end

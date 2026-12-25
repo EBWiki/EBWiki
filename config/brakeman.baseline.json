@@ -5,10 +5,12 @@
   "approved_fingerprints": [
     "3281fcd5ffb4fd550376f6dd8ebe96f08fc003109989feff6c3ae04fcf3925b9",
     "6bda065428dddd72b71dbd55661d8fa2144c3ac30f305db2007c606bfd64f903",
-    "2f576326d7de16f59be84ac5bc3ddbb6c8d9472a1a5377c57313016504c2bd85"
+    "2f576326d7de16f59be84ac5bc3ddbb6c8d9472a1a5377c57313016504c2bd85",
+    "02b959aa80ced2d7f3b32fe77f00262844192a6df244c6104555b1b350e84b45"
   ],
   "notes": [
     "Weak Hash (MD5) in app/helpers/application_helper.rb and app/models/user.rb are pre-existing on main.",
+    "Weak Hash (MD5) in app/services/maps/case_pin_source.rb:218 (from #4705 on main, tracked in GKT-2301) is pre-existing on main.",
     "Follow-up: replace MD5 with a stronger digest or document a reviewed brakeman.ignore entry.",
     "Hardcoded secret name false positive in lib/doppler_accounts_secrets.rb (EMAIL_SECRET/PASSWORD_SECRET hold Doppler key names, not credentials) is pre-existing on main."
   ]

@@ -9,7 +9,10 @@ module Ebwiki
       end
 
       def run_full_repo!(logger: ->(*) {})
-        with_brakeman { |tracker| finish_scan!(tracker, logger, 'repository tree', @repo_root) }
+        baseline = validated_baseline(@repo_root)
+        with_brakeman(@repo_root) do |tracker|
+          finish_scan!(tracker, logger, 'repository tree', baseline)
+        end
       end
 
       def run(staged:, logger: ->(*) {})
@@ -23,13 +26,20 @@ module Ebwiki
         end
 
         Snapshot.new(repo_root: @repo_root, git: @git).with_staged_app do |app_root|
+          baseline = validated_baseline(app_root)
           with_brakeman(app_root) do |tracker|
-            finish_scan!(tracker, logger, 'staged app snapshot', app_root)
+            finish_scan!(tracker, logger, 'staged app snapshot', baseline)
           end
         end
       end
 
       private
+
+      def validated_baseline(scanned_root)
+        baseline = BrakemanBaseline.new(repo_root: scanned_root)
+        baseline.validate!
+        baseline
+      end
 
       def with_brakeman(app_root = @repo_root)
         require 'brakeman'
@@ -41,12 +51,11 @@ module Ebwiki
         )
       end
 
-      # The baseline and ignore file come from the tree that was scanned, so in hook mode
-      # an unstaged edit to either file cannot approve a warning.
-      def finish_scan!(tracker, logger, label, scanned_root)
+      # Evaluate unfiltered warnings against the validated baseline and ignore file from
+      # scanned_root so an alternate ignore_file in config/brakeman.yml cannot bypass the gate.
+      def finish_scan!(tracker, logger, label, baseline)
         ensure_scanner_clean!(tracker, logger)
-        baseline = BrakemanBaseline.new(repo_root: scanned_root)
-        baseline.reject_unapproved!(tracker.filtered_warnings, logger: logger)
+        baseline.reject_unapproved!(tracker.warnings, logger: logger)
         logger.call(:info, "Brakeman passed for #{label}.")
         :passed
       end
@@ -54,6 +63,7 @@ module Ebwiki
       def scan_app(app_root)
         Brakeman.run(
           app_path: app_root,
+          ignore_file: File.join(app_root, BrakemanBaseline::IGNORE_PATH),
           print_report: false,
           min_confidence: 2,
           exit_on_warn: false,

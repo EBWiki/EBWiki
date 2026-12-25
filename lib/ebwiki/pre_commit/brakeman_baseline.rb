@@ -6,21 +6,25 @@ module Ebwiki
   module PreCommit
     class BrakemanBaseline
       BASELINE_PATH = 'config/brakeman.baseline.json'
+      IGNORE_PATH = 'config/brakeman.ignore'
 
       def initialize(repo_root:)
         @repo_root = repo_root
       end
 
-      def approved?(fingerprint, ignore_path: File.join(@repo_root, 'config/brakeman.ignore'))
-        approved_fingerprints.include?(fingerprint) ||
-          ignored_fingerprints(ignore_path).include?(fingerprint)
+      def validate!
+        approved_fingerprints
+        ignored_fingerprints
+        nil
       end
 
-      # Loads both files before looking at warnings, so a missing or malformed baseline or
-      # ignore file blocks even when the scan found nothing.
+      def approved?(fingerprint)
+        approved_fingerprints.include?(fingerprint) ||
+          ignored_fingerprints.include?(fingerprint)
+      end
+
       def reject_unapproved!(warnings, logger:)
-        approved_fingerprints
-        ignored_fingerprints(File.join(@repo_root, 'config/brakeman.ignore'))
+        validate!
         unapproved = warnings.reject { |warning| approved?(warning.fingerprint) }
         return if unapproved.empty?
 
@@ -40,28 +44,56 @@ module Ebwiki
       end
 
       def approved_fingerprints
-        @approved_fingerprints ||= load_baseline.fetch('approved_fingerprints', [])
+        @approved_fingerprints ||= parse_approved_fingerprints(load_json_object(BASELINE_PATH))
       end
 
-      def load_baseline
-        path = File.join(@repo_root, BASELINE_PATH)
-        JSON.parse(File.read(path))
+      def ignored_fingerprints
+        @ignored_fingerprints ||= parse_ignored_fingerprints(load_json_object(IGNORE_PATH))
+      end
+
+      def load_json_object(relative_path)
+        path = File.join(@repo_root, relative_path)
+        parsed = JSON.parse(File.read(path))
+        return parsed if parsed.is_a?(Hash)
+
+        raise UserFacingError.new(
+          "Invalid #{relative_path}.",
+          instructions: 'Expected a JSON object.'
+        )
       rescue Errno::ENOENT
         raise UserFacingError.new(
-          "Missing #{BASELINE_PATH}.",
-          instructions: 'Add a baseline file listing approved warning fingerprints.'
+          "Missing #{relative_path}.",
+          instructions: "Add a valid #{relative_path} file to the repository."
         )
       rescue JSON::ParserError => e
-        raise UserFacingError.new("Invalid #{BASELINE_PATH}.", instructions: e.message)
+        raise UserFacingError.new("Invalid #{relative_path}.", instructions: e.message)
       end
 
-      def ignored_fingerprints(ignore_path)
-        return [] unless File.file?(ignore_path)
+      def parse_approved_fingerprints(data)
+        list = data['approved_fingerprints']
+        unless list.is_a?(Array) && list.all?(String)
+          raise UserFacingError.new(
+            "Invalid #{BASELINE_PATH}.",
+            instructions: 'approved_fingerprints must be a JSON array of strings.'
+          )
+        end
 
-        data = JSON.parse(File.read(ignore_path))
-        Array(data['ignored_warnings']).filter_map { |entry| entry['fingerprint'] }
-      rescue JSON::ParserError => e
-        raise UserFacingError.new('Invalid config/brakeman.ignore.', instructions: e.message)
+        list
+      end
+
+      def parse_ignored_fingerprints(data)
+        list = data['ignored_warnings']
+        valid = list.is_a?(Array) && list.all? do |entry|
+          entry.is_a?(Hash) && entry['fingerprint'].is_a?(String)
+        end
+        unless valid
+          raise UserFacingError.new(
+            "Invalid #{IGNORE_PATH}.",
+            instructions: 'ignored_warnings must be an array of objects with string fingerprints.'
+          )
+        end
+
+        list.map { |entry| entry.fetch('fingerprint') }
       end
     end
   end

@@ -9,9 +9,11 @@ Rails.application.load_tasks
 
 namespace :pre_commit do
   desc 'Static checks (RuboCop on staged content, Brakeman snapshot). Same as the git hook.'
-  task static: :environment do
-    require Rails.root.join('lib/ebwiki/pre_commit')
-    Ebwiki::PreCommit::Cli.run_static!(repo_root: Rails.root.to_s)
+  # rubocop:disable-next Rails/RakeEnvironment -- static checks run without booting Rails
+  task :static do
+    repo_root = File.expand_path(__dir__)
+    require File.join(repo_root, 'lib/ebwiki/pre_commit')
+    Ebwiki::PreCommit::Cli.run_static!(repo_root: repo_root)
   end
 
   desc 'Static checks plus the full RSpec suite (local full check; CI remains authoritative).'
