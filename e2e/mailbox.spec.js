@@ -93,15 +93,29 @@ test.describe('reply and trash', () => {
     await expect(thread).toBeVisible()
   })
 
-  test('error: blank reply is rejected', async ({ page }) => {
+  test('error: blank reply adds no message', async ({ page }) => {
     await login(page, ADMIN)
     await page.goto('/conversations/new')
     await page.locator('select[name="conversation[recipients][]"]').selectOption({ label: MEMBER.name })
     await page.getByLabel('Subject').fill(unique('E2E blank reply'))
     await page.getByPlaceholder('Type your message here').fill('Needs a reply')
     await page.getByRole('button', { name: 'Send Message' }).click()
+    const messages = page.locator('.panel-body .media')
+    await expect(messages).toHaveCount(1)
+
+    // Check the thread, not the notice: without EBWiki #4724 a blank
+    // reply still says it was sent, although nothing is saved.
+    await page.waitForLoadState()
+    const reloaded = page.waitForEvent('load')
     await page.getByRole('button', { name: 'Reply' }).click()
-    await expect(page.getByText('Reply cannot be blank.')).toBeVisible()
+    await reloaded
+    await expect(messages).toHaveCount(1)
+
+    // A real reply does show up, so the count above would catch a saved blank one.
+    await page.getByPlaceholder('Reply Message').fill('A real reply')
+    await page.getByRole('button', { name: 'Reply' }).click()
+    await expect(messages.filter({ hasText: 'A real reply' })).toHaveCount(1)
+    await expect(messages).toHaveCount(2)
   })
 
   test('error: unknown conversation is not found', async ({ page }) => {
