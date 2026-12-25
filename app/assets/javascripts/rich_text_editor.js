@@ -9,6 +9,8 @@
 // legacy HTML tags (such as h2, sup, or hr) from untouched fields on submit.
 // Capture each field's stored HTML before Trix initializes and keep submitting
 // that original HTML until the editor's serialized content actually changes.
+// Image width and height do not count as a change: Trix adds them by itself
+// once a stored image has loaded.
 (function () {
   var storedCounts = new WeakMap();
   var pendingOriginals = new WeakMap();
@@ -47,36 +49,70 @@
     return template.innerHTML;
   }
 
-  document.addEventListener('trix-before-initialize', function (event) {
-    var input = inputFor(event.target);
-    if (input) {
-      pendingOriginals.set(event.target, input.value);
+  // Both patterns match only inside tags: Trix escapes "<" and keeps plain
+  // quotes in text, so neither can match words a person typed.
+  function withoutImageSizes(html) {
+    return html
+      .replace(/<img\b[^>]*>/gi, function (tag) {
+        return tag.replace(/\s(?:width|height)="[^"]*"/gi, '');
+      })
+      .replace(/\sdata-trix-attachment="[^"]*"/gi, function (attribute) {
+        return attribute
+          .replace(/,&quot;(?:width|height)&quot;:\d+/g, '')
+          .replace(/&quot;(?:width|height)&quot;:\d+,?/g, '');
+      });
+  }
+
+  // Records where one field started. Runs once per editor, after Trix has
+  // loaded the stored HTML.
+  function remember(editorElement) {
+    if (storedCounts.has(editorElement) || !editorElement.editor) return;
+    storedCounts.set(editorElement, countsIn(editorElement.editor));
+
+    var input = inputFor(editorElement);
+    if (!input) return;
+
+    // A hidden input's defaultValue follows its value, so it cannot supply the
+    // stored HTML. The editor keeps its own copy from before it loaded.
+    var originalValue = input.value;
+    if (pendingOriginals.has(editorElement)) {
+      originalValue = pendingOriginals.get(editorElement);
+    } else if (typeof editorElement.defaultValue === 'string') {
+      originalValue = editorElement.defaultValue;
     }
+    pendingOriginals.delete(editorElement);
+
+    preservedFields.set(editorElement, {
+      input: input,
+      originalValue: originalValue,
+      trixInitialValue: withoutImageSizes(input.value),
+    });
+    input.value = originalValue;
+  }
+
+  // Trix builds the editor right after this event, in the same run of code, and
+  // only sends trix-initialize a frame later, when people can already type or
+  // paste. A microtask runs between the two.
+  document.addEventListener('trix-before-initialize', function (event) {
+    var editorElement = event.target;
+    var input = inputFor(editorElement);
+    if (input) {
+      pendingOriginals.set(editorElement, input.value);
+    }
+    queueMicrotask(function () {
+      remember(editorElement);
+    });
   });
 
   document.addEventListener('trix-initialize', function (event) {
-    storedCounts.set(event.target, countsIn(event.target.editor));
-    var input = inputFor(event.target);
-    if (!input) return;
-
-    var originalValue = pendingOriginals.has(event.target)
-      ? pendingOriginals.get(event.target)
-      : (typeof input.defaultValue === 'string' ? input.defaultValue : input.value);
-    pendingOriginals.delete(event.target);
-
-    preservedFields.set(event.target, {
-      input: input,
-      originalValue: originalValue,
-      trixInitialValue: input.value,
-    });
-    input.value = originalValue;
+    remember(event.target);
   });
 
   document.addEventListener('trix-change', function (event) {
     var state = preservedFields.get(event.target);
     if (!state) return;
 
-    if (state.input.value === state.trixInitialValue) {
+    if (withoutImageSizes(state.input.value) === state.trixInitialValue) {
       state.input.value = state.originalValue;
     }
   });

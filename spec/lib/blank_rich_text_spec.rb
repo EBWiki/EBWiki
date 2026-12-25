@@ -26,6 +26,28 @@ RSpec.describe BlankRichText do
 
       expect(described_class.blank?(html)).to be(false)
     end
+
+    it 'is true for markup holding only characters that show nothing' do
+      ["<div>\u200B</div>", "<p> \u2060\uFEFF </p>", '<div>&#8203;<br></div>'].each do |html|
+        expect(described_class.blank?(html)).to be(true), "expected #{html.inspect} to be blank"
+      end
+    end
+
+    it 'is false when such characters sit inside text' do
+      expect(described_class.blank?("<div>Vigil\u200Bheld</div>")).to be(false)
+    end
+  end
+
+  describe '.only_line_endings_differ?' do
+    it 'treats CRLF, CR and LF as the same line break' do
+      expect(described_class.only_line_endings_differ?("a\r\nb\r\nc", "a\nb\rc")).to be(true)
+    end
+
+    it 'is false when the text differs or a value is missing' do
+      expect(described_class.only_line_endings_differ?("a\r\nb", "a\nc")).to be(false)
+      expect(described_class.only_line_endings_differ?(nil, 'a')).to be(false)
+      expect(described_class.only_line_endings_differ?('a', nil)).to be(false)
+    end
   end
 
   describe '.clear_blank_rich_text' do
@@ -51,6 +73,36 @@ RSpec.describe BlankRichText do
 
       expect(record.valid?).to be(false)
       expect(record.overview).to be_nil
+    end
+
+    it 'rejects a required overview holding only a zero-width space' do
+      record = build(:case, overview: "<div>\u200B</div>")
+
+      expect(record.valid?).to be(false)
+      expect(record.errors[:overview]).to include('An overview of the case is required')
+    end
+
+    it 'clears an optional field holding only a zero-width space' do
+      record = build(:case, litigation: "<div>\u200B</div>")
+
+      expect(record.valid?).to be(true)
+      expect(record.litigation).to be_nil
+    end
+
+    it 'keeps the stored line breaks when a submission changes only those' do
+      stored = "<h2>Background</h2>\n<p>First line\nsecond line</p>"
+      record = create(:case, overview: stored)
+
+      submitted = stored.gsub("\n", "\r\n")
+      expect(record.update(title: 'Corrected title', overview: submitted)).to be(true)
+      expect(record.reload.overview).to eq(stored)
+    end
+
+    it 'saves a real edit that arrives with CRLF line breaks' do
+      record = create(:case, overview: "<p>First line\nsecond line</p>")
+
+      expect(record.update(overview: "<p>First line\r\nthird line</p>")).to be(true)
+      expect(record.reload.overview).to eq("<p>First line\r\nthird line</p>")
     end
   end
 

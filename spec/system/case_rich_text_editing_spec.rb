@@ -155,11 +155,53 @@ RSpec.describe 'Case rich-text editing', type: :system do
     expect(BrowserConsoleErrors.read(page).messages).to be_empty
   end
 
+  # Types into the overview after Trix has built the editor and before it has sent
+  # trix-initialize, which is when a fast person could first type.
+  let(:early_edit_script) do
+    <<~JS
+      document.addEventListener('trix-initialize', function (event) {
+        if (event.target.getAttribute('input') === 'case_overview') window.overviewReady = true;
+      });
+      document.addEventListener('trix-before-initialize', function (event) {
+        var element = event.target;
+        if (element.getAttribute('input') !== 'case_overview') return;
+        setTimeout(function () {
+          window.editedEarly = !window.overviewReady;
+          element.editor.setSelectedRange(element.editor.getDocument().getLength() - 1);
+          element.editor.insertString(' early words');
+        }, 0);
+      });
+    JS
+  end
+
+  def on_every_page(script)
+    browser = page.driver.browser
+    added = browser.execute_cdp('Page.addScriptToEvaluateOnNewDocument', source: script)
+    yield
+  ensure
+    if added
+      browser.execute_cdp('Page.removeScriptToEvaluateOnNewDocument',
+                          identifier: added['identifier'])
+    end
+  end
+
+  it 'keeps words typed before the editor has finished starting' do
+    on_every_page(early_edit_script) do
+      visit "/cases/#{this_case.slug}/edit"
+      expect(page).to have_css("trix-editor[input='case_overview']", text: 'early words')
+      expect(page.evaluate_script('window.editedEarly')).to be(true)
+      save_case
+    end
+
+    expect(this_case.overview).to include('Original overview early words')
+    expect(this_case.litigation).to eq('<p>Original litigation</p>')
+  end
+
   describe 'preserving legacy HTML in untouched rich-text fields' do
     let(:legacy_overview) { '<h2>Overview heading</h2><p>Overview text<sup>1</sup></p><hr>' }
     let(:legacy_litigation) { '<h2>Litigation heading</h2><p>Litigation text<sup>2</sup></p><hr>' }
     let(:legacy_community) do
-      '<h2>Community heading</h2><p>Community text<sup>3</sup></p><hr>'
+      "<h2>Community heading</h2>\n<p>Community text<sup>3</sup>\nsecond line</p>\n<hr>"
     end
     let!(:legacy_case) do
       create(:case, title: 'Legacy markup case',
@@ -195,6 +237,17 @@ RSpec.describe 'Case rich-text editing', type: :system do
       expect(page).to have_css('.case-rich-text h2', text: 'Community heading')
       expect(page).to have_css('.case-rich-text sup', text: '3')
       expect(page).to have_css('.case-rich-text hr', count: 3)
+    end
+
+    it 'keeps a stored image without sizes as it was once the picture has loaded' do
+      stored = '<p>Photo</p><p><img src="/favicon.ico"></p>'
+      legacy_case.update_column(:overview, stored)
+
+      visit "/cases/#{legacy_case.slug}/edit"
+      expect(page).to have_css("trix-editor[input='case_overview'] img[width]")
+      save_legacy_case
+
+      expect(legacy_case.overview).to eq(stored)
     end
 
     it 'preserves untouched fields verbatim when editing only one rich-text section' do

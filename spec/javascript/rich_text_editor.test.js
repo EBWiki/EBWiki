@@ -50,8 +50,13 @@ function loadGuard() {
       return makeFakeTemplate();
     },
   };
-  vm.runInNewContext(scriptSource, { document: fakeDocument, WeakMap, Map });
+  const microtasks = [];
+  const queueMicrotask = (task) => microtasks.push(task);
+  vm.runInNewContext(scriptSource, { document: fakeDocument, WeakMap, Map, queueMicrotask });
   return {
+    runMicrotasks() {
+      while (microtasks.length) microtasks.shift()();
+    },
     dispatch(type, event) {
       const fn = listeners.get(type);
       assert.ok(fn, `expected listener for ${type}`);
@@ -207,10 +212,97 @@ test('falls back to defaultValue when trix-before-initialize was not observed', 
   const guard = loadGuard();
   const legacyHtml = '<h2>Summary</h2><p>Note<sup>1</sup></p><hr>';
   const trixNormalized = '<h1>Summary</h1><div>Note1</div>';
-  const input = { value: trixNormalized, defaultValue: legacyHtml };
+  const input = makeHiddenInput(legacyHtml);
   const { target } = makeEditor([]);
   target.inputElement = input;
+  target.defaultValue = legacyHtml;
+  input.value = trixNormalized;
 
   guard.dispatch('trix-initialize', { target });
   assert.equal(input.value, legacyHtml);
+});
+
+// A real type=hidden input shares one value between value and defaultValue.
+function makeHiddenInput(html) {
+  let current = html;
+  return {
+    get value() {
+      return current;
+    },
+    set value(next) {
+      current = String(next);
+    },
+    get defaultValue() {
+      return current;
+    },
+    set defaultValue(next) {
+      current = String(next);
+    },
+  };
+}
+
+// Plays the start of a real editor: trix-before-initialize, Trix writing its own
+// markup, then the microtask. trix-initialize has not fired yet.
+function startEditor(guard, target, storedHtml, trixHtml) {
+  const input = makeHiddenInput(storedHtml);
+  target.inputElement = input;
+  guard.dispatch('trix-before-initialize', { target });
+  target.defaultValue = input.value;
+  input.value = trixHtml;
+  guard.runMicrotasks();
+  return input;
+}
+
+test('keeps an edit made before trix-initialize', () => {
+  const guard = loadGuard();
+  const { target } = makeEditor([]);
+  const input = startEditor(guard, target, '<p>Stored</p>', '<div>Stored</div>');
+
+  input.value = '<div>Stored and pasted early</div>';
+  guard.dispatch('trix-change', { target });
+  guard.dispatch('trix-initialize', { target });
+
+  assert.equal(input.value, '<div>Stored and pasted early</div>');
+});
+
+test('lets undo restore an image removed before trix-initialize', () => {
+  const guard = loadGuard();
+  const { target, attachments } = makeEditor(['https://example.com/a.jpg']);
+  startEditor(guard, target, '<img src="a">', '<figure></figure>');
+
+  attachments.splice(0, 1);
+  guard.dispatch('trix-initialize', { target });
+  const restored = makeAttachment('https://example.com/a.jpg', attachments);
+  attachments.push(restored);
+  guard.dispatch('trix-attachment-add', { target, attachment: restored });
+
+  assert.equal(restored.removed, false);
+});
+
+const unsized = '<figure data-trix-attachment="{&quot;url&quot;:&quot;/a.jpg&quot;}">' +
+  '<img src="/a.jpg"></figure>';
+const sized = '<figure data-trix-attachment="{&quot;height&quot;:20,&quot;url&quot;:&quot;/a.jpg' +
+  '&quot;,&quot;width&quot;:30}"><img src="/a.jpg" width="30" height="20"></figure>';
+
+test('ignores image sizes Trix adds after loading a stored image', () => {
+  const guard = loadGuard();
+  const { target } = makeEditor([]);
+  const stored = '<p><img src="/a.jpg"></p>';
+  const input = startEditor(guard, target, stored, unsized);
+
+  input.value = sized;
+  guard.dispatch('trix-change', { target });
+
+  assert.equal(input.value, stored);
+});
+
+test('keeps a text change made in a field whose images gained sizes', () => {
+  const guard = loadGuard();
+  const { target } = makeEditor([]);
+  const input = startEditor(guard, target, '<p><img src="/a.jpg"></p>', unsized);
+
+  input.value = `${sized}<div>width="30" is now typed text</div>`;
+  guard.dispatch('trix-change', { target });
+
+  assert.equal(input.value, `${sized}<div>width="30" is now typed text</div>`);
 });
