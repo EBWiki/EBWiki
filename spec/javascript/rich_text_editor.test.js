@@ -17,6 +17,9 @@ function makeFakeTemplate() {
       currentHtml = String(value);
     },
     content: {
+      get textContent() {
+        return currentHtml.replace(/<[^>]*>/g, '');
+      },
       querySelectorAll(selector) {
         assert.equal(selector, 'img, [data-trix-attachment]');
         const matches = [];
@@ -144,12 +147,12 @@ test('strips images and Trix attachments from pasted HTML in trix-before-paste',
   assert.equal(paste.html, '<p>Keep this text </p>');
 });
 
-function pasteEvent({ html = '', url = '', files = [] }) {
+function pasteEvent({ html = '', text = '', url = '', files = [] }) {
   const calls = [];
   return {
     calls,
     target: { closest: () => ({}) },
-    clipboardData: { files, getData: (type) => ({ 'text/html': html, URL: url })[type] || '' },
+    clipboardData: { files, getData: (type) => ({ 'text/html': html, 'text/plain': text, URL: url })[type] || '' },
     preventDefault: () => calls.push('preventDefault'),
     stopImmediatePropagation: () => calls.push('stop'),
   };
@@ -158,9 +161,12 @@ function pasteEvent({ html = '', url = '', files = [] }) {
 test('cancels a paste that holds only an image or file, so the selection stays', () => {
   const guard = loadGuard();
   const img = '<img src="https://example.com/a.png">';
-  for (const clipboard of [{ html: img }, { html: img, files: [{}] }, { files: [{}] }, { html: `${img}\u200B` }, { html: `${img}\u202E` },
+  for (const clipboard of [{ html: img }, { html: img, files: [{}] }, { files: [{}] }, { html: `${img}\u200B`, text: '\u200B' },
+    { html: `${img}&#x200B;&zwnj;&#xA0;`, text: '\u200B\u200C\u00A0' }, { html: '<img alt="a > b" src="a.png">' },
     { html: `<meta charset="utf-8"><!--StartFragment--><style>p{}</style>&nbsp;${img}` },
-    { html: '<figure data-trix-attachment="{}"><figcaption>cap</figcaption></figure>' }]) {
+    { html: '<figure data-trix-attachment="{}"></figure>', text: '\uFFFC' },
+    // Beside a file, Trix takes the file and drops this HTML, so nothing would be inserted.
+    { html: '<p>Words</p>', text: 'Words', files: [{}] }]) {
     const event = pasteEvent(clipboard);
     guard.dispatch('paste', event);
     assert.deepEqual(event.calls, ['preventDefault', 'stop']);
@@ -170,15 +176,28 @@ test('cancels a paste that holds only an image or file, so the selection stays',
 test('lets pastes with text or a link through to Trix', () => {
   const guard = loadGuard();
   for (const clipboard of [
-    { html: '<p>Words <img src="a.png"></p>' },
-    { html: '<p>Words</p>', files: [{}] },
-    { url: 'https://example.com' },
+    { html: '<p>Words <img src="a.png"></p>', text: 'Words' },
+    { html: '<p>Words</p>', text: 'Words' },
+    { text: 'Words', files: [{}] },
+    { html: '<p xmlns:o="urn:schemas-microsoft-com:office:office">Words</p>', text: 'Words', files: [{}] },
+    { html: '<figure title="data-trix-attachment">Words</figure>', text: 'Words' },
     { url: 'https://example.com', files: [{}] },
   ]) {
     const event = pasteEvent(clipboard);
     guard.dispatch('paste', event);
     assert.deepEqual(event.calls, []);
   }
+});
+
+test('keeps the words when stripping an attachment would leave nothing', () => {
+  const guard = loadGuard();
+  const paste = {
+    type: 'text/html',
+    html: '<figure data-trix-attachment="{}"><figcaption>report.pdf</figcaption></figure>',
+    dataTransfer: { getData: (type) => (type === 'text/plain' ? 'report.pdf <draft> & notes' : '') },
+  };
+  guard.dispatch('trix-before-paste', { paste });
+  assert.equal(paste.html, 'report.pdf &lt;draft&gt; &amp; notes');
 });
 
 test('leaves plain-text pastes untouched in trix-before-paste', () => {

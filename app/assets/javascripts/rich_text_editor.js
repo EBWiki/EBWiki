@@ -46,7 +46,11 @@
     for (var i = 0; i < nodes.length; i += 1) {
       nodes[i].remove();
     }
-    return template.innerHTML;
+    return {
+      html: template.innerHTML,
+      removed: nodes.length > 0,
+      text: template.content.textContent,
+    };
   }
 
   // Both patterns match only inside tags: Trix escapes "<" and keeps plain
@@ -104,35 +108,40 @@
     });
   });
 
-  // The text a paste would leave once images and attachments are gone. The clipboard is read
-  // as a string and never turned into elements.
-  var UNSEEN_MARKUP = new RegExp([
-    '<!--[\\s\\S]*?--!?>',
-    '<(?:style|script)\\b[\\s\\S]*?</(?:style|script)[^>]*>',
-    '<figure\\b[^>]*data-trix-attachment[\\s\\S]*?</figure[^>]*>',
-    '<[^>]*>',
-    '&(?:nbsp|#160|#8203|ZeroWidthSpace);'
-  ].join('|'), 'i');
-
-  function visiblePastedText(html) {
-    // Characters that show nothing, such as a zero-width space, do not count as text.
-    return html.split(UNSEEN_MARKUP).join('').replace(/[\s\p{Cf}]/gu, '');
+  // Text a person can read. Spaces, characters that show nothing (such as a zero-width
+  // space) and Trix's attachment placeholder do not count.
+  function hasReadableText(text) {
+    return String(text || '').replace(/[\s\p{Cf}\uFFFC]/gu, '') !== '';
   }
 
-  // Trix replaces the selection with whatever a paste leaves behind. When that is only an
-  // image or file, which the editor refuses, stop the paste so the selected text stays.
+  function escapeText(text) {
+    return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\r?\n/g, '<br>');
+  }
+
+  // Trix replaces the selection with whatever a paste leaves behind. The editor refuses
+  // images and files, so stop a paste that would leave nothing and the selected text stays.
+  // The clipboard's HTML is not parsed here: its plain text tells whether there is
+  // anything to read.
   function cancelAttachmentOnlyPaste(event) {
     var data = event.clipboardData || event.dataTransfer;
     var target = event.target;
     if (!data || !target || !target.closest || !target.closest('trix-editor')) return;
-
-    var hasFiles = Boolean(data.files && data.files.length);
     // Trix turns a pasted URL into a link, so that paste does insert something.
     if (data.getData('URL')) return;
 
     var html = data.getData('text/html');
+    var hasFiles = Boolean(data.files && data.files.length);
     if (!hasFiles && !/<img\b|data-trix-attachment/i.test(html)) return;
-    if (visiblePastedText(html)) return;
+
+    // Beside a file, Trix inserts the text only when there is no HTML or the HTML comes
+    // from Microsoft Office. Otherwise it takes the file, which the editor refuses.
+    var insertsText = !hasFiles || !html ||
+      html.indexOf('urn:schemas-microsoft-com:office:office') !== -1;
+    if (insertsText && hasReadableText(data.getData('text/plain'))) return;
 
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -162,9 +171,18 @@
   });
 
   document.addEventListener('trix-before-paste', function (event) {
-    if (event.paste && event.paste.type === 'text/html' && typeof event.paste.html === 'string') {
-      event.paste.html = stripPastedAttachments(event.paste.html);
-    }
+    var paste = event.paste;
+    if (!paste || paste.type !== 'text/html' || typeof paste.html !== 'string') return;
+
+    var stripped = stripPastedAttachments(paste.html);
+    paste.html = stripped.html;
+
+    // Stripping can take the words with it, such as a file name inside an attachment.
+    // Insert the clipboard's plain text then, so the selection is not replaced by nothing.
+    if (!stripped.removed || hasReadableText(stripped.text)) return;
+    var data = paste.dataTransfer || paste.clipboard;
+    var plain = data ? data.getData('text/plain') : '';
+    if (hasReadableText(plain)) paste.html = escapeText(plain);
   });
 
   document.addEventListener('trix-attachment-add', function (event) {
