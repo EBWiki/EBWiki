@@ -7,17 +7,11 @@ module Ebwiki
       HEADING_PATTERN = %r{\A##[ \t]+Style/security rule changes[ \t]*\z}
       NEXT_HEADING_PATTERN = /\A##[ \t]+/
       FENCE_PATTERN = /\A[ \t]{0,3}(`{3,}|~{3,})/
-      HTML_COMMENT_PATTERN = /<!--.*?-->/m
 
-      RULE_PATH_PATTERNS = [
-        '.rubocop.yml',
-        '.rubocop.yaml',
-        '.rubocop_todo.yml',
-        'config/brakeman.yml',
-        'config/brakeman.ignore',
-        'config/brakeman.baseline.json',
-        'Gemfile',
-        'Gemfile.lock'
+      RULE_PATH_PATTERNS = %w[
+        .rubocop.yml .rubocop.yaml .rubocop_todo.yml
+        config/brakeman.yml config/brakeman.ignore config/brakeman.baseline.json
+        Gemfile Gemfile.lock
       ].freeze
 
       DEPENDENCY_PATHS = %w[Gemfile Gemfile.lock].freeze
@@ -27,8 +21,6 @@ module Ebwiki
       RULE_TOOL_DIFF_LINE = /^[+-](?![+-]{2})\s*(?:gem\s+['"])?(?:rubocop|brakeman|pre-commit)\b/
       BINARY_DIFF_LINE = /^Binary files .* differ$/
 
-      # dependency_diff is the unified diff of Gemfile and Gemfile.lock for this pull request.
-      # When it is nil, any change to those files counts as a rule change.
       def initialize(body:, changed_files:, dependency_diff: nil)
         @body = body.to_s
         @changed_files = changed_files
@@ -78,23 +70,32 @@ module Ebwiki
 
       def section_content
         lines = extract_section_lines
-        return nil if lines.nil?
+        lines.nil? ? nil : strip_html_comments(lines.join).strip
+      end
 
-        lines.join.gsub(HTML_COMMENT_PATTERN, '').strip
+      def strip_html_comments(text)
+        result = +''
+        cursor = 0
+        while (start_idx = text.index('<!--', cursor))
+          result << text[cursor...start_idx]
+          end_idx = text.index('-->', start_idx + 4)
+          return result if end_idx.nil?
+
+          cursor = end_idx + 3
+        end
+        result << text[cursor..]
       end
 
       def extract_section_lines
         state = { fence: nil, in_section: false, lines: [] }
-        @body.each_line do |line|
-          break if process_section_line(state, line) == :stop
-        end
+        @body.each_line { |line| break if process_section_line(state, line) == :stop }
         state[:in_section] ? state[:lines] : nil
       end
 
       def process_section_line(state, line)
         stripped = line.chomp
         state[:fence] = update_fence_state(state[:fence], stripped)
-        return record_fenced_line(state, line) if state[:fence]
+        return (state[:lines] << line if state[:in_section]) && nil if state[:fence]
 
         if state[:in_section]
           return :stop if NEXT_HEADING_PATTERN.match?(stripped)
@@ -103,11 +104,6 @@ module Ebwiki
         elsif HEADING_PATTERN.match?(stripped)
           state[:in_section] = true
         end
-      end
-
-      def record_fenced_line(state, line)
-        state[:lines] << line if state[:in_section]
-        nil
       end
 
       def update_fence_state(current_fence, stripped)
@@ -122,9 +118,7 @@ module Ebwiki
 
       def disclosure_answer
         content = section_content
-        return nil if content.nil?
-
-        content.split(/\n\s*\n/, 2).first.to_s.strip
+        content.nil? ? nil : content.split(/\n\s*\n/, 2).first.to_s.strip
       end
     end
   end
