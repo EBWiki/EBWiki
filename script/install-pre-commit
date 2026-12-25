@@ -17,16 +17,17 @@ if [[ -n "$CONFIGURED_HOOKS_PATH" ]] && [[ "$RESOLVED_HOOK_DIR" != "$LOCAL_HOOK_
   exit 1
 fi
 
+# True only for a byte-for-byte copy of a hook `pre-commit install` writes.
 is_stock_pre_commit_gem_hook() {
-  local file="$1"
-  local expected
-  expected="$(cat <<'STOCK'
-#!/usr/bin/env ruby
-require 'pre-commit'
-exit(PreCommit.run ? 0 : 1)
-STOCK
-)"
-  [[ "$(cat "$file")" == "$expected" ]]
+  local file="$1" gem_dir template
+  gem_dir="$(bundle exec ruby -e 'print Gem.loaded_specs.fetch("pre-commit").full_gem_path' 2>/dev/null)" ||
+    return 1
+  for template in "$gem_dir"/templates/hooks/*; do
+    if cmp -s "$file" "$template"; then
+      return 0
+    fi
+  done
+  return 1
 }
 
 if [[ -f "$HOOK_PATH" ]]; then
@@ -43,6 +44,7 @@ cat > "$HOOK_PATH" <<HOOK_EOF
 # $MARKER
 set -euo pipefail
 cd "\$(git rev-parse --show-toplevel)"
+export BUNDLE_FROZEN=true BUNDLE_AUTO_INSTALL=false
 exec bundle exec ruby bin/ebwiki-pre-commit "\$@"
 HOOK_EOF
 chmod +x "$HOOK_PATH"

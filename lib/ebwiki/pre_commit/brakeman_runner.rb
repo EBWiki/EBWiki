@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'tmpdir'
+
 module Ebwiki
   module PreCommit
     class BrakemanRunner
@@ -61,16 +63,28 @@ module Ebwiki
       end
 
       def scan_app(app_root)
-        Brakeman.run(
-          app_path: app_root,
-          ignore_file: File.join(app_root, BrakemanBaseline::IGNORE_PATH),
-          print_report: false,
-          min_confidence: 2,
-          exit_on_warn: false,
-          exit_on_error: false,
-          run_all_checks: true,
-          quiet: true
-        )
+        Dir.mktmpdir('ebwiki-brakeman-') do |scratch|
+          Brakeman.run(
+            app_path: app_root,
+            config_file: config_file_for(app_root, scratch),
+            ignore_file: File.join(app_root, BrakemanBaseline::IGNORE_PATH),
+            print_report: false,
+            min_confidence: 2,
+            exit_on_warn: false,
+            exit_on_error: false,
+            run_all_checks: true,
+            quiet: true
+          )
+        end
+      end
+
+      # Without an explicit file Brakeman falls back to ~/.brakeman/config.yml and
+      # /etc/brakeman/config.yml, so one person's settings could skip checks.
+      def config_file_for(app_root, scratch)
+        tracked = File.join(app_root, 'config', 'brakeman.yml')
+        return tracked if File.file?(tracked)
+
+        File.join(scratch, 'brakeman.yml').tap { |empty| File.write(empty, "--- {}\n") }
       end
 
       def ensure_scanner_clean!(tracker, logger)

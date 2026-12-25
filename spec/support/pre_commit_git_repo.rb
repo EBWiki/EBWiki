@@ -6,11 +6,22 @@ require 'shellwords'
 require 'tmpdir'
 
 module PreCommitGitRepo
-  def with_pre_commit_repo(&block)
+  # A developer's own Git settings (hooks path, signing, ignore rules) must not reach the tests.
+  # Scoped to the block because rails_helper loads this file for the whole Rails suite.
+  ISOLATED_GIT_ENV = {
+    'GIT_CONFIG_GLOBAL' => File::NULL,
+    'GIT_CONFIG_NOSYSTEM' => '1'
+  }.freeze
+
+  def with_pre_commit_repo
+    previous = ENV.to_h.slice(*ISOLATED_GIT_ENV.keys)
+    ENV.update(ISOLATED_GIT_ENV)
     Dir.mktmpdir('ebwiki-pre-commit-spec-') do |root|
       init_bare_repo(root)
       yield root
     end
+  ensure
+    ISOLATED_GIT_ENV.each_key { |key| ENV[key] = previous[key] }
   end
 
   def init_bare_repo(root)

@@ -1,6 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# A commit check reads the dependency list; it never installs or rewrites it.
+ENV['BUNDLE_FROZEN'] = 'true'
+ENV['BUNDLE_AUTO_INSTALL'] = 'false'
 require 'bundler/setup'
 
 repo_root = File.expand_path('..', __dir__)
@@ -9,5 +12,10 @@ Dir.chdir(repo_root)
 $LOAD_PATH.unshift(File.join(repo_root, 'lib'))
 require 'pre-commit'
 require 'plugins/pre_commit/checks/static'
+
+# The gem passes silently when a check is not listed, so stop if ours is missing.
+unless PreCommit::Runner.new.list_to_run(:checks).include?(PreCommit::Checks::Static)
+  abort '[pre-commit] The EBWiki static check is not registered; see config/pre_commit.yml.'
+end
 
 exit(PreCommit.run ? 0 : 1)

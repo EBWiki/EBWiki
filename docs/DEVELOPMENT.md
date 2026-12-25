@@ -92,7 +92,9 @@ Run static checks plus the full RSpec suite locally (CI still runs the authorita
 bundle exec rake pre_commit:full
 ```
 
-RuboCop reads staged index blobs (`git show :path`), not working-tree copies. Changing `.rubocop.yml`, `.rubocop_todo.yml`, `Gemfile`, or `Gemfile.lock` triggers a full-tree RuboCop pass. Brakeman runs against a temporary snapshot of the repository with staged changes applied when Ruby files under `app/`, `config/`, `lib/` or `db/migrate/`, view templates under `app/views/`, `Gemfile`, `Gemfile.lock`, or Brakeman config change. Documentation-only commits skip scanners that do not apply.
+Both scanners run in a temporary copy of the index written by `git checkout-index`, so unstaged edits are never read and a file Git cannot read stops the commit. Changing `.rubocop.yml`, `.rubocop_todo.yml`, `Gemfile`, or `Gemfile.lock` triggers a full-tree RuboCop pass. The hook runs Bundler frozen with auto-install off, so run `bundle install` yourself after changing the `Gemfile`. It ignores personal and system Brakeman settings. Brakeman runs when Ruby files under `app/`, `config/`, `lib/` or `db/migrate/`, view templates under `app/views/`, `Gemfile`, `Gemfile.lock`, or Brakeman config change. Commits that only change Markdown or license files skip both.
+
+The installer replaces its own hook and unedited copies of the hooks written by `pre-commit install`. It leaves any other hook alone and says so.
 
 Uncovered in the hook: JavaScript, CSS/SCSS, CoffeeScript, Slim, and ERB (legacy ESLint/CSSLint configs are not wired to npm scripts).
 
@@ -100,4 +102,4 @@ Brakeman warnings must match `config/brakeman.baseline.json` or a reviewed entry
 
 Bypass the hook for exceptional work-in-progress commits with `git commit -n`. CI still runs when the hook is skipped.
 
-Pull requests that change RuboCop or Brakeman configuration must fill in the **Style/security rule changes** section in the pull request template. So must pull requests whose `Gemfile` or `Gemfile.lock` changes add, remove or re-version RuboCop, a RuboCop plugin, Brakeman or the pre-commit gem; other gem updates don't need it. CI fails when rule files change and the section is missing or still `None`.
+Pull requests that change RuboCop or Brakeman configuration must fill in the **Style/security rule changes** section in the pull request template. So must pull requests that change the hook, scanner gate, disclosure check or CI workflow files that enforce these rules, and pull requests whose `Gemfile` or `Gemfile.lock` changes add, remove or re-version RuboCop, a RuboCop plugin, Brakeman or the pre-commit gem; other gem updates don't need it. CI fails when rule files change and the section is missing or still `None`.

@@ -3,9 +3,15 @@
 # Add your own tasks in files placed in lib/tasks ending in .rake,
 # for example lib/tasks/capistrano.rake, and they will automatically be available to Rake.
 
-require File.expand_path('config/application', __dir__)
+# The static checks must not load Rails, so skip it when they are the only tasks asked for.
+static_only = Rake.application.top_level_tasks.then do |tasks|
+  tasks.any? && (tasks - %w[pre_commit:static pre_commit:ci]).empty?
+end
 
-Rails.application.load_tasks
+unless static_only
+  require File.expand_path('config/application', __dir__)
+  Rails.application.load_tasks
+end
 
 namespace :pre_commit do
   desc 'Static checks (RuboCop on staged content, Brakeman snapshot). Same as the git hook.'

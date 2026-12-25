@@ -14,6 +14,17 @@ module Ebwiki
         Gemfile Gemfile.lock
       ].freeze
 
+      # The files that decide what the hook and CI check, so changing one changes the rules.
+      POLICY_PATHS = %w[
+        config/pre_commit.yml bin/ebwiki-pre-commit script/install-pre-commit
+        script/check_pr_style_security_disclosure.rb
+        lib/ebwiki/pre_commit.rb lib/ebwiki/brakeman_gate.rb
+        lib/ebwiki/pull_request/style_security_disclosure.rb
+        lib/plugins/pre_commit/checks/static.rb
+        .github/workflows/ci.yml .github/workflows/pr-style-security-disclosure.yml
+      ].freeze
+      POLICY_DIR = 'lib/ebwiki/pre_commit/'
+
       DEPENDENCY_PATHS = %w[Gemfile Gemfile.lock].freeze
 
       # A changed Gemfile or Gemfile.lock line that adds, removes or re-versions a rule tool:
@@ -54,11 +65,16 @@ module Ebwiki
         @rule_related_changes ||= @changed_files.select do |path|
           next rule_tool_dependency_change? if DEPENDENCY_PATHS.include?(path)
 
-          RULE_PATH_PATTERNS.include?(path) || File.basename(path).start_with?('.rubocop')
+          rule_path?(path)
         end
       end
 
       private
+
+      def rule_path?(path)
+        RULE_PATH_PATTERNS.include?(path) || POLICY_PATHS.include?(path) ||
+          path.start_with?(POLICY_DIR) || File.basename(path).start_with?('.rubocop')
+      end
 
       def rule_tool_dependency_change?
         return true if @dependency_diff.nil?
@@ -66,11 +82,6 @@ module Ebwiki
         @dependency_diff.each_line.any? do |line|
           RULE_TOOL_DIFF_LINE.match?(line) || BINARY_DIFF_LINE.match?(line)
         end
-      end
-
-      def section_content
-        lines = extract_section_lines
-        lines.nil? ? nil : strip_html_comments(lines.join).strip
       end
 
       def strip_html_comments(text)
@@ -88,7 +99,10 @@ module Ebwiki
 
       def extract_section_lines
         state = { fence: nil, in_section: false, lines: [] }
-        @body.each_line { |line| break if process_section_line(state, line) == :stop }
+        # Comments go first: GitHub hides them, so a heading inside one does not count.
+        strip_html_comments(@body).each_line do |line|
+          break if process_section_line(state, line) == :stop
+        end
         state[:in_section] ? state[:lines] : nil
       end
 
@@ -117,8 +131,7 @@ module Ebwiki
       end
 
       def disclosure_answer
-        content = section_content
-        content.nil? ? nil : content.split(/\n\s*\n/, 2).first.to_s.strip
+        extract_section_lines.to_a.join.strip.split(/\n\s*\n/, 2).first.to_s.strip
       end
     end
   end

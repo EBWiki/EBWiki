@@ -32,26 +32,6 @@ module Ebwiki
         staged_name_status.flat_map { |entry| [entry[:old_path], entry[:path]].compact }.uniq
       end
 
-      def index_entry(path)
-        out = run!('ls-files', '--stage', '-z', '--', path)
-        record = out.split("\0").reject(&:empty?).first
-        return nil unless record
-
-        meta = record.split("\t", 2).first
-        mode, sha, stage = meta.split(' ', 3)
-        { mode: mode, sha: sha, stage: stage }
-      end
-
-      def index_paths
-        run!('ls-files', '-z').split("\0").reject(&:empty?)
-      end
-
-      def blob_at_index(path)
-        run!('show', ":#{path}")
-      rescue ToolFailedError
-        nil
-      end
-
       private
 
       def parse_name_status_z(data)

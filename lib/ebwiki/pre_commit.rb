@@ -37,8 +37,8 @@ module Ebwiki
       'config/brakeman.baseline.json'
     ].freeze
 
+    # No 'docs/**': Ruby can live there, and RuboCop decides what it lints.
     DOCS_ONLY_GLOBS = [
-      'docs/**',
       '**/*.md',
       'LICENSE',
       'COPYING'
