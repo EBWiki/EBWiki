@@ -247,8 +247,8 @@ test('CaseLocationView leaves the mouse wheel to scroll the page and keeps the z
   }]);
 });
 
-test('CaseLocationView leaves touch swipes to scroll the page on phones and tablets', () => {
-  const coarse = { matchMedia: (query) => ({ matches: query === '(pointer: coarse)' }) };
+test('CaseLocationView leaves touch swipes to scroll the page on any touch screen', () => {
+  const coarse = { matchMedia: (query) => ({ matches: query === '(any-pointer: coarse)' }) };
   for (const [Browser, defaultView] of [[{}, coarse], [{ mobile: true }, undefined]]) {
     const leaflet = Object.assign(fakeLeaflet(), { Browser });
     const page = Object.assign(fakeDocument(), { defaultView });
