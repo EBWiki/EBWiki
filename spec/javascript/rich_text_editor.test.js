@@ -18,7 +18,7 @@ function makeFakeTemplate() {
     },
     content: {
       get textContent() {
-        return currentHtml.replace(/<[^>]*>/g, '');
+        return currentHtml.split(/<[^>]*>/).join('');
       },
       querySelectorAll(selector) {
         assert.equal(selector, 'img, [data-trix-attachment]');
