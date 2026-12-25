@@ -3,6 +3,7 @@
 // https://github.com/bilawalsidhu/gods-eye-view
 import { loadCases } from './casesApi.js';
 import { applyKeylessImageryStack } from './mapStack.js';
+import { useOpeningView } from './openingView.js';
 import { awaitParallelBootStep, createCanUseViewer } from './viewerGuard.js';
 
 const CASE_LINK_ATTRS = 'target="_top" rel="noopener noreferrer"';
@@ -189,6 +190,7 @@ async function bootGlobe() {
   }
 
   Cesium.Ion.defaultAccessToken = '';
+  useOpeningView(Cesium);
 
   const viewerRef = { current: null };
   const abortedRef = { current: false };
@@ -225,21 +227,6 @@ async function bootGlobe() {
     window.__ebwikiGlobeEntityCount = entityCount;
     window.__ebwikiGlobeReady = true;
     viewport.dataset.caseCount = String(entityCount);
-
-    if (entityCount > 0) {
-      const positions = dataSource.entities.values.map((entity) =>
-        entity.position.getValue(Cesium.JulianDate.now()),
-      );
-      const boundingSphere = Cesium.BoundingSphere.fromPoints(positions);
-      viewer.camera.flyToBoundingSphere(boundingSphere, {
-        duration: 0,
-        offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-35), boundingSphere.radius * 2.5),
-      });
-    } else {
-      viewer.camera.setView({
-        destination: Cesium.Cartesian3.fromDegrees(-98.58333, 39.83333, 8_000_000),
-      });
-    }
 
     if (config.openFirstCase && entityCount > 0) {
       viewer.selectedEntity = dataSource.entities.values[0];
