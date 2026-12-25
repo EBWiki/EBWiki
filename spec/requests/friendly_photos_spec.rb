@@ -83,6 +83,8 @@ RSpec.describe 'Friendly photos', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('None found: every result looks like a booking or arrest photo')
+      expect(response.body)
+        .to match(%r{<a [^>]*href="https://en\.wikipedia\.org/wiki/Jane_Doe"[^>]*>Source page</a>})
       expect(response.body).not_to include('name="candidate"')
     end
 

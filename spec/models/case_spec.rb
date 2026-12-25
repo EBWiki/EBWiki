@@ -386,6 +386,7 @@ describe '#portrait_attribution' do
              portrait_source_url: 'https://en.wikipedia.org/wiki/Jane_Doe',
              default_avatar_url: 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg'
     )
+    expect(this_case.reload.portrait_attribution).not_to be_empty
 
     this_case.update!(avatar: Rack::Test::UploadedFile.new(
       Rails.root.join('spec/fixtures/files/portrait.png'), 'image/png'
