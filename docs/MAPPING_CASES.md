@@ -153,7 +153,8 @@ server.
 4. Click the title in the popup. The case page opens.
 5. On that case page, a small map below the city and date shows one pin at the case's
    location. With the pointer over that map, turn the mouse wheel: the page scrolls and the
-   map does not zoom. The + and − buttons still zoom it.
+   map does not zoom. The + and − buttons still zoom it. On a phone or tablet, swipe up
+   starting on the map: the page scrolls and the map does not move.
 6. Open a case that has no location (find one in the console with
    `Case.where(latitude: nil).first`). It shows no map, and the page source has no
    `case_map` script or stylesheet.

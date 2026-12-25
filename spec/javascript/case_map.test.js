@@ -237,7 +237,29 @@ test('CaseLocationView leaves the mouse wheel to scroll the page and keeps the z
 
   new CaseMap.CaseLocationView({ leaflet, container, pin: albany, settings, document: fakeDocument() }).render();
 
-  assert.deepEqual(leaflet.calls.mapOptions, [{ scrollWheelZoom: false, zoomControl: true }]);
+  assert.deepEqual(leaflet.calls.mapOptions, [{
+    scrollWheelZoom: false,
+    zoomControl: true,
+    dragging: true,
+    touchZoom: false,
+    maxBounds: [[-90, -180], [90, 180]],
+    maxBoundsViscosity: 1
+  }]);
+});
+
+test('CaseLocationView leaves touch swipes to scroll the page on phones and tablets', () => {
+  const coarse = { matchMedia: (query) => ({ matches: query === '(pointer: coarse)' }) };
+  for (const [Browser, defaultView] of [[{}, coarse], [{ mobile: true }, undefined]]) {
+    const leaflet = Object.assign(fakeLeaflet(), { Browser });
+    const page = Object.assign(fakeDocument(), { defaultView });
+    const container = mapContainer();
+    const settings = CaseMap.MapSettings.fromElement(container);
+
+    new CaseMap.CaseLocationView({ leaflet, container, pin: albany, settings, document: page }).render();
+
+    assert.equal(leaflet.calls.mapOptions[0].dragging, false);
+    assert.equal(leaflet.calls.mapOptions[0].touchZoom, false);
+  }
 });
 
 test('CaseMapView keeps Leaflet\'s wheel zoom on the full map page', () => {
