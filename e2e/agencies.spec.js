@@ -61,9 +61,12 @@ test.describe('edit agency', () => {
     await login(page)
     await page.goto('/agencies/city-of-beaumont-police-department/edit')
     await expect(page.getByRole('heading', { name: /Editing Agency/ })).toBeVisible()
-    await page.getByLabel('City').fill('Beaumont')
+    const city = `Beaumont ${Date.now()}`
+    await page.getByLabel('City').fill(city)
     await page.getByRole('button', { name: 'Update Agency' }).click()
     await expectFlash(page, 'Agency was successfully updated.')
+    await page.goto('/agencies/city-of-beaumont-police-department/edit')
+    await expect(page.getByLabel('City')).toHaveValue(city)
   })
 
   test('error: guest is sent to sign in', async ({ page }) => {

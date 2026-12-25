@@ -30,7 +30,7 @@ Each use case has a happy path plus two primary errors (auth, validation, empty 
   - Member: `jsmith@example.com` / `password`
   - Case titles such as `Sven Svensson`, `Janez Novak`, `Kari Holm`
   - Agencies `City of Houston Police Department` and `City of Beaumont Police Department`
-- Start the isolated test server with `bundle exec ruby e2e/rails.rb server`. Use the same entry point for seed tasks to disable external address lookups.
+- Start the isolated test server with `bundle exec ruby e2e/rails.rb server`. Use the same entry point for `db:reset` or `db:seed` to disable external address lookups. Both replace data, so they run only with `E2E_THROWAWAY_DB=1`, for a database you can lose. Other Rails commands are refused.
 
 ## Run in a Cloud / web agent
 

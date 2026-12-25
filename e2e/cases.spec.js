@@ -33,7 +33,7 @@ test.describe('view case', () => {
     await page.goto('/cases/sven-svensson')
     await expect(page).toHaveTitle(/Sven Svensson/)
     await expect(page.getByText(/Cause of death/)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Follow' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'History' })).toBeVisible()
   })
 
@@ -76,10 +76,13 @@ test.describe('edit case', () => {
     await login(page)
     await page.goto('/cases/sven-svensson/edit')
     await expect(page.getByRole('heading', { name: /Editing Case Sven Svensson/ })).toBeVisible()
-    await page.getByLabel('Summary').fill(`E2E edit ${Date.now()}`)
+    const summary = `E2E edit ${Date.now()}`
+    await page.getByLabel('Summary').fill(summary)
     await page.getByRole('button', { name: 'Update Case' }).click()
     await expectFlash(page, 'Case was updated!')
     await expect(page).toHaveTitle(/Sven Svensson/)
+    await page.goto('/cases/sven-svensson/edit')
+    await expect(page.getByLabel('Summary')).toHaveValue(summary)
   })
 
   test('error: guest is sent to sign in', async ({ page }) => {
@@ -142,16 +145,16 @@ test.describe('follow case', () => {
       page.once('dialog', (dialog) => dialog.accept())
       await page.getByRole('button', { name: 'Unfollow' }).click()
     }
-    await page.getByRole('button', { name: 'Follow' }).click()
+    await page.getByRole('button', { name: 'Follow', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Unfollow' })).toBeVisible()
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Unfollow' }).click()
-    await expect(page.getByRole('button', { name: 'Follow' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
   })
 
   test('error: guest follow is sent to sign in', async ({ page }) => {
     await page.goto('/cases/sven-svensson')
-    await page.getByRole('button', { name: 'Follow' }).click()
+    await page.getByRole('button', { name: 'Follow', exact: true }).click()
     await expect(page).toHaveURL(/\/users\/sign_in/)
   })
 

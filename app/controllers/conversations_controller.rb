@@ -25,6 +25,10 @@ class ConversationsController < ApplicationController
   end
 
   def reply
+    if message_params[:body].blank?
+      return redirect_to conversation_path(conversation), alert: 'Reply cannot be blank.'
+    end
+
     current_user.reply_to_conversation(conversation, message_params[:body])
     flash[:notice] = 'Your reply message was successfully sent!'
     redirect_to conversation_path(conversation)

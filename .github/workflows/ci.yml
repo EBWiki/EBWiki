@@ -121,6 +121,7 @@ jobs:
     env:
       RAILS_ENV: development
       BUNDLE_IGNORE_FUNDING_REQUESTS: 1
+      E2E_THROWAWAY_DB: 1
       BASE_URL: http://127.0.0.1:3000
       REDIS_URL: redis://localhost:6379/0
 
