@@ -115,17 +115,17 @@
     // Trix turns a pasted URL into a link, so that paste does insert something.
     if (data.getData('URL')) return;
 
-    var template = document.createElement('template');
-    template.innerHTML = data.getData('text/html');
-    var attachments = template.content.querySelectorAll('img, [data-trix-attachment]');
+    // A parsed document is inert: nothing in the clipboard runs or loads.
+    var parsed = new DOMParser().parseFromString(data.getData('text/html'), 'text/html');
+    var attachments = parsed.querySelectorAll('img, [data-trix-attachment]');
     if (!hasFiles && !attachments.length) return;
 
     var i;
     for (i = 0; i < attachments.length; i += 1) { attachments[i].remove(); }
-    var hidden = template.content.querySelectorAll('style, script');
+    var hidden = parsed.querySelectorAll('style, script');
     for (i = 0; i < hidden.length; i += 1) { hidden[i].remove(); }
     // Characters that show nothing, such as a zero-width space, do not count as text.
-    if (template.content.textContent.replace(/[\s\u200B-\u200F\u2060-\u2064\uFEFF]/g, '')) return;
+    if (parsed.body.textContent.replace(/[\s\u200B-\u200F\u2060-\u2064\uFEFF]/g, '')) return;
 
     event.preventDefault();
     event.stopImmediatePropagation();

@@ -18,7 +18,7 @@ function makeFakeTemplate() {
     },
     content: {
       get textContent() {
-        return currentHtml.replace(/<[^>]*>/g, '');
+        return currentHtml.split(/<[^>]*>/).join('');
       },
       querySelectorAll(selector) {
         if (selector === 'style, script') return [];
@@ -56,7 +56,14 @@ function loadGuard() {
   };
   const microtasks = [];
   const queueMicrotask = (task) => microtasks.push(task);
-  vm.runInNewContext(scriptSource, { document: fakeDocument, WeakMap, Map, queueMicrotask });
+  // Stands in for the browser parser, on top of the same fake template.
+  class DOMParser {
+    parseFromString(html) {
+      const { content } = Object.assign(makeFakeTemplate(), { innerHTML: html });
+      return { querySelectorAll: (selector) => content.querySelectorAll(selector), body: content };
+    }
+  }
+  vm.runInNewContext(scriptSource, { document: fakeDocument, DOMParser, WeakMap, Map, queueMicrotask });
   return {
     runMicrotasks() {
       while (microtasks.length) microtasks.shift()();
