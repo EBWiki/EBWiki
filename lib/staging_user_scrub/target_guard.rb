@@ -2,13 +2,15 @@
 
 class StagingUserScrub
   # Verifies that the active database connection matches the expected staging
-  # PostgreSQL server host, database name, and optional port before any scrub
-  # writes occur. Checking host as well as database name prevents a scrub from
-  # writing to a production server that happens to share the same database name.
+  # PostgreSQL server host, exact database name, and optional port before any
+  # scrub writes occur. Checking the live connected endpoint and refusing
+  # unverified address overrides prevents a scrub from writing to a production
+  # server that happens to share the same database name.
   module TargetGuard
     EXPECTED_DB_ENV = 'STAGING_EXPECTED_POSTGRES_DB'
     EXPECTED_HOST_ENV = 'STAGING_EXPECTED_POSTGRES_HOST'
     EXPECTED_PORT_ENV = 'STAGING_EXPECTED_POSTGRES_PORT'
+    HOSTADDR_ENV = 'PGHOSTADDR'
 
     module_function
 
@@ -20,21 +22,24 @@ class StagingUserScrub
     end
 
     def active_target(connection)
+      db = connection.current_database.to_s
       {
         host: active_host(connection),
-        db: connection.current_database.to_s.strip,
+        hostaddr: hostaddr_override(connection),
+        db: db,
         port: active_port(connection)
       }
     end
 
     def matches?(target)
-      db_matches?(target[:db]) &&
+      target[:hostaddr].blank? &&
+        db_matches?(target[:db]) &&
         host_matches?(target[:host]) &&
         port_matches?(target[:port])
     end
 
     def db_matches?(current_db)
-      expected = ENV.fetch(EXPECTED_DB_ENV, nil).to_s.strip
+      expected = ENV.fetch(EXPECTED_DB_ENV, nil).to_s
       expected.present? && current_db == expected
     end
 
@@ -50,22 +55,39 @@ class StagingUserScrub
 
     def active_host(connection)
       raw = raw_connection_for(connection)
-      host = (raw.host if raw.respond_to?(:host)).presence || connection.pool.db_config.host
+      host = raw.host if raw.respond_to?(:host)
       host.to_s.strip.downcase
     end
 
     def active_port(connection)
       raw = raw_connection_for(connection)
-      port = (raw.port if raw.respond_to?(:port)).presence ||
-             connection.pool.db_config.configuration_hash[:port]
+      port = raw.port if raw.respond_to?(:port)
       port.to_s.strip
+    end
+
+    def hostaddr_override(connection)
+      raw = raw_connection_for(connection)
+      conninfo = (raw.conninfo_hash if raw.respond_to?(:conninfo_hash)) || {}
+      config = config_hash_for(connection)
+      [conninfo[:hostaddr], conninfo['hostaddr'], config[:hostaddr], config['hostaddr'],
+       ENV.fetch(HOSTADDR_ENV, nil)].find(&:present?).to_s.strip
     end
 
     def raw_connection_for(connection)
       connection.respond_to?(:raw_connection) ? connection.raw_connection : nil
     end
 
+    def config_hash_for(connection)
+      return {} unless connection.respond_to?(:pool) && connection.pool.respond_to?(:db_config)
+
+      connection.pool.db_config.configuration_hash || {}
+    end
+
     def refusal_message(target)
+      if target[:hostaddr].present?
+        return "Refusing to scrub: unverified PostgreSQL address override (#{target[:hostaddr]}) is active"
+      end
+
       host = target[:host].presence || 'unknown'
       db = target[:db].presence || 'unknown'
       "Refusing to scrub: #{EXPECTED_HOST_ENV}/#{EXPECTED_DB_ENV} " \

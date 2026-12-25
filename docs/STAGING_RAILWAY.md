@@ -89,9 +89,23 @@ restricted to development and test.
 
 ## Scrub user data after a restore
 
-A dump of real data carries real user emails, password hashes and tokens. Run
-the scrub in the staging service shell straight after
-`scripts/staging-db-restore.sh` finishes:
+A dump of real data carries real user emails, password hashes and tokens.
+Before restoring or scrubbing, confirm the independent target-guard variables
+are set in Doppler `ebwiki/stg` (synced from `ebwiki/infra` via
+`infra/staging/doppler.tf`, never derived from `DATABASE_URL`) and match the
+approved staging Postgres service:
+
+- `STAGING_EXPECTED_POSTGRES_HOST`: expected staging Postgres server host
+- `STAGING_EXPECTED_POSTGRES_DB`: exact server-reported staging database name
+- `STAGING_EXPECTED_POSTGRES_PORT`: optional expected Postgres port
+
+Run the restore and scrub in order:
+
+1. Restore the approved dump with `scripts/staging-db-restore.sh` (which checks
+   `POSTGRES_DB` against `STAGING_EXPECTED_POSTGRES_DB`).
+2. In the staging Rails service shell, confirm `STAGING_EXPECTED_POSTGRES_HOST`
+   and `STAGING_EXPECTED_POSTGRES_DB` are present in the process environment
+   (with no `PGHOSTADDR` or `hostaddr` override), then run:
 
 ```bash
 bundle exec rails staging:scrub_users
