@@ -25,7 +25,11 @@ class ConversationsController < ApplicationController
   end
 
   def reply
-    current_user.reply_to_conversation(conversation, message_params[:body])
+    return reject_reply('Reply cannot be blank.') if message_params[:body].blank?
+
+    receipt = current_user.reply_to_conversation(conversation, message_params[:body])
+    return reject_reply(receipt.notification.errors.full_messages.to_sentence) unless receipt.persisted?
+
     flash[:notice] = 'Your reply message was successfully sent!'
     redirect_to conversation_path(conversation)
   end
@@ -52,6 +56,10 @@ class ConversationsController < ApplicationController
 
   def other_users
     User.where.not(id: current_user.id).pluck(:name, :id)
+  end
+
+  def reject_reply(reason)
+    redirect_to conversation_path(conversation), alert: reason
   end
 
   def send_new_message
