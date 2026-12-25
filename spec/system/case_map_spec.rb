@@ -20,7 +20,10 @@ RSpec.describe 'Case map', type: :system do
     Capybara.app = original_app
   end
 
-  before { stub_const('MapsHelper::CASE_MAP_TILE_URL', CaseMapTileStub::URL_TEMPLATE) }
+  # CASE_MAP_TILE_URL only takes https:// addresses, so the local stub replaces the settings here.
+  before do
+    allow(Maps::TileLayerSettings).to receive(:from_env_or_default).and_return(CaseMapTileStub.settings)
+  end
 
   before do
     unless ChromeLocator.new.available?
