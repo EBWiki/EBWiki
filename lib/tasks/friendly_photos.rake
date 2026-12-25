@@ -8,7 +8,13 @@ namespace :friendly_photos do
     given = args[:limit].presence
     given = given.to_i if given&.match?(/\A[0-9]+\z/)
     raw_format = args[:format].presence || ENV.fetch('FORMAT', nil).presence
-    format = raw_format ? raw_format.downcase.to_sym : ($stdout.tty? ? :terminal : :markdown)
+    format = if raw_format
+               raw_format.downcase.to_sym
+             elsif $stdout.tty?
+               :terminal
+             else
+               :markdown
+             end
     formats = %i[terminal markdown]
     abort("format must be one of #{formats.join(', ')}") unless formats.include?(format)
 

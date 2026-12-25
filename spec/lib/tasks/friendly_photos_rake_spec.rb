@@ -14,11 +14,12 @@ describe 'friendly_photos:review_list' do
   before { allow(FriendlyPhotoReviewList).to receive(:call).and_return("# list\n") }
 
   context 'when stdout is a terminal' do
-    let(:tty_stdout) { StringIO.new }
+    let(:tty_stdout) do
+      StringIO.new.tap { |io| io.define_singleton_method(:tty?) { true } }
+    end
 
     around do |example|
       previous_stdout = $stdout
-      allow(tty_stdout).to receive(:tty?).and_return(true)
       $stdout = tty_stdout
       example.run
     ensure
