@@ -43,6 +43,29 @@ RSpec.describe 'Case map', type: :system do
         .perform
   end
 
+  # Spreads two fingers apart over the element, as a reader on a phone does to zoom the page. Both
+  # fingers start below the element's centre, so they miss the pin.
+  def pinch_out_over(selector, distance)
+    element = find(selector).native
+    fingers = %w[left_finger right_finger].map do |name|
+      Selenium::WebDriver::Interactions.pointer(:touch, name: name)
+    end
+    actions = page.driver.browser.action(devices: fingers)
+    { 'left_finger' => -1, 'right_finger' => 1 }.each do |name, side|
+      actions.move_to(element, side * 20, 60, device: name).pointer_down(:left, device: name)
+    end
+    { 'left_finger' => -1, 'right_finger' => 1 }.each do |name, side|
+      actions.move_by(side * distance, 0, device: name)
+    end
+    fingers.each { |finger| actions.pointer_up(:left, device: finger.name) }
+    actions.perform
+  end
+
+  # Adds room below the page, so a case page can scroll whatever the size of the window.
+  def make_page_scrollable
+    page.execute_script("document.body.style.paddingBottom = '2000px'")
+  end
+
   # Tells Chrome whether it has a touch screen, so pages see a coarse pointer.
   def emulate_touch_screen(enabled)
     page.driver.browser.execute_cdp('Emulation.setTouchEmulationEnabled',
@@ -58,6 +81,10 @@ RSpec.describe 'Case map', type: :system do
         .move_by(distance, 0)
         .release
         .perform
+  end
+
+  def map_centre
+    page.evaluate_script('Object.values(EBWiki.CaseMap.maps[0].getCenter())')
   end
 
   def map_longitude
@@ -136,6 +163,7 @@ RSpec.describe 'Case map', type: :system do
   it 'scrolls a case page under the mouse wheel without zooming its map, and keeps the zoom buttons' do
     visit "/cases/#{new_york_case.slug}"
     find('#case-location-map[data-case-map-state="ready"]')
+    make_page_scrollable
     centre_in_window('#case-location-map')
     zoom_before = map_zoom
     scroll_before = window_scroll
@@ -154,14 +182,32 @@ RSpec.describe 'Case map', type: :system do
     emulate_touch_screen(true)
     visit "/cases/#{new_york_case.slug}"
     find('#case-location-map[data-case-map-state="ready"]')
+    make_page_scrollable
     centre_in_window('#case-location-map')
-    longitude_before = map_longitude
+    centre_before = map_centre
     scroll_before = window_scroll
 
     swipe_up_over('#case-location-map', 200)
 
     expect(wait_for_change(scroll_before) { window_scroll }).to be > scroll_before
-    expect(map_longitude).to eq(longitude_before)
+    expect(map_centre).to eq(centre_before)
+  ensure
+    emulate_touch_screen(false)
+  end
+
+  it 'leaves a two-finger pinch over a case page map to the page' do
+    emulate_touch_screen(true)
+    visit "/cases/#{new_york_case.slug}"
+    find('#case-location-map[data-case-map-state="ready"]')
+    centre_in_window('#case-location-map')
+    zoom_before = map_zoom
+
+    pinch_out_over('#case-location-map', 80)
+    sleep 0.5 # longer than Leaflet's zoom animation
+
+    expect(map_zoom).to eq(zoom_before)
+    # 'auto' lets the browser handle the pinch. Leaflet narrows it when the map takes pinches.
+    expect(find('#case-location-map').style('touch-action')).to eq('touch-action' => 'auto')
   ensure
     emulate_touch_screen(false)
   end
