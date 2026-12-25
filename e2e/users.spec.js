@@ -1,12 +1,20 @@
-const { test, expect } = require('@playwright/test')
+const { test, expect } = require('./fixtures')
 const {
   ADMIN,
   MEMBER,
   login,
+  logout,
   expectNotFound,
   expectFlash,
   disableHtml5
 } = require('./helpers')
+
+// A profile page shows the last sign-in time and fails for someone who has never
+// signed in, so sign the profile's owner in first. No earlier test is assumed.
+async function signInOnce(page, user) {
+  await login(page, user)
+  await logout(page, user)
+}
 
 test.describe('user profile', () => {
   test('happy path: signed-in user views their profile', async ({ page }) => {
@@ -22,6 +30,7 @@ test.describe('user profile', () => {
   })
 
   test('error: non-admin cannot edit another profile', async ({ page }) => {
+    await signInOnce(page, ADMIN)
     await login(page, MEMBER)
     await page.goto('/users/john-doe/edit')
     await expect(page.getByText('You are not authorized to perform this action.')).toBeVisible()
@@ -54,6 +63,7 @@ test.describe('edit profile', () => {
   })
 
   test('error: guest cannot open the edit form', async ({ page }) => {
+    await signInOnce(page, MEMBER)
     await page.goto('/users/jane-smith/edit')
     await expect(page.getByText(/You are not authorized|You need to sign in/)).toBeVisible()
   })

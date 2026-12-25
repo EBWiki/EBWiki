@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test')
+const { test, expect } = require('./fixtures')
 const { login, MEMBER, expectNotFound, expectFlash, unique } = require('./helpers')
 
 test.describe('organizations', () => {

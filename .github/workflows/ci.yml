@@ -117,6 +117,8 @@ jobs:
 
   e2e:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
 
     env:
       RAILS_ENV: development

@@ -30,6 +30,7 @@ Each use case has a happy path plus two primary errors (auth, validation, empty 
   - Member: `jsmith@example.com` / `password`
   - Case titles such as `Sven Svensson`, `Janez Novak`, `Kari Holm`
   - Agencies `City of Houston Police Department` and `City of Beaumont Police Department`
+- No outside network for the pages under test: `e2e/fixtures.js` serves the text editor from the pinned `ckeditor` package and answers the Google tag with an empty script. Specs import `test` from it.
 - Start the isolated test server with `bundle exec ruby e2e/rails.rb server`. Use the same entry point for `db:reset` or `db:seed` to disable external address lookups. Both replace data, so they run only with `E2E_THROWAWAY_DB=1`, for a database you can lose. Other Rails commands are refused.
 
 ## Run in a Cloud / web agent
@@ -53,9 +54,10 @@ Only if you already have Node and a browser and still want to run it yourself:
 
 ```bash
 npm ci
-npx playwright install chromium   # downloads a browser; skip this on older machines
 BASE_URL=http://127.0.0.1:3000 bin/e2e
 ```
+
+`bin/e2e` does not download a browser outside CI. It uses an installed Google Chrome on Linux (or anywhere with `PW_CHANNEL=chrome`). To let it download Playwright's Chromium instead, run it with `PW_INSTALL=1`.
 
 ## Environment variables
 
@@ -67,3 +69,4 @@ BASE_URL=http://127.0.0.1:3000 bin/e2e
 | `E2E_MEMBER_EMAIL` | `jsmith@example.com` | Seeded non-admin login |
 | `E2E_MEMBER_PASSWORD` | `password` | Seeded non-admin login |
 | `PW_CHANNEL` | system Chrome when available | `chrome` uses the host browser; unset in CI |
+| `PW_INSTALL` | unset | `1` lets `bin/e2e` download Chromium outside CI |

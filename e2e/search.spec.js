@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test')
+const { test, expect } = require('./fixtures')
 
 test.describe('search cases', () => {
   test('happy path: keyword finds a seeded case', async ({ page }) => {

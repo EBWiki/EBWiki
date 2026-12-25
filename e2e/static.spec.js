@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test')
+const { test, expect } = require('./fixtures')
 const { expectNotFound } = require('./helpers')
 
 test.describe('static pages', () => {
