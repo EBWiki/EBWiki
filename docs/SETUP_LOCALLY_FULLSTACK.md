@@ -137,6 +137,6 @@ Now, everything should be completely set up!  Run the app locally on your comput
 
 `bin/dev`
 
-`bin/dev` starts the web server and a watcher that builds the stylesheets (it installs the `foreman` gem the first time). Stylesheets are compiled into `app/assets/builds/`, which is not committed. If you start the server with `rails s` instead, run `bin/rails dartsass:build` first, and again after editing any `.scss` file; otherwise pages fail with `The asset 'application.css' was not found in the load path`.
+`bin/dev` starts the web server and a watcher that builds the stylesheets (it installs the `foreman` gem if it is missing). The compiled files in `app/assets/builds/` are not committed. If you start the server with `rails s` instead, run `bin/rails dartsass:build` first: with no compiled stylesheet, pages fail with `The asset 'application.css' was not found in the load path`. Run it again after editing any `.scss` file, or your change will not show.
 
 You should be to view and interact with the site on http://localhost:3000.  Now you're ready to get start contributing!
