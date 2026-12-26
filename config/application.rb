@@ -16,7 +16,7 @@ module EBWiki
 
     # Use structure.sql instead of schema.rb for database schema
     config.active_record.schema_format = :sql
-    config.autoload_lib(ignore: %w[assets tasks])
+    config.autoload_lib(ignore: %w[assets ebwiki plugins tasks])
 
     # Destructive database tasks (db:drop, db:reset, db:purge, db:schema:load,
     # db:structure:load) refuse to run against these environments unless

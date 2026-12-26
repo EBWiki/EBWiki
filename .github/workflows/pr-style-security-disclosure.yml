@@ -1,0 +1,25 @@
+---
+name: PR Style and Security Disclosure
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-style-security-disclosure:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3.7.0
+        with:
+          fetch-depth: 0
+
+      - name: Verify Style/security rule changes section
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: ruby script/check_pr_style_security_disclosure.rb

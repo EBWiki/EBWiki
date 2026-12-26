@@ -1,8 +1,10 @@
 ---
 :common_remove: []
-:common_add:
+:common_add: []
+:checks_remove:
+- :common
 - :rails
-:checks_remove: []
-:checks_add:
 - :rubocop
+- :static
+:checks_add:
 - :ci
