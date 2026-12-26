@@ -102,8 +102,9 @@ HTTPS (`config.force_ssl`, on in production), Rails' own redirect sends an
 Where Rails does not force HTTPS, the login does that redirect itself. Either
 way, behind a proxy that ends HTTPS, the app learns the original scheme from
 the proxy's headers, as Rails does. Rack reads four of them: `X-Forwarded-Proto`,
-`Forwarded` (its `proto=` part), `X-Forwarded-SSL` and, when no
-`X-Forwarded-Proto` arrives, `X-Forwarded-Scheme`. This only holds when the
+`Forwarded` (its `proto=` part), `X-Forwarded-SSL` and, when
+`X-Forwarded-Proto` is missing or holds no scheme Rack recognises,
+`X-Forwarded-Scheme`. This only holds when the
 proxy always sets `X-Forwarded-Proto` itself and removes the other three, never
 passing on values the visitor sent; otherwise a visitor on plain HTTP can claim
 to be on HTTPS. Railway's edge always sets `X-Forwarded-Proto` to `https`; check
