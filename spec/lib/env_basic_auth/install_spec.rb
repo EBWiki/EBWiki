@@ -39,5 +39,6 @@ RSpec.describe EnvBasicAuth, '.install' do
     %w[development test].each { |name| described_class.install(middleware_config, {}, rails_env: name) }
 
     expect(middleware_config.inserted.size).to eq(2)
+    expect(middleware_config.inserted.map { |*, options| options.fetch(:settings) }).to all(satisfy { |s| !s.enabled? })
   end
 end

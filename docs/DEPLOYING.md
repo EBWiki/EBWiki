@@ -96,19 +96,21 @@ railway variables --service ebwiki-web \
 
 To turn the login off again, set `BASIC_AUTH_ENABLED=false`.
 
-The login does not ask for a password over plain HTTP. Where Rails forces
-HTTPS (`config.force_ssl`, on in production), Rails' own redirect sends an
-`http://` visitor to `https://` before the login runs, exactly as on `main`.
-Where Rails does not force HTTPS, the login does that redirect itself. Either
-way, behind a proxy that ends HTTPS, the app learns the original scheme from
-the proxy's headers, as Rails does. Rack reads four of them: `X-Forwarded-Proto`,
-`Forwarded` (its `proto=` part), `X-Forwarded-SSL` and, when
-`X-Forwarded-Proto` is missing or holds no scheme Rack recognises,
-`X-Forwarded-Scheme`. This only holds when the
-proxy always sets `X-Forwarded-Proto` itself and removes the other three, never
-passing on values the visitor sent; otherwise a visitor on plain HTTP can claim
-to be on HTTPS. Railway's edge always sets `X-Forwarded-Proto` to `https`; check
-that a proxy in front of any other deployment does the same.
+The login does not ask for a password over plain HTTP. Where Rails forces HTTPS
+(`config.force_ssl`, on in production), Rails' own redirect sends an `http://`
+visitor to `https://` before the login runs, exactly as on `main`. Where Rails
+does not force HTTPS, the login does that redirect itself. Either way, behind a
+proxy that ends HTTPS, the app learns the original scheme from the proxy's
+headers, as Rails does. Rack reads four of them: `X-Forwarded-Proto`,
+`Forwarded` (its `proto=` part), `X-Forwarded-SSL` and, when `X-Forwarded-Proto`
+is missing or holds no scheme Rack recognises, `X-Forwarded-Scheme`. This only
+holds when the proxy controls those headers: it removes any of them the visitor
+sent, and sets `X-Forwarded-Proto` either to the scheme the visitor really used
+(`http` or `https`), or to a constant `https` only if it already redirects or
+refuses plain HTTP before forwarding. Otherwise a visitor on plain HTTP can
+claim to be on HTTPS. Railway's edge redirects plain HTTP and always sets
+`X-Forwarded-Proto` to `https`; check that a proxy in front of any other
+deployment does one of the two.
 
 When the login does the redirect itself (no `force_ssl`), it uses the
 request's own `Host` header, ignores `X-Forwarded-Host`, and answers
