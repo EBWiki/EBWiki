@@ -14,6 +14,7 @@ module Ebwiki
 
       def validate!
         verify_file!('.rubocop.yml')
+        reject_options_file!
         queue = Dir.glob('**/.rubocop*.{yml,yaml}', File::FNM_DOTMATCH, base: @root)
         seen = []
         until queue.empty?
@@ -27,15 +28,20 @@ module Ebwiki
 
       private
 
+      def reject_options_file!
+        path = absolute('.rubocop')
+        return unless File.exist?(path) || File.symlink?(path)
+
+        raise ToolFailedError, 'RuboCop option files are unsupported; use .rubocop.yml.'
+      end
+
       def inherited_paths(path)
         verify_file!(path)
         raw = File.read(absolute(path))
         reject_dynamic_config!(raw, path)
         parsed = YAML.safe_load(raw, permitted_classes: [Regexp, Symbol], aliases: true)
         return [] if parsed.nil?
-        unless parsed.is_a?(Hash)
-          raise ToolFailedError, "Invalid RuboCop configuration: #{path}."
-        end
+        raise ToolFailedError, "Invalid RuboCop config: #{path}." unless parsed.is_a?(Hash)
 
         reject_external_settings!(parsed, path)
         Array(parsed['inherit_from']).flat_map { |entry| local_matches(path, entry) }

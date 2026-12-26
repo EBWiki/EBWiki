@@ -42,6 +42,15 @@ RSpec.describe 'GKT-1499 supported commit-check setups' do
     end
   end
 
+  it 'rejects a staged option file that could override the verified settings' do
+    with_pre_commit_repo do |root|
+      stage_file(root, '.rubocop', "--only Layout/LineLength\n")
+      stage_file(root, 'clean.rb', clean_ruby)
+      expect(run_static(root)).to be(false)
+      expect(messages.flatten.join("\n")).to include('option files are unsupported')
+    end
+  end
+
   it 'rejects a missing staged root config instead of reading a personal config' do
     with_pre_commit_repo do |root|
       run_git(root, 'rm', '.rubocop.yml')

@@ -10,7 +10,7 @@ module Ebwiki
     class RubocopRunner
       # A commit check reads the dependency list; it never installs or rewrites it.
       BUNDLE_ENV = { 'BUNDLE_FROZEN' => 'true', 'BUNDLE_AUTO_INSTALL' => 'false',
-                     'RUBOCOP_OPTS' => nil }.freeze
+                     'RUBOCOP_OPTS' => nil, 'RUBOCOP_TARGET_RUBY_VERSION' => nil }.freeze
 
       def initialize(repo_root:, git: GitCommand.new(repo_root: repo_root))
         @repo_root = repo_root
