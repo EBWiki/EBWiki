@@ -51,6 +51,37 @@ RSpec.describe 'GKT-1499 supported commit-check setups' do
     end
   end
 
+  it 'runs a full scan when an inherited settings file has a documentation extension' do
+    with_pre_commit_repo do |root|
+      write_file(root, '.rubocop.yml', "inherit_from: config/style.md\n")
+      write_file(root, 'config/style.md', "AllCops:\n  DisabledByDefault: true\nLayout/SpaceAroundOperators:\n  Enabled: false\n")
+      write_file(root, 'legacy.rb', "# frozen_string_literal: true\nx=1\n")
+      run_git(root, 'add', '.')
+      run_git(root, 'commit', '-m', 'baseline old offense')
+      stage_file(root, 'config/style.md', "AllCops:\n  DisabledByDefault: true\nLayout/SpaceAroundOperators:\n  Enabled: true\n")
+      expect(run_static(root)).to be(false)
+      expect(messages.flatten.join("\n")).to include('Layout/SpaceAroundOperators')
+    end
+  end
+
+  it 'does not skip a documentation extension explicitly included by the staged RuboCop config' do
+    with_pre_commit_repo do |root|
+      write_file(root, '.rubocop.yml', <<~YAML)
+        AllCops:
+          DisabledByDefault: true
+          Include:
+            - '**/*.md'
+        Layout/SpaceAroundOperators:
+          Enabled: true
+      YAML
+      run_git(root, 'add', '.rubocop.yml')
+      run_git(root, 'commit', '-m', 'include markdown as Ruby input')
+      stage_file(root, 'custom.md', "# frozen_string_literal: true\nx=1\n")
+      expect(run_static(root)).to be(false)
+      expect(messages.flatten.join("\n")).to include('Layout/SpaceAroundOperators')
+    end
+  end
+
   it 'rejects a missing staged root config instead of reading a personal config' do
     with_pre_commit_repo do |root|
       run_git(root, 'rm', '.rubocop.yml')

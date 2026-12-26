@@ -36,8 +36,6 @@ module Ebwiki
       end
 
       def lintable_paths
-        return [] if docs_only?
-
         entries.reject { |entry| entry[:status] == 'D' }
                .map { |entry| entry.fetch(:path) }
                .uniq

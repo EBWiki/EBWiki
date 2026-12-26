@@ -18,8 +18,6 @@ module Ebwiki
       end
 
       def run(staged:, logger: ->(*) {})
-        return skip(logger, staged.skip_reason_for('RuboCop')) if staged.skip_reason_for('RuboCop')
-
         Snapshot.new(repo_root: @repo_root, git: @git).with_staged_app do |root|
           RubocopSetup.new(root).validate!(staged: staged)
           require 'rubocop'
