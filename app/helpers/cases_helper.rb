@@ -28,4 +28,12 @@ module CasesHelper
   def case_reviewed_portrait_url(this_case)
     FriendlyPhotos::SourcePolicy.reviewed_portrait_url(this_case.default_avatar_url)
   end
+
+  def reviewed_portrait_seen_value(this_case)
+    if this_case.clear_reviewed_portrait
+      this_case.reviewed_portrait_seen.presence || this_case.reviewed_portrait_token
+    else
+      this_case.reviewed_portrait_token
+    end
+  end
 end

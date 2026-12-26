@@ -10,7 +10,7 @@ RSpec.describe Case, 'clearing a reviewed portrait' do
                   portrait_license: 'CC BY 4.0')
   end
 
-  def clear(record, seen: portrait)
+  def clear(record, seen: record.reviewed_portrait_token)
     record.update(clear_reviewed_portrait: true, reviewed_portrait_seen: seen)
   end
 
@@ -39,14 +39,91 @@ RSpec.describe Case, 'clearing a reviewed portrait' do
 
   it 'refuses to clear a portrait chosen after the form was opened' do
     stale = Case.find(this_case.id)
+    seen = stale.reviewed_portrait_token
     this_case.update_columns(default_avatar_url: newer, portrait_creator: 'Someone Else')
 
-    expect(clear(stale)).to be(false)
+    expect(clear(stale, seen:)).to be(false)
     expect(stale.errors[:base]).to include(PortraitCredit::STALE_PORTRAIT_ERROR)
+    expect(stale.clear_reviewed_portrait).to be(false)
 
     this_case.reload
     expect(this_case.default_avatar_url).to eq(newer)
     expect(this_case.portrait_creator).to eq('Someone Else')
+  end
+
+  it 'refuses to clear when the same portrait URL was re-selected with a newer selection', :versioning do
+    hit = FriendlyPhotos::Hit.new(
+      source: 'commons',
+      title: 'Jane Doe portrait',
+      image_url: portrait,
+      page_url: 'https://commons.wikimedia.org/wiki/File:Jane_Doe_portrait.jpg',
+      author: 'Jane Photographer',
+      license: 'CC BY 4.0',
+      license_url: 'https://creativecommons.org/licenses/by/4.0/',
+      description: 'Jane Doe',
+      likely_mugshot: false
+    )
+    FriendlyPhotoAttacher.new(record: this_case, hit:).call
+    stale = Case.find(this_case.id)
+    seen = stale.reviewed_portrait_token
+
+    # Another editor re-selects the exact same URL (same or updated credit)
+    FriendlyPhotoAttacher.new(record: Case.find(this_case.id), hit:).call
+
+    expect(clear(stale, seen:)).to be(false)
+    expect(stale.errors[:base]).to include(PortraitCredit::STALE_PORTRAIT_ERROR)
+    expect(this_case.reload.default_avatar_url).to eq(portrait)
+    expect(this_case.portrait_creator).to eq('Jane Photographer')
+  end
+
+  it 'refuses to clear when the same portrait URL has updated credit metadata' do
+    stale = Case.find(this_case.id)
+    seen = stale.reviewed_portrait_token
+    this_case.update_columns(portrait_creator: 'Updated Photographer')
+
+    expect(clear(stale, seen:)).to be(false)
+    expect(stale.errors[:base]).to include(PortraitCredit::STALE_PORTRAIT_ERROR)
+    expect(this_case.reload.portrait_creator).to eq('Updated Photographer')
+  end
+
+  it 'keeps the reviewed portrait when only the underlying upload is removed' do
+    upload = Rack::Test::UploadedFile.new(
+      Rails.root.join('app/assets/images/editcase.png'), 'image/png'
+    )
+    this_case.update!(avatar: upload)
+    this_case.update_columns(
+      default_avatar_url: portrait,
+      portrait_creator: 'Jane Photographer',
+      portrait_license: 'CC BY 4.0'
+    )
+
+    expect(this_case.reload.update(remove_avatar: '1', clear_reviewed_portrait: false)).to be(true)
+
+    this_case.reload
+    expect(this_case.avatar?).to be(false)
+    expect(this_case.default_avatar_url).to eq(portrait)
+    expect(this_case.portrait_creator).to eq('Jane Photographer')
+  end
+
+  it 'removes both the upload and the reviewed portrait when both boxes are checked' do
+    upload = Rack::Test::UploadedFile.new(
+      Rails.root.join('app/assets/images/editcase.png'), 'image/png'
+    )
+    this_case.update!(avatar: upload)
+    this_case.update_columns(
+      default_avatar_url: portrait,
+      portrait_creator: 'Jane Photographer',
+      portrait_license: 'CC BY 4.0'
+    )
+
+    reloaded = this_case.reload
+    seen = reloaded.reviewed_portrait_token
+    expect(reloaded.update(remove_avatar: '1', clear_reviewed_portrait: '1', reviewed_portrait_seen: seen)).to be(true)
+
+    this_case.reload
+    expect(this_case.avatar?).to be(false)
+    expect(this_case.default_avatar_url).to include('default-user-icon')
+    expect(this_case.portrait_attribution).to be_empty
   end
 
   it 'refuses to clear when the form sent no portrait address' do

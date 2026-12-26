@@ -2,13 +2,13 @@
 
 require 'rails_helper'
 
-# The case edit form has to show the portrait the case page shows, and let an
-# editor clear a reviewed photo chosen through the photo finder.
-RSpec.describe 'Case edit form portrait', type: :request do
+RSpec.describe 'Case edit form portrait' do
   let(:user) { create(:user) }
   let(:portrait) { 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg' }
   let(:this_case) do
-    create(:case, default_avatar_url: portrait, portrait_creator: 'Jane Photographer',
+    create(:case, default_avatar_url: portrait,
+                  portrait_creator: 'Jane Photographer',
+                  portrait_source_url: 'https://commons.wikimedia.org/wiki/File:Jane_Doe_portrait.jpg',
                   portrait_license: 'CC BY 4.0',
                   portrait_license_url: 'https://creativecommons.org/licenses/by/4.0/')
   end
@@ -27,6 +27,10 @@ RSpec.describe 'Case edit form portrait', type: :request do
     form.at_css("label[for='#{input_id}']")&.text.to_s.squish
   end
 
+  def portrait_token_for(record)
+    record.reviewed_portrait_token
+  end
+
   describe 'GET /cases/:slug/edit' do
     it 'shows the reviewed portrait and its credit, as the case page does' do
       get edit_case_path(this_case)
@@ -43,13 +47,13 @@ RSpec.describe 'Case edit form portrait', type: :request do
       expect(checkbox).not_to be_nil
       expect(label_text_for('case_clear_reviewed_portrait')).to include('Clear this reviewed photo')
       expect(form.at_css('input[type=hidden][name="case[reviewed_portrait_seen]"]')['value'])
-        .to eq(portrait)
+        .to eq(portrait_token_for(this_case))
     end
 
     it 'labels the separate box that deletes an upload kept under the reviewed portrait' do
       upload = Rack::Test::UploadedFile.new(
-      Rails.root.join('app/assets/images/editcase.png'), 'image/png'
-    )
+        Rails.root.join('app/assets/images/editcase.png'), 'image/png'
+      )
       this_case.update!(avatar: upload)
       this_case.update_columns(default_avatar_url: portrait)
 
@@ -59,6 +63,19 @@ RSpec.describe 'Case edit form portrait', type: :request do
       expect(form.at_css('input[type=checkbox][name="case[remove_avatar]"]')).not_to be_nil
       expect(label_text_for('case_remove_avatar')).to include('uploaded image')
       expect(label_text_for('case_remove_avatar')).not_to include('Clear this reviewed photo')
+    end
+
+    it 'associates a visible label with the upload-only removal checkbox' do
+      upload = Rack::Test::UploadedFile.new(
+        Rails.root.join('app/assets/images/editcase.png'), 'image/png'
+      )
+      uploaded_only = create(:case, avatar: upload)
+
+      get edit_case_path(uploaded_only)
+
+      checkbox = form.at_css('input[type=checkbox][name="case[remove_avatar]"]')
+      expect(checkbox).not_to be_nil
+      expect(label_text_for('case_remove_avatar')).to eq('Remove current image')
     end
 
     it 'offers no clear option when the case has no reviewed portrait' do
@@ -72,10 +89,10 @@ RSpec.describe 'Case edit form portrait', type: :request do
   end
 
   describe 'PATCH /cases/:slug with clear_reviewed_portrait' do
-    def clear(value, seen: portrait)
+    def clear(value, seen: portrait_token_for(this_case), extra: {})
       patch case_path(this_case), params: {
         case: { clear_reviewed_portrait: value, reviewed_portrait_seen: seen,
-                summary: 'Cleared the reviewed photo' }
+                summary: 'Cleared the reviewed photo' }.merge(extra)
       }
       Case.find(this_case.id)
     end
@@ -102,16 +119,61 @@ RSpec.describe 'Case edit form portrait', type: :request do
       expect(form_portrait_sources).to be_empty
     end
 
-    it 'keeps a portrait chosen after the form was opened and asks the editor to reload' do
+    it 'keeps a portrait chosen after the form was opened and prevents an unchecked retry from clearing it' do
+      initial_token = portrait_token_for(this_case)
       newer = 'https://upload.wikimedia.org/wikipedia/commons/2/2b/Jane_Doe_newer.jpg'
       this_case.update_columns(default_avatar_url: newer, portrait_creator: 'Someone Else')
 
-      kept = clear('1', seen: portrait)
+      kept = clear('1', seen: initial_token)
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('The reviewed photo changed after this form was opened')
       expect(kept.default_avatar_url).to eq(newer)
       expect(kept.portrait_creator).to eq('Someone Else')
+
+      # On re-render, the clear checkbox is reset to unchecked so resubmitting keeps the replacement.
+      checkbox = form.at_css('input[type=checkbox][name="case[clear_reviewed_portrait]"]')
+      expect(checkbox['checked']).to be_nil
+
+      resubmitted_seen = form.at_css('input[type=hidden][name="case[reviewed_portrait_seen]"]')['value']
+      retried = clear('0', seen: resubmitted_seen)
+      expect(response).to be_redirect
+      expect(retried.default_avatar_url).to eq(newer)
+      expect(retried.portrait_creator).to eq('Someone Else')
+    end
+
+    it 'preserves the original seen token across a validation failure so a concurrent replacement is not cleared on retry' do
+      initial_token = portrait_token_for(this_case)
+      newer = 'https://upload.wikimedia.org/wikipedia/commons/2/2b/Jane_Doe_newer.jpg'
+      this_case.update_columns(default_avatar_url: newer, portrait_creator: 'Someone Else')
+
+      # First submit fails validation on blank summary while clear_reviewed_portrait is checked.
+      clear('1', seen: initial_token, extra: { summary: '' })
+      expect(response).to have_http_status(:ok)
+
+      hidden_seen = form.at_css('input[type=hidden][name="case[reviewed_portrait_seen]"]')['value']
+      expect(hidden_seen).to eq(initial_token)
+
+      # Retrying with a summary still triggers the stale-clear guard and preserves the replacement.
+      kept = clear('1', seen: hidden_seen, extra: { summary: 'Retrying edit' })
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('The reviewed photo changed after this form was opened')
+      expect(kept.default_avatar_url).to eq(newer)
+    end
+
+    it 'keeps the reviewed portrait when removing only the underlying upload' do
+      upload = Rack::Test::UploadedFile.new(
+        Rails.root.join('app/assets/images/editcase.png'), 'image/png'
+      )
+      this_case.update!(avatar: upload)
+      this_case.update_columns(default_avatar_url: portrait, portrait_creator: 'Jane Photographer')
+
+      updated = clear('0', extra: { remove_avatar: '1', summary: 'Removed old upload' })
+
+      expect(response).to be_redirect
+      expect(updated.avatar?).to be(false)
+      expect(updated.default_avatar_url).to eq(portrait)
+      expect(updated.portrait_creator).to eq('Jane Photographer')
     end
 
     it 'keeps the reviewed portrait when the box is left unticked' do
