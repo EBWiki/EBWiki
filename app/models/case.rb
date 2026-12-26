@@ -102,6 +102,8 @@ class Case < ApplicationRecord
   end
 
   def set_default_avatar_url
+    return if removing_avatar_under_reviewed_portrait?
+
     self.default_avatar_url = avatar.url
     self.portrait_attribution = FriendlyPhotos::Attribution.new
   end
