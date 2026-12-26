@@ -29,10 +29,12 @@
 			      <%= f.hidden_field :reviewed_portrait_seen, value: reviewed_portrait_seen_value(@this_case) %>
 			      <%= f.input :clear_reviewed_portrait, as: :boolean, label: 'Clear this reviewed photo (the case page goes back to the uploaded image or the default icon)' %>
 			      <% if @this_case.avatar? %>
+			        <%= f.hidden_field :avatar_seen, value: avatar_seen_value(@this_case) %>
 			        <%= f.input :remove_avatar, as: :boolean, label: 'Also delete the uploaded image kept underneath the reviewed photo' %>
 			      <% end %>
 		      <% elsif @this_case.avatar? %>
 			      <%= image_tag(@this_case.avatar.medium_avatar.url, :class => "img-responsive case-form-portrait") %>
+			      <%= f.hidden_field :avatar_seen, value: avatar_seen_value(@this_case) %>
 			      <%= f.input :remove_avatar, as: :boolean, label: 'Remove current image' %>
 			    <% else %>
 				    <%= image_tag('default-user-icon.png', :size => "150x150", :class => "img-responsive") %>

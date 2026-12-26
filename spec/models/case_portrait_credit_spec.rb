@@ -97,7 +97,8 @@ RSpec.describe Case, 'clearing a reviewed portrait' do
       portrait_license: 'CC BY 4.0'
     )
 
-    expect(this_case.reload.update(remove_avatar: '1', clear_reviewed_portrait: false)).to be(true)
+    reloaded = this_case.reload
+    expect(reloaded.update(remove_avatar: '1', avatar_seen: reloaded.avatar_token, clear_reviewed_portrait: false)).to be(true)
 
     this_case.reload
     expect(this_case.avatar?).to be(false)
@@ -118,7 +119,7 @@ RSpec.describe Case, 'clearing a reviewed portrait' do
 
     reloaded = this_case.reload
     seen = reloaded.reviewed_portrait_token
-    expect(reloaded.update(remove_avatar: '1', clear_reviewed_portrait: '1', reviewed_portrait_seen: seen)).to be(true)
+    expect(reloaded.update(remove_avatar: '1', avatar_seen: reloaded.avatar_token, clear_reviewed_portrait: '1', reviewed_portrait_seen: seen)).to be(true)
 
     this_case.reload
     expect(this_case.avatar?).to be(false)
@@ -144,5 +145,55 @@ RSpec.describe Case, 'clearing a reviewed portrait' do
     this_case.update!(default_avatar_url: portrait)
 
     expect(this_case.reload.default_avatar_url).to eq(portrait)
+  end
+
+  describe 'stale uploaded image removal guard' do
+    let(:first_upload) do
+      Rack::Test::UploadedFile.new(
+        Rails.root.join('app/assets/images/editcase.png'), 'image/png'
+      )
+    end
+    let(:replacement_upload) do
+      Rack::Test::UploadedFile.new(
+        Rails.root.join('app/assets/images/help_icon.png'), 'image/png'
+      )
+    end
+
+    it 'refuses to remove an uploaded image replaced after the form was opened' do
+      this_case.update!(avatar: first_upload)
+      stale = Case.find(this_case.id)
+      seen_avatar = stale.avatar_token
+
+      this_case.update!(avatar: replacement_upload)
+
+      expect(stale.update(remove_avatar: '1', avatar_seen: seen_avatar)).to be(false)
+      expect(stale.errors[:base]).to include(PortraitCredit::STALE_AVATAR_ERROR)
+      expect(ActiveModel::Type::Boolean.new.cast(stale.remove_avatar)).to be(false)
+      expect(this_case.reload.avatar?).to be(true)
+      expect(this_case.avatar_identifier).to eq('help_icon.png')
+    end
+
+    it 'refuses to remove an uploaded image when avatar_seen is blank' do
+      this_case.update!(avatar: first_upload)
+
+      expect(this_case.reload.update(remove_avatar: '1', avatar_seen: '')).to be(false)
+      expect(this_case.errors[:base]).to include(PortraitCredit::STALE_AVATAR_ERROR)
+      expect(this_case.reload.avatar?).to be(true)
+    end
+
+    it 'refuses to remove an uploaded image re-uploaded with the same filename', :versioning do
+      this_case.update!(avatar: first_upload)
+      stale = Case.find(this_case.id)
+      seen_avatar = stale.avatar_token
+
+      same_name_upload = Rack::Test::UploadedFile.new(
+        Rails.root.join('app/assets/images/editcase.png'), 'image/png'
+      )
+      this_case.update!(avatar: same_name_upload)
+
+      expect(stale.update(remove_avatar: '1', avatar_seen: seen_avatar)).to be(false)
+      expect(stale.errors[:base]).to include(PortraitCredit::STALE_AVATAR_ERROR)
+      expect(this_case.reload.avatar?).to be(true)
+    end
   end
 end

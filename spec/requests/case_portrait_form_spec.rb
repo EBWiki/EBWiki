@@ -168,7 +168,9 @@ RSpec.describe 'Case edit form portrait' do
       this_case.update!(avatar: upload)
       this_case.update_columns(default_avatar_url: portrait, portrait_creator: 'Jane Photographer')
 
-      updated = clear('0', extra: { remove_avatar: '1', summary: 'Removed old upload' })
+      get edit_case_path(this_case)
+      avatar_seen = form.at_css('input[type=hidden][name="case[avatar_seen]"]')['value']
+      updated = clear('0', extra: { remove_avatar: '1', avatar_seen:, summary: 'Removed old upload' })
 
       expect(response).to be_redirect
       expect(updated.avatar?).to be(false)
@@ -181,6 +183,92 @@ RSpec.describe 'Case edit form portrait' do
 
       expect(kept.default_avatar_url).to eq(portrait)
       expect(kept.portrait_creator).to eq('Jane Photographer')
+    end
+
+    it 'keeps a blank reviewed_portrait_seen blank across a validation failure so retry still refuses to clear' do
+      clear('1', seen: '', extra: { summary: '' })
+      expect(response).to have_http_status(:ok)
+
+      hidden_seen = form.at_css('input[type=hidden][name="case[reviewed_portrait_seen]"]')['value']
+      expect(hidden_seen).to eq('')
+
+      kept = clear('1', seen: hidden_seen, extra: { summary: 'Retrying after validation error' })
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('The reviewed photo changed after this form was opened')
+      expect(kept.default_avatar_url).to eq(portrait)
+    end
+
+    it 'keeps a newer uploaded image when an older edit form tries to remove the upload' do
+      first_upload = Rack::Test::UploadedFile.new(
+        Rails.root.join('app/assets/images/editcase.png'), 'image/png'
+      )
+      replacement_upload = Rack::Test::UploadedFile.new(
+        Rails.root.join('app/assets/images/help_icon.png'), 'image/png'
+      )
+      this_case.update!(avatar: first_upload)
+      this_case.update_columns(default_avatar_url: portrait, portrait_creator: 'Jane Photographer')
+
+      get edit_case_path(this_case)
+      initial_avatar_seen = form.at_css('input[type=hidden][name="case[avatar_seen]"]')&.[]('value')
+      expect(initial_avatar_seen).to be_present
+
+      this_case.update!(avatar: replacement_upload)
+      this_case.update_columns(default_avatar_url: portrait, portrait_creator: 'Jane Photographer')
+
+      kept = clear('0', extra: { remove_avatar: '1', avatar_seen: initial_avatar_seen, summary: 'Stale remove' })
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('The uploaded image changed after this form was opened')
+      expect(kept.avatar?).to be(true)
+      expect(kept.avatar_identifier).to eq('help_icon.png')
+
+      checkbox = form.at_css('input[type=checkbox][name="case[remove_avatar]"]')
+      expect(checkbox['checked']).to be_nil
+    end
+
+    it 'keeps a newer uploaded image on an upload-only case when an older edit form tries to remove it' do
+      first_upload = Rack::Test::UploadedFile.new(
+        Rails.root.join('app/assets/images/editcase.png'), 'image/png'
+      )
+      replacement_upload = Rack::Test::UploadedFile.new(
+        Rails.root.join('app/assets/images/help_icon.png'), 'image/png'
+      )
+      upload_case = create(:case, avatar: first_upload)
+
+      get edit_case_path(upload_case)
+      initial_avatar_seen = form.at_css('input[type=hidden][name="case[avatar_seen]"]')['value']
+
+      upload_case.update!(avatar: replacement_upload)
+
+      patch case_path(upload_case), params: {
+        case: { remove_avatar: '1', avatar_seen: initial_avatar_seen, summary: 'Stale upload remove' }
+      }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('The uploaded image changed after this form was opened')
+      expect(upload_case.reload.avatar?).to be(true)
+      expect(upload_case.avatar_identifier).to eq('help_icon.png')
+      expect(form.at_css('input[type=checkbox][name="case[remove_avatar]"]')['checked']).to be_nil
+    end
+
+    it 'keeps a blank avatar_seen blank across a validation failure so retry still refuses to remove the upload' do
+      upload = Rack::Test::UploadedFile.new(
+        Rails.root.join('app/assets/images/editcase.png'), 'image/png'
+      )
+      upload_case = create(:case, avatar: upload)
+
+      patch case_path(upload_case), params: {
+        case: { remove_avatar: '1', avatar_seen: '', summary: '' }
+      }
+      expect(response).to have_http_status(:ok)
+
+      hidden_seen = form.at_css('input[type=hidden][name="case[avatar_seen]"]')['value']
+      expect(hidden_seen).to eq('')
+
+      patch case_path(upload_case), params: {
+        case: { remove_avatar: '1', avatar_seen: hidden_seen, summary: 'Retrying after validation error' }
+      }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('The uploaded image changed after this form was opened')
+      expect(upload_case.reload.avatar?).to be(true)
     end
   end
 end

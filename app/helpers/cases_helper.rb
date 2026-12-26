@@ -31,9 +31,17 @@ module CasesHelper
 
   def reviewed_portrait_seen_value(this_case)
     if this_case.clear_reviewed_portrait
-      this_case.reviewed_portrait_seen.presence || this_case.reviewed_portrait_token
+      this_case.reviewed_portrait_seen.to_s
     else
       this_case.reviewed_portrait_token
+    end
+  end
+
+  def avatar_seen_value(this_case)
+    if ActiveModel::Type::Boolean.new.cast(this_case.remove_avatar)
+      this_case.avatar_seen.to_s
+    else
+      this_case.avatar_token
     end
   end
 end
