@@ -28,7 +28,7 @@ module PortraitCredit
 
   STALE_PORTRAIT_ERROR = 'The reviewed photo changed after this form was opened. ' \
                          'Reload the page and try again.'
-  STALE_AVATAR_ERROR = 'The uploaded image changed after this form was opened. ' \
+  STALE_AVATAR_ERROR = 'This case changed after the form was opened, so the image was kept. ' \
                        'Reload the page and try again.'
 
   def clear_reviewed_portrait=(value)
@@ -57,13 +57,15 @@ module PortraitCredit
     Digest::SHA256.hexdigest(JSON.generate(reviewed_portrait_identity_parts(url)))
   end
 
+  # Any save since the form was opened counts as a change. The filename alone can
+  # repeat, and edit history is trimmed, so neither can show a replacement.
   def avatar_token
     return nil if new_record?
 
     identifier = self[:avatar].to_s
     return nil if identifier.blank?
 
-    Digest::SHA256.hexdigest(JSON.generate([identifier, latest_avatar_version_id]))
+    Digest::SHA256.hexdigest(JSON.generate([identifier, updated_at&.utc&.iso8601(6)]))
   end
 
   private
@@ -128,13 +130,5 @@ module PortraitCredit
 
   def latest_reviewed_portrait_version_id
     versions.where('comment LIKE ?', "#{REVIEWED_PORTRAIT_HISTORY_PREFIX}%").maximum(:id).to_i
-  end
-
-  def latest_avatar_version_id
-    versions.where(
-      'object_changes LIKE ? OR object_changes LIKE ?',
-      "avatar:\n%",
-      "%\navatar:\n%"
-    ).maximum(:id).to_i
   end
 end

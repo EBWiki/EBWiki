@@ -217,7 +217,7 @@ RSpec.describe 'Case edit form portrait' do
 
       kept = clear('0', extra: { remove_avatar: '1', avatar_seen: initial_avatar_seen, summary: 'Stale remove' })
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include('The uploaded image changed after this form was opened')
+      expect(response.body).to include('This case changed after the form was opened')
       expect(kept.avatar?).to be(true)
       expect(kept.avatar_identifier).to eq('help_icon.png')
 
@@ -243,7 +243,7 @@ RSpec.describe 'Case edit form portrait' do
         case: { remove_avatar: '1', avatar_seen: initial_avatar_seen, summary: 'Stale upload remove' }
       }
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include('The uploaded image changed after this form was opened')
+      expect(response.body).to include('This case changed after the form was opened')
       expect(upload_case.reload.avatar?).to be(true)
       expect(upload_case.avatar_identifier).to eq('help_icon.png')
       expect(form.at_css('input[type=checkbox][name="case[remove_avatar]"]')['checked']).to be_nil
@@ -267,7 +267,7 @@ RSpec.describe 'Case edit form portrait' do
         case: { remove_avatar: '1', avatar_seen: hidden_seen, summary: 'Retrying after validation error' }
       }
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include('The uploaded image changed after this form was opened')
+      expect(response.body).to include('This case changed after the form was opened')
       expect(upload_case.reload.avatar?).to be(true)
     end
   end
