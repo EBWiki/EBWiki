@@ -62,8 +62,7 @@ module Ebwiki
         require 'bundler'
         specs = Bundler::LockfileParser.new(File.read(lockfile)).specs
         locked = specs.find { |spec| spec.name == 'brakeman' }
-        installed = Gem.loaded_specs['brakeman']
-        return if locked && installed && locked.version == installed.version
+        return if locked && Gem.loaded_specs['brakeman']&.version == locked.version
 
         raise ToolFailedError,
               'Brakeman version differs from the staged lockfile. Run bundle install and retry.'
