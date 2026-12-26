@@ -45,12 +45,31 @@ module Ebwiki
 
       def with_brakeman(app_root = @repo_root)
         require 'brakeman'
+        verify_staged_version!(app_root)
         yield scan_app(app_root)
       rescue LoadError => e
         raise ToolMissingError.new(
           'Brakeman is not available. Run `bundle install` in the repo root.',
           instructions: e.message
         )
+      end
+
+      # A staged lockfile can request a different scanner from the one loaded by Bundler.
+      def verify_staged_version!(app_root)
+        lockfile = File.join(app_root, 'Gemfile.lock')
+        unless File.file?(lockfile)
+          return unless File.exist?(File.join(app_root, 'Gemfile'))
+
+          raise ToolFailedError, 'Missing Gemfile.lock. Stage the lockfile and run bundle install.'
+        end
+        raise ToolFailedError, 'Gemfile.lock must not be a symbolic link.' if File.symlink?(lockfile)
+
+        require 'bundler'
+        locked = Bundler::LockfileParser.new(File.read(lockfile)).specs.find { |spec| spec.name == 'brakeman' }
+        installed = Gem.loaded_specs['brakeman']
+        return if locked && installed && locked.version == installed.version
+
+        raise ToolFailedError, 'Brakeman version differs from the staged lockfile. Run bundle install and retry.'
       end
 
       # Evaluate unfiltered warnings against the validated baseline and ignore file from
@@ -81,7 +100,11 @@ module Ebwiki
       # Without an explicit file Brakeman falls back to ~/.brakeman/config.yml and
       # /etc/brakeman/config.yml, so one person's settings could skip checks.
       def config_file_for(app_root, scratch)
-        tracked = File.join(app_root, 'config', 'brakeman.yml')
+        dir = File.join(app_root, 'config')
+        tracked = File.join(dir, 'brakeman.yml')
+        if File.symlink?(dir) || File.symlink?(tracked) || (File.exist?(tracked) && !File.file?(tracked))
+          raise ToolFailedError, 'Brakeman configuration must be a regular file inside the staged repository.'
+        end
         return tracked if File.file?(tracked)
 
         File.join(scratch, 'brakeman.yml').tap { |empty| File.write(empty, "--- {}\n") }

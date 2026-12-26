@@ -11,11 +11,13 @@ Dir.chdir(repo_root)
 
 $LOAD_PATH.unshift(File.join(repo_root, 'lib'))
 require 'pre-commit'
-require 'plugins/pre_commit/checks/static'
+require 'ebwiki/pre_commit'
+require 'plugins/pre_commit/checks/ci'
 
-# The gem passes silently when a check is not listed, so stop if ours is missing.
-unless PreCommit::Runner.new.list_to_run(:checks).include?(PreCommit::Checks::Static)
-  abort '[pre-commit] The EBWiki static check is not registered; see config/pre_commit.yml.'
+# Keep the gem's built-in CI check registered so a legacy hook stops.
+# The managed launcher runs the shared staged checker directly, exactly once.
+unless PreCommit::Runner.new.list_to_run(:checks).include?(PreCommit::Checks::Ci)
+  abort '[pre-commit] The legacy migration check is not registered; see config/pre_commit.yml.'
 end
 
-exit(PreCommit.run ? 0 : 1)
+exit(Ebwiki::PreCommit::Runner.new(repo_root: repo_root).call ? 0 : 1)

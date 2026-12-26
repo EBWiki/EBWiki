@@ -70,7 +70,7 @@ EBWiki uses the [annotate gem](https://github.com/ctran/annotate_models) in deve
 
 ## Pre-commit Hooks
 
-EBWiki uses the [pre-commit gem](https://github.com/jish/pre-commit) with a single `static` check that runs staged RuboCop and a Brakeman snapshot when security-related paths change. The hook does not boot Rails, run RSpec, or hit the database.
+EBWiki retains the [pre-commit gem](https://github.com/jish/pre-commit)'s built-in `ci` check as a migration guard. A legacy gem-installed hook refuses commits and tells developers to install the new launcher. The managed launcher runs the shared staged RuboCop and Brakeman checks exactly once when applicable. The hook does not boot Rails, run RSpec, or hit the database.
 
 Install the hook once per clone (repo-local, idempotent):
 
@@ -92,9 +92,9 @@ Run static checks plus the full RSpec suite locally (CI still runs the authorita
 bundle exec rake pre_commit:full
 ```
 
-Both scanners run in a temporary copy of the index written by `git checkout-index`, so unstaged edits are never read and a file Git cannot read stops the commit. Changing `.rubocop.yml`, `.rubocop_todo.yml`, `Gemfile`, or `Gemfile.lock` triggers a full-tree RuboCop pass. The hook runs Bundler frozen with auto-install off, so run `bundle install` yourself after changing the `Gemfile`. It ignores personal and system Brakeman settings. Brakeman runs when Ruby files under `app/`, `config/`, `lib/` or `db/migrate/`, view templates under `app/views/`, `Gemfile`, `Gemfile.lock`, or Brakeman config change. Commits that only change Markdown or license files skip both.
+Both scanners run in a temporary copy of the raw index blobs read by `git cat-file --batch`, so unstaged edits are never read and a file Git cannot read stops the commit. Changing `.rubocop.yml`, `.rubocop_todo.yml`, `Gemfile`, or `Gemfile.lock` triggers a full-tree RuboCop pass. The hook runs Bundler frozen with auto-install off, so run `bundle install` yourself after changing the `Gemfile`. It ignores personal and system Brakeman settings, rejects symbolic links in the optional Brakeman config, and blocks when the staged lockfile requests a different Brakeman version than the one loaded. Brakeman runs when Ruby files under `app/`, `config/`, `lib/` or `db/migrate/`, view templates under `app/views/`, `Gemfile`, `Gemfile.lock`, or Brakeman config change. Commits that only change Markdown or license files skip both.
 
-The installer replaces its own hook and unedited copies of the hooks written by `pre-commit install`. It leaves any other hook alone and says so.
+After updating from the old hook, run `script/install-pre-commit` before committing. A legacy-hook refusal is expected until this is done. The installer replaces its own hook and unedited copies of the hooks written by `pre-commit install`. It leaves any other hook alone and says so.
 
 Uncovered in the hook: JavaScript, CSS/SCSS, CoffeeScript, Slim, and ERB (legacy ESLint/CSSLint configs are not wired to npm scripts).
 

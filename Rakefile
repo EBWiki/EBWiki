@@ -27,8 +27,10 @@ namespace :pre_commit do
     Rake::Task['spec'].invoke
   end
 
-  desc 'Legacy alias: runs static checks only (no longer boots Brakeman/RuboCop via Rails).'
-  task ci: [:static]
+  desc 'Reject legacy hooks until the repository launcher is installed.'
+  task :ci do
+    abort '[pre-commit] Legacy hook is not supported. Run script/install-pre-commit, then retry the commit.'
+  end
 end
 
 ENV['NEWRELIC_AGENT_ENABLED'] = 'false'

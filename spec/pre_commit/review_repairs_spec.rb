@@ -22,6 +22,7 @@ RSpec.describe 'GKT-1499 review repairs' do
     FileUtils.cp(workspace.join('bin/ebwiki-pre-commit'), File.join(root, 'bin/ebwiki-pre-commit'))
     FileUtils.mkdir_p(File.join(root, 'config'))
     FileUtils.cp(workspace.join('config/pre_commit.yml'), File.join(root, 'config/pre_commit.yml'))
+    FileUtils.cp(workspace.join('Rakefile'), File.join(root, 'Rakefile'))
     FileUtils.mkdir_p(File.join(root, 'script'))
     FileUtils.cp(workspace.join('script/install-pre-commit'), File.join(root, 'script/install-pre-commit'))
     FileUtils.chmod(0o755, File.join(root, 'bin/ebwiki-pre-commit'))
@@ -29,7 +30,7 @@ RSpec.describe 'GKT-1499 review repairs' do
   end
 
   describe 'installed hook and config/pre_commit.yml' do
-    it 'runs only :static and ignores unstaged console.log in JavaScript' do
+    it 'runs the managed staged checker and ignores unstaged console.log in JavaScript' do
       with_pre_commit_repo do |root|
         copy_hook_runtime(root)
         expect(system('bash', File.join(root, 'script/install-pre-commit'), chdir: root)).to be(true)
@@ -39,6 +40,23 @@ RSpec.describe 'GKT-1499 review repairs' do
 
         stdout, stderr, status = Open3.capture3(File.join(root, '.git/hooks/pre-commit'), chdir: root)
         expect(status.success?).to be(true), "hook failed: #{stdout}\n#{stderr}"
+      end
+    end
+
+    it 'blocks the real legacy hook, then migrates it and checks the staged content' do
+      with_pre_commit_repo do |root|
+        copy_hook_runtime(root)
+        expect(system('bundle', 'exec', 'pre-commit', 'install', chdir: root)).to be(true)
+        stage_file(root, 'dirty.rb', "# frozen_string_literal: true\nx=1\n")
+        out, err, status = Open3.capture3('git', 'commit', '-m', 'unsafe', chdir: root)
+        expect(status.success?).to be(false)
+        expect(out + err).to include('script/install-pre-commit')
+
+        expect(system('bash', File.join(root, 'script/install-pre-commit'), chdir: root)).to be(true)
+        out, err, status = Open3.capture3('git', 'commit', '-m', 'unsafe', chdir: root)
+        expect(status.success?).to be(false), "hook unexpectedly passed: #{out}\n#{err}"
+        stage_file(root, 'dirty.rb', "# frozen_string_literal: true\nx = 1\nputs x\n")
+        expect(system('git', 'commit', '-m', 'clean', chdir: root)).to be(true)
       end
     end
 
@@ -122,6 +140,37 @@ RSpec.describe 'GKT-1499 review repairs' do
   end
 
   describe 'Brakeman policy validation and alternate ignore_file protection' do
+    it 'rejects a staged Brakeman lockfile that disagrees with the loaded scanner' do
+      with_pre_commit_repo do |root|
+        stage_file(root, 'Gemfile.lock', <<~LOCKFILE)
+          GEM
+            remote: https://rubygems.org/
+            specs:
+              brakeman (99.0.0)
+
+          PLATFORMS
+            ruby
+
+          DEPENDENCIES
+            brakeman
+        LOCKFILE
+        stage_file(root, 'app/models/widget.rb', clean_ruby)
+        staged = Ebwiki::PreCommit::StagedChanges.new(repo_root: root)
+        runner = Ebwiki::PreCommit::BrakemanRunner.new(repo_root: root)
+        expect { runner.run(staged: staged) }.to raise_error(Ebwiki::PreCommit::ToolFailedError, /version differs/)
+      end
+    end
+
+    it 'rejects a symlinked scanner configuration before scanning' do
+      with_pre_commit_repo do |root|
+        write_file(root, 'external.yml', "--- {}\n")
+        File.symlink(File.join(root, 'external.yml'), File.join(root, 'config/brakeman.yml'))
+        run_git(root, 'add', 'config/brakeman.yml')
+        expect(run_static(root)).to be(false)
+        expect(messages.flatten.join("\n")).to include('Brakeman configuration must be a regular file')
+      end
+    end
+
     it 'blocks before scanning when config/brakeman.ignore is missing or malformed' do
       with_pre_commit_repo do |root|
         run_git(root, 'rm', '-q', 'config/brakeman.ignore')

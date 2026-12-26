@@ -5,6 +5,6 @@
 - :common
 - :rails
 - :rubocop
-- :ci
-:checks_add:
 - :static
+:checks_add:
+- :ci
