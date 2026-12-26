@@ -5,13 +5,18 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$ROOT"
 
 GIT_DIR="$(git rev-parse --absolute-git-dir)"
-HOOK_PATH="$(git rev-parse --git-path hooks/pre-commit)"
+GIT_COMMON_DIR="$(git rev-parse --path-format=absolute --git-common-dir)"
+if [[ "$GIT_DIR" != "$GIT_COMMON_DIR" ]] ||
+   [[ "$(git worktree list --porcelain | grep -c '^worktree ')" != 1 ]]; then
+  echo "Refusing to install a shared hook in a linked-worktree repository; use an independent clone." >&2
+  exit 1
+fi
+HOOK_PATH="$(git rev-parse --path-format=absolute --git-path hooks/pre-commit)"
 RESOLVED_HOOK_DIR="$(cd "$(dirname "$HOOK_PATH")" 2>/dev/null && pwd -P || dirname "$HOOK_PATH")"
 LOCAL_HOOK_DIR="$GIT_DIR/hooks"
 MARKER="ebwiki-pre-commit hook"
 
-CONFIGURED_HOOKS_PATH="$(git config --get core.hooksPath 2>/dev/null || true)"
-if [[ -n "$CONFIGURED_HOOKS_PATH" ]] && [[ "$RESOLVED_HOOK_DIR" != "$LOCAL_HOOK_DIR" ]]; then
+if [[ -L "$(dirname "$HOOK_PATH")" ]] || [[ "$RESOLVED_HOOK_DIR" != "$LOCAL_HOOK_DIR" ]]; then
   echo "Refusing to install EBWiki pre-commit hook into shared core.hooksPath ($HOOK_PATH)." >&2
   echo "Set a repo-local hooks path or run static checks manually with: bundle exec ruby bin/ebwiki-pre-commit" >&2
   exit 1
@@ -34,14 +39,14 @@ is_stock_pre_commit_gem_hook() {
 if [[ -L "$HOOK_PATH" ]]; then
   echo "Existing pre-commit hook at $HOOK_PATH is a symbolic link and was left unchanged."
   echo "Run static checks manually with: bundle exec ruby bin/ebwiki-pre-commit"
-  exit 0
+  exit 1
 fi
 
 if [[ -f "$HOOK_PATH" ]]; then
   if ! grep -qxF "# $MARKER" "$HOOK_PATH" && ! is_stock_pre_commit_gem_hook "$HOOK_PATH"; then
     echo "Existing pre-commit hook at $HOOK_PATH was left unchanged."
     echo "Run static checks manually with: bundle exec ruby bin/ebwiki-pre-commit"
-    exit 0
+    exit 1
   fi
 fi
 
@@ -51,6 +56,10 @@ cat > "$HOOK_PATH" <<HOOK_EOF
 # $MARKER
 set -euo pipefail
 cd "\$(git rev-parse --show-toplevel)"
+if [[ "\$(git rev-parse --absolute-git-dir)" != "\$(git rev-parse --path-format=absolute --git-common-dir)" ]]; then
+  echo "[pre-commit] Linked worktrees are unsupported; use an independent clone." >&2
+  exit 1
+fi
 export BUNDLE_FROZEN=true BUNDLE_AUTO_INSTALL=false
 exec bundle exec ruby bin/ebwiki-pre-commit "\$@"
 HOOK_EOF

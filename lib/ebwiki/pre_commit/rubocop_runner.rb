@@ -3,12 +3,14 @@
 require 'bundler'
 require 'open3'
 require_relative 'rubocop_config_resolver'
+require_relative 'rubocop_setup'
 
 module Ebwiki
   module PreCommit
     class RubocopRunner
       # A commit check reads the dependency list; it never installs or rewrites it.
-      BUNDLE_ENV = { 'BUNDLE_FROZEN' => 'true', 'BUNDLE_AUTO_INSTALL' => 'false' }.freeze
+      BUNDLE_ENV = { 'BUNDLE_FROZEN' => 'true', 'BUNDLE_AUTO_INSTALL' => 'false',
+                     'RUBOCOP_OPTS' => nil }.freeze
 
       def initialize(repo_root:, git: GitCommand.new(repo_root: repo_root))
         @repo_root = repo_root
@@ -18,8 +20,9 @@ module Ebwiki
       def run(staged:, logger: ->(*) {})
         return skip(logger, staged.skip_reason_for('RuboCop')) if staged.skip_reason_for('RuboCop')
 
-        require 'rubocop'
         Snapshot.new(repo_root: @repo_root, git: @git).with_staged_app do |root|
+          RubocopSetup.new(root).validate!(staged: staged)
+          require 'rubocop'
           next run_full_tree(logger, root) if full_tree?(root, staged)
 
           run_staged_files(logger, root, staged)

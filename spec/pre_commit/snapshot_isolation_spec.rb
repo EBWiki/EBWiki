@@ -66,12 +66,12 @@ RSpec.describe 'GKT-1499 snapshot and isolation repairs' do
       FileUtils.mkdir_p(File.dirname(hook))
       File.symlink(target, hook)
 
-      expect(system('bash', install, chdir: root, out: File::NULL)).to be(true)
+      expect(system('bash', install, chdir: root, out: File::NULL)).to be(false)
       expect(File.symlink?(hook)).to be(true)
       expect(File.read(target)).to eq("# ebwiki-pre-commit hook\nshared\n")
 
       File.delete(target) # a dangling link must not be written through either
-      expect(system('bash', install, chdir: root, out: File::NULL)).to be(true)
+      expect(system('bash', install, chdir: root, out: File::NULL)).to be(false)
       expect(File.exist?(target)).to be(false)
     end
   end

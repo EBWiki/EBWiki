@@ -68,7 +68,7 @@ RSpec.describe 'GKT-1499 review repairs' do
         File.write(hook, custom)
         FileUtils.chmod(0o755, hook)
 
-        expect(system('bash', File.join(root, 'script/install-pre-commit'), chdir: root)).to be(true)
+        expect(system('bash', File.join(root, 'script/install-pre-commit'), chdir: root)).to be(false)
         expect(File.read(hook)).to eq(custom)
       end
     end
