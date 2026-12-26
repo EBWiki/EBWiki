@@ -26,16 +26,24 @@ RSpec.describe 'Registrations', type: :request do
     end
 
     context 'on failure' do
-      before do
-        post user_registration_path, params: {
-          user: {
-            name: 'Mark Nyon',
-            email: 'here@there.com',
-            password: '12344321',
-            password_confirmation: '123443211',
-            subscribed: 0
+      let(:failed_sign_up) do
+        lambda do
+          post user_registration_path, params: {
+            user: {
+              name: 'Mark Nyon',
+              email: 'here@there.com',
+              password: '12344321',
+              password_confirmation: '123443211',
+              subscribed: 0
+            }
           }
-        }
+        end
+      end
+
+      before { failed_sign_up.call }
+
+      it 'sends no welcome email' do
+        expect { failed_sign_up.call }.not_to(change { ActionMailer::Base.deliveries.size })
       end
 
       it 'displays the registration form successfully' do

@@ -1,0 +1,21 @@
+{
+  "batchcomplete": "",
+  "query": {
+    "pages": {
+      "200": {
+        "pageid": 200,
+        "title": "File:County_archive.jpg",
+        "imageinfo": [
+          {
+            "url": "https://upload.wikimedia.org/wikipedia/commons/b/bc/County_archive.jpg",
+            "mime": "image/jpeg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:County_archive.jpg",
+            "extmetadata": {
+              "LicenseShortName": { "value": "Public domain" }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -14,6 +14,18 @@ RSpec.describe UserMailerHelper, type: :helper do
                                                         ENV['MAILCHIMP_LINK']))
   end
 
+  describe 'subscriber_call_to_action' do
+    it 'leaves the link out when no newsletter link is set' do
+      allow(ENV).to receive(:fetch).and_call_original
+      allow(ENV).to receive(:fetch).with('MAILCHIMP_LINK', nil).and_return(nil)
+
+      expect(subscriber_call_to_action).to eq(
+        'Subscribe to our newsletter as well for periodic general updates ' \
+        'and commentaries on this issue.'
+      )
+    end
+  end
+
   describe 'create_welcome_email_message' do
     it 'generates the message for an unsubscribed user with no followed cases' do
       expected_message = follow_call_to_action + ' ' + subscribe_call_to_action

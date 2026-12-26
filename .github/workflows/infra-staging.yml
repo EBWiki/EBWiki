@@ -16,6 +16,7 @@ on:
       - 'scripts/test/infra-railway-config-test.sh'
       - 'scripts/test/fixtures/**'
       - 'scripts/test/infra-doppler-names-test.sh'
+      - 'scripts/test/infra-backup-receipt-test.sh'
       - 'Dockerfile.railway'
       - 'railway.toml'
       - '.github/workflows/infra-staging.yml'
@@ -46,6 +47,10 @@ jobs:
       - name: Staging OpenTofu plan gate tests
         working-directory: .
         run: ./scripts/test/infra-staging-plan-gate-test.sh
+
+      - name: Backup receipt gate tests
+        working-directory: .
+        run: ./scripts/test/infra-backup-receipt-test.sh
 
       - name: Doppler secret name lint
         working-directory: .

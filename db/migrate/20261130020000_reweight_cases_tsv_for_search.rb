@@ -28,7 +28,7 @@ class ReweightCasesTsvForSearch < ActiveRecord::Migration[8.1]
   def up
     drop_owned_title_trgm_indexes_concurrently
 
-    rewrite_tsv_column(WEIGHTED_TSV_SQL)
+    rewrite_tsv_column(WEIGHTED_TSV_SQL) unless tsv_shape?(:weighted)
 
     ensure_cases_tsv_gin_index
     ensure_plain_title_trgm_index
@@ -37,23 +37,43 @@ class ReweightCasesTsvForSearch < ActiveRecord::Migration[8.1]
   def down
     drop_owned_title_trgm_indexes_concurrently
 
-    rewrite_tsv_column(UNWEIGHTED_TSV_SQL)
+    rewrite_tsv_column(UNWEIGHTED_TSV_SQL) unless tsv_shape?(:unweighted)
 
     ensure_cases_tsv_gin_index
   end
 
   private
 
+  # A retry after a canceled concurrent index build must not rewrite cases.tsv
+  # (an ACCESS EXCLUSIVE heap rewrite) when the column already has the target shape.
+  def tsv_shape?(shape)
+    PgSearchMigrationSupport.cases_tsv_shape(connection) == shape
+  end
+
   def drop_owned_title_trgm_indexes_concurrently
     PgSearchMigrationSupport.drop_owned_cases_gin_trgm_indexes!(self)
   end
 
   def ensure_cases_tsv_gin_index
+    drop_invalid_tsv_index_concurrently
+
     add_index :cases, :tsv,
               using: :gin,
               name: 'index_cases_on_tsv',
               algorithm: :concurrently,
               if_not_exists: true
+  end
+
+  # A canceled CREATE INDEX CONCURRENTLY leaves an invalid index under the same
+  # name. Skipping the column rewrite no longer drops it, and if_not_exists would
+  # keep it, so drop it here and let add_index build a usable one.
+  def drop_invalid_tsv_index_concurrently
+    index_name = 'index_cases_on_tsv'
+    entry = PgSearchMigrationSupport.index_entry_on_cases_table(connection, index_name)
+    return if entry.nil? || entry.valid?
+
+    qualified = PgSearchMigrationSupport.qualified_cases_index_name(connection, index_name)
+    execute "DROP INDEX CONCURRENTLY #{qualified}"
   end
 
   def ensure_plain_title_trgm_index
