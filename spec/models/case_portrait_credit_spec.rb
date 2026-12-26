@@ -183,12 +183,12 @@ RSpec.describe Case, 'clearing a reviewed portrait' do
 
     it 'still refuses after edit history has been trimmed', :versioning do
       this_case.update!(avatar: first_upload)
-      3.times { |i| this_case.update!(city: "Albany #{i}") }
+      3.times { |i| this_case.update!(overview: "Albany #{i}") }
       stale = Case.find(this_case.id)
       seen_avatar = stale.avatar_token
 
       this_case.update!(avatar: first_upload.tap(&:rewind))
-      3.times { |i| this_case.update!(city: "Troy #{i}") }
+      3.times { |i| this_case.update!(overview: "Troy #{i}") }
 
       expect(stale.update(remove_avatar: '1', avatar_seen: seen_avatar)).to be(false)
       expect(stale.errors[:base]).to include(PortraitCredit::STALE_AVATAR_ERROR)
