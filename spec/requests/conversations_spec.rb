@@ -146,6 +146,26 @@ RSpec.describe 'Conversations', type: :request do
       end
     end
 
+    context 'when the reply cannot be saved' do
+      before { sign_in user }
+
+      it 'says a blank reply cannot be sent' do
+        post "/conversations/#{conversation.id}/reply", params: { message: { body: '   ' } }
+
+        expect(flash[:alert]).to eq 'Reply cannot be blank.'
+        expect(flash[:notice]).to be_nil
+        expect(conversation.count_messages).to eq 1
+      end
+
+      it 'does not claim success for a reply that is too long' do
+        post "/conversations/#{conversation.id}/reply", params: { message: { body: 'a' * 32_001 } }
+
+        expect(flash[:alert]).to include('too long')
+        expect(flash[:notice]).to be_nil
+        expect(conversation.count_messages).to eq 1
+      end
+    end
+
     context 'when not authenticated' do
       before { post "/conversations/#{conversation.id}/reply" }
 
