@@ -8,7 +8,7 @@ module Users
     def create
       if verify_recaptcha
         super
-        OnboardUser.call(resource)
+        OnboardUser.call(resource) if resource.persisted?
       else
         redirect_to '/users/sign_up'
       end

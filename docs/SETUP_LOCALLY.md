@@ -2,8 +2,8 @@ This guide will explain the process of setting up a local development environmen
 
 # Table of Contents
 - [Prerequisites](#prerequisites)
-- [Set Up](#setup)
-- [Browse the Local Site](#browse)
+- [Set Up](#set-up)
+- [Browse the Local Site](#browse-the-local-site)
 - [Finish](#finish)
 
 ## Prerequisites

@@ -7,9 +7,12 @@ module UserMailerHelper
 
   def subscriber_call_to_action
     subscriber_link_copy = 'Subscribe to our newsletter as well'
-    subscriber_link = ActionController::Base.helpers.link_to(
-      subscriber_link_copy, ENV.fetch('MAILCHIMP_LINK', nil)
-    )
+    newsletter_url = ENV.fetch('MAILCHIMP_LINK', nil).presence
+    subscriber_link = if newsletter_url
+                        ActionController::Base.helpers.link_to(subscriber_link_copy, newsletter_url)
+                      else
+                        subscriber_link_copy
+                      end
     "#{subscriber_link} for periodic general updates and commentaries on this issue."
   end
 

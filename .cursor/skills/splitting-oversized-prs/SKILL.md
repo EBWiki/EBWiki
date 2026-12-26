@@ -1,6 +1,6 @@
 ---
 name: splitting-oversized-prs
-description: Use when a branch, working tree, or draft PR mixes unrelated concerns, crosses a large file count, or is too large to review in one pass — including hygiene plus UI, library extract plus views, or a landing PR that is no longer one named change.
+description: Use when a branch, working tree, or pull request mixes unrelated concerns, crosses a large file count, or is too large to review in one pass, including hygiene plus UI, library extract plus views, or a landing PR that is no longer one named change.
 ---
 
 # Splitting Oversized PRs

@@ -11,22 +11,25 @@ class ConversationsController < ApplicationController
   end
 
   def new
-    @other_users = User.where.not(id: current_user.id).pluck(:name, :id)
+    @other_users = other_users
   end
 
   def create
-    recipients = User.where(id: conversation_params[:recipients])
-    conversation = current_user
-                   .send_message(recipients,
-                                 conversation_params[:body],
-                                 conversation_params[:subject])
-                   .conversation
-    flash[:success] = 'Your message was successfully sent!'
-    redirect_to conversation_path(conversation)
+    receipt = send_new_message
+    if receipt.persisted?
+      flash[:success] = 'Your message was successfully sent!'
+      redirect_to conversation_path(receipt.conversation)
+    else
+      render_unsent(receipt.notification) # receipt.message stays nil until saved
+    end
   end
 
   def reply
-    current_user.reply_to_conversation(conversation, message_params[:body])
+    return reject_reply('Reply cannot be blank.') if message_params[:body].blank?
+
+    receipt = current_user.reply_to_conversation(conversation, message_params[:body])
+    return reject_unsaved(receipt) unless receipt.persisted?
+
     flash[:notice] = 'Your reply message was successfully sent!'
     redirect_to conversation_path(conversation)
   end
@@ -50,6 +53,33 @@ class ConversationsController < ApplicationController
   end
 
   private
+
+  def other_users
+    User.where.not(id: current_user.id).pluck(:name, :id)
+  end
+
+  def reject_reply(reason)
+    redirect_to conversation_path(conversation), alert: reason
+  end
+
+  def reject_unsaved(receipt)
+    reject_reply(receipt.notification.errors.full_messages.to_sentence)
+  end
+
+  def send_new_message
+    recipients = User.where(id: conversation_params[:recipients])
+    current_user.send_message(recipients, conversation_params[:body], conversation_params[:subject])
+  end
+
+  # Mailboxer puts the subject error on the conversation and reports only
+  # "Conversation is invalid" on the message itself.
+  def render_unsent(message)
+    errors = message.conversation.errors.full_messages + message.errors.full_messages
+    @other_users = other_users
+    @draft = conversation_params
+    flash.now[:alert] = errors.excluding('Conversation is invalid').to_sentence
+    render :new, status: :unprocessable_content
+  end
 
   def mailbox
     @mailbox ||= current_user.mailbox
