@@ -1545,4 +1545,4 @@
       return _;
     });
   }
-}.call(this));
+}.call(globalThis));

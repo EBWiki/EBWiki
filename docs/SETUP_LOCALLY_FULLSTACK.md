@@ -135,6 +135,8 @@ If for some reason you need the ability to upload photos and store them in S3 in
 ## Finish
 Now, everything should be completely set up!  Run the app locally on your computer using the following command:
 
-`rails s`
+`bin/dev`
+
+`bin/dev` starts the web server and a watcher that builds the stylesheets (it installs the `foreman` gem if it is missing). The compiled files in `app/assets/builds/` are not committed. If you start the server with `rails s` instead, run `bin/rails dartsass:build` first: with no compiled stylesheet, pages fail with `The asset 'application.css' was not found in the load path`. Run it again after editing any `.scss` file, or your change will not show.
 
 You should be to view and interact with the site on http://localhost:3000.  Now you're ready to get start contributing!

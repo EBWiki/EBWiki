@@ -3,7 +3,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: font-url("barlow/barlow-latin-400-normal.woff2") format("woff2");
+  src: url("barlow/barlow-latin-400-normal.woff2") format("woff2");
 }
 
 @font-face {
@@ -11,7 +11,7 @@
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: font-url("barlow/barlow-latin-400-italic.woff2") format("woff2");
+  src: url("barlow/barlow-latin-400-italic.woff2") format("woff2");
 }
 
 @font-face {
@@ -19,7 +19,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: font-url("barlow/barlow-latin-600-normal.woff2") format("woff2");
+  src: url("barlow/barlow-latin-600-normal.woff2") format("woff2");
 }
 
 @font-face {
@@ -27,7 +27,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: font-url("barlow/barlow-condensed-latin-600-normal.woff2") format("woff2");
+  src: url("barlow/barlow-condensed-latin-600-normal.woff2") format("woff2");
 }
 
 @font-face {
@@ -35,7 +35,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: font-url("barlow/barlow-condensed-latin-700-normal.woff2") format("woff2");
+  src: url("barlow/barlow-condensed-latin-700-normal.woff2") format("woff2");
 }
 
 @font-face {
