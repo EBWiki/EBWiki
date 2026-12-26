@@ -20,4 +20,9 @@ RSpec.describe 'Inline scripts in views' do
       expect(Rails.root.join("app/javascript/controllers/#{name}_controller.js")).to exist
     end
   end
+
+  it 'no longer loads the retired page scripts' do
+    loaded = %w[app/javascript/application.js config/importmap.rb].map { |path| Rails.root.join(path).read }.join
+    expect(loaded).not_to match(/['"](case_pages|cases|popover|underscore)['"]/)
+  end
 end
