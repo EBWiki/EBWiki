@@ -56,20 +56,28 @@ module Ebwiki
 
       # A staged lockfile can request a different scanner from the one loaded by Bundler.
       def verify_staged_version!(app_root)
-        lockfile = File.join(app_root, 'Gemfile.lock')
-        unless File.file?(lockfile)
-          return unless File.exist?(File.join(app_root, 'Gemfile'))
-
-          raise ToolFailedError, 'Missing Gemfile.lock. Stage the lockfile and run bundle install.'
-        end
-        raise ToolFailedError, 'Gemfile.lock must not be a symbolic link.' if File.symlink?(lockfile)
+        lockfile = verified_lockfile(app_root)
+        return unless lockfile
 
         require 'bundler'
-        locked = Bundler::LockfileParser.new(File.read(lockfile)).specs.find { |spec| spec.name == 'brakeman' }
+        specs = Bundler::LockfileParser.new(File.read(lockfile)).specs
+        locked = specs.find { |spec| spec.name == 'brakeman' }
         installed = Gem.loaded_specs['brakeman']
         return if locked && installed && locked.version == installed.version
 
-        raise ToolFailedError, 'Brakeman version differs from the staged lockfile. Run bundle install and retry.'
+        raise ToolFailedError,
+              'Brakeman version differs from the staged lockfile. Run bundle install and retry.'
+      end
+
+      def verified_lockfile(app_root)
+        lockfile = File.join(app_root, 'Gemfile.lock')
+        if File.symlink?(lockfile)
+          raise ToolFailedError, 'Gemfile.lock must not be a symbolic link.'
+        end
+        return lockfile if File.file?(lockfile)
+        return unless File.exist?(File.join(app_root, 'Gemfile'))
+
+        raise ToolFailedError, 'Missing Gemfile.lock. Stage the lockfile and run bundle install.'
       end
 
       # Evaluate unfiltered warnings against the validated baseline and ignore file from
@@ -102,8 +110,10 @@ module Ebwiki
       def config_file_for(app_root, scratch)
         dir = File.join(app_root, 'config')
         tracked = File.join(dir, 'brakeman.yml')
-        if File.symlink?(dir) || File.symlink?(tracked) || (File.exist?(tracked) && !File.file?(tracked))
-          raise ToolFailedError, 'Brakeman configuration must be a regular file inside the staged repository.'
+        if File.symlink?(dir) || File.symlink?(tracked) ||
+           (File.exist?(tracked) && !File.file?(tracked))
+          raise ToolFailedError,
+                'Brakeman configuration must be a regular file inside the staged repository.'
         end
         return tracked if File.file?(tracked)
 

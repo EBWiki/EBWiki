@@ -28,8 +28,10 @@ namespace :pre_commit do
   end
 
   desc 'Reject legacy hooks until the repository launcher is installed.'
+  # rubocop:disable-next Rails/RakeEnvironment -- migration guard must not boot Rails
   task :ci do
-    abort '[pre-commit] Legacy hook is not supported. Run script/install-pre-commit, then retry the commit.'
+    abort '[pre-commit] Legacy hook is not supported. ' \
+          'Run script/install-pre-commit, then retry the commit.'
   end
 end
 
