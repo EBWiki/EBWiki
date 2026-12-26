@@ -45,7 +45,7 @@ function fakeDocument(elements = {}) {
 
 // Records what the map code asks Leaflet to do.
 function fakeLeaflet({ withClusters = true } = {}) {
-  const calls = { bounds: [], tileLayers: [], markers: [], groups: [], iconOptions: null, mapOptions: [] };
+  const calls = { bounds: [], views: [], tileLayers: [], markers: [], groups: [], iconOptions: null, mapOptions: [] };
 
   const layerGroup = (kind) => {
     const group = { kind, layers: [], addLayer(layer) { this.layers.push(layer); return this; } };
@@ -62,6 +62,7 @@ function fakeLeaflet({ withClusters = true } = {}) {
         container,
         layers: [],
         fitBounds(bounds) { calls.bounds.push(bounds); return this; },
+        setView(center, zoom) { calls.views.push({ center, zoom }); return this; },
         addLayer(layer) { this.layers.push(layer); return this; }
       };
       return map;
@@ -209,6 +210,56 @@ test('CaseMapView falls back to a plain layer when the cluster plugin is missing
 
   assert.equal(leaflet.calls.groups[0].kind, 'plain');
   assert.equal(leaflet.calls.groups[0].layers.length, 1);
+});
+
+test('CaseLocationView centres on the one pin and draws nothing without one', () => {
+  const leaflet = fakeLeaflet();
+  const container = mapContainer();
+  const settings = CaseMap.MapSettings.fromElement(container);
+
+  const map = new CaseMap.CaseLocationView({ leaflet, container, pin: albany, settings, document: fakeDocument() }).render();
+  assert.ok(map);
+  assert.deepEqual(leaflet.calls.views, [{ center: [42.65, -73.75], zoom: 11 }]);
+  assert.equal(container.getAttribute('data-marker-count'), '1');
+
+  const empty = mapContainer();
+  assert.equal(
+    new CaseMap.CaseLocationView({ leaflet, container: empty, pin: null, settings, document: fakeDocument() }).render(),
+    null
+  );
+  assert.equal(empty.getAttribute('data-case-map-state'), null);
+});
+
+test('CaseLocationView leaves the mouse wheel to scroll the page and keeps the zoom buttons', () => {
+  const leaflet = fakeLeaflet();
+  const container = mapContainer();
+  const settings = CaseMap.MapSettings.fromElement(container);
+
+  new CaseMap.CaseLocationView({ leaflet, container, pin: albany, settings, document: fakeDocument() }).render();
+
+  assert.deepEqual(leaflet.calls.mapOptions, [{
+    scrollWheelZoom: false,
+    zoomControl: true,
+    dragging: true,
+    touchZoom: false,
+    maxBounds: [[-90, -180], [90, 180]],
+    maxBoundsViscosity: 1
+  }]);
+});
+
+test('CaseLocationView leaves touch swipes to scroll the page on any touch screen', () => {
+  const coarse = { matchMedia: (query) => ({ matches: query === '(any-pointer: coarse)' }) };
+  for (const [Browser, defaultView] of [[{}, coarse], [{ mobile: true }, undefined]]) {
+    const leaflet = Object.assign(fakeLeaflet(), { Browser });
+    const page = Object.assign(fakeDocument(), { defaultView });
+    const container = mapContainer();
+    const settings = CaseMap.MapSettings.fromElement(container);
+
+    new CaseMap.CaseLocationView({ leaflet, container, pin: albany, settings, document: page }).render();
+
+    assert.equal(leaflet.calls.mapOptions[0].dragging, false);
+    assert.equal(leaflet.calls.mapOptions[0].touchZoom, false);
+  }
 });
 
 test('CaseMapView keeps Leaflet\'s wheel zoom on the full map page', () => {
@@ -364,18 +415,23 @@ test('KeyboardPopupFocus does nothing when the popup has no case link', () => {
   assert.equal(popupElement.listeners.keydown, undefined);
 });
 
-test('boot draws every case map in the page', () => {
+test('boot draws every case map and case location map in the page', () => {
   const leaflet = fakeLeaflet();
   const fullMap = mapContainer();
+  const locationMap = mapContainer({ 'data-case-pin': JSON.stringify(houston) });
+  const brokenLocationMap = mapContainer({ 'data-case-pin': '{broken' });
   const doc = fakeDocument({
     '[data-case-map]': [fullMap],
+    '[data-case-location-map]': [locationMap, brokenLocationMap],
     'script[data-case-map-pins]': [pinsScript([albany, houston])]
   });
 
   const maps = CaseMap.boot(doc, leaflet);
 
-  assert.equal(maps.length, 1);
+  assert.equal(maps.length, 2);
   assert.equal(fullMap.getAttribute('data-marker-count'), '2');
+  assert.equal(locationMap.getAttribute('data-marker-count'), '1');
+  assert.equal(brokenLocationMap.getAttribute('data-case-map-state'), null);
 });
 
 test('boot does nothing when Leaflet did not load', () => {
