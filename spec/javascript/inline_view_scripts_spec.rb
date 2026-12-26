@@ -13,8 +13,16 @@ RSpec.describe 'Inline scripts in views' do
     end
   end
 
-  it 'loads the case page handlers through the import map' do
-    expect(Rails.root.join('config/importmap.rb').read).to include("pin 'case_pages'")
-    expect(Rails.root.join('app/javascript/application.js').read).to include('import "case_pages"')
+  it 'loads the case page handlers as Stimulus controllers through the import map' do
+    expect(Rails.root.join('config/importmap.rb').read).to include("pin_all_from 'app/javascript/controllers'")
+    expect(Rails.root.join('app/javascript/application.js').read).to include('import "controllers"')
+    %w[blurb_counter file_name show_more popover select2].each do |name|
+      expect(Rails.root.join("app/javascript/controllers/#{name}_controller.js")).to exist
+    end
+  end
+
+  it 'no longer loads the retired page scripts' do
+    loaded = %w[app/javascript/application.js config/importmap.rb].map { |path| Rails.root.join(path).read }.join
+    expect(loaded).not_to match(/['"](case_pages|cases|popover|underscore)['"]/)
   end
 end

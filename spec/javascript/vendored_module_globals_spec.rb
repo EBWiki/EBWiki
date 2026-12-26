@@ -18,7 +18,7 @@ RSpec.describe 'Vendored JavaScript loaded through the import map' do
 
   it 'finds the vendored files pinned in the import map' do
     names = pinned_vendor_files.map { |path| path.basename.to_s }
-    expect(names).to include('moment.js', 'underscore.js')
+    expect(names).to include('moment.js')
   end
 
   pinned_vendor_files.each do |path|
@@ -54,10 +54,6 @@ RSpec.describe 'Vendored JavaScript loaded through the import map' do
 
     it 'defines window.moment' do
       expect(global_after_import('moment.js', 'moment')).to eq('function')
-    end
-
-    it 'defines window._' do
-      expect(global_after_import('underscore.js', '_')).to eq('function')
     end
   end
 end
