@@ -6,14 +6,61 @@ require 'json'
 #
 # Apply writes a JSON Lines change log (one {"id", "old_blurb", "new_blurb"}
 # object per line) before it changes any row, and only changes a row whose
-# blurb still matches the value that was scanned. Restore reads that log and
-# puts the old blurb back only where the row still holds the stripped value,
-# so later edits by editors are never overwritten in either direction.
+# blurb still matches the value that was scanned. It never writes over an
+# existing log, and afterwards the log lists only the rows that changed.
+# Restore reads that log and puts the old blurb back only where the row still
+# holds the stripped value. A blurb that would end up blank, or still looking
+# like HTML, is reported for an editor and left as it is.
 module BlurbHtmlStripper
-  TAG_PATTERN = /<[^>]+>/
+  # "<" directly followed by a tag name, or the start of a comment. Plain text
+  # such as "2 < 3" or "<name@example.org>" does not match.
+  TAG_PATTERN = %r{</?[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)?(?=[\s/>])[^<>]*>|<!--}i
 
-  Affected = Struct.new(:record, :original, :stripped, keyword_init: true)
+  class LogExistsError < StandardError; end
+
+  Affected = Struct.new(:record, :original, :stripped, :problem, keyword_init: true)
   LogEntry = Struct.new(:id, :old_blurb, :new_blurb, keyword_init: true)
+
+  # Reading and writing the change log that restore depends on.
+  module ChangeLog
+    # Creates the log and refuses to write over one from an earlier run.
+    def write_log(entries, log_path)
+      FileUtils.mkdir_p(File.dirname(log_path))
+      File.open(log_path, 'wx') { |file| write_rows(file, entries) }
+    rescue Errno::EEXIST
+      raise LogExistsError,
+            "#{log_path} already exists. Choose a new LOG path. Nothing was changed."
+    end
+
+    def replace_log(entries, log_path)
+      partial = "#{log_path}.partial"
+      File.open(partial, 'w') { |file| write_rows(file, entries) }
+      File.rename(partial, log_path)
+    end
+
+    def write_rows(file, entries)
+      entries.each do |entry|
+        row = { id: entry.record.id, old_blurb: entry.original, new_blurb: entry.stripped }
+        file.puts(row.to_json)
+      end
+      file.fsync
+    end
+
+    def read_log(log_path)
+      File.foreach(log_path).filter_map do |line|
+        next if line.strip.empty?
+
+        data = JSON.parse(line)
+        LogEntry.new(
+          id: data.fetch('id'),
+          old_blurb: data.fetch('old_blurb'),
+          new_blurb: data.fetch('new_blurb')
+        )
+      end
+    end
+  end
+
+  extend ChangeLog
 
   module_function
 
@@ -36,16 +83,23 @@ module BlurbHtmlStripper
     Affected.new(
       record: this_case,
       original: blurb,
-      stripped: stripped
+      stripped: stripped,
+      problem: problem_with(stripped)
     )
   end
 
-  def strip_blurb(blurb)
-    stripped = ActionController::Base.helpers.strip_tags(blurb).to_s
-    return '' if stripped.blank?
+  # Why a cleaned blurb must not be written, or nil when it is safe to write.
+  def problem_with(stripped)
+    return 'no text would be left' if stripped.blank?
 
-    max = Case::MAX_BLURB_CHARACTERS
-    stripped.length > max ? stripped[0, max] : stripped
+    'the text left would still look like HTML' if stripped.match?(TAG_PATTERN)
+  end
+
+  # The text without tags, with entities such as &amp; turned back into
+  # characters before the length limit is applied.
+  def strip_blurb(blurb)
+    sanitized = ActionController::Base.helpers.strip_tags(blurb).to_s
+    Nokogiri::HTML5.fragment(sanitized).text[0, Case::MAX_BLURB_CHARACTERS]
   end
 
   def report(affected)
@@ -54,19 +108,40 @@ module BlurbHtmlStripper
       record = entry.record
       lines << "#{record.id} #{record.slug}"
       lines << "  before: #{preview(entry.original)}"
-      lines << "  after:  #{preview(entry.stripped)}"
+      lines << outcome_line(entry)
     end
     lines.join("\n")
+  end
+
+  def outcome_line(entry)
+    return "  left for an editor: #{entry.problem}" if entry.problem
+
+    "  after:  #{preview(entry.stripped)}"
   end
 
   # Writes the change log to log_path, then strips each scanned row that has
   # not changed since the scan. Returns a summary line.
   def apply!(affected, log_path:)
-    write_log(affected, log_path)
-    updated = affected.sum { |entry| persist_stripped_blurb(entry) }
-    skipped = affected.size - updated
-    "Updated #{pluralize_cases(updated)}. Skipped #{pluralize_cases(skipped)} " \
-      "changed since the scan. Change log: #{log_path}"
+    changeable, manual = affected.partition { |entry| entry.problem.nil? }
+    updated = changeable.empty? ? 0 : strip_and_log(changeable, log_path)
+
+    summarize(updated, changeable.size, manual.size, log_path)
+  end
+
+  def summarize(updated, changeable, manual, log_path)
+    summary = "Updated #{pluralize_cases(updated)}. " \
+              "Skipped #{pluralize_cases(changeable - updated)} changed since the scan."
+    summary += " Left #{pluralize_cases(manual)} for an editor." if manual.positive?
+    summary + (changeable.zero? ? ' No change log written.' : " Change log: #{log_path}")
+  end
+
+  # Returns how many rows changed.
+  def strip_and_log(entries, log_path)
+    write_log(entries, log_path)
+    updated = entries.select { |entry| persist_stripped_blurb(entry).positive? }
+    # Keep only the rows that changed, so restore cannot touch a skipped one.
+    replace_log(updated, log_path) if updated.size < entries.size
+    updated.size
   end
 
   def persist_stripped_blurb(entry)
@@ -76,30 +151,6 @@ module BlurbHtmlStripper
   def default_log_path
     stamp = Time.current.strftime('%Y%m%d%H%M%S')
     Rails.root.join("tmp/blurb_html_strip_#{stamp}.jsonl").to_s
-  end
-
-  def write_log(affected, log_path)
-    FileUtils.mkdir_p(File.dirname(log_path))
-    File.open(log_path, 'w') do |file|
-      affected.each do |entry|
-        row = { id: entry.record.id, old_blurb: entry.original, new_blurb: entry.stripped }
-        file.puts(row.to_json)
-      end
-      file.fsync
-    end
-  end
-
-  def read_log(log_path)
-    File.foreach(log_path).filter_map do |line|
-      next if line.strip.empty?
-
-      data = JSON.parse(line)
-      LogEntry.new(
-        id: data.fetch('id'),
-        old_blurb: data.fetch('old_blurb'),
-        new_blurb: data.fetch('new_blurb')
-      )
-    end
   end
 
   def restore_report(entries)

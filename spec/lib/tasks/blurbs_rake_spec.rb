@@ -100,6 +100,63 @@ describe 'cases:strip_blurb_html' do
       output = nil
       expect { output = invoke_task }.not_to(change { blurbs })
       expect(output).to include('Cases with HTML in blurb: 0', 'Updated 0 cases')
+      expect(File.readlines(log_path).size).to eq(2)
+    end
+
+    it 'changes nothing when the change log already exists and there is work to do' do
+      File.write(log_path, "earlier run\n")
+
+      expect { invoke_task }.to raise_error(SystemExit).and output(/already exists/).to_stderr
+      expect(blurbs).to eq(
+        ['Plain text blurb with no tags.', '<p>Hello <b>world</b></p>', '<script>x</script>Summary']
+      )
+      expect(File.read(log_path)).to eq("earlier run\n")
+    end
+
+    it 'leaves a blurb with only tags for an editor' do
+      html_case.update_columns(blurb: '<p> &nbsp; </p>')
+
+      output = invoke_task
+
+      expect(html_case.reload.blurb).to eq('<p> &nbsp; </p>')
+      expect(output).to include('left for an editor: no text would be left')
+      expect(output).to include('Updated 1 case.', 'Left 1 case for an editor.')
+    end
+
+    it 'leaves a blurb whose text would still look like HTML for an editor' do
+      html_case.update_columns(blurb: '<p>&lt;b&gt;Hello&lt;/b&gt;</p>')
+
+      output = invoke_task
+
+      expect(html_case.reload.blurb).to eq('<p>&lt;b&gt;Hello&lt;/b&gt;</p>')
+      expect(output).to include('left for an editor: the text left would still look like HTML')
+    end
+
+    it 'does not treat comparison signs or bracketed addresses as HTML' do
+      html_case.update_columns(blurb: '2 < 3 & 5 > 4')
+      second_html_case.update_columns(blurb: 'Write to <name@example.org>')
+
+      output = invoke_task
+
+      expect(html_case.reload.blurb).to eq('2 < 3 & 5 > 4')
+      expect(second_html_case.reload.blurb).to eq('Write to <name@example.org>')
+      expect(output).to include('Cases with HTML in blurb: 0')
+    end
+
+    it 'stores characters rather than entities' do
+      html_case.update_columns(blurb: '<p>AT&amp;T says 2 &lt; 3</p>')
+
+      invoke_task
+
+      expect(html_case.reload.blurb).to eq('AT&T says 2 < 3')
+    end
+
+    it 'applies the length limit to characters, not to entities' do
+      html_case.update_columns(blurb: "<p>#{'&amp;' * 600}</p>")
+
+      invoke_task
+
+      expect(html_case.reload.blurb).to eq('&' * Case::MAX_BLURB_CHARACTERS)
     end
   end
 
@@ -113,6 +170,18 @@ describe 'cases:strip_blurb_html' do
       expect(html_case.reload.blurb).to eq('Edited by an editor')
       expect(second_html_case.reload.blurb).to eq('xSummary')
       expect(summary).to include('Updated 1 case. Skipped 1 case changed since the scan.')
+    end
+
+    it 'keeps a skipped row out of the log, so restore leaves it alone' do
+      affected = BlurbHtmlStripper.affected_cases
+      # The editor makes the same cleanup by hand after the scan.
+      html_case.update_columns(blurb: 'Hello world')
+
+      BlurbHtmlStripper.apply!(affected, log_path: log_path)
+      BlurbHtmlStripper.restore!(BlurbHtmlStripper.read_log(log_path))
+
+      expect(html_case.reload.blurb).to eq('Hello world')
+      expect(second_html_case.reload.blurb).to eq('<script>x</script>Summary')
     end
   end
 

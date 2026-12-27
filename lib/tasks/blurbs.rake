@@ -11,7 +11,11 @@ namespace :cases do
 
     if ENV['APPLY'] == '1'
       log_path = ENV.fetch('LOG') { BlurbHtmlStripper.default_log_path }
-      puts BlurbHtmlStripper.apply!(affected, log_path: log_path)
+      begin
+        puts BlurbHtmlStripper.apply!(affected, log_path: log_path)
+      rescue BlurbHtmlStripper::LogExistsError => e
+        abort e.message
+      end
     else
       puts 'Dry run only. Set APPLY=1 to write changes.'
     end
