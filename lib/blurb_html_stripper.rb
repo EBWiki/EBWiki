@@ -16,9 +16,18 @@ module BlurbHtmlStripper
   # such as "2 < 3" or "<name@example.org>" does not match.
   TAG_PATTERN = %r{</?[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)?(?=[\s/>])[^<>]*>|<!--}i
 
+  # Tags that separate words on screen. strip_tags drops them without leaving a
+  # space, so one is added around each before stripping. Inline tags are not
+  # listed, so "un<b>believ</b>able" stays one word.
+  BLOCK_TAGS = %w[
+    address article aside blockquote br caption dd div dl dt figcaption figure footer
+    h[1-6] header hr li main nav ol p pre section table tbody td tfoot th thead tr ul
+  ].join('|')
+  BLOCK_TAG_PATTERN = %r{</?(?:#{BLOCK_TAGS})(?=[\s/>])[^<>]*>}i
+
   class LogExistsError < StandardError; end
 
-  Affected = Struct.new(:record, :original, :stripped, :problem, keyword_init: true)
+  Affected = Struct.new(:record, :original, :stripped, :problem, :cut, keyword_init: true)
   LogEntry = Struct.new(:id, :old_blurb, :new_blurb, keyword_init: true)
 
   # Reading and writing the change log that restore depends on.
@@ -78,14 +87,12 @@ module BlurbHtmlStripper
     return if blurb.blank?
     return unless blurb.match?(TAG_PATTERN)
 
-    stripped = strip_blurb(blurb)
+    text = plain_text(blurb)
+    stripped = text[0, Case::MAX_BLURB_CHARACTERS].rstrip
+    cut = text.length > Case::MAX_BLURB_CHARACTERS
 
-    Affected.new(
-      record: this_case,
-      original: blurb,
-      stripped: stripped,
-      problem: problem_with(stripped)
-    )
+    Affected.new(record: this_case, original: blurb, stripped: stripped,
+                 problem: problem_with(stripped), cut: cut)
   end
 
   # Why a cleaned blurb must not be written, or nil when it is safe to write.
@@ -95,11 +102,12 @@ module BlurbHtmlStripper
     'the text left would still look like HTML' if stripped.match?(TAG_PATTERN)
   end
 
-  # The text without tags, with entities such as &amp; turned back into
-  # characters before the length limit is applied.
-  def strip_blurb(blurb)
-    sanitized = ActionController::Base.helpers.strip_tags(blurb).to_s
-    Nokogiri::HTML5.fragment(sanitized).text[0, Case::MAX_BLURB_CHARACTERS]
+  # The text without tags, on one line, with entities such as &amp; turned
+  # back into characters so the length limit counts characters.
+  def plain_text(blurb)
+    spaced = blurb.gsub(BLOCK_TAG_PATTERN, ' \0 ')
+    sanitized = ActionController::Base.helpers.strip_tags(spaced).to_s
+    Nokogiri::HTML5.fragment(sanitized).text.squish
   end
 
   def report(affected)
@@ -116,7 +124,9 @@ module BlurbHtmlStripper
   def outcome_line(entry)
     return "  left for an editor: #{entry.problem}" if entry.problem
 
-    "  after:  #{preview(entry.stripped)}"
+    line = "  after:  #{preview(entry.stripped)}"
+    line += " (cut to #{Case::MAX_BLURB_CHARACTERS} characters)" if entry.cut
+    line
   end
 
   # Writes the change log to log_path, then strips each scanned row that has

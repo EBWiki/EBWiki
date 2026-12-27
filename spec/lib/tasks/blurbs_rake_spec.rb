@@ -69,6 +69,16 @@ describe 'cases:strip_blurb_html' do
     end
   end
 
+  context 'when the cleaned text is over the length limit' do
+    it 'says in the dry run that the text will be cut' do
+      html_case.update_columns(blurb: "<p>#{'a' * 600}</p>")
+
+      output = invoke_task
+
+      expect(output).to include('(cut to 500 characters)')
+    end
+  end
+
   context 'when APPLY=1' do
     around do |example|
       with_env('APPLY' => '1', 'LOG' => log_path) { example.run }
@@ -149,6 +159,24 @@ describe 'cases:strip_blurb_html' do
       invoke_task
 
       expect(html_case.reload.blurb).to eq('AT&T says 2 < 3')
+    end
+
+    it 'keeps words apart where paragraphs, line breaks and lists were' do
+      html_case.update_columns(blurb: '<p>First sentence.</p><p>Second one</p>')
+      second_html_case.update_columns(blurb: 'one<br>two<ul><li>three</li><li>four</li></ul>')
+
+      invoke_task
+
+      expect(html_case.reload.blurb).to eq('First sentence. Second one')
+      expect(second_html_case.reload.blurb).to eq('one two three four')
+    end
+
+    it 'does not split a word at an inline tag' do
+      html_case.update_columns(blurb: '<p>un<b>believ</b>able</p>')
+
+      invoke_task
+
+      expect(html_case.reload.blurb).to eq('unbelievable')
     end
 
     it 'applies the length limit to characters, not to entities' do
