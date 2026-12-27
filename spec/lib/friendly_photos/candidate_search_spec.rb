@@ -116,7 +116,7 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
       )
     )
 
-    expect(hits.map(&:title)).to include('File:County_archive.jpg')
+    expect(hits.map(&:title)).to include('File:Jane_Doe_archive.jpg')
     expect(events).to include(
       hash_including(
         'event' => 'friendly_photos_source_search_failed',
@@ -156,7 +156,7 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     ]
     usable = (1..7).map do |n|
       url = "https://live.staticflickr.com/65535/#{n}_portrait.jpg"
-      openverse_result(url, "Flickr portrait #{n}")
+      openverse_result(url, "Jane Doe Flickr portrait #{n}")
     end
     http = FakeHttp.new do |url, params|
       body_for(base_responses.merge(openverse: { 'results' => unusable + usable }), url, params)
@@ -167,9 +167,59 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     ).call
     openverse = hits.select { |hit| hit.source == 'openverse' }
 
-    expect(openverse.map(&:title)).to eq((1..6).map { |n| "Flickr portrait #{n}" })
+    expect(openverse.map(&:title)).to eq((1..6).map { |n| "Jane Doe Flickr portrait #{n}" })
     openverse_call = http.calls.find { |call| host_name(call[:url]) == 'api.openverse.org' }
     expect(openverse_call[:params][:page_size]).to eq('20')
+  end
+
+  def wikipedia_page(title, file)
+    wikipedia = fixture('wikipedia_pageimages.json')
+    page = wikipedia['query']['pages']['42']
+    page['title'] = title
+    page['fullurl'] = "https://en.wikipedia.org/wiki/#{title.tr(' ', '_')}"
+    page['pageimage'] = file
+    page['original']['source'] = "https://upload.wikimedia.org/wikipedia/commons/1/1a/#{file}"
+    wikipedia
+  end
+
+  it 'leaves out a page that does not name the person' do
+    election = wikipedia_page('2020 Albany mayoral election', 'Albany_city_hall.jpg')
+    hits = search(base_responses.merge(wikipedia: election))
+
+    expect(hits).to be_empty
+  end
+
+  it 'leaves out a page about another person who shares the first name' do
+    other = wikipedia_page('Jane Austen', 'Jane_Austen.jpg')
+    hits = search(base_responses.merge(wikipedia: other))
+
+    expect(hits).to be_empty
+  end
+
+  it 'keeps a page whose title adds a middle name to the full name' do
+    middle = wikipedia_page('Killing of Jane Q. Doe', 'Memorial.jpg')
+    hits = search(base_responses.merge(wikipedia: middle))
+
+    expect(hits.map(&:title)).to eq(['Killing of Jane Q. Doe'])
+  end
+
+  it 'does not take a name that appears only in a description' do
+    commons = same_portrait(description: 'Jane Doe at a rally',
+                            url: 'https://upload.wikimedia.org/wikipedia/commons/2/2b/Rally.jpg')
+    commons['query']['pages']['200']['title'] = 'File:Rally.jpg'
+    commons['query']['pages']['200']['imageinfo'][0]['descriptionurl'] =
+      'https://commons.wikimedia.org/wiki/File:Rally.jpg'
+    hits = search(base_responses.merge(wikipedia: { 'query' => { 'pages' => {} } }, commons: commons))
+
+    expect(hits).to be_empty
+  end
+
+  it 'searches nothing when the name is a single word' do
+    http = FakeHttp.new { |url, params| body_for(base_responses, url, params) }
+    hits = described_class.new(name: 'Jane', http: http, reporter: reporter).call
+
+    expect(hits).to be_empty
+    expect(http.calls).to be_empty
   end
 
   it 'keeps other portraits when Wikipedia itself fails' do
@@ -180,7 +230,7 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
       )
     )
 
-    expect(hits.map(&:title)).to include('File:County_archive.jpg')
+    expect(hits.map(&:title)).to include('File:Jane_Doe_archive.jpg')
     expect(events).to include(
       hash_including(
         'event' => 'friendly_photos_source_search_failed',
@@ -196,7 +246,7 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
       'value' => 'County jail booking photo'
     }
     hits = search(base_responses.merge(wikipedia: { 'query' => { 'pages' => {} } }, commons: commons))
-    booking = hits.find { |hit| hit.title == 'File:County_archive.jpg' }
+    booking = hits.find { |hit| hit.title == 'File:Jane_Doe_archive.jpg' }
 
     expect(booking.likely_mugshot).to be(true)
   end
@@ -208,7 +258,7 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     hits = search(base_responses.merge(wikipedia: wikipedia, commons: commons))
 
     expect(hits.map(&:likely_mugshot)).to eq([false, true])
-    expect(hits.first.title).to eq('File:County_archive.jpg')
+    expect(hits.first.title).to eq('File:Jane_Doe_archive.jpg')
   end
 
   it 'does not borrow Commons rights for a file that Wikipedia hosts itself' do
@@ -294,7 +344,7 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     commons['query']['pages']['200']['imageinfo'][0]['mime'] = 'audio/ogg'
     hits = search(base_responses.merge(wikipedia: { 'query' => { 'pages' => {} } }, commons: commons))
 
-    expect(hits.map(&:title)).not_to include('File:County_archive.jpg')
+    expect(hits.map(&:title)).not_to include('File:Jane_Doe_archive.jpg')
   end
 
   def same_portrait(description: 'Jane Doe', license: 'Public domain', license_url: nil,

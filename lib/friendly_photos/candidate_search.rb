@@ -4,6 +4,7 @@ require_relative 'commons_rights'
 require_relative 'commons_source'
 require_relative 'mugshot'
 require_relative 'openverse_source'
+require_relative 'person_name'
 require_relative 'rights_path'
 require_relative 'source_policy'
 require_relative 'wikipedia_source'
@@ -14,13 +15,15 @@ module FriendlyPhotos
 
     def initialize(name:, http:, reporter:, city: nil)
       @name = name.to_s.strip
+      @person = PersonName.new(@name)
       @city = city.to_s.strip
       @http = http
       @reporter = reporter
     end
 
     def call
-      return [] if @name.empty?
+      # One word, or none, cannot say who a picture shows.
+      return [] if @person.last.nil?
 
       prepare(collect)
     end
@@ -57,9 +60,27 @@ module FriendlyPhotos
 
     def prepare(hits)
       combined = hits.group_by { |hit| file_identity(hit.image_url) }
-                     .filter_map { |_, group| combine(group) }
+                     .filter_map { |_, group| combine(group) if names_person?(group) }
       portraits, flagged = combined.partition { |hit| !hit.likely_mugshot }
       portraits + flagged
+    end
+
+    # A provider's text search also returns pages that only mention the words
+    # searched for, such as an election page or a team page. Keep a picture only
+    # when the person's full name is in the title, page address or file name of
+    # at least one copy of it. A name buried in a description is not enough.
+    def names_person?(group)
+      group.any? do |hit|
+        [hit.title, hit.page_url, hit.image_url.to_s.split('/').last].any? do |text|
+          @person.found_in?(decoded(text))
+        end
+      end
+    end
+
+    def decoded(text)
+      URI.decode_www_form_component(text.to_s.tr('_', ' ')).scrub
+    rescue ArgumentError
+      text.to_s
     end
 
     # Wikipedia and Commons can return the same upload with different utm_*

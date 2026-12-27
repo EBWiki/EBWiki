@@ -69,7 +69,7 @@ RSpec.describe 'Friendly photos', type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).not_to include(%(src="#{portrait}"))
       expect(response.body).to include('Image hidden: this looks like a booking or arrest photo.')
-      expect(response.body.index('File:County_archive.jpg'))
+      expect(response.body.index('File:Jane_Doe_archive.jpg'))
         .to be < response.body.index('Jane Doe booking photo')
     end
 
@@ -117,7 +117,7 @@ RSpec.describe 'Friendly photos', type: :request do
       get case_friendly_photo_path(this_case)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include('File:County_archive.jpg')
+      expect(response.body).to include('File:Jane_Doe_archive.jpg')
       expect(response.body).to include('No rights link available')
     end
   end

@@ -251,3 +251,9 @@ prints Markdown with source and rights links when available. Likely
 booking photos are marked "FLAGGED". Rails blocks writes through Active Record
 while building the list. The report leaves photos unattached. A person applies
 a photo from the case's photo page after checking it.
+
+A picture is listed only when the person's first and last name appear close
+together in its title, page address or file name. A page that only mentions the
+searched words, such as an election or team page, is left out. A case whose
+name is a single word gets no candidates. The case's photo page uses the same
+rule.
