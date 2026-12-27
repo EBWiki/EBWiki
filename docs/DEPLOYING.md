@@ -68,6 +68,7 @@ blocks the new image depends on the platform's treatment of the script's exit
 status.
 
 And with that, we're done!
+
 ## Putting a deployment behind a login (HTTP Basic auth)
 
 Any deployment except staging (see below) can ask visitors for a username and
