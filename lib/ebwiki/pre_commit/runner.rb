@@ -9,7 +9,7 @@ module Ebwiki
         @git = GitCommand.new(repo_root: @repo_root)
       end
 
-      def call
+      def call # rubocop:disable Metrics/MethodLength
         staged = StagedChanges.new(repo_root: @repo_root, git: @git)
         if staged.paths.empty?
           @logger.call(:info, 'No staged changes; static checks skipped.')

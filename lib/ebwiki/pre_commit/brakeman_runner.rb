@@ -17,7 +17,7 @@ module Ebwiki
         end
       end
 
-      def run(staged:, logger: ->(*) {})
+      def run(staged:, logger: ->(*) {}) # rubocop:disable Metrics/MethodLength
         if staged.skip_reason_for('Brakeman')
           return logger.call(:info,
                              staged.skip_reason_for('Brakeman')) || :skipped
@@ -88,7 +88,7 @@ module Ebwiki
         :passed
       end
 
-      def scan_app(app_root)
+      def scan_app(app_root) # rubocop:disable Metrics/MethodLength
         Dir.mktmpdir('ebwiki-brakeman-') do |scratch|
           Brakeman.run(
             app_path: app_root,

@@ -10,7 +10,13 @@ module PreCommitGitRepo
   # Scoped to the block because rails_helper loads this file for the whole Rails suite.
   ISOLATED_GIT_ENV = {
     'GIT_CONFIG_GLOBAL' => File::NULL,
-    'GIT_CONFIG_NOSYSTEM' => '1'
+    'GIT_CONFIG_NOSYSTEM' => '1',
+    # nil removes it: an inherited value would point fixture commands at another repository.
+    'GIT_DIR' => nil,
+    'GIT_WORK_TREE' => nil,
+    'GIT_INDEX_FILE' => nil,
+    'GIT_COMMON_DIR' => nil,
+    'GIT_OBJECT_DIRECTORY' => nil
   }.freeze
 
   def with_pre_commit_repo

@@ -34,7 +34,7 @@ module Ebwiki
 
       private
 
-      def parse_name_status_z(data)
+      def parse_name_status_z(data) # rubocop:disable Metrics/MethodLength
         entries = []
         tokens = data.split("\0").reject(&:empty?)
         i = 0

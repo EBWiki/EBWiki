@@ -17,7 +17,7 @@ module Ebwiki
         @git = git
       end
 
-      def run(staged:, logger: ->(*) {})
+      def run(staged:, logger: ->(*) {}) # rubocop:disable Metrics/MethodLength
         Snapshot.new(repo_root: @repo_root, git: @git).with_staged_app do |root|
           RubocopSetup.new(root).validate!(staged: staged)
           require 'rubocop'

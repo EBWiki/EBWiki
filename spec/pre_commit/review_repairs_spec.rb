@@ -127,14 +127,27 @@ RSpec.describe 'GKT-1499 review repairs' do
       end
     end
 
-    it 'selects the staged Gemfile in snapshot scans and fails clearly when unavailable' do
+    it 'checks the staged lockfile and names the tool that differs from the installed one' do
       with_pre_commit_repo do |root|
         stage_file(root, 'Gemfile', "source 'https://rubygems.org'\ngem 'rubocop', '= 99.99.99'\n")
+        stage_file(root, 'Gemfile.lock', <<~LOCKFILE)
+          GEM
+            remote: https://rubygems.org/
+            specs:
+              rubocop (99.99.99)
+
+          PLATFORMS
+            ruby
+
+          DEPENDENCIES
+            rubocop (= 99.99.99)
+        LOCKFILE
         stage_file(root, 'app.rb', clean_ruby)
         # Restore a different working-tree Gemfile so only the staged snapshot has 99.99.99
         write_file(root, 'Gemfile', "source 'https://rubygems.org'\n")
 
         expect(run_static(root)).to be(false)
+        expect(messages.flatten.join("\n")).to include('RuboCop toolchain differs for rubocop.')
       end
     end
   end

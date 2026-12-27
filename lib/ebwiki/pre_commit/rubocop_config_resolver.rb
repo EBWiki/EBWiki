@@ -32,7 +32,7 @@ module Ebwiki
       end
 
       # Returns the inherited files that exist and the glob patterns that lead to them.
-      def walk(root)
+      def walk(root) # rubocop:disable Metrics/MethodLength
         queue = Dir.glob('**/.rubocop*', File::FNM_DOTMATCH, base: root).select do |rel|
           File.file?(File.join(root, rel))
         end

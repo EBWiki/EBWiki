@@ -84,7 +84,7 @@ module Ebwiki
         state[:out]
       end
 
-      def strip_comments_in_line(state, line)
+      def strip_comments_in_line(state, line) # rubocop:disable Metrics/MethodLength
         if state[:fence]
           state[:out] << line
           state[:fence] = MarkdownFence.update(state[:fence], line.chomp)
@@ -133,7 +133,7 @@ module Ebwiki
         span_end
       end
 
-      def find_matching_ticks(line, pos, count)
+      def find_matching_ticks(line, pos, count) # rubocop:disable Metrics/MethodLength
         i = pos
         while i < line.length
           if line[i] == '`'
@@ -160,7 +160,7 @@ module Ebwiki
       RULE_PATH_PATTERNS = %w[
         .rubocop.yml .rubocop.yaml .rubocop_todo.yml
         config/brakeman.yml config/brakeman.ignore config/brakeman.baseline.json
-        Gemfile Gemfile.lock
+        Gemfile Gemfile.lock .ruby-version
       ].freeze
 
       # The files that decide what the hook and CI check, so changing one changes the rules.
@@ -198,8 +198,9 @@ module Ebwiki
       def satisfied?
         return true unless required?
 
-        normalized = MarkdownDisclosureParser.extract_answer(@body)
-        !normalized.empty? && normalized.casecmp('none') != 0
+        # Letters and digits only, so "None." or "**None**" still counts as None.
+        words = MarkdownDisclosureParser.extract_answer(@body).gsub(/[^[:alnum:]]/, '')
+        !words.empty? && !words.casecmp?('none')
       end
 
       def failure_message

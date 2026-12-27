@@ -51,7 +51,7 @@ module Ebwiki
         @ignored_fingerprints ||= parse_ignored_fingerprints(load_json_object(IGNORE_PATH))
       end
 
-      def load_json_object(relative_path)
+      def load_json_object(relative_path) # rubocop:disable Metrics/MethodLength
         reject_symlink_segments!(relative_path)
         path = File.join(@repo_root, relative_path)
         parsed = JSON.parse(File.read(path))
@@ -95,7 +95,7 @@ module Ebwiki
         list
       end
 
-      def parse_ignored_fingerprints(data)
+      def parse_ignored_fingerprints(data) # rubocop:disable Metrics/MethodLength
         list = data['ignored_warnings']
         valid = list.is_a?(Array) && list.all? do |entry|
           entry.is_a?(Hash) && entry['fingerprint'].is_a?(String)

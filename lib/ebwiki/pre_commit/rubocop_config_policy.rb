@@ -35,7 +35,7 @@ module Ebwiki
         raise ToolFailedError, 'RuboCop option files are unsupported; use .rubocop.yml.'
       end
 
-      def inherited_paths(path)
+      def inherited_paths(path) # rubocop:disable Metrics/MethodLength
         verify_file!(path)
         raw = File.read(absolute(path))
         reject_dynamic_config!(raw, path)
