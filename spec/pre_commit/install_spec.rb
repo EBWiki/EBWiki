@@ -21,6 +21,11 @@ RSpec.describe 'script/install-pre-commit' do
       expect(system('bash', install, chdir: root)).to be(true)
       expect(File.read(hook)).to eq(first)
 
+      edited = "#{first}echo mine\n"
+      File.write(hook, edited)
+      expect(system('bash', install, chdir: root)).to be(false)
+      expect(File.read(hook)).to eq(edited)
+
       File.write(hook, "#!/bin/sh\n/custom/\n")
       expect(system('bash', install, chdir: root)).to be(false)
       expect(File.read(hook)).to include('/custom/')

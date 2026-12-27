@@ -96,9 +96,10 @@ module Ebwiki
             ignore_file: File.join(app_root, BrakemanBaseline::IGNORE_PATH),
             print_report: false,
             min_confidence: 2,
-            exit_on_warn: false,
-            exit_on_error: false,
+            exit_on_warn: false, exit_on_error: false,
             run_all_checks: true,
+            # A staged config/brakeman.yml must not write report or ignore files for the developer.
+            output_files: nil, interactive_ignore: false,
             quiet: true
           )
         end

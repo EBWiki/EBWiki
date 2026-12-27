@@ -171,6 +171,7 @@ module Ebwiki
         lib/ebwiki/pull_request/style_security_disclosure.rb
         lib/plugins/pre_commit/checks/static.rb
         .github/workflows/ci.yml .github/workflows/pr-style-security-disclosure.yml
+        Rakefile
       ].freeze
       POLICY_DIR = 'lib/ebwiki/pre_commit/'
 

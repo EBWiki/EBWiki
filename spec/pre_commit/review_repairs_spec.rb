@@ -167,7 +167,7 @@ RSpec.describe 'GKT-1499 review repairs' do
         File.symlink(File.join(root, 'external.yml'), File.join(root, 'config/brakeman.yml'))
         run_git(root, 'add', 'config/brakeman.yml')
         expect(run_static(root)).to be(false)
-        expect(messages.flatten.join("\n")).to include('Brakeman configuration must be a regular file')
+        expect(messages.flatten.join("\n")).to include('must not be symbolic links')
       end
     end
 
@@ -238,7 +238,7 @@ RSpec.describe 'GKT-1499 review repairs' do
       end
     end
 
-    it 'preserves file-to-symlink transitions in the staged snapshot' do
+    it 'refuses a file that is staged as a symbolic link' do
       with_pre_commit_repo do |root|
         stage_file(root, 'target.txt', "hello\n")
         stage_file(root, 'link.txt', "plain\n")
@@ -248,10 +248,8 @@ RSpec.describe 'GKT-1499 review repairs' do
         File.symlink('target.txt', File.join(root, 'link.txt'))
         run_git(root, 'add', 'link.txt')
 
-        Ebwiki::PreCommit::Snapshot.new(repo_root: root).with_staged_app do |snap|
-          expect(File.symlink?(File.join(snap, 'link.txt'))).to be(true)
-          expect(File.readlink(File.join(snap, 'link.txt'))).to eq('target.txt')
-        end
+        expect { Ebwiki::PreCommit::Snapshot.new(repo_root: root).with_staged_app { nil } }
+          .to raise_error(Ebwiki::PreCommit::ToolFailedError, /symbolic links: "link.txt"/)
       end
     end
   end
@@ -392,16 +390,11 @@ RSpec.describe 'GKT-1499 review repairs' do
 
         stage_file(root, 'bin/helper', "#!/bin/sh\necho ok\n")
         run_git(root, 'update-index', '--chmod=+x', 'bin/helper')
-        File.symlink('README.md', File.join(root, 'README_LINK.md'))
-        run_git(root, 'add', 'README_LINK.md')
-
         Ebwiki::PreCommit::Snapshot.new(repo_root: root).with_staged_app do |snap|
           raw = File.binread(File.join(snap, 'app/models/raw.rb'))
           expect(raw).to eq("# frozen_string_literal: true\n\nx=1\n")
           expect(raw).not_to include("\r\n")
           expect(File.executable?(File.join(snap, 'bin/helper'))).to be(true)
-          expect(File.symlink?(File.join(snap, 'README_LINK.md'))).to be(true)
-          expect(File.readlink(File.join(snap, 'README_LINK.md'))).to eq('README.md')
         end
       end
     end

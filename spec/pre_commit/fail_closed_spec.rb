@@ -45,10 +45,36 @@ RSpec.describe 'GKT-1499 the commit check fails closed' do
           File.symlink(outside, File.join(root, 'shared'))
           run_git(root, 'add', '-A')
 
-          Ebwiki::PreCommit::Snapshot.new(repo_root: root).with_staged_app do |copy|
-            expect(File.symlink?(File.join(copy, 'shared'))).to be(true)
-          end
+          expect { Ebwiki::PreCommit::Snapshot.new(repo_root: root).with_staged_app { nil } }
+            .to raise_error(Ebwiki::PreCommit::ToolFailedError, /must not be symbolic links/)
           expect(File.read(File.join(outside, 'keep.txt'))).to eq('keep')
+        end
+      end
+    end
+
+    it 'refuses a link to a named pipe instead of waiting on it' do
+      with_pre_commit_repo do |root|
+        Dir.mktmpdir('outside-') do |outside|
+          File.mkfifo(File.join(outside, 'pipe'))
+          FileUtils.mkdir_p(File.join(root, 'app/models'))
+          File.symlink(File.join(outside, 'pipe'), File.join(root, 'app/models/waits.rb'))
+          run_git(root, 'add', 'app/models/waits.rb')
+
+          expect { Timeout.timeout(30) { run_static(root) } }.not_to raise_error
+          expect(messages.flatten.join("\n")).to include('must not be symbolic links')
+        end
+      end
+    end
+
+    it 'writes no report files that a staged Brakeman config asks for' do
+      with_pre_commit_repo do |root|
+        Dir.mktmpdir('outside-') do |outside|
+          report = File.join(outside, 'report.json')
+          stage_file(root, 'config/brakeman.yml', "---\n:interactive_ignore: true\n:output_files:\n- #{report}\n")
+          stage_file(root, 'app/models/widget.rb', clean_ruby)
+
+          expect(run_static(root)).to be(true), messages.flatten.join("\n")
+          expect(File.exist?(report)).to be(false)
         end
       end
     end
@@ -222,7 +248,7 @@ RSpec.describe 'GKT-1499 the commit check fails closed' do
     it 'asks for it when the files that enforce the rules change' do
       body = "## Style/security rule changes\n\nNone\n"
       %w[config/pre_commit.yml lib/ebwiki/pre_commit/runner.rb script/install-pre-commit
-         lib/ebwiki/brakeman_gate.rb .github/workflows/ci.yml].each do |path|
+         lib/ebwiki/brakeman_gate.rb .github/workflows/ci.yml Rakefile].each do |path|
         expect(disclosed?(body, [path])).to be(false), path
       end
     end

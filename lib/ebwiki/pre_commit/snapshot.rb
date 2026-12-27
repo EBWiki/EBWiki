@@ -8,7 +8,9 @@ module Ebwiki
   module PreCommit
     # A throwaway directory holding the exact raw bytes staged in the Git index.
     # Reading blobs via `git cat-file --batch` avoids `.gitattributes`, EOL, and smudge conversions
-    # while preserving file modes, symlinks, and isolation inside the temporary directory.
+    # while preserving file modes and isolation inside the temporary directory.
+    # Staged symbolic links are refused: one can point outside the copy, or at a pipe that never
+    # finishes reading.
     class Snapshot
       SYMLINK_MODE = '120000'
       EXECUTABLE_MODE = '100755'
@@ -31,10 +33,9 @@ module Ebwiki
 
       def materialize_index(root)
         entries = index_entries
-        blob_entries = entries.reject { |entry| entry[:mode] == GITLINK_MODE }
-        entries.each do |entry|
-          FileUtils.mkdir_p(safe_dest_path(root, entry[:path])) if entry[:mode] == GITLINK_MODE
-        end
+        refuse_symlink_entries(entries)
+        gitlinks, blob_entries = entries.partition { |entry| entry[:mode] == GITLINK_MODE }
+        gitlinks.each { |entry| FileUtils.mkdir_p(safe_dest_path(root, entry[:path])) }
         return if blob_entries.empty?
 
         stream_blobs(blob_entries) { |entry, content| write_entry(root, entry, content) }
@@ -104,12 +105,8 @@ module Ebwiki
       def write_entry(root, entry, content)
         dest = safe_dest_path(root, entry[:path])
         FileUtils.mkdir_p(File.dirname(dest))
-        if entry[:mode] == SYMLINK_MODE
-          File.symlink(content, dest)
-        else
-          File.binwrite(dest, content)
-          File.chmod(0o755, dest) if entry[:mode] == EXECUTABLE_MODE
-        end
+        File.binwrite(dest, content)
+        File.chmod(0o755, dest) if entry[:mode] == EXECUTABLE_MODE
       end
 
       def safe_dest_path(root, rel_path)
@@ -125,6 +122,14 @@ module Ebwiki
       def unsafe_path?(str)
         str.empty? || str.start_with?('/') ||
           str.split('/', -1).any? { |seg| seg.empty? || seg == '.' || seg == '..' }
+      end
+
+      def refuse_symlink_entries(entries)
+        path = entries.find { |entry| entry[:mode] == SYMLINK_MODE }&.fetch(:path)
+        return unless path
+
+        raise ToolFailedError, "Staged files must not be symbolic links: #{path.inspect}. " \
+                               'Replace it with an ordinary file, stage it, and commit again.'
       end
 
       def refuse_unmerged_entries

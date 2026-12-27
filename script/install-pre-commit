@@ -42,16 +42,9 @@ if [[ -L "$HOOK_PATH" ]]; then
   exit 1
 fi
 
-if [[ -f "$HOOK_PATH" ]]; then
-  if ! grep -qxF "# $MARKER" "$HOOK_PATH" && ! is_stock_pre_commit_gem_hook "$HOOK_PATH"; then
-    echo "Existing pre-commit hook at $HOOK_PATH was left unchanged."
-    echo "Run static checks manually with: bundle exec ruby bin/ebwiki-pre-commit"
-    exit 1
-  fi
-fi
-
-mkdir -p "$(dirname "$HOOK_PATH")"
-cat > "$HOOK_PATH" <<HOOK_EOF
+LAUNCHER="$(mktemp)"
+trap 'rm -f "$LAUNCHER"' EXIT
+cat > "$LAUNCHER" <<HOOK_EOF
 #!/usr/bin/env bash
 # $MARKER
 set -euo pipefail
@@ -63,6 +56,19 @@ fi
 export BUNDLE_FROZEN=true BUNDLE_AUTO_INSTALL=false
 exec bundle exec ruby bin/ebwiki-pre-commit "\$@"
 HOOK_EOF
+
+# Replace only an untouched hook, so lines a developer added are never lost.
+if [[ -f "$HOOK_PATH" ]]; then
+  if ! cmp -s "$LAUNCHER" "$HOOK_PATH" && ! is_stock_pre_commit_gem_hook "$HOOK_PATH"; then
+    echo "Existing pre-commit hook at $HOOK_PATH was left unchanged."
+    echo "To replace it, save any lines of your own, delete the hook and run this script again."
+    echo "Run static checks manually with: bundle exec ruby bin/ebwiki-pre-commit"
+    exit 1
+  fi
+fi
+
+mkdir -p "$(dirname "$HOOK_PATH")"
+cat "$LAUNCHER" > "$HOOK_PATH"
 chmod +x "$HOOK_PATH"
 
 if git config --local --get pre-commit.ruby >/dev/null 2>&1; then
@@ -72,4 +78,4 @@ else
 fi
 
 echo "Installed $HOOK_PATH"
-echo "Re-run this script safely any time; it replaces only EBWiki-managed hooks."
+echo "Re-run this script safely any time; it replaces only untouched hooks."
