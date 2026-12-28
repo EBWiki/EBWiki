@@ -65,7 +65,12 @@ describe 'staging:scrub_users_check' do
   include_context 'rake'
 
   it 'refuses to check an unexpected staging database' do
-    previous = ENV.fetch('STAGING_EXPECTED_POSTGRES_DB', nil)
+    keys = %w[STAGING_EXPECTED_POSTGRES_DB STAGING_EXPECTED_POSTGRES_HOST
+              STAGING_EXPECTED_POSTGRES_PORT PGHOSTADDR PGSERVICE]
+    previous = keys.index_with { |key| ENV.fetch(key, nil) }
+    target = StagingUserScrub.active_database_target(User.connection)
+    keys.each { |key| ENV[key] = nil }
+    ENV['STAGING_EXPECTED_POSTGRES_HOST'] = target[:host]
     ENV['STAGING_EXPECTED_POSTGRES_DB'] = 'a-different-database'
     allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('staging'))
 
@@ -73,6 +78,6 @@ describe 'staging:scrub_users_check' do
       .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
       .and output(/staging database/).to_stderr
   ensure
-    ENV['STAGING_EXPECTED_POSTGRES_DB'] = previous
+    previous&.each { |key, value| ENV[key] = value }
   end
 end
