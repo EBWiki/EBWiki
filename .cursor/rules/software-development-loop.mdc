@@ -25,7 +25,7 @@ No "done", "fixed", or "passing" claim without fresh command output. Ruby: relev
 
 ## Review
 
-Human CODEOWNERS Approve (`@gktreviewer`) is the merge review. CodeRabbit reviews ready pull requests automatically and leaves comments only. Those comments are not an Approve. You may type `@coderabbitai review` for a one-off review, including on a draft. Do not request Factory Droid. Do not request Copilot as an Approver. Do not self-Approve. Evaluate review comments against this codebase before implementing. Use subagents only for independent planned tasks.
+Open pull requests ready for review, not as drafts, after the self-review in `AGENTS.md`. Open a draft only when a maintainer asks for one. Human CODEOWNERS Approve (`@gktreviewer`) is the merge review. CodeRabbit reviews ready pull requests automatically and leaves comments only. Those comments are not an Approve. You may type `@coderabbitai review` for a one-off review, including on a draft if a maintainer asked for one. Do not request Factory Droid. Do not request Copilot as an Approver. Do not self-Approve. Evaluate review comments against this codebase before implementing. Use subagents only for independent planned tasks.
 
 ## Ship
 

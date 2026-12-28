@@ -32,7 +32,9 @@ Do not claim done, fixed, or passing without fresh evidence.
 
 ## Review
 
-Merge Approve is a human in CODEOWNERS (`@gktreviewer`). Cursor implements. CodeRabbit reviews ready pull requests automatically and leaves comments only. Those comments are not an Approve. You may type `@coderabbitai review` for a one-off review, including on a draft. Do not request Factory Droid. Do not request Copilot as an Approver. Do not self-Approve.
+Open pull requests ready for review, not as drafts, after a self-review: RuboCop on touched files, the relevant specs or an exercised UI flow, a secret scan if available, a security self-check, and a plain-language title and body. Open a draft only when a maintainer asks for one.
+
+Merge Approve is a human in CODEOWNERS (`@gktreviewer`). Cursor implements. CodeRabbit reviews ready pull requests automatically and leaves comments only. Those comments are not an Approve. You may type `@coderabbitai review` for a one-off review, including on a draft if a maintainer asked for one. Do not request Factory Droid. Do not request Copilot as an Approver. Do not self-Approve.
 
 Evaluate review comments against this codebase. Implement what is technically right; push back with reasoning when it is not.
 
