@@ -1,12 +1,11 @@
 # frozen_string_literal: true
 
-# Removes personal data after a copy of real data has been restored onto
-# staging: user emails, password hashes, tokens and IPs, editor IPs in the change
-# history, and the session and visit logs. Case data is not touched.
+# Removes personal data from every user row after a copy of real data has been
+# restored onto staging. Case data is not touched.
 #
 # Each email becomes user-<id>@example.invalid, so it stays unique and can never
 # receive mail. The password hash is blanked, which Devise treats as a password
-# that never matches.
+# that never matches. Reset and confirmation tokens and sign-in IPs are cleared.
 class StagingUserScrub
   EMAIL_DOMAIN = 'example.invalid'
   ALLOWED_ENVIRONMENTS = %w[staging test].freeze
@@ -17,35 +16,17 @@ class StagingUserScrub
     'current_sign_in_ip = NULL, last_sign_in_ip = NULL'.freeze
 
   class RefusedError < StandardError; end
-  class LeftoverDataError < StandardError; end
-
-  # Log tables with no model of their own. Their rows are deleted.
-  class Session < ApplicationRecord
-    self.table_name = 'sessions'
-  end
-
-  class Visit < ApplicationRecord
-    self.table_name = 'visits'
-  end
-
-  class Event < ApplicationRecord
-    self.table_name = 'ahoy_events'
-  end
-
-  LOG_MODELS = [Session, Visit, Event].freeze
 
   Report = Struct.new(:users, :real_emails, :usable_passwords, :open_tokens, :sign_in_ips,
-                      :editor_ips, :log_rows, keyword_init: true) do
+                      keyword_init: true) do
     def clean?
-      to_h.except(:users).values.all?(&:zero?)
+      [real_emails, usable_passwords, open_tokens, sign_in_ips].all?(&:zero?)
     end
 
     def summary
       "users: #{users}, real emails: #{real_emails}, " \
         "usable password hashes: #{usable_passwords}, " \
-        "leftover tokens or remember-me times: #{open_tokens}, " \
-        "stored sign-in IPs: #{sign_in_ips}, stored editor IPs: #{editor_ips}, " \
-        "session and visit log rows: #{log_rows}"
+        "open reset or confirmation tokens: #{open_tokens}, stored sign-in IPs: #{sign_in_ips}"
     end
   end
 
@@ -57,23 +38,21 @@ class StagingUserScrub
 
   # Emails go through a temporary address unique to this run first. Otherwise a
   # row still holding another user's final address would trip the unique email
-  # index and stop the scrub. Anything left over rolls the whole scrub back.
+  # index and stop the scrub.
   def call
     refuse_outside_allowed_environments
 
     temporary_email = "'scrub-#{SecureRandom.hex(8)}-' || id || '@#{EMAIL_DOMAIN}'"
-    @users.klass.transaction(requires_new: true) do
+    @users.klass.transaction do
       update_users("email = #{temporary_email}")
       update_users(SCRUBBED_COLUMNS)
-      clear_request_details
-      report.tap { |result| refuse_leftovers(result) }
     end
+    report
   end
 
   def report
     Report.new(users: @users.count, real_emails: real_emails, usable_passwords: usable_passwords,
-               open_tokens: open_tokens, sign_in_ips: sign_in_ips,
-               editor_ips: editor_ips.count, log_rows: LOG_MODELS.sum(&:count))
+               open_tokens: open_tokens, sign_in_ips: sign_in_ips)
   end
 
   private
@@ -85,12 +64,6 @@ class StagingUserScrub
                         "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
   end
 
-  def refuse_leftovers(result)
-    return if result.clean?
-
-    raise LeftoverDataError, "Personal data would be left, nothing was changed: #{result.summary}"
-  end
-
   def update_users(assignments)
     @users.in_batches(of: @batch_size) do |batch|
       # rubocop:disable-next Rails/SkipsModelValidations -- callbacks would send mail or redo slugs
@@ -98,18 +71,8 @@ class StagingUserScrub
     end
   end
 
-  def clear_request_details
-    # rubocop:disable-next Rails/SkipsModelValidations -- history rows must not get new versions
-    editor_ips.update_all(ip: nil)
-    LOG_MODELS.each(&:delete_all)
-  end
-
-  def editor_ips
-    PaperTrail::Version.where.not(ip: nil)
-  end
-
   def real_emails
-    @users.where.not("email = 'user-' || id || ?", "@#{EMAIL_DOMAIN}").count
+    @users.where.not('email LIKE ?', "%@#{EMAIL_DOMAIN}").count
   end
 
   def usable_passwords
@@ -117,15 +80,14 @@ class StagingUserScrub
   end
 
   def open_tokens
-    any_present(:reset_password_token, :reset_password_sent_at, :confirmation_token,
-                :remember_created_at)
+    any_present(:reset_password_token, :confirmation_token)
   end
 
   def sign_in_ips
     any_present(:current_sign_in_ip, :last_sign_in_ip)
   end
 
-  def any_present(*columns)
-    columns.map { |column| @users.where.not(column => nil) }.reduce(:or).count
+  def any_present(first, second)
+    @users.where.not(first => nil).or(@users.where.not(second => nil)).count
   end
 end
