@@ -40,3 +40,11 @@ describe 'staging:scrub_users_check' do
     expect { subject.invoke }.to output(/real emails: 0/).to_stdout
   end
 end
+
+describe 'lib/tasks/staging.rake' do
+  it 'loads before the Rails environment does' do
+    script = "require 'rake'; extend Rake::DSL; load 'lib/tasks/staging.rake'"
+
+    expect(system(RbConfig.ruby, '-Ilib', '-e', script)).to be(true)
+  end
+end

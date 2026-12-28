@@ -15,10 +15,10 @@ RSpec.describe StagingUserScrub do
   let!(:version) do
     PaperTrail::Version.create!(item_type: 'Case', item_id: 1, event: 'update', ip: '203.0.113.9')
   end
-  let!(:visit) do
-    described_class::Visit.create!(id: SecureRandom.uuid, ip: '203.0.113.10',
-                                   user_agent: 'Test browser', referrer: 'https://example.com/from',
-                                   landing_page: 'https://example.com/to')
+  before do
+    described_class::Session.create!(session_id: 'restored-session', data: 'data')
+    described_class::Visit.create!(id: SecureRandom.uuid, ip: '203.0.113.10')
+    described_class::Event.create!(id: SecureRandom.uuid, name: 'view')
   end
 
   describe '#call' do
@@ -53,12 +53,18 @@ RSpec.describe StagingUserScrub do
       expect(version.reload.ip).to be_nil
     end
 
-    it 'clears visit IPs, browser details and addresses' do
+    it 'deletes the session, visit and event rows' do
       described_class.new.call
 
-      columns = %w[ip user_agent referrer landing_page]
+      expect(described_class::LOG_MODELS.sum(&:count)).to eq(0)
+    end
 
-      expect(visit.reload.attributes.values_at(*columns)).to all(be_nil)
+    it 'changes nothing when personal data would be left' do
+      scrub = described_class.new
+      allow(scrub).to receive(:clear_request_details)
+
+      expect { scrub.call }.to raise_error(described_class::LeftoverDataError)
+      expect(user.reload.email).to eq('family@example.com')
     end
 
     it 'keeps public profile fields and the user count' do
@@ -114,8 +120,20 @@ RSpec.describe StagingUserScrub do
       expect(report.open_tokens).to eq(1)
       expect(report.sign_in_ips).to eq(1)
       expect(report.editor_ips).to eq(1)
-      expect(report.visit_details).to eq(1)
+      expect(report.log_rows).to eq(3)
       expect(report).not_to be_clean
+    end
+
+    it 'counts an example.invalid address that is not the scrubbed one' do
+      user.update_column(:email, 'jane.smith@example.invalid')
+
+      expect(described_class.new.report.real_emails).to eq(2)
+    end
+
+    it 'counts a remember-me time on its own' do
+      other_user.update_column(:remember_created_at, Time.current)
+
+      expect(described_class.new.report.open_tokens).to eq(2)
     end
 
     it 'changes nothing' do
@@ -125,8 +143,8 @@ RSpec.describe StagingUserScrub do
     it 'summarizes the counts in one line' do
       expect(described_class.new.report.summary).to eq(
         'users: 2, real emails: 2, usable password hashes: 2, ' \
-        'open reset or confirmation tokens: 1, stored sign-in IPs: 1, ' \
-        'stored editor IPs: 1, visits with IPs or browser details: 1'
+        'leftover tokens or remember-me times: 1, stored sign-in IPs: 1, ' \
+        'stored editor IPs: 1, session and visit log rows: 3'
       )
     end
   end
