@@ -15,7 +15,7 @@ describe 'staging:scrub_users' do
     allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new('production'))
 
     expect { subject.invoke }
-      .to raise_error(SystemExit)
+      .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
       .and output(/Refusing to scrub users in production/).to_stderr
     expect(user.reload.email).to eq('family@example.com')
   end
@@ -28,7 +28,7 @@ describe 'staging:scrub_users_check' do
 
   it 'exits non-zero when personal data remains and changes nothing' do
     expect { subject.invoke }
-      .to raise_error(SystemExit)
+      .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
       .and output(/real emails: 1/).to_stdout
       .and output(/Personal data found/).to_stderr
     expect(user.reload.email).to eq('family@example.com')
@@ -40,10 +40,18 @@ describe 'staging:scrub_users_check' do
     versions.create!(item_type: 'Case', item_id: 1, event: 'update', ip: '198.51.100.4')
 
     expect { subject.invoke }
-      .to raise_error(SystemExit)
+      .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
       .and output(/real emails: 0.*edit-history IPs: 1/).to_stdout
       .and output(/Personal data found/).to_stderr
     expect(versions.first.ip).to eq('198.51.100.4')
+  end
+
+  it 'refuses to check outside staging and test' do
+    allow(Rails).to receive(:env).and_return(ActiveSupport::EnvironmentInquirer.new('production'))
+
+    expect { subject.invoke }
+      .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+      .and output(/Refusing to scrub users in production/).to_stderr
   end
 
   it 'passes after a scrub' do

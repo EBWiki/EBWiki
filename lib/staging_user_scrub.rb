@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'staging_user_scrub/report'
 require_relative 'staging_user_scrub/table_scrub'
 require_relative 'staging_user_scrub/target_guard'
 
@@ -46,21 +47,6 @@ class StagingUserScrub
     TargetGuard.active_target(connection)
   end
 
-  Report = Struct.new(:users, :real_emails, :usable_passwords, :open_tokens, :sign_in_ips,
-                      :other_records, keyword_init: true) do
-    def clean?
-      [real_emails, usable_passwords, open_tokens, sign_in_ips, *other_records.values].all?(&:zero?)
-    end
-
-    def summary
-      ["users: #{users}, real emails: #{real_emails}",
-       "usable password hashes: #{usable_passwords}",
-       "open reset or confirmation tokens: #{open_tokens}",
-       "stored sign-in IPs: #{sign_in_ips}",
-       *other_records.map { |label, count| "#{label}: #{count}" }].join(', ')
-    end
-  end
-
   def initialize(environment: Rails.env, users: User.all, batch_size: 1000,
                  other_tables: OTHER_TABLES)
     @environment = environment.to_s
@@ -78,9 +64,17 @@ class StagingUserScrub
     # requires_new gives the scrub its own savepoint when a caller (or a spec)
     # already holds a transaction, so a failure rolls back every step of it.
     @users.klass.transaction(requires_new: true) do
-      verify_staging_database if Rails.env.staging? || @environment == 'staging'
+      verify_target_on_staging
       scrub_all
     end
+    report
+  end
+
+  # The read-only check has the same guards as the scrub, so a clean result can
+  # never come from some other database than the one that was meant.
+  def check
+    refuse_outside_allowed_environments
+    verify_target_on_staging
     report
   end
 
@@ -109,7 +103,9 @@ class StagingUserScrub
                         "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
   end
 
-  def verify_staging_database
+  def verify_target_on_staging
+    return unless Rails.env.staging? || @environment == 'staging'
+
     self.class.verify_staging_database!(connection: @users.klass.connection)
   end
 

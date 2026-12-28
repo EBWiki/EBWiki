@@ -146,6 +146,10 @@ To check a database without changing it:
 bundle exec rails staging:scrub_users_check
 ```
 
+The check has the same guards as the scrub: it runs only in `staging` or
+`test`, and on staging it stops if the connected database does not match the
+expected target.
+
 After a scrub nobody can sign in with an old password. To review signed-in
 pages, give one admin account a new password with the task in the next section,
 using that account's scrubbed `user-<id>@example.invalid` email.
