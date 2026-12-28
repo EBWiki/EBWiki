@@ -60,3 +60,19 @@ describe 'staging:scrub_users_check' do
     expect { subject.invoke }.to output(/real emails: 0/).to_stdout
   end
 end
+
+describe 'staging:scrub_users_check' do
+  include_context 'rake'
+
+  it 'refuses to check an unexpected staging database' do
+    previous = ENV.fetch('STAGING_EXPECTED_POSTGRES_DB', nil)
+    ENV['STAGING_EXPECTED_POSTGRES_DB'] = 'a-different-database'
+    allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('staging'))
+
+    expect { subject.invoke }
+      .to raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+      .and output(/staging database/).to_stderr
+  ensure
+    ENV['STAGING_EXPECTED_POSTGRES_DB'] = previous
+  end
+end

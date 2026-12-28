@@ -175,7 +175,30 @@ RSpec.describe StagingUserScrub do
       expect(report.usable_passwords).to eq(2)
       expect(report.open_tokens).to eq(1)
       expect(report.sign_in_ips).to eq(1)
+      expect(report.stored_times).to eq(1)
       expect(report).not_to be_clean
+    end
+
+    it 'counts an example.invalid address that is not the scrubbed one' do
+      described_class.new.call
+      user.update_column(:email, 'jane.smith@example.invalid')
+
+      report = described_class.new.report
+
+      expect(report.real_emails).to eq(1)
+      expect(report).not_to be_clean
+    end
+
+    %i[remember_created_at reset_password_sent_at].each do |column|
+      it "is not clean while only #{column} is still stored" do
+        described_class.new.call
+        user.update_column(column, Time.current)
+
+        report = described_class.new.report
+
+        expect(report.stored_times).to eq(1)
+        expect(report).not_to be_clean
+      end
     end
 
     it 'changes nothing' do
@@ -186,6 +209,7 @@ RSpec.describe StagingUserScrub do
       expect(described_class.new.report.summary).to eq(
         'users: 2, real emails: 2, usable password hashes: 2, ' \
         'open reset or confirmation tokens: 1, stored sign-in IPs: 1, ' \
+        'remember-me or reset-request times: 1, ' \
         'visitor IPs, user agents, cities and regions: 0, edit-history IPs: 0, message texts: 0, ' \
         'conversation subjects: 0'
       )

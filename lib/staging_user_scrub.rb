@@ -18,8 +18,9 @@ class StagingUserScrub
   EXPECTED_STAGING_DB_ENV = 'STAGING_EXPECTED_POSTGRES_DB'
   EXPECTED_STAGING_HOST_ENV = 'STAGING_EXPECTED_POSTGRES_HOST'
   EXPECTED_STAGING_PORT_ENV = 'STAGING_EXPECTED_POSTGRES_PORT'
+  SCRUBBED_EMAIL = "'user-' || id || '@#{EMAIL_DOMAIN}'".freeze
   SCRUBBED_COLUMNS =
-    "email = 'user-' || id || '@#{EMAIL_DOMAIN}', encrypted_password = '', " \
+    "email = #{SCRUBBED_EMAIL}, encrypted_password = '', " \
     'reset_password_token = NULL, reset_password_sent_at = NULL, ' \
     'remember_created_at = NULL, confirmation_token = NULL, ' \
     'current_sign_in_ip = NULL, last_sign_in_ip = NULL'.freeze
@@ -81,6 +82,7 @@ class StagingUserScrub
   def report
     Report.new(users: @users.count, real_emails: real_emails, usable_passwords: usable_passwords,
                open_tokens: open_tokens, sign_in_ips: sign_in_ips,
+               stored_times: any_present(:remember_created_at, :reset_password_sent_at),
                other_records: @other_tables.to_h { |table| [table.label, table.leftover] })
   end
 
@@ -117,7 +119,7 @@ class StagingUserScrub
   end
 
   def real_emails
-    @users.where.not('email LIKE ?', "%@#{EMAIL_DOMAIN}").count
+    @users.where("email IS DISTINCT FROM #{SCRUBBED_EMAIL}").count
   end
 
   def usable_passwords
