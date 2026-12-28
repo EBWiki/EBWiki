@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 # Removes personal data from every user row after a copy of real data has been
-# restored onto staging. Case data is not touched.
+# restored onto staging, plus the IP addresses kept in the change history
+# and the visit log. Case data is not touched.
 #
 # Each email becomes user-<id>@example.invalid, so it stays unique and can never
 # receive mail. The password hash is blanked, which Devise treats as a password
@@ -15,18 +16,27 @@ class StagingUserScrub
     'remember_created_at = NULL, confirmation_token = NULL, ' \
     'current_sign_in_ip = NULL, last_sign_in_ip = NULL'.freeze
 
+  VISIT_COLUMNS = %i[ip user_agent referrer landing_page].freeze
+
   class RefusedError < StandardError; end
 
+  # The visits table has no model of its own.
+  class Visit < ApplicationRecord
+    self.table_name = 'visits'
+  end
+
   Report = Struct.new(:users, :real_emails, :usable_passwords, :open_tokens, :sign_in_ips,
-                      keyword_init: true) do
+                      :editor_ips, :visit_details, keyword_init: true) do
     def clean?
-      [real_emails, usable_passwords, open_tokens, sign_in_ips].all?(&:zero?)
+      [real_emails, usable_passwords, open_tokens, sign_in_ips,
+       editor_ips, visit_details].all?(&:zero?)
     end
 
     def summary
       "users: #{users}, real emails: #{real_emails}, " \
         "usable password hashes: #{usable_passwords}, " \
-        "open reset or confirmation tokens: #{open_tokens}, stored sign-in IPs: #{sign_in_ips}"
+        "open reset or confirmation tokens: #{open_tokens}, stored sign-in IPs: #{sign_in_ips}, " \
+        "stored editor IPs: #{editor_ips}, visits with IPs or browser details: #{visit_details}"
     end
   end
 
@@ -46,13 +56,15 @@ class StagingUserScrub
     @users.klass.transaction do
       update_users("email = #{temporary_email}")
       update_users(SCRUBBED_COLUMNS)
+      clear_request_details
     end
     report
   end
 
   def report
     Report.new(users: @users.count, real_emails: real_emails, usable_passwords: usable_passwords,
-               open_tokens: open_tokens, sign_in_ips: sign_in_ips)
+               open_tokens: open_tokens, sign_in_ips: sign_in_ips,
+               editor_ips: editor_ips.count, visit_details: visit_details.count)
   end
 
   private
@@ -69,6 +81,21 @@ class StagingUserScrub
       # rubocop:disable-next Rails/SkipsModelValidations -- callbacks would send mail or redo slugs
       batch.update_all(assignments)
     end
+  end
+
+  def clear_request_details
+    # rubocop:disable-next Rails/SkipsModelValidations -- history rows must not get new versions
+    editor_ips.update_all(ip: nil)
+    # rubocop:disable-next Rails/SkipsModelValidations -- plain column clear on a log table
+    visit_details.update_all(VISIT_COLUMNS.index_with(nil))
+  end
+
+  def editor_ips
+    PaperTrail::Version.where.not(ip: nil)
+  end
+
+  def visit_details
+    VISIT_COLUMNS.map { |column| Visit.where.not(column => nil) }.reduce(:or)
   end
 
   def real_emails
