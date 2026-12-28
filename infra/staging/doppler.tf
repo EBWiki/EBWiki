@@ -23,3 +23,27 @@ resource "doppler_secret" "staging_host" {
   name    = "HOST"
   value   = var.staging_hostname
 }
+
+resource "doppler_secret" "staging_expected_postgres_db" {
+  count   = trimspace(coalesce(var.staging_expected_postgres_db, " ")) != "" ? 1 : 0
+  project = var.doppler_project
+  config  = var.doppler_config
+  name    = "STAGING_EXPECTED_POSTGRES_DB"
+  value   = var.staging_expected_postgres_db
+}
+
+resource "doppler_secret" "staging_expected_postgres_host" {
+  count   = trimspace(coalesce(var.staging_expected_postgres_host, " ")) != "" ? 1 : 0
+  project = var.doppler_project
+  config  = var.doppler_config
+  name    = "STAGING_EXPECTED_POSTGRES_HOST"
+  value   = var.staging_expected_postgres_host
+}
+
+resource "doppler_secret" "staging_expected_postgres_port" {
+  count   = trimspace(coalesce(var.staging_expected_postgres_port, " ")) != "" ? 1 : 0
+  project = var.doppler_project
+  config  = var.doppler_config
+  name    = "STAGING_EXPECTED_POSTGRES_PORT"
+  value   = var.staging_expected_postgres_port
+}

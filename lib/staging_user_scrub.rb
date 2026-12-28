@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require_relative 'staging_user_scrub/report'
 require_relative 'staging_user_scrub/table_scrub'
+require_relative 'staging_user_scrub/target_guard'
 
 # Removes personal data from every user row after a copy of real data has been
 # restored onto staging. Case data is not touched.
@@ -13,8 +15,12 @@ require_relative 'staging_user_scrub/table_scrub'
 class StagingUserScrub
   EMAIL_DOMAIN = 'example.invalid'
   ALLOWED_ENVIRONMENTS = %w[staging test].freeze
+  EXPECTED_STAGING_DB_ENV = 'STAGING_EXPECTED_POSTGRES_DB'
+  EXPECTED_STAGING_HOST_ENV = 'STAGING_EXPECTED_POSTGRES_HOST'
+  EXPECTED_STAGING_PORT_ENV = 'STAGING_EXPECTED_POSTGRES_PORT'
+  SCRUBBED_EMAIL = "'user-' || id || '@#{EMAIL_DOMAIN}'".freeze
   SCRUBBED_COLUMNS =
-    "email = 'user-' || id || '@#{EMAIL_DOMAIN}', encrypted_password = '', " \
+    "email = #{SCRUBBED_EMAIL}, encrypted_password = '', " \
     'reset_password_token = NULL, reset_password_sent_at = NULL, ' \
     'remember_created_at = NULL, confirmation_token = NULL, ' \
     'current_sign_in_ip = NULL, last_sign_in_ip = NULL'.freeze
@@ -34,19 +40,12 @@ class StagingUserScrub
 
   class RefusedError < StandardError; end
 
-  Report = Struct.new(:users, :real_emails, :usable_passwords, :open_tokens, :sign_in_ips,
-                      :other_records, keyword_init: true) do
-    def clean?
-      [real_emails, usable_passwords, open_tokens, sign_in_ips, *other_records.values].all?(&:zero?)
-    end
+  def self.verify_staging_database!(connection:)
+    TargetGuard.verify!(connection: connection)
+  end
 
-    def summary
-      ["users: #{users}, real emails: #{real_emails}",
-       "usable password hashes: #{usable_passwords}",
-       "open reset or confirmation tokens: #{open_tokens}",
-       "stored sign-in IPs: #{sign_in_ips}",
-       *other_records.map { |label, count| "#{label}: #{count}" }].join(', ')
-    end
+  def self.active_database_target(connection)
+    TargetGuard.active_target(connection)
   end
 
   def initialize(environment: Rails.env, users: User.all, batch_size: 1000,
@@ -65,13 +64,25 @@ class StagingUserScrub
 
     # requires_new gives the scrub its own savepoint when a caller (or a spec)
     # already holds a transaction, so a failure rolls back every step of it.
-    @users.klass.transaction(requires_new: true) { scrub_all }
+    @users.klass.transaction(requires_new: true) do
+      verify_target_on_staging
+      scrub_all
+    end
+    report
+  end
+
+  # The read-only check has the same guards as the scrub, so a clean result can
+  # never come from some other database than the one that was meant.
+  def check
+    refuse_outside_allowed_environments
+    verify_target_on_staging
     report
   end
 
   def report
     Report.new(users: @users.count, real_emails: real_emails, usable_passwords: usable_passwords,
                open_tokens: open_tokens, sign_in_ips: sign_in_ips,
+               stored_times: any_present(:remember_created_at, :reset_password_sent_at),
                other_records: @other_tables.to_h { |table| [table.label, table.leftover] })
   end
 
@@ -94,6 +105,12 @@ class StagingUserScrub
                         "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
   end
 
+  def verify_target_on_staging
+    return unless Rails.env.staging? || @environment == 'staging'
+
+    self.class.verify_staging_database!(connection: @users.klass.connection)
+  end
+
   def update_users(assignments)
     @users.in_batches(of: @batch_size) do |batch|
       # rubocop:disable-next Rails/SkipsModelValidations -- callbacks would send mail or redo slugs
@@ -102,7 +119,7 @@ class StagingUserScrub
   end
 
   def real_emails
-    @users.where.not('email LIKE ?', "%@#{EMAIL_DOMAIN}").count
+    @users.where("email IS DISTINCT FROM #{SCRUBBED_EMAIL}").count
   end
 
   def usable_passwords

@@ -14,6 +14,89 @@ RSpec.describe StagingUserScrub do
   let!(:other_user) { create(:user, email: 'analyst@example.org') }
 
   describe '#call' do
+    context 'when Rails is running in staging' do
+      let(:env_keys) do
+        %w[STAGING_EXPECTED_POSTGRES_DB STAGING_EXPECTED_POSTGRES_HOST
+           STAGING_EXPECTED_POSTGRES_PORT PGHOSTADDR PGSERVICE]
+      end
+
+      around do |example|
+        previous = env_keys.to_h { |key| [key, ENV.fetch(key, nil)] }
+        example.run
+      ensure
+        previous.each { |key, value| ENV[key] = value }
+      end
+
+      before do
+        allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new('staging'))
+        target = described_class.active_database_target(User.connection)
+        ENV['STAGING_EXPECTED_POSTGRES_DB'] = target[:db]
+        ENV['STAGING_EXPECTED_POSTGRES_HOST'] = target[:host]
+        ENV['STAGING_EXPECTED_POSTGRES_PORT'] = nil
+        ENV['PGHOSTADDR'] = nil
+        ENV['PGSERVICE'] = nil
+      end
+
+      [nil, '', '   ', 'a-different-database'].each do |expected|
+        it "refuses before scrubbing when the configured database is #{expected.inspect}" do
+          ENV['STAGING_EXPECTED_POSTGRES_DB'] = expected
+          scrub = described_class.new(environment: 'test')
+          expect(scrub).not_to receive(:scrub_all)
+
+          expect { scrub.call }.to raise_error(StagingUserScrub::RefusedError, /staging database/)
+          expect(user.reload.email).to eq('family@example.com')
+        end
+      end
+
+      [nil, '', '   ', 'other-server.example.internal'].each do |expected_host|
+        it "refuses before scrubbing when the configured host is #{expected_host.inspect}" do
+          ENV['STAGING_EXPECTED_POSTGRES_HOST'] = expected_host
+          scrub = described_class.new(environment: 'test')
+          expect(scrub).not_to receive(:scrub_all)
+
+          expect { scrub.call }.to raise_error(StagingUserScrub::RefusedError, /staging database/)
+          expect(user.reload.email).to eq('family@example.com')
+        end
+      end
+
+      it 'refuses a same-name database on a different server before any writes' do
+        allow(StagingUserScrub::TargetGuard).to receive(:active_target).and_return(
+          host: 'prod-db.example.internal',
+          db: User.connection.current_database,
+          port: '5432'
+        )
+        ENV['STAGING_EXPECTED_POSTGRES_DB'] = User.connection.current_database
+        ENV['STAGING_EXPECTED_POSTGRES_HOST'] = 'staging-db.example.internal'
+        scrub = described_class.new
+        expect(scrub).not_to receive(:scrub_all)
+
+        expect { scrub.call }.to raise_error(StagingUserScrub::RefusedError, /prod-db\.example\.internal/)
+        expect(user.reload.email).to eq('family@example.com')
+      end
+
+      it 'refuses before scrubbing when an expected port is set and does not match' do
+        actual_port = User.connection.raw_connection.port.to_i
+        ENV['STAGING_EXPECTED_POSTGRES_PORT'] = (actual_port + 1).to_s
+        scrub = described_class.new
+        expect(scrub).not_to receive(:scrub_all)
+
+        expect { scrub.call }.to raise_error(StagingUserScrub::RefusedError,
+                                             /STAGING_EXPECTED_POSTGRES_PORT.*:#{actual_port}\//)
+        expect(user.reload.email).to eq('family@example.com')
+      end
+
+      it 'allows the scrub when the expected port is the connected one' do
+        ENV['STAGING_EXPECTED_POSTGRES_PORT'] = User.connection.raw_connection.port.to_s
+        described_class.new.call
+        expect(user.reload.email).to eq("user-#{user.id}@example.invalid")
+      end
+
+      it 'allows the scrub on the configured staging server and database' do
+        described_class.new.call
+        expect(user.reload.email).to eq("user-#{user.id}@example.invalid")
+      end
+    end
+
     it 'rewrites each email to a unique example.invalid address' do
       described_class.new.call
 
@@ -92,7 +175,30 @@ RSpec.describe StagingUserScrub do
       expect(report.usable_passwords).to eq(2)
       expect(report.open_tokens).to eq(1)
       expect(report.sign_in_ips).to eq(1)
+      expect(report.stored_times).to eq(1)
       expect(report).not_to be_clean
+    end
+
+    it 'counts an example.invalid address that is not the scrubbed one' do
+      described_class.new.call
+      user.update_column(:email, 'jane.smith@example.invalid')
+
+      report = described_class.new.report
+
+      expect(report.real_emails).to eq(1)
+      expect(report).not_to be_clean
+    end
+
+    %i[remember_created_at reset_password_sent_at].each do |column|
+      it "is not clean while only #{column} is still stored" do
+        described_class.new.call
+        user.update_column(column, Time.current)
+
+        report = described_class.new.report
+
+        expect(report.stored_times).to eq(1)
+        expect(report).not_to be_clean
+      end
     end
 
     it 'changes nothing' do
@@ -103,6 +209,7 @@ RSpec.describe StagingUserScrub do
       expect(described_class.new.report.summary).to eq(
         'users: 2, real emails: 2, usable password hashes: 2, ' \
         'open reset or confirmation tokens: 1, stored sign-in IPs: 1, ' \
+        'remember-me or reset-request times: 1, ' \
         'visitor IPs, user agents, cities and regions: 0, edit-history IPs: 0, message texts: 0, ' \
         'conversation subjects: 0'
       )

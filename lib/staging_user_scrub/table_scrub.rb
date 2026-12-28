@@ -18,6 +18,7 @@ class StagingUserScrub
     # StagingUserScrub flow can't overwrite production data either.
     def call
       refuse_outside_allowed_environments
+      verify_staging_database if Rails.env.staging?
       return unless model.table_exists?
 
       # rubocop:disable-next Rails/SkipsModelValidations -- these tables have no models or callbacks
@@ -38,6 +39,10 @@ class StagingUserScrub
 
       raise RefusedError, "Refusing to scrub #{@table} in #{environment}; " \
                           "allowed: #{ALLOWED_ENVIRONMENTS.join(', ')}"
+    end
+
+    def verify_staging_database
+      StagingUserScrub.verify_staging_database!(connection: model.connection)
     end
 
     def leftover_condition

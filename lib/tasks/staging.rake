@@ -14,8 +14,10 @@ namespace :staging do
 
   desc 'Report remaining user personal data without changing anything'
   task scrub_users_check: :environment do
-    report = StagingUserScrub.new.report
+    report = StagingUserScrub.new.check
     puts report.summary
     abort 'Personal data found' unless report.clean?
+  rescue StagingUserScrub::RefusedError => e
+    abort e.message
   end
 end
