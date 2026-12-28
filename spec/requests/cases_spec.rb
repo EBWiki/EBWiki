@@ -279,6 +279,10 @@ RSpec.describe 'Cases', type: :request do
         expect(response.body).to include("action=\"/cases/#{original_slug}\"")
       end
 
+      it 'keeps the required change summary for the retry' do
+        expect(response.body).to match(%r{<textarea[^>]*id="case_summary"[^>]*>\s*Retried after a save error</textarea>})
+      end
+
       it 'keeps the editor submitted title on the form' do
         expect(response.body).to include('Renamed Case Title')
       end
@@ -293,6 +297,41 @@ RSpec.describe 'Cases', type: :request do
         expect(response).to redirect_to(case_path(_case))
         expect(_case.reload.overview).to eq('Updated overview after error')
       end
+    end
+  end
+
+  describe 'PATCH /cases/:slug when something raises around the save' do
+    let(:user) { create(:user) }
+    let(:_case) { create(:case) }
+
+    before do
+      allow(Rollbar).to receive(:error)
+      sign_in user
+    end
+
+    it 'targets the stored slug when the error comes after the change was saved' do
+      original_slug = _case.slug
+      allow_any_instance_of(Case).to receive(:update).and_wrap_original do |original, *args|
+        original.call(*args)
+        raise StandardError, 'storage failed'
+      end
+
+      patch "/cases/#{original_slug}",
+            params: { case: { title: 'Saved Before The Error', summary: 'Retitled' } }
+
+      stored_slug = Case.find(_case.id).slug
+      expect(stored_slug).not_to eq(original_slug)
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("action=\"/cases/#{stored_slug}\"")
+    end
+
+    it 'asks for the photo again when the failed save included one' do
+      allow_any_instance_of(Case).to receive(:update).and_raise(StandardError, 'save failed')
+      photo = Rack::Test::UploadedFile.new(StringIO.new('x'), 'image/png', original_filename: 'photo.png')
+
+      patch "/cases/#{_case.slug}", params: { case: { avatar: photo, summary: 'New photo' } }
+
+      expect(flash.now[:error]).to include('Choose your photo again')
     end
   end
 

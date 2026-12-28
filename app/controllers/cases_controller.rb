@@ -58,7 +58,6 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
   # rubocop:todo Metrics/MethodLength
   def update
     @this_case = Case.find(params[:id])
-    @case_persisted_slug = @this_case.slug
     @this_case.slug = nil
     updated = update_case_record
     return if performed?
@@ -153,14 +152,23 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
     Rollbar.error(error)
     restore_case_slug_after_failed_update
     set_instance_vars
-    flash.now[:error] = 'There was an error updating this case. Please try again.'
+    @retry_summary = params.dig(:case, :summary)
+    flash.now[:error] = case_update_failure_message
     render 'edit', status: :unprocessable_content
   end
 
+  # A callback can raise after the row is committed, so ask the database which slug is live.
   def restore_case_slug_after_failed_update
-    return if @case_persisted_slug.blank?
+    stored_slug = Case.where(id: @this_case.id).pick(:slug)
+    @this_case.slug = stored_slug if stored_slug.present?
+  end
 
-    @this_case.slug = @case_persisted_slug
+  # A browser cannot refill a file field, so say when the photo has to be chosen again.
+  def case_update_failure_message
+    message = 'There was an error updating this case. Please try again.'
+    return message if params.dig(:case, :avatar).blank?
+
+    "#{message} Choose your photo again before you retry."
   end
 
   def deliver_followers_email
