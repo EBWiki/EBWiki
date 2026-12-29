@@ -348,6 +348,13 @@ a {
   &:focus {
     transform: translateY(4px);
   }
+
+  // scaffolds.scss turns hovered links white, which would be invisible here.
+  &:hover,
+  &:focus,
+  &:visited {
+    color: var(--color-text);
+  }
 }
 
 .ebwiki-site-header a,
