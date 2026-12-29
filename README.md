@@ -36,6 +36,9 @@ In general, contributors will use the following languages, frameworks, and techn
 * [NodeJS](https://nodejs.org/en/)
 
 
+### Site layout
+Every page shares one header, footer and font (Public Sans). On screens narrower than 1200 px, the search and main links sit behind a **Menu** button. Keyboard users can press Tab once and choose **Skip to content** to jump past the header.
+
 ### Testing
 
 We use [RSpec](https://github.com/rspec/rspec-rails), [shoulda-matchers](http://matchers.shoulda.io/), and [FactoryBot](https://github.com/thoughtbot/factory_bot) for our tests.  You can run the tests locally with the following commands:
@@ -45,6 +48,8 @@ rspec spec/
 ```
 
 More information on how to use RSpec, shoulda-matchers, and FactoryBot can be found at the links above.
+
+See [DEVELOPMENT.md](DEVELOPMENT.md) for database migration test isolation and focused checks.
 
 We also use [Rubocop](https://github.com/bbatsov/rubocop) as part of our continous integration process in Github Actions.  To run Rubocop locally, enter
 

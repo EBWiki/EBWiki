@@ -5,6 +5,7 @@ module FriendlyPhotos
     :source,
     :title,
     :image_url,
+    :preview_url,
     :page_url,
     :license,
     :license_url,

@@ -1,0 +1,13 @@
+# Development
+
+## Database migration tests
+
+Tests under `spec/db/` can change the schema. Their shared teardown resets prepared-statement caches only on the current or idle database connections; it must not clear a connection leased by another thread.
+
+Run the focused PostgreSQL tests with `bundle exec rspec spec/db/schema_change_isolation_spec.rb spec/db/schema_pool_teardown_spec.rb`. Use an isolated test database, never a development, staging, or production database.
+
+## Shared layout and fonts
+
+The page frame is in `app/views/layouts/` (`application`, `_header`, `_footer`) and `app/assets/stylesheets/brand/layout.scss`. Public Sans is self-hosted from `app/assets/fonts/public-sans/` (license in `OFL.txt`), declared in `brand/fonts.scss` and linked in `app/assets/config/manifest.js`. The layout adds no settings, secrets or database changes. To roll it back, revert its commits and redeploy.
+
+Run the focused check with `bundle exec rspec spec/requests/atlas_navigation_spec.rb`. Use an isolated test database, never a development, staging, or production database.
