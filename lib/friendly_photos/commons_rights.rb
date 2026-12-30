@@ -86,7 +86,7 @@ module FriendlyPhotos
     def normalized_titles(data)
       Array(data.dig('query', 'normalized')).each_with_object({}) do |entry, renamed|
         from, to = entry.values_at('from', 'to') if entry.is_a?(Hash)
-        renamed[from] = to if to.is_a?(String)
+        renamed[from] = to if present_string?(from) && present_string?(to)
       end
     end
 
@@ -100,15 +100,20 @@ module FriendlyPhotos
     end
 
     def titled?(page)
-      page.is_a?(Hash) && page['title'].is_a?(String)
+      page.is_a?(Hash) && present_string?(page['title'])
+    end
+
+    def present_string?(value)
+      value.is_a?(String) && !value.strip.empty?
     end
 
     def rights_for(page)
       info = Array(page['imageinfo']).first
       meta = info['extmetadata'] if info.is_a?(Hash)
-      return unless meta.is_a?(Hash)
-
-      pair(meta)
+      pair(meta) if meta.is_a?(Hash)
+    rescue StandardError
+      report(EVENTS[:unexpected])
+      nil
     end
 
     def pair(meta)
