@@ -16,6 +16,15 @@ module FriendlyPhotosHelper
     url if FriendlyPhotos::SourcePolicy.allowed_image_url?(url)
   end
 
+  # The card shows the smaller preview when the source gave a safe one, and
+  # falls back to the original. The saved photo is always the original.
+  def friendly_photo_preview_url(hit)
+    url = hit.preview_url.to_s
+    return url if FriendlyPhotos::SourcePolicy.allowed_image_url?(url)
+
+    friendly_photo_image_url(hit)
+  end
+
   def friendly_photo_page_url(hit)
     url = hit.page_url.to_s
     url if FriendlyPhotos::SourcePolicy.allowed_page_url?(url)
