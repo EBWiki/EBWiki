@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'json'
+require 'ordinary_blurb_tags'
 
 # One-off cleanup for legacy HTML stored in cases.blurb before save-time stripping.
 #
@@ -9,21 +10,15 @@ require 'json'
 # blurb still matches the value that was scanned. It never writes over an
 # existing log, and afterwards the log lists only the rows that changed.
 # Restore reads that log and puts the old blurb back only where the row still
-# holds the stripped value. A blurb that would end up blank, or still looking
-# like HTML, is reported for an editor and left as it is.
+# holds the stripped value.
+#
+# Only ordinary formatting tags are removed (see OrdinaryBlurbTags). A blurb
+# holding anything else, or whose cleaned text would be empty or could not be
+# saved again in the app, is reported for an editor and left as it is.
 module BlurbHtmlStripper
   # "<" directly followed by a tag name, or the start of a comment. Plain text
   # such as "2 < 3" or "<name@example.org>" does not match.
   TAG_PATTERN = %r{</?[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*)?(?=[\s/>])[^<>]*>|<!--}i
-
-  # Tags that separate words on screen. strip_tags drops them without leaving a
-  # space, so one is added around each before stripping. Inline tags are not
-  # listed, so "un<b>believ</b>able" stays one word.
-  BLOCK_TAGS = %w[
-    address article aside blockquote br caption dd div dl dt figcaption figure footer
-    h[1-6] header hr li main nav ol p pre section table tbody td tfoot th thead tr ul
-  ].join('|')
-  BLOCK_TAG_PATTERN = %r{</?(?:#{BLOCK_TAGS})(?=[\s/>])[^<>]*>}i
 
   class LogExistsError < StandardError; end
 
@@ -87,7 +82,10 @@ module BlurbHtmlStripper
     return if blurb.blank?
     return unless blurb.match?(TAG_PATTERN)
 
-    text = plain_text(blurb)
+    bare = OrdinaryBlurbTags.remove(blurb)
+    return unusual_entry(this_case, blurb) unless bare
+
+    text = plain_text(bare)
     stripped = text[0, Case::MAX_BLURB_CHARACTERS].rstrip
     cut = text.length > Case::MAX_BLURB_CHARACTERS
 
@@ -95,20 +93,33 @@ module BlurbHtmlStripper
                  problem: problem_with(stripped), cut: cut)
   end
 
+  def unusual_entry(this_case, blurb)
+    Affected.new(record: this_case, original: blurb, cut: false,
+                 problem: 'it holds more than ordinary formatting tags')
+  end
+
   # Why a cleaned blurb must not be written, or nil when it is safe to write.
   def problem_with(stripped)
     return 'no text would be left' if stripped.blank?
 
-    'the text left would still look like HTML' if stripped.match?(TAG_PATTERN)
+    return 'the text left would still look like HTML' if stripped.match?(TAG_PATTERN)
+
+    next_save_problem(stripped)
   end
 
-  # The text without tags, on one line, with entities such as &amp; turned
-  # back into characters so the length limit counts characters.
-  def plain_text(blurb)
-    spaced = blurb.gsub(BLOCK_TAG_PATTERN, ' \0 ')
-    sanitized = ActionController::Base.helpers.strip_tags(spaced).to_s
-    Nokogiri::HTML5.fragment(sanitized).text.squish
+  # The app strips tags again on every save. The cleaned text has to come
+  # through that with the same words and still fit.
+  def next_save_problem(stripped)
+    saved = ActionController::Base.helpers.strip_tags(stripped).to_s
+    return 'the next save in the app would remove words' if plain_text(saved) != stripped
+
+    'the app could not save it again, too long once stored' if
+      saved.length > Case::MAX_BLURB_CHARACTERS
   end
+
+  # Text with no tags, on one line, with entities such as &amp; turned back
+  # into characters so the length limit counts characters.
+  def plain_text(text) = Nokogiri::HTML5.fragment(text).text.squish
 
   def report(affected)
     lines = ["Cases with HTML in blurb: #{affected.size}"]

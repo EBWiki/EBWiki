@@ -21,7 +21,7 @@ describe 'cases:strip_blurb_html' do
 
   let!(:second_html_case) do
     record = create(:case, blurb: 'Placeholder')
-    record.update_columns(blurb: '<script>x</script>Summary')
+    record.update_columns(blurb: '<em>x</em>Summary')
     record
   end
 
@@ -59,7 +59,7 @@ describe 'cases:strip_blurb_html' do
       output = with_env('LOG' => log_path) { invoke_task }
 
       expect(blurbs).to eq(
-        ['Plain text blurb with no tags.', '<p>Hello <b>world</b></p>', '<script>x</script>Summary']
+        ['Plain text blurb with no tags.', '<p>Hello <b>world</b></p>', '<em>x</em>Summary']
       )
       expect(output).to include('Cases with HTML in blurb: 2')
       expect(output).to include(html_case.id.to_s, html_case.slug)
@@ -98,7 +98,7 @@ describe 'cases:strip_blurb_html' do
       expect(rows).to contain_exactly(
         { 'id' => html_case.id, 'old_blurb' => '<p>Hello <b>world</b></p>',
           'new_blurb' => 'Hello world' },
-        { 'id' => second_html_case.id, 'old_blurb' => '<script>x</script>Summary',
+        { 'id' => second_html_case.id, 'old_blurb' => '<em>x</em>Summary',
           'new_blurb' => 'xSummary' }
       )
     end
@@ -118,7 +118,7 @@ describe 'cases:strip_blurb_html' do
 
       expect { invoke_task }.to raise_error(SystemExit).and output(/already exists/).to_stderr
       expect(blurbs).to eq(
-        ['Plain text blurb with no tags.', '<p>Hello <b>world</b></p>', '<script>x</script>Summary']
+        ['Plain text blurb with no tags.', '<p>Hello <b>world</b></p>', '<em>x</em>Summary']
       )
       expect(File.read(log_path)).to eq("earlier run\n")
     end
@@ -180,11 +180,64 @@ describe 'cases:strip_blurb_html' do
     end
 
     it 'applies the length limit to characters, not to entities' do
-      html_case.update_columns(blurb: "<p>#{'&amp;' * 600}</p>")
+      # Over the limit as stored, under it once the entities are characters.
+      html_case.update_columns(blurb: "<p>#{'a&nbsp;' * 100}</p>")
 
       invoke_task
 
-      expect(html_case.reload.blurb).to eq('&' * Case::MAX_BLURB_CHARACTERS)
+      expect(html_case.reload.blurb).to eq(('a ' * 100).strip)
+    end
+
+    it 'removes ordinary tags that carry quoted attributes' do
+      html_case.update_columns(
+        blurb: %(<div class="x"><a href='https://example.org/?a=1'>Link</a><br/>Two</div>)
+      )
+
+      invoke_task
+
+      expect(html_case.reload.blurb).to eq('Link Two')
+    end
+
+    {
+      'a bracketed address inside a paragraph' => '<p>Call <name@example.org> for details</p>',
+      'a bracketed marker' => 'Victim <REDACTED> died',
+      'comparison signs that look like a tag' => 'a<b and c>d',
+      'an unfinished comment' => '<p>Hi<!-- unfinished end',
+      'a style block' => '<p>Smith</p><style>body {color:red}</style>',
+      'a script' => '<script>x</script>Summary',
+      'a placeholder that looks like a tag' => '<p>Officer <A> and others</p>',
+      'a tag that is never closed' => '<p>First',
+      'tags closed out of order' => '<b><i>word</b></i>',
+      'an attribute without quotes' => '<p class=x>Hello</p>'
+    }.each do |name, blurb|
+      it "leaves #{name} for an editor" do
+        html_case.update_columns(blurb: blurb)
+
+        output = invoke_task
+
+        expect(html_case.reload.blurb).to eq(blurb)
+        expect(output).to include('left for an editor: it holds more than ordinary formatting')
+      end
+    end
+
+    it 'leaves a blurb whose words the next save would remove' do
+      blurb = '<p>Mail &lt;name@example.org&gt; today</p>'
+      html_case.update_columns(blurb: blurb)
+
+      output = invoke_task
+
+      expect(html_case.reload.blurb).to eq(blurb)
+      expect(output).to include('the next save in the app would remove words')
+    end
+
+    it 'leaves a blurb the app could not save again' do
+      blurb = "<p>#{'&amp;' * 600}</p>"
+      html_case.update_columns(blurb: blurb)
+
+      output = invoke_task
+
+      expect(html_case.reload.blurb).to eq(blurb)
+      expect(output).to include('too long once stored')
     end
   end
 
@@ -209,7 +262,7 @@ describe 'cases:strip_blurb_html' do
       BlurbHtmlStripper.restore!(BlurbHtmlStripper.read_log(log_path))
 
       expect(html_case.reload.blurb).to eq('Hello world')
-      expect(second_html_case.reload.blurb).to eq('<script>x</script>Summary')
+      expect(second_html_case.reload.blurb).to eq('<em>x</em>Summary')
     end
   end
 
@@ -231,7 +284,7 @@ describe 'cases:strip_blurb_html' do
       end
 
       expect(blurbs).to eq(
-        ['Plain text blurb with no tags.', '<p>Hello <b>world</b></p>', '<script>x</script>Summary']
+        ['Plain text blurb with no tags.', '<p>Hello <b>world</b></p>', '<em>x</em>Summary']
       )
       expect(output).to include('Restored 2 cases. Skipped 0 cases')
     end
