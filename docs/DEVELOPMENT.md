@@ -68,7 +68,7 @@ config.skip_verify_env.push('development')
 ```
 
 ## Annotate
-EBWiki uses the [annotate gem](https://github.com/ctran/annotate_models) in development to record the schema of our ActiveRecord models in the model files.  annotate is configured to run each time that `rails db:migrate` is run, and so each PR that includes a migration should also included an updated model file.  The schema is listed as comments at the bottom of the file.
+EBWiki uses the [annotaterb gem](https://github.com/drwl/annotaterb) in development to record the schema of our ActiveRecord models in the model files.  It does not run on its own after `rails db:migrate`, so run `bundle exec annotaterb models` after a migration and include the updated model files in the PR.  The schema is listed as comments at the bottom of the file.
 
 ## Pre-commit Hooks
 

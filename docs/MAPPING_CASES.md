@@ -19,7 +19,7 @@ then the HERE JavaScript SDK, which needed a paid API key. The map now uses
 [Leaflet](https://leafletjs.com) with the
 [Leaflet.markercluster](https://github.com/Leaflet/Leaflet.markercluster) plugin and
 OpenStreetMap tiles. All three are free and open source and need no API key. Leaflet and
-Leaflet.markercluster are vendored into the app, so the page loads no script from a third-party
+Leaflet.markercluster are vendored into the app, so the map needs no script from a third-party
 host. The tile images come from OpenStreetMap's own tile server.
 
 ## How the parts fit together
@@ -29,9 +29,9 @@ host. The tile images come from OpenStreetMap's own tile server.
 - `Maps::CasePin` (`app/services/maps/case_pin.rb`) is one case as the map sees it:
   latitude, longitude, title, city and the path to the case page. `CasePin.for_case`
   returns nil for a case without usable coordinates.
-- `Maps::CasePinSource` (`app/services/maps/case_pin_source.rb`) builds a pin for every case
+- `Maps::CasePinSource` (`app/services/maps/case_pin_source.rb`) builds a pin for each case
   in `Case.with_location` (or a scope passed in, read through a subquery so its order and
-  limit are kept) and caches the list for 12 hours under a key that starts with
+  limit are kept) that has usable coordinates, and caches the list for 12 hours under a key that starts with
   `maps/case_pins/v1/` and ends with a digest of the scope's SQL, so a source given a narrower
   scope never shares pins with the full map. Bump the version in the key when the pin shape
   changes. Removing a case, or changing its title, slug, city or coordinates, retires that
@@ -39,8 +39,8 @@ host. The tile images come from OpenStreetMap's own tile server.
   map at once. Each save that touches one of those fields registers the expiry on the
   transaction it ran in, so a title change followed by another save in the same transaction
   still retires the cache, and a nested savepoint that rolls back drops only its own changes.
-  If the cache cannot be written when the expiry runs, for example a full or read-only file
-  cache, the error is reported through `Rails.error` and the saved change still succeeds; the
+  If writing the cache raises an error when the expiry runs, for example on a full or read-only
+  file cache, the error is reported through `Rails.error` and the saved change still succeeds; the
   fingerprint check below removes the stale pins within a minute.
   The payload is stored with the generation number it was built for, and `expire` moves the
   generation on. A read serves the stored pins only when their generation is current, so a
@@ -58,14 +58,15 @@ host. The tile images come from OpenStreetMap's own tile server.
   lifetime, so pins are rebuilt 12 hours after they were built however often they are read.
   A check is stamped with the time its read began, so the minute counts from what the database
   showed. A read leaves the cache alone when the pins' lifetime ran out during its check, or
-  when another read already stored a later check of the same generation, so a slow check
-  cannot put back a case that a later read removed. Rails gives each request its own copy of
+  when it sees that another read already stored a later check of the same generation. The cache
+  offers no compare-and-swap, so two writes can still cross; the older pins are then trusted
+  for at most a minute from when that older read began. Rails gives each request its own copy of
   the cache keys it has read from Redis, which would repeat the request's first read, so the
   source reads past that copy (`Maps::SharedCache`, `app/services/maps/shared_cache.rb`) and sees what other requests
   stored since. There is one
-  payload key, so retired payloads are overwritten rather than left behind in a file cache.
-  Every cache write is best effort: when the cache refuses one, for example a full or read-only
-  file cache, the error is reported through `Rails.error` and the map is drawn from the
+  payload key per scope, so retired payloads are overwritten rather than left behind in a file cache.
+  Every cache write is best effort: when a write raises an error, for example on a full or
+  read-only file cache, the error is reported through `Rails.error` and the map is drawn from the
   database instead of failing.
 - `MapsController#index` puts the pins in `@case_pins`. `MapsHelper` turns the tile server,
   its credit and the marker image paths into data attributes. `MapsHelper#case_location_pin`
@@ -106,7 +107,8 @@ are constants in `MapsHelper`. That server is run by volunteers for light use. T
 another provider, with its own credit, are tracked in
 [GKT-2295](https://linear.app/gkt/issue/GKT-2295).
 
-The policy forbids automated clients from loading its tiles, so tests never call it. The
+The policy forbids bulk downloading and headless bots that pan or zoom a map to force tiles
+to load, so tests never call that server. The
 browser tests replace `MapsHelper::CASE_MAP_TILE_URL` with a local stub.
 
 ## Tests
@@ -164,5 +166,6 @@ server.
    scroll sideways, and the first view shows both coasts.
 10. Zoom all the way out. The world shows once, with grey on either side, and never a second
     copy. Drag it sideways; it stops at the world's edge and the pins stay on their cities.
-11. Press Tab until a single pin has focus, then press Enter. The popup opens with focus on the
+11. Reload `/maps` and zoom in until a single pin shows. Press Tab until that pin has focus,
+    then press Enter. The popup opens with focus on the
     case title. Press Escape. The popup closes and focus is back on the pin.
