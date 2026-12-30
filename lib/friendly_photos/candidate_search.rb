@@ -13,32 +13,36 @@ module FriendlyPhotos
   class CandidateSearch
     WIKIMEDIA_UPLOAD_HOST = 'upload.wikimedia.org'
 
-    def initialize(name:, http:, reporter:, city: nil)
+    def initialize(name:, http:, reporter:, city: nil, sleeper: Kernel.method(:sleep))
       @name = name.to_s.strip
       @person = PersonName.new(@name)
       @city = city.to_s.strip
       @http = http
       @reporter = reporter
+      @sleeper = sleeper
     end
 
-    def call
+    # Returns the candidates. A block, when given, is called with the name of
+    # each provider whose search failed, so the caller can tell a failed search
+    # from one that found nothing.
+    def call(&)
       # One word, or none, cannot say who a picture shows.
       return [] if @person.last.nil?
 
-      prepare(collect)
+      prepare(collect(&))
     end
 
     private
 
-    def collect
-      providers.flat_map { |provider| fetch(provider) }
+    def collect(&)
+      providers.flat_map { |provider| fetch(provider, &) }
     end
 
     def providers
       rights = CommonsRights.new(http: @http, reporter: @reporter)
       [
         WikipediaSource.new(http: @http, rights: rights, reporter: @reporter),
-        CommonsSource.new(http: @http),
+        CommonsSource.new(http: @http, sleeper: @sleeper),
         OpenverseSource.new(http: @http)
       ]
     end
@@ -51,6 +55,7 @@ module FriendlyPhotos
         error: e,
         provider: provider.class.provider_name
       )
+      yield provider.class.provider_name if block_given?
       []
     end
 

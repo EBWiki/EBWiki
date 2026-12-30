@@ -12,4 +12,15 @@ Run the focused PostgreSQL tests with `bundle exec rspec spec/db/schema_change_i
 finds the first and last name, at most two words apart, in the title, page address or
 file name of a result. A description alone does not count.
 
-Run the tests with `bundle exec rspec spec/lib/friendly_photos spec/requests/friendly_photos_spec.rb`.
+Only the name is matched. The case's city is part of the search words but is not
+checked against the result, and the date of the case is not used. A different person
+with the same name passes the check, so a person still has to confirm each photo.
+
+## Photo finder busy replies and failed searches
+
+`FriendlyPhotos::BusyRetry` runs a Wikimedia Commons search up to three times, waiting
+1 and then 3 seconds, when Commons says it is busy (HTTP 429, 502, 503 or 504, or a
+"too busy" or rate limit error code). Timeouts and other errors are not retried.
+`CandidateSearch#call` passes the name of each provider that failed to its block.
+
+Run the tests with `bundle exec rspec spec/lib/friendly_photos spec/requests/friendly_photos_spec.rb spec/services/friendly_photo_review_list_spec.rb`.

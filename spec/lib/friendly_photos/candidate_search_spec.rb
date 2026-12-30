@@ -141,6 +141,52 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(logger.lines.join).not_to include('Jane', 'upstream')
   end
 
+  def busy_search(commons_replies)
+    waits = []
+    failed = []
+    replies = commons_replies.dup
+    http = FakeHttp.new do |url, params|
+      next body_for(base_responses, url, params) unless route(url, params) == :commons
+
+      reply = replies.shift
+      raise reply if reply.is_a?(Exception)
+
+      reply
+    end
+    hits = described_class.new(name: 'Jane Doe', http: http, reporter: reporter, sleeper: waits.method(:push))
+                          .call { |provider| failed << provider }
+    { hits: hits, failed: failed, waits: waits }
+  end
+
+  def busy
+    mediawiki_error('cirrussearch-too-busy-error')
+  end
+
+  it 'tries a busy Commons search again and keeps what it then finds' do
+    result = busy_search([busy, FriendlyPhotos::RequestError.new('http_429'),
+                          fixture('commons_search_public_domain.json')])
+
+    expect(result[:hits].map(&:title)).to include('File:Jane_Doe_archive.jpg')
+    expect(result[:failed]).to be_empty
+    expect(result[:waits]).to eq([1, 3])
+  end
+
+  it 'names Commons as failed when it is still busy on the third try' do
+    result = busy_search([busy, busy, busy])
+
+    expect(result[:failed]).to eq(['wikimedia_commons'])
+    expect(result[:waits]).to eq([1, 3])
+    expect(result[:hits].map(&:source)).to include('wikipedia')
+    expect(events.count { |event| event['provider'] == 'wikimedia_commons' }).to eq(1)
+  end
+
+  it 'does not repeat a Commons search that failed for another reason' do
+    result = busy_search([FriendlyPhotos::RequestError.new('network_error')])
+
+    expect(result[:failed]).to eq(['wikimedia_commons'])
+    expect(result[:waits]).to be_empty
+  end
+
   def openverse_result(url, title)
     {
       'url' => url, 'title' => title, 'license' => 'by', 'creator' => 'A. Neighbor',

@@ -76,6 +76,20 @@ RSpec.describe FriendlyPhotoReviewList do
     expect(finder.searches).to eq([['No photo case', 'Albany']])
   end
 
+  it 'reports a search failure from the finder through to the list' do
+    create(:subject, case: no_photo, name: 'Jane Roe')
+    failing = Class.new do
+      def call(name:, city:)
+        yield 'wikimedia_commons' if name && city
+        []
+      end
+    end.new
+    text = described_class.call(limit: 1, finder: failing)
+
+    expect(text).to include('- No photo case: wikimedia\\_commons', '1 unknown because a search failed.')
+    expect(text).not_to include('None found.')
+  end
+
   it 'stops at the limit, oldest case first' do
     create(:case, title: 'Later case')
     described_class.call(limit: 1, finder: finder)

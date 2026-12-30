@@ -255,5 +255,11 @@ a photo from the case's photo page after checking it.
 A picture is listed only when the person's first and last name appear close
 together in its title, page address or file name. A page that only mentions the
 searched words, such as an election or team page, is left out. A case whose
-name is a single word gets no candidates. The case's photo page uses the same
-rule.
+name is a single word is not searched, and the list says so. The case's photo
+page uses the same rule. The check does not compare the city or the date, so a
+different person with the same name can still be listed.
+
+When Wikimedia Commons says it is busy, the search tries twice more after short
+waits. If a source still fails, the list names the case and the source near the
+top and does not call that case "none found". Run the list again for those
+cases. The case's photo page does not show which source failed.

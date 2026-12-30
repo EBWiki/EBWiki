@@ -61,7 +61,7 @@ RSpec.describe FriendlyPhotos::ReviewList do
     text = list.call([entry])
 
     expect(text).to include('None found.', 'FLAGGED: likely booking photo, do not use')
-    expect(text).to include('1 cases searched. 0 with at least one candidate that isn\'t flagged, 1 with none.')
+    expect(text).to include('1 cases checked. 0 with at least one candidate that isn\'t flagged, 1 with none.')
   end
 
   it 'counts cases with a usable candidate in the heading' do
@@ -69,7 +69,47 @@ RSpec.describe FriendlyPhotos::ReviewList do
     text = list.call([entry, entry(title: 'John Doe', name: 'John Doe')])
 
     expect(text).to start_with("# Photo candidates for cases with no photo\n")
-    expect(text).to include('2 cases searched. 1 with at least one candidate that isn\'t flagged, 1 with none.')
+    expect(text).to include('2 cases checked. 1 with at least one candidate that isn\'t flagged, 1 with none.')
+  end
+
+  def failing_list(results, failures)
+    search = lambda do |name:, city:, &on_failure|
+      failures.fetch(name, []).each { |provider| on_failure.call(provider) }
+      results.fetch(name, [])
+    end
+    described_class.new(search: search)
+  end
+
+  it 'names the cases whose search failed instead of saying none found' do
+    list = failing_list({}, { 'Jane Roe' => ['wikimedia_commons'] })
+    text = list.call([entry, entry(title: 'John Poe', name: 'John Poe')])
+
+    expect(text).to include('2 cases checked. 0 with at least one candidate that isn\'t flagged, ' \
+                            '1 with none, 1 unknown because a search failed.')
+    expect(text).to include("Run the list again:\n\n- Jane Roe: wikimedia\\_commons\n")
+    expect(text).not_to include('- John Poe')
+    jane, john = text.split(/^## /).drop(1)
+    expect(jane).to include('Search failed: wikimedia\\_commons.', 'This is not a "none found" result.')
+    expect(jane).not_to include('None found.')
+    expect(john).to include('None found.')
+    expect(john).not_to include('Search failed')
+  end
+
+  it 'still lists the photos found when another source failed' do
+    list = failing_list({ 'Jane Roe' => [hit] }, { 'Jane Roe' => ['openverse'] })
+    text = list.call([entry])
+
+    expect(text).to include('1 with at least one candidate that isn\'t flagged, 0 with none.')
+    expect(text).to include('- Jane Roe: openverse', 'Search failed: openverse.', '1. [Jane Roe family portrait]')
+    expect(text).not_to include('None found.', 'unknown because')
+  end
+
+  it 'says a one word name was not searched' do
+    list, = list_for({})
+    text = list.call([entry(title: 'Jane', name: 'Jane')])
+
+    expect(text).to include('0 with none, 1 not searched.', 'Not searched: the name needs a first and a last name.')
+    expect(text).not_to include('None found.')
   end
 
   it 'keeps only the first candidates per case' do
