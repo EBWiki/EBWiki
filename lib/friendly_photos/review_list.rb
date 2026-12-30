@@ -71,7 +71,8 @@ module FriendlyPhotos
       searchable = !PersonName.new(entry.name).last.nil?
       hits = candidates_for(entry) { |provider| failed << clean(provider) }
       status = status_for(hits, failed, searchable)
-      title = clean(entry.title)
+      # The backslash keeps a title such as "1. Name" from starting a list in the failed cases.
+      title = clean(entry.title).sub(/\A\d*\K(?=[.)+-])/, '\\')
       text = body(title, entry, hits, status, failed)
       Section.new(title: title, text: text, status: status, failed: failed)
     end
@@ -88,7 +89,7 @@ module FriendlyPhotos
     end
 
     def body(title, entry, hits, status, failed)
-      lines = ["## #{title}", '', case_line(entry), '']
+      lines = ["## #{title}", '', case_line(entry, status), '']
       lines.push("Search failed: #{failed.join(', ')}.", '') unless failed.empty?
       note = { none: NONE_FOUND, failed: SEARCH_FAILED, not_searched: NOT_SEARCHED }[status]
       lines.push(note, '') if note
@@ -96,9 +97,11 @@ module FriendlyPhotos
       lines.join("\n").rstrip
     end
 
-    def case_line(entry)
-      searched = [entry.name, entry.city].map { |part| clean(part) }.reject(&:empty?).join(', ')
-      "Case: [Open photo finder](<#{entry.url}>) · Searched for: #{searched}"
+    def case_line(entry, status)
+      searched = status != :not_searched
+      label = searched ? 'Searched for' : 'Name'
+      words = [entry.name, (entry.city if searched)].map { |part| clean(part) }.reject(&:empty?)
+      "Case: [Open photo finder](<#{entry.url}>) · #{label}: #{words.join(', ')}"
     end
 
     def hit_lines(hits)

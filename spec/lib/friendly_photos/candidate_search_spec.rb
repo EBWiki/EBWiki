@@ -218,6 +218,40 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(openverse_call[:params][:page_size]).to eq('20')
   end
 
+  def openverse_search(results)
+    http = FakeHttp.new do |url, params|
+      body_for(base_responses.merge(openverse: { 'results' => results }), url, params)
+    end
+    described_class.new(name: 'Jane Doe', http: http, reporter: reporter).call
+                   .select { |hit| hit.source == 'openverse' }
+  end
+
+  it 'finds a matching Openverse picture listed after six unrelated ones' do
+    results = (1..6).map do |n|
+      openverse_result("https://live.staticflickr.com/65535/#{n}_hall.jpg", "City hall #{n}")
+    end
+    results << openverse_result('https://live.staticflickr.com/65535/7_portrait.jpg', 'Jane Doe portrait')
+
+    expect(openverse_search(results).map(&:title)).to eq(['Jane Doe portrait'])
+  end
+
+  it 'does not take a name that appears only in a link query or fragment' do
+    result = openverse_result('https://live.staticflickr.com/65535/1_hall.jpg?ref=Jane_Doe', 'City hall')
+    result['foreign_landing_url'] = 'https://www.flickr.com/photos/neighbor/1?utm_campaign=Jane_Doe#Jane_Doe'
+
+    expect(openverse_search([result])).to be_empty
+  end
+
+  it 'names Openverse as failed when its reply has no result list' do
+    failed = []
+    http = FakeHttp.new do |url, params|
+      body_for(base_responses.merge(openverse: { 'detail' => 'Service unavailable' }), url, params)
+    end
+    described_class.new(name: 'Jane Doe', http: http, reporter: reporter).call { |provider| failed << provider }
+
+    expect(failed).to eq(['openverse'])
+  end
+
   def wikipedia_page(title, file)
     wikipedia = fixture('wikipedia_pageimages.json')
     page = wikipedia['query']['pages']['42']

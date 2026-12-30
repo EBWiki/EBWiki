@@ -23,6 +23,13 @@ RSpec.describe FriendlyPhotos::Mugshot do
       expect(described_class.marked?(hit(title: 'File:Al_Capone_mug_shot.jpg'))).to be(true)
     end
 
+    it 'flags a picture whose file name alone says it is a booking photo' do
+      marked = hit(title: 'Jane Doe')
+      marked.image_url = 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_mug%20shot.jpg?utm_source=x'
+
+      expect(described_class.marked?(marked)).to be(true)
+    end
+
     it 'flags booking photo wording' do
       expect(described_class.marked?(hit(description: 'County jail booking photo'))).to be(true)
     end

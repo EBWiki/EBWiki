@@ -52,7 +52,7 @@ module FriendlyPhotos
 
     def normalize(value)
       value.unicode_normalize(:nfkd).gsub(/\p{Mn}/, '').downcase
-           .gsub(/['’]/, '').gsub(/[^a-z0-9]+/, ' ').strip
+           .gsub(/['’]/, '').gsub(/[^\p{L}\p{M}\p{N}]+/, ' ').strip
     end
   end
 end

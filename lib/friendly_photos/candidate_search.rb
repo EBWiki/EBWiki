@@ -67,7 +67,16 @@ module FriendlyPhotos
       combined = hits.group_by { |hit| file_identity(hit.image_url) }
                      .filter_map { |_, group| combine(group) if names_person?(group) }
       portraits, flagged = combined.partition { |hit| !hit.likely_mugshot }
-      portraits + flagged
+      cap_openverse(portraits + flagged)
+    end
+
+    # Applied after the name check, so unrelated results do not use up the
+    # places meant for pictures of the person.
+    def cap_openverse(hits)
+      kept = 0
+      hits.select do |hit|
+        hit.source != OpenverseSource::PROVIDER || (kept += 1) <= OpenverseSource::MAX_HITS
+      end
     end
 
     # A provider's text search also returns pages that only mention the words
@@ -76,10 +85,16 @@ module FriendlyPhotos
     # at least one copy of it. A name buried in a description is not enough.
     def names_person?(group)
       group.any? do |hit|
-        [hit.title, hit.page_url, hit.image_url.to_s.split('/').last].any? do |text|
+        [hit.title, path_of(hit.page_url), path_of(hit.image_url).split('/').last].any? do |text|
           @person.found_in?(decoded(text))
         end
       end
+    end
+
+    # A query or fragment can carry words, such as a campaign name, that say
+    # nothing about the picture.
+    def path_of(url)
+      url.to_s.sub(/[?#].*\z/m, '')
     end
 
     def decoded(text)

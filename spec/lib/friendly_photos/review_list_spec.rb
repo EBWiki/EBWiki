@@ -109,7 +109,14 @@ RSpec.describe FriendlyPhotos::ReviewList do
     text = list.call([entry(title: 'Jane', name: 'Jane')])
 
     expect(text).to include('0 with none, 1 not searched.', 'Not searched: the name needs a first and a last name.')
-    expect(text).not_to include('None found.')
+    expect(text).not_to include('None found.', 'Searched for:')
+  end
+
+  it 'does not let a numbered title start a list inside the failed list' do
+    list = failing_list({}, { 'Jane Roe' => ['openverse'] })
+    text = list.call([entry(title: '1. Jane Roe')])
+
+    expect(text).to include('- 1\\. Jane Roe: openverse')
   end
 
   it 'keeps only the first candidates per case' do
