@@ -2,12 +2,12 @@
 
 ## What it does
 
-`/maps` shows every case that has a location as a pin on a map of the United States. The first
+`/maps` shows each case that has usable coordinates as a pin on a map of the United States. The first
 view fits the 48 contiguous states to the screen, so a phone sees both coasts. Pins
 that sit close together are grouped into a numbered cluster, which splits apart as you zoom
 in. Clicking a pin opens a popup with the case title, the city and a link to the case page.
 
-A case page shows a small map with one pin when the case has a location, and no map when it
+A case page shows a small map with one pin when the case has usable coordinates, and no map when it
 does not.
 
 `/maps/:id` has no page of its own. Older links to it show the full map.
@@ -69,9 +69,9 @@ host. The tile images come from OpenStreetMap's own tile server.
   database instead of failing.
 - `MapsController#index` puts the pins in `@case_pins`. `MapsHelper` turns the tile server,
   its credit and the marker image paths into data attributes. `MapsHelper#case_location_pin`
-  returns the one pin for a case page, or nil when the case has no location.
+  returns the one pin for a case page, or nil when the case has no usable coordinates.
 - `app/views/maps/_case_location.html.erb` draws the small one-pin map on a case page. It
-  renders nothing, and loads no map script or stylesheet, when the case has no location.
+  renders nothing, and loads no map script or stylesheet, when the case has no usable coordinates.
 - `app/views/maps/index.html.erb` writes the pins into a
   `<script type="application/json" data-case-map-pins>` block, escaped with `json_escape`
   so a case title cannot close the script tag.
