@@ -81,11 +81,12 @@ module FriendlyPhotos
 
     # A provider's text search also returns pages that only mention the words
     # searched for, such as an election page or a team page. Keep a picture only
-    # when the person's full name is in the title, page address or file name of
-    # at least one copy of it. A name buried in a description is not enough.
+    # when the person's full name is in the title, the last part of the page
+    # address or the file name of at least one copy of it. A name buried in a
+    # description, or a folder such as a photographer's account, is not enough.
     def names_person?(group)
       group.any? do |hit|
-        [hit.title, path_of(hit.page_url), path_of(hit.image_url).split('/').last].any? do |text|
+        [hit.title, last_part(hit.page_url), last_part(hit.image_url)].any? do |text|
           @person.found_in?(decoded(text))
         end
       end
@@ -93,8 +94,8 @@ module FriendlyPhotos
 
     # A query or fragment can carry words, such as a campaign name, that say
     # nothing about the picture.
-    def path_of(url)
-      url.to_s.sub(/[?#].*\z/m, '')
+    def last_part(url)
+      url.to_s.sub(/[?#].*\z/m, '').split('/').last
     end
 
     def decoded(text)

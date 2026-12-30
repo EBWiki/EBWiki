@@ -31,13 +31,18 @@ module FriendlyPhotos
     # an initial), so "Jane A. Doe" matches but a list of names does not.
     MAX_GAP = 2
 
+    # Marks that start another person's name in a title or caption.
+    NAME_BREAK = /[,;&|]|\band\b/i
+
     # True when the first name is followed by the last name in text, with at
-    # most MAX_GAP words between them.
+    # most MAX_GAP words between them and no mark from NAME_BREAK.
     def found_in?(text)
       return false if first.nil? || last.nil?
 
-      words = PersonName.words(text)
-      words.each_index.any? { |index| words[index] == first && last_follows?(words, index) }
+      text.split(NAME_BREAK).any? do |part|
+        words = PersonName.words(part)
+        words.each_index.any? { |index| words[index] == first && last_follows?(words, index) }
+      end
     end
 
     def self.words(text)
@@ -51,7 +56,9 @@ module FriendlyPhotos
     end
 
     def normalize(value)
-      value.unicode_normalize(:nfkd).gsub(/\p{Mn}/, '').downcase
+      # Accents come off Latin letters only. In scripts such as Devanagari the marks
+      # tell one name from another.
+      value.unicode_normalize(:nfkd).gsub(/(?<=\p{Latin})\p{Mn}+/, '').downcase
            .gsub(/['’]/, '').gsub(/[^\p{L}\p{M}\p{N}]+/, ' ').strip
     end
   end

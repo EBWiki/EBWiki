@@ -242,6 +242,13 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(openverse_search([result])).to be_empty
   end
 
+  it 'does not take a name that appears only in a folder of an address' do
+    result = openverse_result('https://live.staticflickr.com/Jane_Doe/1234.jpg', 'City hall')
+    result['foreign_landing_url'] = 'https://www.flickr.com/photos/jane_doe/1234'
+
+    expect(openverse_search([result])).to be_empty
+  end
+
   it 'names Openverse as failed when its reply has no result list' do
     failed = []
     http = FakeHttp.new do |url, params|

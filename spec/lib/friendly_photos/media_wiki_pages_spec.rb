@@ -28,4 +28,9 @@ RSpec.describe FriendlyPhotos::MediaWikiPages do
     expect { described_class.from({ 'error' => 'unavailable' }) }
       .to raise_error(FriendlyPhotos::RequestError, 'mediawiki_error')
   end
+
+  it 'raises when the pages of a reply are not a list of pages' do
+    expect { described_class.from({ 'query' => { 'pages' => 'unavailable' } }) }
+      .to raise_error(FriendlyPhotos::RequestError, 'mediawiki_unexpected_reply')
+  end
 end

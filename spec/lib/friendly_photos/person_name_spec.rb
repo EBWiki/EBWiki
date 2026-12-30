@@ -16,7 +16,17 @@ RSpec.describe FriendlyPhotos::PersonName do
     expect(described_class.new('José Peña').found_in?('Jose Pena')).to be(true)
   end
 
-  it 'does not join a first name to a later person with the same last name' do
-    expect(described_class.new('Jane Doe').found_in?('Jane Smith and John Doe')).to be(false)
+  it 'does not join the names of two people' do
+    jane = described_class.new('Jane Doe')
+
+    ['Jane Smith and John Doe', 'Jane Smith & John Doe', 'Jane Smith, John Doe', 'Jane; Doe'].each do |text|
+      expect(jane.found_in?(text)).to be(false), text
+    end
+    expect(jane.found_in?('Rally for Jane A. Doe, 2014')).to be(true)
+  end
+
+  it 'keeps the marks that tell names apart outside Latin script' do
+    expect(described_class.new('सुनील कुमार').found_in?('सनील कुमार')).to be(false)
+    expect(described_class.new('सुनील कुमार').found_in?('सुनील कुमार')).to be(true)
   end
 end

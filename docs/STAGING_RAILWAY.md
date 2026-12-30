@@ -253,8 +253,8 @@ while building the list. The report leaves photos unattached. A person applies
 a photo from the case's photo page after checking it.
 
 A picture is listed only when the person's first and last name appear close
-together in its title, page address or file name. A page without the name
-there, such as an election page, is left out. A case whose name is a single word
+together in its title, the last part of its page address or its file name. A
+page without the name there, such as an election page, is left out. A case whose name is a single word
 is not searched, and the list says so. The case's photo page uses the same rule.
 The check does not compare the city or the date, so a different person with the
 same name can still be listed. So can a team or building named after the person.

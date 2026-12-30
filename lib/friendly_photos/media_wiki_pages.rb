@@ -15,7 +15,10 @@ module FriendlyPhotos
       raise RequestError, error_name(data['error']) if data.key?('error')
 
       pages = data.dig('query', 'pages')
-      pages.is_a?(Hash) ? pages.values : []
+      return [] if pages.nil? || pages == []
+      raise RequestError, 'mediawiki_unexpected_reply' unless pages.is_a?(Hash)
+
+      pages.values
     end
 
     def self.error_name(error)
