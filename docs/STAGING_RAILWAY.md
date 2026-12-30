@@ -16,7 +16,8 @@ Linear: [GKT-460](https://linear.app/gkt/issue/GKT-460).
 
 1. Merge-ready changes land on GitHub `main`.
 2. Railway watches `main` on `EBWiki/EBWiki` and builds with
-   **`Dockerfile.railway`** (see `railway.toml`).
+   **`Dockerfile.railway`**. Staging keeps its own copy of the build and deploy
+   settings in Railway (see [Where Railway settings live](#where-railway-settings-live)).
 3. **Pre-deploy:** `bash release-tasks.sh` (with `set -euo pipefail`), which runs
    **`bundle exec rails db:migrate` only**. It does **not** run `db:seed`,
    `db:reset`, `db:setup`, or `db:schema:load`. It does **not** load
@@ -50,6 +51,32 @@ Database config is **not** committed: the image copies
 boots from **`DATABASE_URL`** only. The image installs **PostgreSQL client 17**
 (PGDG) so `pg_dump` matches Postgres 17 features in `db/structure.sql` (for
 example `SET transaction_timeout`).
+
+## Where Railway settings live
+
+Railway stops reading `railway.toml` for services like these on 2027-01-01
+([Railway: Config as Code](https://docs.railway.com/config-as-code)). From that
+date, change a setting on the service in Railway. Editing the file has no
+effect.
+
+Saved settings, read from Railway on 2026-12-30:
+
+| Setting | `ebwiki` (staging) | `ebwiki-web` (review) | `ebwiki-maps` (review) |
+| --- | --- | --- | --- |
+| Dockerfile | `Dockerfile.railway` | `Dockerfile.review` | `Dockerfile.review` |
+| Start | `bundle exec puma -C config/puma.rb` | same | same |
+| Pre-deploy | `bash release-tasks.sh` | `bash release-tasks.sh` | `echo skip-migrate` |
+| Health check | `/up` | none | `/up` |
+
+On staging, Railway runs the start and pre-deploy commands through
+`doppler run --project ebwiki --config stg --`.
+
+The two review services are in the Railway project
+`ebwiki-friendly-photos-review`. **Do not merge `main` into their branches
+before 2027-01-01.** Until then, values in the root `railway.toml` take priority
+over the saved settings, so a review service would build the staging image and
+`ebwiki-maps` would start running migrations. After that date the file is
+ignored and each service keeps the settings above.
 
 ## Hanami preview is not on main
 
