@@ -38,4 +38,25 @@ RSpec.describe CasesHelper, type: :helper do
     expect(helper.case_portrait_attribution(upload)).to be_nil
     expect(helper.case_portrait_attribution(build(:case, default_avatar_url: portrait))).to be_nil
   end
+
+  it 'shows the photo and its credit when the photo status is shown' do
+    this_case = build(:case, default_avatar_url: portrait, portrait_creator: 'Jane Photographer',
+                             photo_status: 'shown')
+
+    expect(helper.case_portrait_url(this_case)).to eq(portrait)
+    expect(helper.case_portrait_attribution(this_case).creator).to eq('Jane Photographer')
+  end
+
+  %w[hidden removed].each do |status|
+    it "shows no reviewed portrait, upload or credit when the photo is #{status}" do
+      this_case = build(:case, default_avatar_url: portrait, portrait_creator: 'Jane Photographer',
+                               photo_status: status)
+      upload = build(:case, photo_status: status)
+      allow(upload).to receive(:avatar?).and_return(true)
+
+      expect(helper.case_portrait_url(this_case)).to be_nil
+      expect(helper.case_portrait_attribution(this_case)).to be_nil
+      expect(helper.case_portrait_url(upload)).to be_nil
+    end
+  end
 end
