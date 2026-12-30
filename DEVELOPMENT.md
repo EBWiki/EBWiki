@@ -10,8 +10,8 @@ Run the focused PostgreSQL tests with `bundle exec rspec spec/db/schema_change_i
 
 `FriendlyPhotos::CandidateSearch` keeps a picture only when `FriendlyPhotos::PersonName`
 finds the first and last name, at most two words apart, in the title, the last part of
-the page address or the file name of a result. A comma, `&` or "and" between them does
-not count. A description alone does not count, and neither does the query or
+the page address or the file name of a result. A comma, `&`, `/` or "and" between them
+does not count. A description alone does not count, and neither does the query or
 fragment of a link. A file name such as `mug_shot.jpg` flags the picture as a booking photo.
 
 Only the name is matched. The case's city is part of the search words but is not

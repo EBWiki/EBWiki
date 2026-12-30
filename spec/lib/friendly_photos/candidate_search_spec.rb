@@ -249,6 +249,17 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
     expect(openverse_search([result])).to be_empty
   end
 
+  it 'names Wikipedia and Commons as failed when their replies cannot be read' do
+    failed = []
+    reply = { 'detail' => 'unavailable' }
+    http = FakeHttp.new do |url, params|
+      body_for(base_responses.merge(wikipedia: reply, commons: reply), url, params)
+    end
+    described_class.new(name: 'Jane Doe', http: http, reporter: reporter).call { |provider| failed << provider }
+
+    expect(failed).to eq(%w[wikipedia wikimedia_commons])
+  end
+
   it 'names Openverse as failed when its reply has no result list' do
     failed = []
     http = FakeHttp.new do |url, params|

@@ -32,7 +32,7 @@ module FriendlyPhotos
     MAX_GAP = 2
 
     # Marks that start another person's name in a title or caption.
-    NAME_BREAK = /[,;&|]|\band\b/i
+    NAME_BREAK = %r{[,;&|/]|\band\b}i
 
     # True when the first name is followed by the last name in text, with at
     # most MAX_GAP words between them and no mark from NAME_BREAK.

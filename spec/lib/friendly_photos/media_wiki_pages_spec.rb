@@ -29,8 +29,15 @@ RSpec.describe FriendlyPhotos::MediaWikiPages do
       .to raise_error(FriendlyPhotos::RequestError, 'mediawiki_error')
   end
 
-  it 'raises when the pages of a reply are not a list of pages' do
-    expect { described_class.from({ 'query' => { 'pages' => 'unavailable' } }) }
-      .to raise_error(FriendlyPhotos::RequestError, 'mediawiki_unexpected_reply')
+  [
+    { 'detail' => 'unavailable' },
+    { 'query' => { 'pages' => 'unavailable' } },
+    { 'query' => { 'pages' => nil } },
+    { 'query' => { 'pages' => { '42' => nil } } }
+  ].each do |reply|
+    it "raises for the unreadable reply #{reply.inspect}" do
+      expect { described_class.from(reply) }
+        .to raise_error(FriendlyPhotos::RequestError, 'mediawiki_unexpected_reply')
+    end
   end
 end

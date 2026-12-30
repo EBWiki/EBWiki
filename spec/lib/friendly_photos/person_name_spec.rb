@@ -19,7 +19,8 @@ RSpec.describe FriendlyPhotos::PersonName do
   it 'does not join the names of two people' do
     jane = described_class.new('Jane Doe')
 
-    ['Jane Smith and John Doe', 'Jane Smith & John Doe', 'Jane Smith, John Doe', 'Jane; Doe'].each do |text|
+    ['Jane Smith and John Doe', 'Jane Smith & John Doe', 'Jane Smith, John Doe', 'Jane; Doe',
+     'Jane Smith / John Doe'].each do |text|
       expect(jane.found_in?(text)).to be(false), text
     end
     expect(jane.found_in?('Rally for Jane A. Doe, 2014')).to be(true)

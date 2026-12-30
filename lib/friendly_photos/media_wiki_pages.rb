@@ -14,11 +14,19 @@ module FriendlyPhotos
     def self.from(data)
       raise RequestError, error_name(data['error']) if data.key?('error')
 
-      pages = data.dig('query', 'pages')
-      return [] if pages.nil? || pages == []
-      raise RequestError, 'mediawiki_unexpected_reply' unless pages.is_a?(Hash)
+      # A search that matched nothing has "batchcomplete" and no "query".
+      return [] if data.key?('batchcomplete') && !data.key?('query')
 
-      pages.values
+      listed(data['query'])
+    end
+
+    # Any other reply without a readable list of pages is a failed search.
+    def self.listed(query)
+      pages = query['pages'] if query.is_a?(Hash)
+      return [] if pages == []
+      return pages.values if pages.is_a?(Hash) && pages.values.all?(Hash)
+
+      raise RequestError, 'mediawiki_unexpected_reply'
     end
 
     def self.error_name(error)
@@ -26,6 +34,6 @@ module FriendlyPhotos
       SAFE_CODE.match?(code) ? "mediawiki_#{code}" : 'mediawiki_error'
     end
 
-    private_class_method :error_name
+    private_class_method :listed, :error_name
   end
 end
