@@ -55,7 +55,7 @@ example `SET transaction_timeout`).
 ## Where Railway settings live
 
 Railway stops reading `railway.toml` for legacy services on 2027-01-01
-([Railway: Config as Code](https://docs.railway.com/config-as-code)). From that
+(Railway docs, Config as Code: `https://docs.railway.com/config-as-code`). From that
 date, editing `railway.toml` has no effect.
 
 - **`ebwiki` (staging):** change settings in
