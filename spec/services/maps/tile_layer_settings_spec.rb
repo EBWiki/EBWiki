@@ -22,6 +22,16 @@ RSpec.describe Maps::TileLayerSettings do
       expect(settings.attribution_html).to eq('Example tiles')
     end
 
+    it 'preserves trusted credit HTML in CASE_MAP_TILE_ATTRIBUTION for another host' do
+      credit = '&copy; <a href="https://tiles.example.com/copyright">Example Maps</a>'
+      settings = described_class.from_env(
+        'CASE_MAP_TILE_URL' => 'https://tiles.example.com/{z}/{x}/{y}.png',
+        'CASE_MAP_TILE_ATTRIBUTION' => credit
+      )
+
+      expect(settings.attribution_html).to eq(credit)
+    end
+
     it 'keeps the OpenStreetMap credit when only the URL is set' do
       settings = described_class.from_env('CASE_MAP_TILE_URL' => 'https://tiles.example.com/{z}/{x}/{y}.png')
 
@@ -210,6 +220,13 @@ RSpec.describe Maps::TileLayerSettings do
       end
     end
 
+    it 'rejects an explicitly empty port on a domain or bracketed IPv6 host' do
+      ['https://tiles.example:/{z}/{x}/{y}.png', 'https://[2001:db8::1]:/{z}/{x}/{y}.png'].each do |template|
+        expect { described_class.new(url_template: template, attribution_html: '') }
+          .to raise_error(described_class::InvalidTemplate, /port/), template.inspect
+      end
+    end
+
     it 'rejects tile numbers in the host, which could grow past what the host allows at some zooms' do
       ['https://[2001:db8::{x}]/{z}/{x}/{y}.png', 'https://t{z}.tiles.example/{z}/{x}/{y}.png',
        'https://{y}.tiles.example/{z}/{x}/{y}.png', 'https://a{-y}.tiles.example/{z}/{x}/{-y}.png'].each do |template|
@@ -274,6 +291,16 @@ RSpec.describe Maps::TileLayerSettings do
 
       expect(settings).to eq(described_class.default)
       expect(logger).to have_received(:warn).with(/host/)
+    end
+
+    it 'falls back to OpenStreetMap for a template with an empty port' do
+      settings = described_class.from_env_or_default({ 'CASE_MAP_TILE_URL' => 'https://tiles.example:/{z}/{x}/{y}.png' },
+                                                     logger: logger, error_reporter: error_reporter)
+
+      expect(settings).to eq(described_class.default)
+      expect(logger).to have_received(:warn).with(/port/)
+      expect(error_reporter).to have_received(:report)
+        .with(an_instance_of(described_class::InvalidTemplate), handled: true, severity: :warning)
     end
 
     it 'falls back to OpenStreetMap for a setting with broken text' do

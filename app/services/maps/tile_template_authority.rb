@@ -36,6 +36,11 @@ module Maps
       port.to_s.include?('{')
     end
 
+    # @return [Boolean] true when a written port is not digits, such as ":" or ":abc"
+    def non_numeric_port?
+      !port.nil? && !port.match?(/\A\d+\z/)
+    end
+
     # @return [Boolean] true when the host holds a changing placeholder, as in "{s}.tiles.example"
     def placeholder_in_host?
       HOST_PLACEHOLDERS.any? { |placeholder| host.include?(placeholder) }

@@ -8,7 +8,8 @@ module Maps
   # A different tile server can be set with CASE_MAP_TILE_URL and CASE_MAP_TILE_ATTRIBUTION,
   # for example a paid provider in production. While the tiles come from OpenStreetMap, its credit
   # and copyright link always show: CASE_MAP_TILE_ATTRIBUTION replaces the credit only for tiles
-  # from another host.
+  # from another host. Leaflet renders CASE_MAP_TILE_ATTRIBUTION as live HTML, so treat it as
+  # trusted HTML set only by operators with deployment access.
   #
   # @see https://operations.osmfoundation.org/policies/tiles/
   #
@@ -133,12 +134,19 @@ module Maps
       authority = TileTemplateAuthority.parse(template)
       return unless authority
 
-      if authority.placeholder_in_port?
-        raise InvalidTemplate, 'tile URL port must be a fixed number, not a placeholder'
-      end
+      check_authority_port!(authority)
       return unless authority.placeholder_in_host?
 
       raise InvalidTemplate, 'tile URL host must not contain {s}, {z}, {x}, {y} or {-y}'
+    end
+
+    def check_authority_port!(authority)
+      if authority.placeholder_in_port?
+        raise InvalidTemplate, 'tile URL port must be a fixed number, not a placeholder'
+      end
+      return unless authority.non_numeric_port?
+
+      raise InvalidTemplate, 'tile URL port must be a fixed number'
     end
 
     def check_placeholders!(template)

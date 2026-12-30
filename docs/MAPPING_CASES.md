@@ -17,7 +17,7 @@ then the HERE JavaScript SDK, which needed a paid API key. The map now uses
 [Leaflet.markercluster](https://github.com/Leaflet/Leaflet.markercluster) plugin and
 OpenStreetMap tiles. All three are free and open source and need no API key. Leaflet and
 Leaflet.markercluster are vendored into the app, so the page loads no script from a third-party
-host. The tile images come from OpenStreetMap's own tile server.
+host. By default, the tile images come from OpenStreetMap's own tile server.
 
 ## How the parts fit together
 
@@ -103,7 +103,7 @@ provider with two environment settings; no code change is needed:
 | Setting | What it does |
 | --- | --- |
 | `CASE_MAP_TILE_URL` | The tile template, for example `https://tiles.example.com/{z}/{x}/{y}.png`. Unset or blank means OpenStreetMap. |
-| `CASE_MAP_TILE_ATTRIBUTION` | The credit shown in the map's corner, as HTML. Used only for tiles from a host that isn't OpenStreetMap's: with OpenStreetMap's tiles, its own credit and copyright link always show. Unset means OpenStreetMap's credit. |
+| `CASE_MAP_TILE_ATTRIBUTION` | The credit shown in the map's corner, rendered by Leaflet as trusted HTML. Only set by operators with deployment access, and only to trusted credit markup. Used only for tiles from a host that isn't OpenStreetMap's: with OpenStreetMap's tiles, its own credit and copyright link always show. Unset means OpenStreetMap's credit. |
 
 OpenStreetMap's tiles means a host of `openstreetmap.org` or one of its subdomains, with or
 without a trailing dot. A name that only resembles it, such as `notopenstreetmap.org`, counts
@@ -120,8 +120,8 @@ the provider's credit, so use a provider you trust not to do that. It is refused
 - has spaces, tabs, newlines, control characters, a backslash or `#`;
 - is missing `{z}`, `{x}` or `{y}`, or uses a placeholder Leaflet can't fill
   (Leaflet fills `{z}`, `{x}`, `{y}`, `{-y}`, `{s}` and `{r}`);
-- has a port browsers refuse (0, above 65535, or a blocked one such as 25 or 6000), or a port
-  built from a placeholder instead of a fixed number;
+- has a port browsers refuse (0, above 65535, or a blocked one such as 25 or 6000), or an empty
+  or placeholder port instead of a fixed number;
 - has a host a browser wouldn't accept as written. Allowed: a plain domain, an IPv4 address or a
   bracketed IPv6 address. Refused: percent-encoded hosts and `xn--` labels;
 - has `{s}`, `{z}`, `{x}`, `{y}` or `{-y}` in the host (`{s}` is fine in the path or query);
