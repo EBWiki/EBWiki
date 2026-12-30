@@ -16,8 +16,8 @@ Linear: [GKT-460](https://linear.app/gkt/issue/GKT-460).
 
 1. Merge-ready changes land on GitHub `main`.
 2. Railway watches `main` on `EBWiki/EBWiki` and builds with
-   **`Dockerfile.railway`**. Staging keeps its own copy of the build and deploy
-   settings in Railway (see [Where Railway settings live](#where-railway-settings-live)).
+   **`Dockerfile.railway`**. Staging's build and deploy settings are also defined
+   outside `railway.toml` (see [Where Railway settings live](#where-railway-settings-live)).
 3. **Pre-deploy:** `bash release-tasks.sh` (with `set -euo pipefail`), which runs
    **`bundle exec rails db:migrate` only**. It does **not** run `db:seed`,
    `db:reset`, `db:setup`, or `db:schema:load`. It does **not** load
@@ -54,29 +54,37 @@ example `SET transaction_timeout`).
 
 ## Where Railway settings live
 
-Railway stops reading `railway.toml` for services like these on 2027-01-01
+Railway stops reading `railway.toml` for legacy services on 2027-01-01
 ([Railway: Config as Code](https://docs.railway.com/config-as-code)). From that
-date, change a setting on the service in Railway. Editing the file has no
-effect.
+date, editing `railway.toml` has no effect.
+
+- **`ebwiki` (staging):** change settings in
+  [`.railway/railway.ts`](../.railway/railway.ts) and apply them as described in
+  [`.railway/README.md`](../.railway/README.md). A later apply can overwrite a
+  change made only in the Railway dashboard.
+- **`ebwiki-web` and `ebwiki-maps` (review):** their settings are saved on each
+  service in the Railway project `ebwiki-friendly-photos-review`. Change them
+  there.
 
 Saved settings, read from Railway on 2026-12-30:
 
 | Setting | `ebwiki` (staging) | `ebwiki-web` (review) | `ebwiki-maps` (review) |
 | --- | --- | --- | --- |
 | Dockerfile | `Dockerfile.railway` | `Dockerfile.review` | `Dockerfile.review` |
-| Start | `bundle exec puma -C config/puma.rb` | same | same |
-| Pre-deploy | `bash release-tasks.sh` | `bash release-tasks.sh` | `echo skip-migrate` |
+| Start | `bundle exec puma -C config/puma.rb`, through Doppler | `bundle exec puma -C config/puma.rb` | `bundle exec puma -C config/puma.rb` |
+| Pre-deploy | `bash release-tasks.sh`, through Doppler | `bash release-tasks.sh` | `echo skip-migrate` |
 | Health check | `/up` | none | `/up` |
 
-On staging, Railway runs the start and pre-deploy commands through
-`doppler run --project ebwiki --config stg --`.
+"Through Doppler" means the command starts with
+`doppler run --project ebwiki --config stg --`. While Railway still reads
+`railway.toml`, its values take priority over the saved ones, including commands
+without that prefix.
 
-The two review services are in the Railway project
-`ebwiki-friendly-photos-review`. **Do not merge `main` into their branches
-before 2027-01-01.** Until then, values in the root `railway.toml` take priority
-over the saved settings, so a review service would build the staging image and
-`ebwiki-maps` would start running migrations. After that date the file is
-ignored and each service keeps the settings above.
+**Do not merge `main` into the two review branches before 2027-01-01.** Those
+branches have no `railway.toml` today. If a review service reads the one from
+`main`, it can build the staging image, and `ebwiki-maps` can start running
+migrations. From 2027-01-01 Railway ignores the file and the saved settings
+apply.
 
 ## Hanami preview is not on main
 
