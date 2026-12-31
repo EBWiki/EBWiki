@@ -8,7 +8,7 @@ module ApplicationHelper
 
   def avatar_url(user, size)
     gravatar_id = Digest::SHA256.hexdigest(user.email.strip.downcase)
-    "https://gravatar.com/avatar/#{gravatar_id}?s=#{size}"
+    "https://gravatar.com/avatar/#{gravatar_id}?s=#{size}&d=blank"
   end
 
   # A name's initials with the photo laid over them. The photo has empty alt

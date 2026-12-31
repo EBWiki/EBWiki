@@ -47,7 +47,7 @@
       <div>
         <dt>Agencies</dt>
         <% @this_case.agencies.each do |agency| %>
-          <dd><%= link_to agency.name, agency_path(agency) %></dd>
+          <dd><%= link_to agency.name, agency_path(agency), class: 'ebwiki-case__agency' %></dd>
         <% end %>
       </div>
     <% end %>
@@ -74,7 +74,7 @@
     <p class="ebwiki-case__follow">
       <% popover = { toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
       <% popover[:title] = 'Login to Follow this case!' unless current_user %>
-      <%= link_to 'Follow This Case', follows_case_path(@this_case), method: :post, class: "btn btn-default", data: popover %>
+      <%= link_to 'Follow This Case', follows_case_path(@this_case), method: :post, class: "btn btn-main-action", data: popover %>
     </p>
   <% end %>
 

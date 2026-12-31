@@ -11,7 +11,8 @@
       <% @this_case.followers.each do |follower| %>
         <li>
           <%= link_to follower do %>
-            <%= image_tag(avatar_url(follower, 200), alt: '', width: 96, height: 96) %>
+            <%= initials_tile(follower.name.presence || 'Follower', avatar_url(follower, 200),
+                              css_class: 'ebwiki-followers__avatar') %>
             <span><%= follower.name.presence || 'Follower' %></span>
           <% end %>
         </li>

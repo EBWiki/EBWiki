@@ -151,6 +151,14 @@ button.case-btn,
   dd {
     overflow-wrap: anywhere;
   }
+
+  dt a,
+  .ebwiki-case__agency {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+  }
 }
 
 .ebwiki-case__follow {
@@ -301,9 +309,13 @@ button.case-btn,
     overflow-wrap: anywhere;
   }
 
-  img {
-    border-radius: 50%;
-  }
+}
+
+.ebwiki-followers__avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  font-size: 30px;
 }
 
 .ebwiki-photos__list {

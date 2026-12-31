@@ -38,9 +38,9 @@ RSpec.describe ApplicationHelper, type: :helper do
       expect(helper.avatar_url(user, 200)).to include("/avatar/#{expected_hash}")
     end
 
-    it 'uses https and passes the size' do
+    it 'uses https, passes the size and asks for a blank stand-in' do
       expect(helper.avatar_url(user, 200))
-        .to eq("https://gravatar.com/avatar/#{expected_hash}?s=200")
+        .to eq("https://gravatar.com/avatar/#{expected_hash}?s=200&d=blank")
     end
 
     it 'does not use an MD5 hash' do
