@@ -10,7 +10,14 @@ const EDITOR_DIR = path.dirname(require.resolve('ckeditor/package.json'))
 const EDITOR_URL = /^https?:\/\/cdn\.ckeditor\.com\/4\.6\.1\/standard\/([^?#]+)/
 const ANALYTICS_URL = /^https:\/\/www\.googletagmanager\.com\//
 const AVATAR_URL = /^https?:\/\/(?:[\w-]+\.)*gravatar\.com\//
-const OSM_TILE_URL = /^https?:\/\/(?:[\w.-]+\.)*openstreetmap\.org\//
+function isOpenStreetMapHost(url) {
+  try {
+    const { hostname } = new URL(url)
+    return hostname === 'openstreetmap.org' || hostname.endsWith('.openstreetmap.org')
+  } catch {
+    return false
+  }
+}
 // A transparent 1x1 PNG that stands in for every profile picture.
 const AVATAR_PLACEHOLDER = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -30,7 +37,7 @@ const test = base.test.extend({
     await context.route(AVATAR_URL, (route) =>
       route.fulfill({ contentType: 'image/png', body: AVATAR_PLACEHOLDER })
     )
-    await context.route(OSM_TILE_URL, (route) => route.abort())
+    await context.route(isOpenStreetMapHost, (route) => route.abort())
     await use(context)
   }
 })
