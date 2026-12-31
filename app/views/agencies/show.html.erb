@@ -34,7 +34,7 @@
   <!-- Related Cases -->
   <h2>EBWiki is tracking <%= pluralize(@cases.size, "case")%> involving the <%= @agency.name %>:</h2>
   <ol class="ebwiki-case-records">
-    <%= render partial: 'cases/case_record', collection: @cases, as: :this_case %>
+    <%= render partial: 'cases/case_record', collection: @cases, as: :this_case, locals: { heading: :h3 } %>
   </ol>
 
   <p class="ebwiki-actions"><%= link_to 'Back', session[:previous_url], class: 'btn btn-default' %></p>
