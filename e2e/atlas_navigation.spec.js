@@ -40,4 +40,33 @@ test.describe('Atlas navigation', () => {
     await expect(header.getByRole('link', { name: 'About' })).toBeVisible()
     await expect(header.getByRole('link', { name: 'Login' })).toBeVisible()
   })
+
+  test('desktop view: header search controls share height and vertical alignment', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto('/')
+
+    const state = page.locator('.ebwiki-search-form__state')
+    const query = page.locator('.ebwiki-search-form__query')
+    const searchButton = page.locator('.ebwiki-header-search .btn-search')
+
+    await expect(state).toBeVisible()
+    await expect(query).toBeVisible()
+    await expect(searchButton).toBeVisible()
+
+    const stateBox = await state.boundingBox()
+    const queryBox = await query.boundingBox()
+    const buttonBox = await searchButton.boundingBox()
+
+    expect(stateBox).not.toBeNull()
+    expect(queryBox).not.toBeNull()
+    expect(buttonBox).not.toBeNull()
+
+    const heights = [stateBox.height, queryBox.height, buttonBox.height]
+    const tops = [stateBox.y, queryBox.y, buttonBox.y]
+
+    for (let i = 1; i < heights.length; i += 1) {
+      expect(Math.abs(heights[i] - heights[0])).toBeLessThan(1)
+      expect(Math.abs(tops[i] - tops[0])).toBeLessThan(1)
+    }
+  })
 })
