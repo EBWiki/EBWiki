@@ -39,6 +39,12 @@
   display: flex;
 }
 
+// The case actions stay side by side as table cells.
+.btn-group-justified > .btn:not(.btn-search) {
+  display: table-cell;
+  vertical-align: middle;
+}
+
 .btn-search {
   border-radius: var(--atlas-radius);
 }

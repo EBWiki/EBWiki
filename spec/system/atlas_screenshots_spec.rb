@@ -80,6 +80,8 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
   def open_page(path, ready: 'body.ebwiki-body')
     visit path
     expect(page).to have_css(ready, wait: 20)
+    # A redirect to another page must not be saved under this page's name.
+    expect(page).to have_current_path(path)
   end
 
   def submit_unchecked(form)
@@ -99,7 +101,10 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     capture('home') { open_page('/') }
     capture('case') { open_page("/cases/#{main_case.slug}", ready: case_map_ready) }
     capture('map') { open_page('/maps', ready: '#map-container[data-case-map-state="ready"]') }
-    capture('globe') { open_page('/maps/globe', ready: '#globe-viewport, #globe-no-webgl') }
+    capture('globe') do
+      open_page('/maps/globe',
+                ready: '#globe-viewport[data-case-count], #globe-no-webgl:not([hidden])')
+    end
     capture_paths(
       'case-history' => "/cases/#{main_case.slug}/history",
       'case-followers' => "/cases/#{main_case.slug}/followers",
