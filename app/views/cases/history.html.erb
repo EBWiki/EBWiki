@@ -29,7 +29,7 @@
           <div>
             <b>Description of changes:</b>
             <% if version.comment.present? %>
-              <pre><%= version.comment %></pre>
+              <pre><%= case_history_comment(@this_case, version) %></pre>
             <% else %>
               <pre>No edit summary is available for this version.</pre>
             <% end %>

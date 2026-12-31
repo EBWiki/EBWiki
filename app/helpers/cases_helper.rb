@@ -2,6 +2,9 @@
 
 # Helper for case pages.
 module CasesHelper
+  WITHHELD_PHOTO_HISTORY_COMMENT =
+    "Reviewed photo applied. Details not shown: this case's photo is hidden or removed."
+
   def link_to_case_title(this_case, length)
     link_to truncate(this_case.title, length: length), this_case
   end
@@ -28,9 +31,25 @@ module CasesHelper
     attribution unless attribution.empty?
   end
 
+  # The summary to show for a history row. A photo choice names the photo, its
+  # license and its rights link, so those stay off the page while the case's
+  # photo is withheld. The stored row is not changed.
+  def case_history_comment(this_case, version)
+    return version.comment unless this_case.photo_withheld? && photo_choice_row?(version)
+
+    WITHHELD_PHOTO_HISTORY_COMMENT
+  end
+
   private
 
   def reviewed_portrait_url(this_case)
     FriendlyPhotos::SourcePolicy.reviewed_portrait_url(this_case.default_avatar_url)
+  end
+
+  # Rows written before photo choices had their own event are "update" rows,
+  # so those are recognized by how the comment starts.
+  def photo_choice_row?(version)
+    version.photo_choice? ||
+      version.comment.to_s.start_with?(FriendlyPhotos::RightsPath::ATTACH_COMMENT_PREFIX)
   end
 end

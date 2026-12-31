@@ -2,7 +2,8 @@
 
 require 'rails_helper'
 
-# A hidden or removed photo must not show on the case page or its search card.
+# A hidden or removed photo must not show on the case page, its search card,
+# the edit page or the history page.
 RSpec.describe 'Case photo status', type: :request do
   let(:portrait) { 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg' }
   let(:reviewed_case) do
@@ -46,6 +47,92 @@ RSpec.describe 'Case photo status', type: :request do
       expect(pages).to all(include('default-user-icon'))
       pages.each do |page|
         expect(page).not_to include(portrait, 'Jane Photographer', 'large_avatar_portrait.png')
+      end
+    end
+  end
+
+  describe 'the signed-in edit page' do
+    before { sign_in create(:user) }
+
+    def edit_page
+      get edit_case_path(upload_case)
+      expect(response).to have_http_status(:ok)
+      Nokogiri::HTML(response.body)
+    end
+
+    [nil, 'shown'].each do |status|
+      it "shows the upload when the photo status is #{status.inspect}" do
+        upload_case.update!(photo_status: status)
+
+        expect(edit_page.css('img[src*="medium_avatar_portrait.png"]')).not_to be_empty
+        expect(response.body).not_to include('hidden or removed in review')
+      end
+    end
+
+    %w[hidden removed].each do |status|
+      it "shows the placeholder and can still delete the upload when the photo is #{status}" do
+        upload_case.update!(photo_status: status)
+
+        page = edit_page
+
+        expect(response.body).to include('hidden or removed in review', 'default-user-icon')
+        expect(response.body)
+          .not_to include('avatar_portrait.png', "uploads/case/avatar/#{upload_case.id}/")
+        expect(page.at_css('input[type="checkbox"][name="case[remove_avatar]"]')).not_to be_nil
+        expect(page.at_css('label[for="case_remove_avatar"]').text).to eq('Delete the uploaded image')
+      end
+    end
+  end
+
+  describe 'the public history page', :versioning do
+    let(:rights) { 'https://creativecommons.org/licenses/by/4.0/' }
+    let(:details) { ['Sample Portrait Title', 'CC BY 4.0', rights] }
+
+    before do
+      hit = FriendlyPhotos::Hit.new(
+        source: 'wikipedia', title: 'Sample Portrait Title', image_url: portrait,
+        page_url: 'https://en.wikipedia.org/wiki/Jane_Doe', license: 'CC BY 4.0',
+        license_url: rights, author: 'Jane Photographer', description: '', likely_mugshot: false
+      )
+      FriendlyPhotoAttacher.new(record: reviewed_case, hit: hit).call
+    end
+
+    def history_summaries
+      get cases_history_path(reviewed_case)
+      expect(response).to have_http_status(:ok)
+      Nokogiri::HTML(response.body).css('pre').map(&:text)
+    end
+
+    def expect_details_withheld
+      summaries = history_summaries
+
+      expect(summaries).to include(CasesHelper::WITHHELD_PHOTO_HISTORY_COMMENT, 'Added case')
+      expect(response.body).not_to include(*details)
+    end
+
+    [nil, 'shown'].each do |status|
+      it "names the chosen photo when the photo status is #{status.inspect}" do
+        reviewed_case.update_columns(photo_status: status)
+
+        expect(history_summaries.join).to include(*details)
+      end
+    end
+
+    %w[hidden removed].each do |status|
+      it "leaves the photo details out when the photo is #{status}, and keeps the record" do
+        reviewed_case.update_columns(photo_status: status)
+
+        expect_details_withheld
+        stored = reviewed_case.versions.where(event: CaseVersion::PHOTO_CHOICE_EVENT).pick(:comment)
+        expect(stored).to include(*details)
+      end
+
+      it "also leaves them out of an older photo-choice row when the photo is #{status}" do
+        reviewed_case.versions.where(event: CaseVersion::PHOTO_CHOICE_EVENT)
+                     .update_all(event: 'update')
+        reviewed_case.update_columns(photo_status: status)
+
+        expect_details_withheld
       end
     end
   end

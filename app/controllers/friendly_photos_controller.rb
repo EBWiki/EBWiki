@@ -6,7 +6,9 @@ class FriendlyPhotosController < ApplicationController
 
   def show
     @search_name = search_name
-    @hits = FriendlyPhotoFinder.call(name: @search_name, city: @this_case.city.to_s)
+    # A withheld photo could come back as a result, and nothing could be
+    # applied anyway, so the sources are not searched.
+    @hits = @this_case.photo_withheld? ? [] : find_hits
   end
 
   def create
@@ -26,6 +28,10 @@ class FriendlyPhotosController < ApplicationController
 
   def set_case
     @this_case = Case.friendly.find(params[:case_id])
+  end
+
+  def find_hits
+    FriendlyPhotoFinder.call(name: @search_name, city: @this_case.city.to_s)
   end
 
   def search_name

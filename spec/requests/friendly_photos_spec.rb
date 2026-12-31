@@ -97,16 +97,22 @@ RSpec.describe 'Friendly photos', type: :request do
       expect(response.body).not_to include('None found')
     end
 
-    it 'explains and offers no attach button when the case photo was removed in review' do
-      sign_in user
-      this_case.update_columns(photo_status: 'removed')
-      stub_sources(commons: fixture('commons_search_public_domain.json'))
+    %w[hidden removed].each do |status|
+      it "explains, searches nothing and lists no photo when the case photo is #{status}" do
+        sign_in user
+        this_case.update_columns(photo_status: status)
+        stub_sources(commons: fixture('commons_search_public_domain.json'))
 
-      get case_friendly_photo_path(this_case)
+        get case_friendly_photo_path(this_case)
 
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include('hidden or removed in review')
-      expect(response.body).not_to include('name="candidate"')
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('hidden or removed in review')
+        expect(response.body).not_to include(
+          portrait, 'Source page', 'Rights path', 'name="candidate"', 'No openly licensed photos'
+        )
+        expect(a_request(:get, /wikipedia\.org|wikimedia\.org|openverse\.org/))
+          .not_to have_been_made
+      end
     end
 
     it 'shows a Wikipedia portrait with unresolved rights but offers no way to apply it' do
