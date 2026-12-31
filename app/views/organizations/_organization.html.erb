@@ -1,5 +1,5 @@
 <li class="ebwiki-rows__row">
-  <p class="ebwiki-rows__name"><%= link_to organization.name, organization %></p>
+  <p class="ebwiki-rows__name"><%= link_to organization.name.presence || "View organization #{organization.id}", organization %></p>
   <p><%= organization.description %></p>
   <p class="ebwiki-rows__note"><%= organization.website %></p>
   <p class="ebwiki-rows__note"><%= organization.telephone %></p>

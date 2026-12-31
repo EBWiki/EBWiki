@@ -125,9 +125,8 @@ button.case-btn,
     content: "Tumblr";
   }
 
-  // Google+ no longer exists, and the link had no visible icon.
-  .social-share-button .ssb-google_plus {
-    display: none;
+  .ssb-google_plus::after {
+    content: "Google+";
   }
 }
 
@@ -144,6 +143,11 @@ button.case-btn,
     color: var(--color-text-muted);
     font-size: var(--type-meta-size);
     font-weight: var(--atlas-weight-regular);
+  }
+
+  // Long agency names wrap inside their own column.
+  dd {
+    overflow-wrap: anywhere;
   }
 }
 

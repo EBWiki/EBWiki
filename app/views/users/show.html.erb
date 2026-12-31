@@ -41,6 +41,6 @@
     <h2>Cases we are tracking for you:</h2>
   <% end %>
   <ol class="ebwiki-case-records">
-    <%= render partial: 'cases/case_record', collection: @cases, as: :this_case %>
+    <%= render partial: 'cases/case_record', collection: @cases, as: :this_case, locals: { heading: :h3 } %>
   </ol>
 </div>

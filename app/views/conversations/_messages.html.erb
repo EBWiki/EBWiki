@@ -1,9 +1,9 @@
 <% @receipts.each do |receipt| %>
   <% message = receipt.message %>
   <li class="ebwiki-mail-thread__message">
-    <p class="ebwiki-mail-thread__meta">
-      <%= message.sender.name %>, <%= message.created_at.to_formatted_s(:stamp) %>
-    </p>
+    <h2 class="ebwiki-mail-thread__meta">
+      <%= message.sender.name %>, <%= message.subject %>, <%= message.created_at.to_formatted_s(:stamp) %>
+    </h2>
     <div class="ebwiki-mail-thread__body"><%= message.body %></div>
   </li>
 <% end %>

@@ -125,6 +125,15 @@ a:focus {
   box-shadow: none;
 }
 
+// The usual field line is too faint on the tinted surface (under 3:1).
+.ebwiki-main .well .form-control {
+  border-bottom-color: var(--color-text-muted);
+}
+
+.ebwiki-main .well .form-control:focus {
+  border-bottom-color: var(--color-text);
+}
+
 .ebwiki-main input[type="checkbox"],
 .ebwiki-main input[type="radio"] {
   accent-color: var(--color-action);

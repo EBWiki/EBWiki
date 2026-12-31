@@ -26,6 +26,10 @@
   gap: var(--atlas-space-2) var(--atlas-space-5);
 }
 
+.globe-viewport {
+  border: 1px solid var(--color-rule);
+}
+
 #map-container {
   width: 100%;
   max-width: 100%;
