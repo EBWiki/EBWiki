@@ -9,7 +9,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
     page_size = 12
     @total_cases = Case.count
     @recently_updated_cases = Case.sorted_by_update 10
-    @cases = Case.order(date: :desc).includes(:state).page(params[:page]).per(page_size)
+    @cases = Case.order(date: :desc).includes(:state, :subjects).page(params[:page]).per(page_size)
   end
 
   # rubocop:disable Metrics/AbcSize
