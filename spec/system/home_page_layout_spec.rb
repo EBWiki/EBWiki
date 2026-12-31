@@ -15,10 +15,11 @@ RSpec.describe 'Home page layout', type: :system do
   end
 
   # Screenshots of made-up records go to tmp/screenshots for the pull request evidence.
-  def save_evidence(name, width)
+  def save_evidence(name, width, height)
     page.current_window.resize_to(width, page.evaluate_script('document.documentElement.scrollHeight'))
     FileUtils.mkdir_p(Rails.root.join('tmp/screenshots'))
     page.save_screenshot(Rails.root.join("tmp/screenshots/#{name}.png").to_s)
+    page.current_window.resize_to(width, height)
   end
 
   { 'phone' => [390, 844], 'desktop' => [1440, 900] }.each do |screen, (width, height)|
@@ -26,7 +27,7 @@ RSpec.describe 'Home page layout', type: :system do
       page.current_window.resize_to(width, height)
       visit root_path
       expect(page).to have_css('.pagination')
-      save_evidence("home-#{screen}", width)
+      save_evidence("home-#{screen}", width, height)
 
       list_end = edge('#front-gallery > li:last-child', 'bottom')
       expect(edge('.pagination', 'top')).to be >= list_end
