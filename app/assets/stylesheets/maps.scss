@@ -41,6 +41,13 @@
   right: 52px;
 }
 
+// Opens the full list of map credits, so it is pressed like any other button. The map library
+// shows and hides the link itself, so the target grows by padding rather than by display.
+.globe-viewport .cesium-credit-expand-link {
+  padding-top: 17px;
+  padding-bottom: 17px;
+}
+
 .globe-attribution {
   max-width: 960px;
   margin: 0.75rem auto 0;
