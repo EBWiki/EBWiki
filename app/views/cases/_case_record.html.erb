@@ -1,8 +1,10 @@
+<%# min_by picks the same subject as before, whether or not subjects were loaded in advance. %>
+<% subject_name = this_case.subjects.min_by(&:id)&.name.presence %>
 <li class="ebwiki-case-record">
   <%= link_to this_case, class: "ebwiki-case-record__link" do %>
     <%# Pages with their own list heading pass a lower level. %>
     <%= content_tag local_assigns.fetch(:heading, :h2), class: 'ebwiki-case-record__name' do %>
-      <%= this_case.subjects.first&.name.presence || this_case.title %>
+      <%= subject_name || this_case.title %>
     <% end %>
     <p class="ebwiki-case-record__meta">
       <%= this_case.city %>, <%= this_case.state&.ansi_code %><% if this_case.date.present? %>.
@@ -10,7 +12,7 @@
       <% end %>
     </p>
     <%# The title already heads the record when no subject is named. %>
-    <% if this_case.title.present? && this_case.subjects.first&.name.present? %>
+    <% if this_case.title.present? && subject_name %>
       <p class="ebwiki-case-record__title"><%= this_case.title %></p>
     <% end %>
   <% end %>
