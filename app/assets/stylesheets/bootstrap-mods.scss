@@ -27,6 +27,20 @@
   text-decoration-thickness: 2px;
 }
 
+// The one solid button for the main action of a form or page. Other buttons stay
+// as text, so .btn-main-action goes on a single control.
+.btn.btn-main-action:not(.btn-search) {
+  padding: 0 24px;
+  background: var(--color-action) !important;
+  color: var(--atlas-paper) !important;
+  font-weight: var(--atlas-weight-medium);
+  text-decoration: none;
+}
+
+.btn.btn-main-action:not(.btn-search):hover {
+  background: var(--atlas-ink-2) !important;
+}
+
 // The agency and organization forms push their button groups sideways, which puts
 // them off a phone screen. On narrow screens they stay in the normal flow.
 @media (max-width: 767px) {
