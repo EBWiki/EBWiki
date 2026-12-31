@@ -112,15 +112,11 @@ test.describe('reply and trash', () => {
     const messages = page.locator('.panel-body .media')
     await expect(messages).toHaveCount(1)
 
-    // Check the thread, not the notice: without EBWiki #4724 a blank
-    // reply still says it was sent, although nothing is saved.
-    await page.waitForLoadState()
-    const reloaded = page.waitForEvent('load')
+    // Reply textarea has no required attribute; blank submit reaches the server (EBWiki #4724).
     await page.getByRole('button', { name: 'Reply' }).click()
-    await reloaded
+    await expect(page.getByText('Reply cannot be blank.')).toBeVisible()
+    await expect(page.getByText('Your reply message was successfully sent!')).toHaveCount(0)
     await expect(messages).toHaveCount(1)
-
-    // A real reply does show up, so the count above would catch a saved blank one.
     await page.getByPlaceholder('Reply Message').fill('A real reply')
     await page.getByRole('button', { name: 'Reply' }).click()
     await expect(messages.filter({ hasText: 'A real reply' })).toHaveCount(1)
