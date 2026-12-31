@@ -47,9 +47,9 @@ module CasesHelper
   end
 
   # Rows written before photo choices had their own event are "update" rows,
-  # so those are recognized by how the comment starts.
+  # so those are recognized by the shape of the comment the app wrote.
   def photo_choice_row?(version)
     version.photo_choice? ||
-      version.comment.to_s.start_with?(FriendlyPhotos::RightsPath::ATTACH_COMMENT_PREFIX)
+      FriendlyPhotos::RightsPath::ATTACH_COMMENT_SHAPE.match?(version.comment.to_s)
   end
 end

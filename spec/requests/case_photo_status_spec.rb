@@ -81,6 +81,18 @@ RSpec.describe 'Case photo status', type: :request do
         expect(page.at_css('input[type="checkbox"][name="case[remove_avatar]"]')).not_to be_nil
         expect(page.at_css('label[for="case_remove_avatar"]').text).to eq('Delete the uploaded image')
       end
+
+      it "deletes the upload from the edit form when the photo is #{status}" do
+        upload_case.update!(photo_status: status)
+
+        patch case_path(upload_case), params: {
+          case: { remove_avatar: '1', summary: 'Delete the upload', date: upload_case.date.to_s }
+        }
+
+        expect(response).to have_http_status(:found)
+        expect(upload_case.reload.avatar?).to be(false)
+        expect(upload_case.photo_status).to eq(status)
+      end
     end
   end
 
@@ -133,6 +145,14 @@ RSpec.describe 'Case photo status', type: :request do
         reviewed_case.update_columns(photo_status: status)
 
         expect_details_withheld
+      end
+
+      it "keeps an ordinary summary that starts the same way when the photo is #{status}" do
+        summary = 'Applied reviewed profile picture guidelines to the text and fixed the date.'
+        reviewed_case.update!(overview: 'New overview', summary: summary)
+        reviewed_case.update_columns(photo_status: status)
+
+        expect(history_summaries).to include(summary)
       end
     end
   end

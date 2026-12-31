@@ -8,8 +8,8 @@ module FriendlyPhotos
     # Shown on a Wikipedia portrait whose rights could not be looked up. It
     # names where the image came from, not a license, so it never counts as one.
     UNRESOLVED_LABEL = 'Wikipedia page image'
-    # How every case history comment for an applied photo starts.
-    ATTACH_COMMENT_PREFIX = 'Applied reviewed profile picture'
+    # The shape of the case history comment that attach_comment writes.
+    ATTACH_COMMENT_SHAPE = /\AApplied reviewed profile picture '.*' \(.*\)\.\z/
 
     def self.sanitize_url(url)
       cleaned = url.to_s.strip
@@ -33,7 +33,7 @@ module FriendlyPhotos
 
     def self.attach_comment(hit)
       name = hit.title.to_s.gsub(/[\r\n]+/, ' ').strip
-      "#{ATTACH_COMMENT_PREFIX} '#{name}' (#{history_fragment(hit)})."
+      "Applied reviewed profile picture '#{name}' (#{history_fragment(hit)})."
     end
 
     def self.license_label(hit)
