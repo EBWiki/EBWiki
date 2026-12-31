@@ -1,16 +1,19 @@
 <div class="ebwiki-page">
   <h1>How to Make Your Voice Heard</h1>
 
-  <section>
-    <h2>Signing up for the newsletter</h2>
-    <p>Subscribers get our general updates on these cases and other news.
-      <% if user_signed_in? %>
-        Check the newsletter box when you <%= link_to 'edit your profile', edit_user_path(current_user) %>.
-      <% else %>
-        <%= link_to 'Sign up', new_user_registration_path %> and check the newsletter box.
-      <% end %>
-    </p>
-  </section>
+  <% newsletter_url = ENV.fetch('MAILCHIMP_LINK', nil).presence %>
+  <% if !user_signed_in? || newsletter_url %>
+    <section>
+      <h2>Signing up for the newsletter</h2>
+      <p>Subscribers get our general updates on these cases and other news.
+        <% if user_signed_in? %>
+          <%= link_to 'Get our newsletter', newsletter_url %>.
+        <% else %>
+          <%= link_to 'Sign up', new_user_registration_path %> and check the newsletter box.
+        <% end %>
+      </p>
+    </section>
+  <% end %>
 
   <section>
     <h2>Following us on social media</h2>
@@ -19,6 +22,6 @@
 
   <section>
     <h2>Following cases</h2>
-    <p>Pick a case you want to track and choose Follow This Case. We will email you every time it is updated. <%= link_to 'Browse cases', cases_path %>.</p>
+    <p>Pick a case you want to track and choose Follow This Case. Cases you follow are listed on your profile. <%= link_to 'Browse cases', cases_path %>.</p>
   </section>
 </div>
