@@ -187,6 +187,13 @@ RSpec.describe 'Cases', type: :request do
       it 'will return a list of followers' do
         expect(response.body).to include('followers')
       end
+
+      it 'shows their pictures without printing their names' do
+        list = Nokogiri::HTML(response.body).at_css('.ebwiki-followers__list')
+
+        expect(list.css('a[aria-label^="Profile of follower"]').size).to eq(users.size)
+        expect(list.text.strip).to be_empty
+      end
     end
   end
 

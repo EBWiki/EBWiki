@@ -204,6 +204,22 @@ button.case-btn,
   font-size: var(--type-read-size);
   line-height: var(--type-read-leading);
   overflow-wrap: anywhere;
+
+  // Editors can give a picture or table a fixed size. It shrinks to the column.
+  img,
+  iframe,
+  video {
+    max-width: 100%;
+  }
+
+  img {
+    height: auto !important;
+  }
+
+  table {
+    width: auto !important;
+    max-width: 100%;
+  }
 }
 
 .background-links,
@@ -305,35 +321,21 @@ button.case-btn,
 
 .ebwiki-followers__list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--atlas-space-6) var(--atlas-space-4);
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--atlas-space-5) var(--atlas-space-4);
 
   a {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--atlas-space-2);
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-
-  // Underline the name only, not the initials in the picture tile.
-  a,
-  a:hover,
-  a:focus {
-    text-decoration: none;
-  }
-
-  a > span:last-child {
-    text-decoration: underline;
+    display: inline-block;
+    border-radius: 50%;
   }
 }
 
-.ebwiki-followers__avatar {
+// A plain figure shows where a follower has no picture.
+.ebwiki-initials-tile.ebwiki-followers__avatar {
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  font-size: 30px;
+  background: var(--atlas-mist) image-url('large_avatar_default-user-icon.png') center / cover;
 }
 
 .ebwiki-photos__list {
