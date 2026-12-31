@@ -8,32 +8,6 @@ legend {
 	border-bottom: none;
 }
 
-.dropdown-menu {width: 100%;
-	position: fixed;
-	top: 50px;
-	left: 0;
-	z-index: 1000;
-	display: none;
-	float: left;
-	min-width: 160px;
-	padding: 5px 0;
-	margin: 0 auto;
-	text-align:left;
-}
-
-.dropdown-menu li {
-	display:inline-block;
-}
-
-.dropdown-menu li.dropdown .dropdown-menu {
-	top:210px;
-}
-
-.dropdown-menu li.dropdown {
-	background: url(http://decombh.org/img/nav_down.png) no-repeat bottom right !important;
-	background-position: 5px 9px !important;
-}
-
 #lefile_article {
 	display: none;
 }
