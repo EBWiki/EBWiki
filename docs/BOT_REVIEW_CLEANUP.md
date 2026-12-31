@@ -5,7 +5,7 @@ again since 29 November 2026 and now include draft pull requests
 (GKT-2297). Comments are first-pass notes only. They are not an Approve.
 A reviewer can type `@coderabbitai review` for a one-off
 review. Required Approve is still `@gktreviewer` via `CODEOWNERS`.
-GitHub Copilot may still comment. Factory Droid stays retired. The
+GitHub Copilot may still comment. The
 September 2026 notes below are the earlier cleanup that turned
 CodeRabbit off. They are kept as history.
 
