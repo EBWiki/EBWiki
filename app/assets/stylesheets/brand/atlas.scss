@@ -194,8 +194,16 @@ a:focus {
   background: var(--color-surface);
   color: var(--color-text);
 
+  // The mark that removes a choice is pressed by thumb.
   .select2-selection__choice__remove {
+    display: inline-block;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+    margin-left: -5px;
     color: var(--color-text);
+    line-height: var(--atlas-tap);
+    text-align: center;
+    vertical-align: middle;
   }
 }
 

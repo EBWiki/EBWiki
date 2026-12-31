@@ -99,12 +99,6 @@
     clear: both;
   }
 
-  img[data-toggle="popover"] {
-    padding: 8px;
-    box-sizing: content-box;
-    vertical-align: middle;
-  }
-
   .input-append {
     display: flex;
     align-items: center;
@@ -196,6 +190,32 @@ body .bootstrap-datetimepicker-widget table {
 
   td.today:before {
     border-bottom-color: var(--color-text);
+  }
+}
+
+// Calendar days and arrows are pressed by thumb.
+body .bootstrap-datetimepicker-widget {
+  &.dropdown-menu {
+    width: auto;
+  }
+
+  table th,
+  table td,
+  table td.day {
+    width: var(--atlas-tap);
+    min-width: var(--atlas-tap);
+    height: var(--atlas-tap);
+  }
+
+  table td.day {
+    line-height: var(--atlas-tap);
+  }
+
+  a[data-action] {
+    display: inline-block;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+    line-height: var(--atlas-tap);
   }
 }
 
