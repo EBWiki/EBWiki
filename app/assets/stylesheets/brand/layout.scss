@@ -120,55 +120,118 @@ a {
 }
 
 .ebwiki-header-search {
+  // Fixed pixels keep the controls touch-sized when the root font size changes.
+  --ebwiki-search-control-height: 44px;
+  --ebwiki-search-control-radius: 4px;
+
   flex: 1 1 auto;
   min-width: 0;
-  max-width: 36rem;
+  max-width: 560px;
 
   .ebwiki-search-form {
     display: flex;
     flex-wrap: nowrap;
-    align-items: center;
-    gap: 0.5rem;
+    align-items: stretch;
+    gap: 0;
     width: 100%;
   }
 
   .ebwiki-search-form__state {
     flex: 0 0 auto;
     width: auto;
-    min-width: 8.5rem;
-    max-width: 10rem;
+    min-width: 110px;
+    max-width: 136px;
+    position: relative;
+    z-index: 1;
   }
 
   .ebwiki-search-form__query {
-    flex: 1 1 8rem;
+    flex: 1 1 220px;
     min-width: 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  .form-control,
+  .btn-search {
+    box-sizing: border-box;
+    height: var(--ebwiki-search-control-height);
+    min-height: var(--ebwiki-search-control-height);
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 0;
+    font-family: var(--type-body-family);
+    font-size: var(--type-label-size);
+    font-weight: var(--type-label-weight);
+    line-height: 1.25;
   }
 
   .form-control {
     margin: 0;
     background: var(--color-bg);
-    border: 1px solid var(--color-border);
     color: var(--color-text);
-    font-family: var(--type-body-family);
-    font-size: var(--type-label-size);
-    min-height: 44px;
     width: 100%;
 
     &::placeholder {
       color: var(--color-text-muted);
+      font-weight: var(--type-body-weight);
     }
+
+    &:focus {
+      border-color: var(--color-text);
+      z-index: 2;
+    }
+  }
+
+  // Declared after the shared reset so the two fields share one border.
+  .ebwiki-search-form__query {
+    margin-left: -1px;
+  }
+
+  .ebwiki-search-form__state {
+    border-top-left-radius: var(--ebwiki-search-control-radius);
+    border-bottom-left-radius: var(--ebwiki-search-control-radius);
   }
 
   .btn-search {
     flex: 0 0 auto;
+    position: relative;
+    z-index: 1;
+    margin-left: -1px;
+    padding-left: 16px;
+    padding-right: 16px;
+    border-top-right-radius: var(--ebwiki-search-control-radius);
+    border-bottom-right-radius: var(--ebwiki-search-control-radius);
+    white-space: nowrap;
+    text-transform: none;
+    // The button also has .btn-primary. Atlas keeps the header light: paper, ink text, same edge as the fields.
     background: var(--color-bg) !important;
-    border: 1px solid var(--color-border) !important;
+    border-color: var(--color-border) !important;
     color: var(--color-text) !important;
     font-family: var(--type-button-family);
     font-weight: var(--type-button-weight);
-    text-transform: none;
-    padding: 0.45rem 0.85rem;
-    white-space: nowrap;
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 6px;
+    }
+
+    &:focus-visible {
+      z-index: 2;
+    }
+  }
+}
+
+@media (min-width: 1200px) {
+  .ebwiki-header-search {
+    flex: 1 1 560px;
+    margin-right: 12px;
+  }
+
+  .ebwiki-header-nav {
+    flex: 0 1 auto;
+    justify-content: flex-end;
   }
 }
 
@@ -217,13 +280,24 @@ a {
     width: 100%;
 
     .ebwiki-search-form {
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
     }
 
     .ebwiki-search-form__state,
-    .ebwiki-search-form__query {
-      flex: 1 1 100%;
+    .ebwiki-search-form__query,
+    .btn-search {
+      flex: 1 1 auto;
+      width: 100%;
       max-width: none;
+      margin-left: 0;
+    }
+
+    .ebwiki-search-form__state,
+    .ebwiki-search-form__query,
+    .btn-search {
+      border-radius: var(--ebwiki-search-control-radius);
     }
   }
 
@@ -368,9 +442,12 @@ a {
   max-width: 100%;
 }
 
-.ebwiki-nav-toggle,
-.ebwiki-header-search .btn-search {
+.ebwiki-nav-toggle {
   min-height: 44px;
+}
+
+.ebwiki-header-search .btn-search {
+  min-height: var(--ebwiki-search-control-height);
 }
 
 .ebwiki-body .ebwiki-site-header :focus-visible,
