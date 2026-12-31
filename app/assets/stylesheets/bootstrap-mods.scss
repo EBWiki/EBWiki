@@ -28,9 +28,12 @@
 }
 
 // The one solid button for the main action of a form or page. Other buttons stay
-// as text, so .btn-main-action goes on a single control.
+// as text, so .btn-main-action goes on a single control. A long label wraps inside
+// the button on a narrow screen.
 .btn.btn-main-action:not(.btn-search) {
-  padding: 0 24px;
+  max-width: 100%;
+  padding: 8px 24px;
+  white-space: normal;
   background: var(--color-action) !important;
   color: var(--atlas-paper) !important;
   font-weight: var(--atlas-weight-medium);
