@@ -1,10 +1,11 @@
 <li class="ebwiki-mail-list__row">
   <span><%= conversation.originator.name %></span>
-  <div>
-    <p><%= conversation.subject %></p>
+  <div class="media-body">
+    <% subject_id = "conversation-#{conversation.id}-subject" %>
+    <h2 class="ebwiki-mail-list__subject" id="<%= subject_id %>"><%= conversation.subject %></h2>
     <p class="ebwiki-mail-list__preview">
       <%= truncate conversation.messages.last.body, length: 145 %>
-      <%= link_to 'View', conversation_path(conversation), aria: { label: "View #{conversation.subject}" } %>
+      <%= link_to 'View', conversation_path(conversation), aria: { describedby: subject_id } %>
     </p>
   </div>
   <span class="ebwiki-mail-list__date"><%= conversation.messages.last.created_at.to_formatted_s(:stamp) %></span>
