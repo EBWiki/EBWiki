@@ -420,9 +420,13 @@ a {
 }
 
 // Where the links are stacked, the account menu opens between them and covers nothing.
+// It stays positioned so its links are above the backdrop Bootstrap adds on touch screens.
 @media (max-width: 1199px) {
   .ebwiki-site-header .open > .dropdown-menu {
-    position: static;
+    position: relative;
+    top: auto;
+    right: auto;
+    left: auto;
     float: none;
     width: 100%;
     box-shadow: none;
