@@ -1,0 +1,76 @@
+// About, guidelines, instructions and the other written pages (GKT-1979).
+
+.ebwiki-page {
+  max-width: 53.75rem;
+  overflow-wrap: anywhere;
+
+  h1 {
+    margin: 0 0 32px;
+  }
+
+  h2 {
+    margin: 0 0 16px;
+  }
+
+  p,
+  li {
+    font-size: var(--type-read-size);
+    line-height: var(--type-read-leading);
+  }
+
+  p {
+    max-width: 64ch;
+    margin: 0 0 18px;
+  }
+
+  ul,
+  ol {
+    padding-left: 1.25rem;
+  }
+
+  section + section {
+    margin-top: 16px;
+    padding-top: 40px;
+    border-top: 1px solid var(--color-rule);
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  // The instruction topics open from rows on rules, not from boxes.
+  .panel-group {
+    margin-bottom: 24px;
+  }
+
+  .panel {
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--color-rule);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .panel-heading {
+    padding: 0;
+    background: transparent;
+  }
+
+  .panel-title {
+    font-size: var(--type-body-size);
+    font-weight: 500;
+
+    a {
+      display: flex;
+      align-items: center;
+      min-height: var(--atlas-tap);
+    }
+  }
+
+  .panel-heading + .panel-collapse > .panel-body {
+    padding: 8px 0 24px;
+    border-top: 0;
+  }
+}

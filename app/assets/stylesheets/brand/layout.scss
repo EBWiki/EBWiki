@@ -268,28 +268,8 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 0;
+  column-gap: 1.5rem;
   row-gap: 0.35rem;
-}
-
-.ebwiki-footer-nav a {
-  position: relative;
-  padding: 0 0.75rem;
-
-  &:first-child {
-    padding-left: 0;
-  }
-
-  &:not(:first-child)::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 1px;
-    height: 0.85em;
-    background: var(--color-text-muted);
-  }
 }
 
 .ebwiki-main {
