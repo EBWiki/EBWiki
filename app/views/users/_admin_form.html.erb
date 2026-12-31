@@ -2,13 +2,11 @@
   <%= f.input :name, disabled: true %>
   <%= f.input :email, disabled: true %>
   <%= f.input :description, disabled: true, label: 'Bio' %>
-  <br>
-  <h5>Check this box to receive our weekly newsletter with updates on these cases and other news:</h5>
+  <p>Check this box to receive our weekly newsletter with updates on these cases and other news:</p>
   <%= f.input :subscribed, disabled: true, inline_label: "Subscribe" %>
-  <br>
-  <h5>Site Admin:</h5>
+  <p>Site Admin:</p>
   <%= f.input :admin, inline_label: "Yes" %>
-  <div class ="btn-group submit">
-    <%= f.button :submit, class: 'btn btn-success' %>
+  <div class="ebwiki-actions">
+    <%= f.button :submit, class: 'btn btn-default' %>
   </div>
 <% end %>

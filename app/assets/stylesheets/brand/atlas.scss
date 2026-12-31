@@ -77,8 +77,11 @@ a:focus {
   text-decoration-thickness: 2px;
 }
 
-// One focus ring everywhere.
-.ebwiki-body :focus-visible {
+// One focus ring everywhere. The input selectors outrank Bootstrap's own ring for these fields.
+.ebwiki-body :focus-visible,
+.ebwiki-body input[type="checkbox"]:focus-visible,
+.ebwiki-body input[type="radio"]:focus-visible,
+.ebwiki-body input[type="file"]:focus-visible {
   outline: var(--atlas-focus-width) solid var(--color-focus);
   outline-offset: var(--atlas-focus-offset);
 }

@@ -1,17 +1,9 @@
 <% @receipts.each do |receipt| %>
-    <% message = receipt.message %>
-    <div class="media">
-      <div class="media-left">
-        <!-- user avators can go here -->
-        <%= image_tag 'default-user-icon.png', size: "64",  class: "media-object" %>
-      </div>
-      <div class="media-body">
-        <h4 class="media-heading">
-          <%= message.sender.name %> <br>
-          <small><b>Subject: </b><%= message.subject %></small><br>
-          <small><b>Date: </b><%=  message.created_at.to_formatted_s(:stamp) %></small>
-        </h4>
-        <%= message.body %>
-      </div>
-    </div>
+  <% message = receipt.message %>
+  <li class="ebwiki-mail-thread__message">
+    <p class="ebwiki-mail-thread__meta">
+      <%= message.sender.name %>, <%= message.created_at.to_formatted_s(:stamp) %>
+    </p>
+    <div class="ebwiki-mail-thread__body"><%= message.body %></div>
+  </li>
 <% end %>

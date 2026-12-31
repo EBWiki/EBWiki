@@ -10,15 +10,16 @@
     </div>
   <% end %>
 
-  <h4>Upload a photo</h4>
-  <%= f.file_field :avatar, class: "hidden-label", label: 'Upload your photo' %>
+  <div class="form-group">
+    <%= f.label :avatar, 'Upload a photo', class: 'control-label' %>
+    <%= f.file_field :avatar %>
+  </div>
   <%= f.input :name %>
   <%= f.input :email %>
   <%= f.input :description, label: 'Bio' %>
-  <br>
-  <h5>Check this box to receive our weekly newsletter with updates on these cases and other news:</h5>
+  <p>Check this box to receive our weekly newsletter with updates on these cases and other news:</p>
   <%= f.input :subscribed, inline_label: "Click here to receive our newsletter!" %>
-  <div class ="btn-group user-submit">
-    <%= f.button :submit, "Update profile", class: 'btn btn-success btn-capitalized' %>
+  <div class="ebwiki-actions">
+    <%= f.button :submit, "Update profile", class: 'btn btn-default' %>
   </div>
 <% end %>
