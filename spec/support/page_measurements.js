@@ -116,6 +116,10 @@ result.brokenUploads = Array.from(document.querySelectorAll(
   'img[src*="/uploads/"], .ebwiki-case-record img, .ebwiki-case__portrait img'))
   .filter((image) => !image.complete || image.naturalWidth === 0)
   .map((image) => image.getAttribute('src'));
+// Any picture that did not load and is still drawn, which shows as a broken image mark.
+result.brokenImages = Array.from(document.images)
+  .filter((image) => image.complete && image.naturalWidth === 0 && visible(image))
+  .map((image) => `broken image ${label(image)} ${image.getAttribute('src')}`);
 // Web fonts that failed to load, so a fallback was drawn instead.
 document.fonts.forEach((face) => {
   if (face.status === 'error') result.fontFailures.push(face.family);

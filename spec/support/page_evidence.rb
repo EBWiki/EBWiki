@@ -90,7 +90,7 @@ module PageEvidence
   end
 
   def note_faults(page_name, found)
-    lines = found.values_at('smallTargets', 'brokenUploads').flatten
+    lines = found.values_at('smallTargets', 'brokenUploads', 'brokenImages').flatten
     # Only the globe draws the library's lines of map credits, which stay small.
     lines += found.fetch('creditTargets') unless page_name.start_with?('globe')
     lines.each do |line|
