@@ -10,11 +10,28 @@
 }
 
 .globe-viewport {
+  position: relative;
   width: 100%;
   max-width: 960px;
-  height: 720px;
+  height: 70vh;
+  min-height: 360px;
+  max-height: 720px;
   margin: auto;
-  border: 1px solid #ddd;
+  overflow: hidden;
+  border: 1px solid var(--color-rule);
+}
+
+// Cesium's own buttons are smaller than the 44 px touch target.
+.globe-viewport .cesium-viewer-toolbar .cesium-button,
+.globe-viewport .cesium-viewer-fullscreenContainer,
+.globe-viewport .cesium-viewer-fullscreenContainer .cesium-button {
+  width: 44px;
+  height: 44px;
+}
+
+// The map credits wrap on a phone, so keep them clear of the full screen button.
+.globe-viewport .cesium-viewer-bottom {
+  right: 52px;
 }
 
 .globe-attribution {
