@@ -211,6 +211,25 @@ RSpec.describe 'Cases', type: :request do
         expect(response.body).to include('history')
       end
     end
+
+    it 'lists the newest change first and marks the oldest as the addition', :versioning do
+      first_summary = _case.summary
+      _case.update!(summary: 'A later made-up edit')
+      get "/cases/#{_case.slug}/history"
+
+      expect(response.body.scan(/(Added|Edited) by:/).flatten).to eq(%w[Edited Added])
+      expect(response.body.index('A later made-up edit'))
+        .to be < response.body.index(ERB::Util.html_escape(first_summary))
+      expect(response.body).to include('Unknown user')
+    end
+
+    it 'offers a visitor one way to follow the case' do
+      get "/cases/#{_case.slug}"
+
+      follow_links = Nokogiri::HTML(response.body)
+                             .css("[href$='/follows'], form[action$='/follows']")
+      expect(follow_links.map { |node| node.text.strip }).to eq(['Follow This Case'])
+    end
   end
 end
 # rubocop:enable Metrics/BlockLength

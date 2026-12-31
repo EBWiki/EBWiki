@@ -63,9 +63,6 @@
       <div>
         <dt><%= link_to 'People tracking this case', cases_followers_path(@this_case) %></dt>
         <dd><%= @this_case.followers.size %></dd>
-        <% unless @this_case.followers.include?(current_user) %>
-          <dd>Click here to <%= link_to 'Track this', follows_case_path(@this_case), :method => :post %>.</dd>
-        <% end %>
       </div>
     <% end %>
   </dl>

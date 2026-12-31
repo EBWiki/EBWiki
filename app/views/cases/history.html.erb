@@ -24,6 +24,8 @@
                 <% user = User.find_by_id(version.whodunnit) %>
                 <% if user %>
                   <%= link_to user.name, user_path(user) %>
+                <% else %>
+                  Unknown user
                 <% end %>
               <% else %>
                 Guest
