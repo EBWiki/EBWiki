@@ -12,9 +12,9 @@ class AgenciesController < ApplicationController
 
   # GET /agencies/1
   def show
-    @agency = Agency.includes(:cases).friendly.find(params[:id])
+    @agency = Agency.includes(cases: %i[state subjects]).friendly.find(params[:id])
     @back_url = session[:previous_url]
-    @cases = @agency.cases.includes(:state, :subjects)
+    @cases = @agency.cases
     @agency_state = @agency.retrieve_state
   end
 
