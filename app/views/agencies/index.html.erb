@@ -1,19 +1,24 @@
-<p id="notice"><%= notice %></p>
+<div class="ebwiki-directory">
+  <p id="notice"><%= notice %></p>
 
-<h1>Agencies</h1>
+  <h1>Agencies</h1>
 
-<table class='table leader-list'>
-  <tr>
-    <th>Agency</th>
-    <th>Updated</th>
-    <th></th>
-  </tr>
+  <table class="table ebwiki-table">
+    <thead>
+      <tr>
+        <th scope="col">Agency</th>
+        <th scope="col">Updated</th>
+        <th scope="col"><span class="visually-hidden">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @agencies.each do |agency| %>
+        <%= render partial: 'agency_row', locals: { agency: agency } %>
+      <% end %>
+    </tbody>
+  </table>
 
-  <% @agencies.each do |agency| %>
-    <%= render partial:'agency_row', locals: { agency: agency } %>
-  <% end %>
- </table>
-
-<br>
-
-<%= link_to 'Add a New Agency', new_agency_path %>
+  <p class="ebwiki-actions">
+    <%= link_to 'Add a New Agency', new_agency_path, class: 'btn btn-default' %>
+  </p>
+</div>

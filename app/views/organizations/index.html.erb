@@ -1,24 +1,13 @@
-<p id="notice"><%= notice %></p>
+<div class="ebwiki-directory">
+  <p id="notice"><%= notice %></p>
 
-<h1>Listing Organizations</h1>
+  <h1>Listing Organizations</h1>
 
-<table>
-  <thead>
-    <tr>
-      <th>Name</th>
-      <th>Description</th>
-      <th>Website</th>
-      <th>Telephone</th>
-      <th>Avatar</th>
-      <th colspan="3"></th>
-    </tr>
-  </thead>
-
-  <tbody>
+  <ul class="ebwiki-rows">
     <%= render @organizations %>
-  </tbody>
-</table>
+  </ul>
 
-<br>
-
-<%= link_to 'New Organization', new_organization_path %>
+  <p class="ebwiki-actions">
+    <%= link_to 'New Organization', new_organization_path, class: 'btn btn-default' %>
+  </p>
+</div>

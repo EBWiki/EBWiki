@@ -148,6 +148,16 @@ a:focus {
   }
 }
 
+.ebwiki-main .select2-container .select2-selection__choice {
+  border-color: var(--color-rule);
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  .select2-selection__choice__remove {
+    color: var(--color-text);
+  }
+}
+
 // Messages: words and a mark, on a quiet surface. No red.
 body > .ebwiki-main > .alert {
   display: flex;

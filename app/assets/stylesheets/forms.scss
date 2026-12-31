@@ -3,27 +3,6 @@ legend a {
   color: inherit;
 }
 
-legend.legendStyle {
-	padding-left: 5px;
-	padding-right: 5px;
-}
-
-fieldset.fsStyle {
-	font-family: var(--type-body-family);
-	font-size: small;
-	font-weight: normal;
-	border: 1px solid #999999;
-	padding: 10px;
-	margin: 5px;
-}
-
-legend.legendStyle {
-	font-size: 90%;
-	color: #888888;
-	background-color: transparent;
-	font-weight: bold;
-}
-
 legend {
 	width: inherit;
 	border-bottom: none;
@@ -79,5 +58,6 @@ form abbr[title] {
 }
 
 #characters-count.danger {
-  color: red;
+  color: var(--color-text);
+  font-weight: 600;
 }

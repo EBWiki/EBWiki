@@ -3,43 +3,39 @@
 <% content_for :meta_description, "EBWiki is following the involvement of the #{@agency.name} in killings of people of color." %>
 <% content_for :meta_keywords, "#{@agency.name} police violence people color" %>
 
-<span  class="page-header caseTitle">
-  <h1 class="page-header caseTitle"><%= @agency.name %></h1>
-  <h4><%= @agency.street_address %></h4>
-  <h4><%= @agency.city %>, <%= @agency_state %> <%= @agency.zipcode %></h4>
-</span>
+<div class="ebwiki-directory">
+  <h1><%= @agency.name %></h1>
+  <p>
+    <%= @agency.street_address %><br>
+    <%= @agency.city %>, <%= @agency_state %> <%= @agency.zipcode %>
+  </p>
 
-<p>
-  <%= "Jurisdiction: #{ t("agency.jurisdiction.#{@agency.jurisdiction}") }" %>
-</p>
+  <p>
+    <%= "Jurisdiction: #{ t("agency.jurisdiction.#{@agency.jurisdiction}") }" %>
+  </p>
 
-<p>
-  <%= show_non_blank_fields "Telephone", @agency.telephone %>
-</p>
+  <p>
+    <%= show_non_blank_fields "Telephone", @agency.telephone %>
+  </p>
 
-<p>
-  <%= show_non_blank_fields "Email", @agency.email %>
-</p>
+  <p>
+    <%= show_non_blank_fields "Email", @agency.email %>
+  </p>
 
-<p>
-  <%= show_non_blank_fields "Website", @agency.website %>
-</p>
+  <p>
+    <%= show_non_blank_fields "Website", @agency.website %>
+  </p>
 
-<%= link_to 'Back', session[:previous_url], :class => "btn-default" %>
-<%= link_to 'Edit', edit_agency_path(@agency), :class => "btn-warning" %>
-
-<!-- Related Cases Row -->
-<div class="row">
-  <div class="col-lg-12">
-    <h3 class="page-header">EBWiki is tracking <%= pluralize(@cases.size, "case")%> involving the <%= @agency.name %>:</h3>
+  <div class="ebwiki-actions">
+    <%= link_to 'Back', session[:previous_url], class: 'btn btn-default' %>
+    <%= link_to 'Edit', edit_agency_path(@agency), class: 'btn btn-default' %>
   </div>
-</div>
-<div class="row">
-  <div class="col-lg-12">
-    <ol class="ebwiki-case-records">
-      <%= render partial: 'cases/case_record', collection: @cases, as: :this_case %>
-    </ol>
-  </div>
-</div>
 
-<%= link_to 'Back', session[:previous_url] %>
+  <!-- Related Cases -->
+  <h2>EBWiki is tracking <%= pluralize(@cases.size, "case")%> involving the <%= @agency.name %>:</h2>
+  <ol class="ebwiki-case-records">
+    <%= render partial: 'cases/case_record', collection: @cases, as: :this_case %>
+  </ol>
+
+  <p class="ebwiki-actions"><%= link_to 'Back', session[:previous_url], class: 'btn btn-default' %></p>
+</div>
