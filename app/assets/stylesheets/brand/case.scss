@@ -223,6 +223,14 @@ button.case-btn,
   overflow-wrap: anywhere;
 }
 
+// Each resource link sits on its own line above its date, so it is a full target.
+.background-links a {
+  display: inline-block;
+  min-height: var(--atlas-tap);
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+
 .background-links .timeAgo {
   display: block;
   font-size: var(--type-meta-size);
