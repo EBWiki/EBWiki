@@ -11,9 +11,9 @@ module ApplicationHelper
     "https://gravatar.com/avatar/#{gravatar_id}?s=#{size}"
   end
 
-  # A name's initials with the photo laid over them as a background, so a photo
-  # that is missing or fails to load leaves the initials, not a broken image.
-  # The name is always written beside the tile, so the tile is decoration.
+  # A name's initials with the photo laid over them. The photo has empty alt
+  # text, so one that is missing or fails to load leaves the initials showing
+  # and no broken image. The name is always written beside the tile.
   def initials_tile(name, photo_url, css_class:)
     initials = name.to_s.split.first(2).pluck(0).join.upcase
     content_tag(:span, class: ['ebwiki-initials-tile', css_class], 'aria-hidden': 'true') do
@@ -46,11 +46,7 @@ module ApplicationHelper
 
   private
 
-  # Quotes, backslashes and line breaks are percent encoded so the address
-  # cannot end the CSS string early.
   def photo_layer(url)
-    safe_url = url.to_s.gsub(/["\\\n\r]/) { |char| format('%%%02X', char.ord) }
-    content_tag(:span, '', class: 'ebwiki-initials-tile__photo',
-                           style: "background-image: url(\"#{safe_url}\")")
+    tag.img(src: url.to_s, alt: '', class: 'ebwiki-initials-tile__photo')
   end
 end

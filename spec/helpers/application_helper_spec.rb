@@ -13,19 +13,20 @@ RSpec.describe ApplicationHelper, type: :helper do
       expect(tile('Sample', '').css('.ebwiki-initials-tile__photo')).to be_empty
     end
 
-    it 'lays the photo over the initials as a background' do
+    it 'lays the photo over the initials as a decorative image' do
       found = tile('Sample Person', '/uploads/photo.jpg')
+      photo = found.at('img.ebwiki-initials-tile__photo')
 
       expect(found['class']).to eq('ebwiki-initials-tile spot')
-      expect(found.at('.ebwiki-initials-tile__photo')['style'])
-        .to eq('background-image: url("/uploads/photo.jpg")')
+      expect(photo['src']).to eq('/uploads/photo.jpg')
+      expect(photo['alt']).to eq('')
     end
 
-    it 'keeps an address with a quote inside the CSS string' do
-      found = tile('Sample Person', '/a") ; color: red; x: url("b')
+    it 'keeps an address with a quote inside the src attribute' do
+      photo = tile('Sample Person', '/a" onerror="alert(1)').at('img')
 
-      expect(found.at('.ebwiki-initials-tile__photo')['style'])
-        .to eq('background-image: url("/a%22) ; color: red; x: url(%22b")')
+      expect(photo['src']).to eq('/a" onerror="alert(1)')
+      expect(photo['onerror']).to be_nil
     end
   end
 
