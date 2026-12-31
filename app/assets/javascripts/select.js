@@ -1,12 +1,13 @@
 $(document).ready(function() {
   $(".select2").select2();
 
-  // Select2 moves focus to a search box of its own; name it after the field's label.
+  // Select2 draws a list and a search box of its own; name both after the field's label.
   $("select.select2[multiple]").each(function() {
     var label = $('label[for="' + this.id + '"]')[0];
     if (!label) { return; }
     label.id = label.id || this.id + "_label";
-    $(this).next(".select2-container").find(".select2-search__field").attr("aria-labelledby", label.id);
+    $(this).next(".select2-container").find(".select2-selection, .select2-search__field")
+      .attr("aria-labelledby", label.id);
   });
 
     var IS_IPAD = navigator.userAgent.match(/iPad/i) !== null;

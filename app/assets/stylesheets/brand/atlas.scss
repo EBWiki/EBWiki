@@ -169,7 +169,14 @@ a:focus {
   }
 }
 
-// A long agency name wraps inside its chip instead of being cut off.
+// A long agency name wraps inside its chip instead of being cut off. The list also grows with
+// its choices: an older header rule holds every picker at 34px on wide screens.
+.ebwiki-main .select2-container--default,
+.ebwiki-main .select2-container--default .selection,
+.ebwiki-main .select2-container .select2-selection--multiple .select2-selection__rendered {
+  height: auto;
+}
+
 .ebwiki-main .select2-container .select2-selection--multiple .select2-selection__rendered {
   white-space: normal;
 }
