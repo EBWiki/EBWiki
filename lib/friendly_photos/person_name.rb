@@ -14,7 +14,7 @@ module FriendlyPhotos
 
     def initialize(display)
       @display = display.to_s.split.join(' ')
-      @tokens = normalize(@display).split.reject { |token| SUFFIXES.include?(token) }
+      @tokens = PersonName.all_words(@display).reject { |token| SUFFIXES.include?(token) }
     end
 
     def key
@@ -49,17 +49,18 @@ module FriendlyPhotos
       new(text).tokens
     end
 
+    # Every word of text in comparable form, suffixes included. Accents come off
+    # Latin letters only. In scripts such as Devanagari the marks tell one name
+    # from another.
+    def self.all_words(text)
+      text.to_s.unicode_normalize(:nfkd).gsub(/(?<=\p{Latin})\p{Mn}+/, '').downcase
+          .gsub(/['’]/, '').gsub(/[^\p{L}\p{M}\p{N}]+/, ' ').split
+    end
+
     private
 
     def last_follows?(words, index)
       words[(index + 1), MAX_GAP + 1].to_a.include?(last)
-    end
-
-    def normalize(value)
-      # Accents come off Latin letters only. In scripts such as Devanagari the marks
-      # tell one name from another.
-      value.unicode_normalize(:nfkd).gsub(/(?<=\p{Latin})\p{Mn}+/, '').downcase
-           .gsub(/['’]/, '').gsub(/[^\p{L}\p{M}\p{N}]+/, ' ').strip
     end
   end
 end

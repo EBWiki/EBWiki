@@ -14,9 +14,37 @@ the page address or the file name of a result. A comma, `&`, `/` or "and" betwee
 does not count. A description alone does not count, and neither does the query or
 fragment of a link. A file name such as `mug_shot.jpg` flags the picture as a booking photo.
 
-Only the name is matched. The case's city is part of the search words but is not
-checked against the result, and the date of the case is not used. A different person
-with the same name passes the check, so a person still has to confirm each photo.
+The name check decides which results are listed. A second check, described below,
+decides which of them are marked as matching the case.
+
+## Photo finder place and year matching
+
+`FriendlyPhotos::CaseMatch` marks a listed result "name, place and year match" when
+one copy of it names the person, gives the case's city or state, and gives the year
+of the case date. Every other listed result is marked "name only, not confirmed".
+Matches are listed first, and booking photos stay flagged and after the other photos.
+The mark is information for the person reviewing the list. It does not block or
+allow attaching a photo.
+
+The check reads the title and description of a result, and for Wikipedia the plain
+text introduction of the page. File names and page addresses count toward the name
+check above, but only words in the title, description and introduction are read
+here. Openverse returns no description, so its results match only when the title
+gives the place and year.
+
+- Places and years are matched as whole words, without regard to case, accents or
+  punctuation. State abbreviations such as "OH" are not read, and "St." does not
+  match "Saint".
+- A city or state that shares a word with the person's name is ignored, so the
+  surname Jackson cannot stand in for the city of Jackson.
+- A few longer names are not taken for a shorter one, such as West Virginia for
+  Virginia or New York for York. Other streets, counties or towns that contain the
+  city or state name still count.
+- A case with no date, or with neither a city nor a state, has no matches.
+
+A match is not proof. Another person with the same name, from the same place and
+written about in the same year, would also match, so a person still has to confirm
+each photo.
 
 ## Photo finder busy replies and failed searches
 

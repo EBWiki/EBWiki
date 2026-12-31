@@ -461,6 +461,86 @@ RSpec.describe FriendlyPhotos::CandidateSearch do
   def events
     logger.lines.map { |line| JSON.parse(line) }
   end
+
+  describe 'matching the case place and date' do
+    # Every person, place and event here is made up.
+    def page(id, title, extract)
+      {
+        'pageid' => id, 'title' => title, 'extract' => extract,
+        'fullurl' => "https://en.wikipedia.org/wiki/#{id}",
+        'original' => { 'source' => "https://upload.wikimedia.org/wikipedia/en/a/ab/Jane_Roe_#{id}.jpg" }
+      }
+    end
+
+    let(:other_person) do
+      page(1, 'Jane Roe (violinist)', 'Jane Roe (born 1961) is a violinist from Lakewood.')
+    end
+    let(:same_person) do
+      page(2, 'Shooting of Jane Roe', 'Jane Roe was shot in Springfield, Ohio, in 2015.')
+    end
+    let(:responses) do
+      pages = { '1' => other_person, '2' => same_person }
+      base_responses.merge(wikipedia: { 'batchcomplete' => '', 'query' => { 'pages' => pages } })
+    end
+
+    def roe_search(http, year: 2015)
+      described_class.new(name: 'Jane Roe', city: 'Springfield', state: 'Ohio', year: year,
+                          http: http, reporter: reporter).call
+    end
+
+    def fake_http
+      FakeHttp.new { |url, params| body_for(responses, url, params) }
+    end
+
+    it 'lists the match first and keeps the same-name page as unconfirmed' do
+      hits = roe_search(fake_http)
+
+      expect(hits.map { |hit| [hit.title, hit.case_match] })
+        .to eq([['Shooting of Jane Roe', true], ['Jane Roe (violinist)', false]])
+    end
+
+    it 'confirms nothing without the year of the case date' do
+      expect(roe_search(fake_http, year: nil).map(&:case_match)).to eq([false, false])
+    end
+
+    it 'asks Wikipedia for the introduction of each page' do
+      http = fake_http
+      roe_search(http)
+      call = http.calls.find { |made| host_name(made[:url]) == 'en.wikipedia.org' }
+
+      expect(call[:params]).to include(prop: 'pageimages|info|extracts', exintro: '1',
+                                       explaintext: '1', exlimit: 'max')
+    end
+
+    it 'keeps a match that arrives after six unconfirmed Openverse results' do
+      others = (1..6).map do |n|
+        openverse_result("https://live.staticflickr.com/1/#{n}.jpg", "Jane Roe portrait #{n}")
+      end
+      match = openverse_result('https://live.staticflickr.com/1/7.jpg', 'Jane Roe vigil, Ohio 2015')
+      responses[:openverse] = { 'results' => others + [match] }
+
+      openverse = roe_search(fake_http).select { |hit| hit.source == 'openverse' }
+
+      expect(openverse.size).to eq(6)
+      expect(openverse.first.title).to eq('Jane Roe vigil, Ohio 2015')
+    end
+
+    it 'does not piece a match together from two copies of one picture' do
+      url = 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Jane_Roe.jpg'
+      wiki = page(3, 'Jane Roe', 'Jane Roe lived in Springfield.')
+      wiki['original']['source'] = url
+      info = { 'url' => url, 'mime' => 'image/jpeg',
+               'extmetadata' => { 'ImageDescription' => { 'value' => 'Jane Roe in 2015' } } }
+      responses[:wikipedia] = { 'batchcomplete' => '', 'query' => { 'pages' => { '3' => wiki } } }
+      responses[:commons] = {
+        'batchcomplete' => '',
+        'query' => { 'pages' => { '4' => { 'title' => 'File:Jane_Roe.jpg', 'imageinfo' => [info] } } }
+      }
+
+      expect(roe_search(fake_http).map(&:case_match)).to eq([false])
+    end
+  end
+
 end
 
 class FakeHttp

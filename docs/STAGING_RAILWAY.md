@@ -256,8 +256,14 @@ A picture is listed only when the person's first and last name appear close
 together in its title, the last part of its page address or its file name. A
 page without the name there, such as an election page, is left out. A case whose name is a single word
 is not searched, and the list says so. The case's photo page uses the same rule.
-The check does not compare the city or the date, so a different person with the
-same name can still be listed. So can a team or building named after the person.
+A different person with the same name can still be listed, and so can a team or
+building named after the person.
+
+Each photo is marked. "name, place and year match" means the words of the result
+name the person and also give the case's city or state and the year of the case
+date. "name only, not confirmed" means they do not. Check both kinds before using
+a photo. See "Photo finder place and year matching" in
+[DEVELOPMENT.md](../DEVELOPMENT.md).
 
 When Wikimedia Commons says it is busy, the search tries twice more after short
 waits. If a source still fails, the list names the case and the source near the

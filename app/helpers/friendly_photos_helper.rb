@@ -11,6 +11,10 @@ module FriendlyPhotosHelper
     SOURCE_LABELS.fetch(hit.source.to_s, hit.source.to_s)
   end
 
+  def friendly_photo_match(hit)
+    FriendlyPhotos::CaseMatch.label(hit).upcase_first
+  end
+
   def friendly_photo_image_url(hit)
     url = hit.image_url.to_s
     url if FriendlyPhotos::SourcePolicy.allowed_image_url?(url)
