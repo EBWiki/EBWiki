@@ -57,6 +57,11 @@
   border-top: 1px solid var(--color-rule);
 }
 
+// A long name without spaces wraps in every heading that repeats it.
+.ebwiki-profile {
+  overflow-wrap: anywhere;
+}
+
 .ebwiki-profile__header {
   display: flex;
   flex-wrap: wrap;
@@ -207,8 +212,15 @@
   padding: 22px 0;
 }
 
-.ebwiki-mail-thread__meta {
+// The message line is a heading so readers can move from message to message.
+.ebwiki-mail-thread .ebwiki-mail-thread__meta {
   margin: 0 0 6px;
+  font-family: var(--type-meta-family);
+  font-weight: var(--atlas-weight-regular);
+  font-size: var(--type-meta-size);
+  line-height: 1.5;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
 }
 
 .ebwiki-mail-thread__body {

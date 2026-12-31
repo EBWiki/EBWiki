@@ -49,5 +49,19 @@
     width: var(--atlas-tap);
     height: var(--atlas-tap);
     line-height: var(--atlas-tap);
+    font-family: var(--atlas-font);
+  }
+
+  // Grouped pins are ink on a soft ring. Color is kept for outcomes.
+  .marker-cluster-small,
+  .marker-cluster-medium,
+  .marker-cluster-large {
+    background-color: rgba(31, 38, 48, 0.18);
+  }
+
+  .marker-cluster div {
+    background-color: var(--color-text);
+    color: var(--color-bg);
+    font-family: var(--atlas-font);
   }
 }

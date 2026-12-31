@@ -1,8 +1,9 @@
 <li class="ebwiki-case-record">
   <%= link_to this_case, class: "ebwiki-case-record__link" do %>
-    <h2 class="ebwiki-case-record__name">
+    <%# Pages with their own list heading pass a lower level. %>
+    <%= content_tag local_assigns.fetch(:heading, :h2), class: 'ebwiki-case-record__name' do %>
       <%= this_case.subjects.first&.name.presence || this_case.title %>
-    </h2>
+    <% end %>
     <p class="ebwiki-case-record__meta">
       <%= this_case.city %>, <%= this_case.state&.ansi_code %><% if this_case.date.present? %>.
         <time datetime="<%= this_case.date.iso8601 %>"><%= this_case.date.to_formatted_s(:long) %></time>
