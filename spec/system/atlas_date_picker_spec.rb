@@ -42,6 +42,13 @@ RSpec.describe 'Date picker placement', type: :system do
     JAVASCRIPT
   end
 
+  def chosen_day_color
+    page.evaluate_script(<<~JAVASCRIPT)
+      getComputedStyle(document.querySelector('.bootstrap-datetimepicker-widget td.active'))
+        .backgroundColor
+    JAVASCRIPT
+  end
+
   %w[390 1440].each do |size|
     it "opens next to the date field at #{size} wide" do
       capture_menu('date-picker', size, '.bootstrap-datetimepicker-widget') do
@@ -49,6 +56,7 @@ RSpec.describe 'Date picker placement', type: :system do
         gap, inside = placement
         expect(gap).to be <= 16
         expect(inside).to be(true)
+        expect(chosen_day_color).to eq('rgb(31, 38, 48)')
       end
       expect(broken_pages).to be_empty
       expect(overlaps).to be_empty
