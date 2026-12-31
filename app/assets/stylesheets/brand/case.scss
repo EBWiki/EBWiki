@@ -4,6 +4,8 @@
   display: grid;
   gap: var(--atlas-space-5);
   padding: var(--atlas-section-gap) 0 var(--atlas-space-6);
+  // A long city or photo credit has no break points of its own.
+  overflow-wrap: anywhere;
 
   @media (min-width: 768px) {
     grid-template-columns: 200px minmax(0, 1fr);
