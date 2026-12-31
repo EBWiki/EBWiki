@@ -28,6 +28,13 @@
     padding-left: 1.25rem;
   }
 
+  // A list item that is only a link is a row to press, not a word in prose.
+  li > a:only-child {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--atlas-tap);
+  }
+
   section + section {
     margin-top: 16px;
     padding-top: 40px;

@@ -3,13 +3,22 @@
 
   <section>
     <h2>Signing up for the newsletter</h2>
+    <p>Subscribers get our general updates on these cases and other news.
+      <% if user_signed_in? %>
+        Check the newsletter box when you <%= link_to 'edit your profile', edit_user_path(current_user) %>.
+      <% else %>
+        <%= link_to 'Sign up', new_user_registration_path %> and check the newsletter box.
+      <% end %>
+    </p>
   </section>
 
   <section>
     <h2>Following us on social media</h2>
+    <p>We post case updates on <%= link_to 'Twitter', 'https://twitter.com/EndBiasWiki' %>.</p>
   </section>
 
   <section>
     <h2>Following cases</h2>
+    <p>Pick a case you want to track and choose Follow This Case. We will email you every time it is updated. <%= link_to 'Browse cases', cases_path %>.</p>
   </section>
 </div>
