@@ -169,3 +169,25 @@
   align-items: center;
   min-height: var(--atlas-tap);
 }
+
+// The date picker and the agency picker bring their own blue. Blue is kept for outcomes, so
+// the chosen day and the highlighted choice are ink. "body" outranks the vendor selectors,
+// which load after this file.
+body .bootstrap-datetimepicker-widget table {
+  td.active,
+  td.active:hover,
+  td span.active {
+    background-color: var(--color-text);
+    color: var(--color-bg);
+    text-shadow: none;
+  }
+
+  td.today:before {
+    border-bottom-color: var(--color-text);
+  }
+}
+
+body .select2-container--default .select2-results__option--highlighted[aria-selected] {
+  background-color: var(--color-text);
+  color: var(--color-bg);
+}
