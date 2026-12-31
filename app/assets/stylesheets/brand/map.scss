@@ -8,7 +8,10 @@
 .ebwiki-map-intro,
 .ebwiki-search__summary {
   max-width: var(--atlas-measure);
+  margin-top: 0;
   margin-bottom: var(--atlas-space-4);
+  font-weight: var(--type-lead-weight);
+  letter-spacing: 0;
   font-family: var(--type-lead-family);
   font-size: var(--type-lead-size);
   line-height: var(--type-lead-leading);
@@ -18,6 +21,16 @@
 .ebwiki-map-note,
 .ebwiki-search__count {
   color: var(--color-text-muted);
+}
+
+// The pin instructions are a heading in the page outline, set as ordinary text.
+.ebwiki-map-note {
+  margin: 0 0 var(--atlas-space-3);
+  font-family: var(--type-body-family);
+  font-weight: var(--type-body-weight);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+  letter-spacing: 0;
 }
 
 .ebwiki-map-actions {

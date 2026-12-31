@@ -27,6 +27,22 @@
   text-decoration-thickness: 2px;
 }
 
+// The agency and organization forms push their button groups sideways, which puts
+// them off a phone screen. On narrow screens they stay in the normal flow.
+@media (max-width: 767px) {
+  .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+  }
+
+  .form-actions .btn-group.submit,
+  .form-actions .btn-group.back {
+    float: none;
+    left: auto !important;
+  }
+}
+
 // The current choice in a button group reads as selected, not as faded.
 .btn:not(.btn-search).disabled,
 .btn:not(.btn-search)[disabled] {

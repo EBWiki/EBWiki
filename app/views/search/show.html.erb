@@ -1,6 +1,6 @@
 <div class="container ebwiki-search">
   <h1 class="page-header">Search results</h1>
-  <p class="ebwiki-search__summary"><%= @presenter.search_results_text %></p>
+  <h2 class="ebwiki-search__summary"><%= @presenter.search_results_text %></h2>
   <ol class="ebwiki-case-records">
     <%= render partial: 'cases/case_record', collection: @cases, as: :this_case %>
   </ol>
