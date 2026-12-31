@@ -1,0 +1,1479 @@
+/home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/pre-commit-0.40.0/lib/pre-commit/runner.rb:2: warning: /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/3.4.0/benchmark.rb was loaded from the standard library, but will no longer be part of the default gems starting from Ruby 4.0.0.
+You can add benchmark to your Gemfile or gemspec to silence this warning.
+Also please contact the author of pre-commit-0.40.0 to request adding benchmark into its gemspec.
+
+Randomized with seed 21076
+
+AttributeSanitizer
+  #sanitize
+    for trailing commas
+      strips those commas
+    for leading and trailing whitespace
+      strips those whitespaces
+
+NullFieldsCounter
+  .count_null_fields
+    should return an error message when the column does not exist
+    should raise an error when params are missing
+    should return an error message if the model does not exist
+
+Signed-in mobile navigation
+  reveals profile and sign-out actions through the account menu when signed in
+
+AddCoalescedTitleTrgmIndexForPgSearch
+  #up
+    no-ops when the live index is already a valid coalesced index
+    drops a plain live index and renames a valid coalesced temp index
+    renames when the plain live index is already gone
+    rebuilds an invalid coalesced temp index and reaches the coalesced live index
+    does not disturb a same-named index on another schema during the swap
+  #down
+    renames when the coalesced live index is already gone
+    rebuilds an invalid plain temp index and restores the plain live index
+    drops the coalesced live index and renames a valid plain temp index
+    no-ops when the live index is already a valid plain index
+
+#default_avatar_url
+  takes the avatars default URL and turns this into a column
+  keeps a reviewed portrait address when the case is saved again
+
+FriendlyPhotos::HttpClient
+  sends the user agent and returns parsed JSON
+  reports a network failure without its message
+  waits at most eight seconds to connect and to read
+  reports a non-success status as a request error
+
+User visits user profile page
+  and is not following any cases
+
+Location
+  when all location params are present
+    returns address as inline
+    when letter_style is true
+      returns address with letter style
+  when all location params are not present
+    raises error if state is not present in location
+    returns address with provided params
+  when location is compared
+    returns true if locations are identical
+    returns false if locations are not identical
+    when location with only states
+      returns true when both states are identical
+
+Editor edits an case
+  Editor tries to save a case and fails
+
+users:reset_admin_password
+  prints usage and exits when the email is blank
+  refuses to run in production even when opt-in is set
+unknown OID 2278: failed to recognize type of 'pg_advisory_lock'. It will be treated as String.
+  prints exactly one success line and never prints the password
+
+FriendlyPhotoAttacher
+  adds a new history row each time the same portrait is chosen again
+  keeps the summary of an edit that overlaps a portrait reapply
+  saves the creator, source page and license with a named-creator CC BY portrait
+  rolls the portrait back when the history write fails
+  leaves another case's history alone
+  dates a history row for an already-saved portrait at the time it is chosen
+  adds a rights sentence when the portrait address is already saved
+  history retention
+    keeps the ordinary edits when an already-saved portrait is chosen again
+    still drops the oldest ordinary edit past the limit
+    keeps the last three ordinary edits when photos are chosen after them
+    marks a repeat choice of the saved portrait as a photo choice
+    never removes the row that records the case being created
+    keeps an ordinary edit whose summary starts like a photo choice
+    keeps only the three newest photo rows
+
+DetermineVisitsToCases
+  returns visits to cases
+
+Subject
+  Validations
+    is expected to validate that :name cannot be empty/falsy, producing a custom validation error on failure
+
+Agencies
+  GET /agencies/:id
+    will get agency page
+      will return the agency page
+      will return status code 200
+  GET /agencies/new
+    when authenticated
+      will return status code 200
+      will return the agency form
+    when not authenticated
+      will return a redirect to the login page
+  GET /agencies
+    will get list of agencies
+      will return the list of agencies
+      will return status code 200
+  GET /agencies/:id/edit
+    when authenticated
+      will return the agency form
+      will return status code 200
+  DELETE /agencies/:id
+    when the agency is successfully deleted
+      will redirect to the index page
+      will delete the agency
+  POST /agencies
+    when the agency is successfully saved
+      will redirect back to the page the user came from
+      will show the new agency after the redirect
+      will go to the new agency when the user came from another site
+      will go to the new agency when the user came from the sign-in page
+      will redirect to the new agency page
+    when the agency has errors
+      will navigate to the agency form
+      will return status code 200
+  PATCH /agencies/:id
+    when the agency is successfully updated
+      will redirect to to the agency show page
+  PUT /agencies/:id
+    when the agency is successfully updated
+      will redirect to the agency show page
+
+.search_text
+  supports prefix matching
+  returns an empty relation when no rows match
+  returns an ActiveRecord::Relation that supports chaining
+  matches text in the city
+  matches text in the blurb
+  matches text in the title
+
+Editor edits a case
+  Editor arrives at the case edit page and sees the subjects name
+  Editor arrives at the case edit page and selects back button
+
+UserMailerHelper
+  create_welcome_email_message
+    generates the message for a subscribed user that follows 1 case
+    generates the message for an unsubscribed user with no followed cases
+    generates the message for an unsubscribed user that follows 1 case
+    generates the message for a subscribed user with no followed cases
+  subscriber_call_to_action
+    leaves the link out when no newsletter link is set
+
+Mailbox
+  GET /mailbox/inbox
+    when not authenticated
+      will return a redirect to the login page
+    when authenticated
+      will return status code 200
+      will return the list of inbox messages
+  GET /mailbox/sent
+    when not authenticated
+      will return a redirect to the login page
+    when authenticated
+      will return the list of sent messages
+      will return status code 200
+  GET /mailbox/trash
+    when not authenticated
+      will return a redirect to the login page
+    when authenticated
+      will return status code 200
+      will return the list of trash messages
+  GET /mailbox
+    will return a redirect to the mailbox inbox page
+
+ApplicationHelper
+  #avatar_url
+    does not use an MD5 hash
+    hashes the trimmed, lowercased email with SHA-256
+    uses https and passes the size
+
+UserMailer
+  welcome_email
+    renders the subject and receiver email
+    renders the proper message when user has followed 1 or more cases
+
+Search results
+  GET /search with queries and filters
+    reports zero results when nothing matches
+    returns matching cases for a text query
+    limits results to the chosen state
+    lists every case when the query is blank
+  GET /search
+    renders a matching case that has no avatar and no subjects
+
+ReweightCasesTsvForSearch#down run twice
+  rewrites to the unweighted column once and leaves it alone the second time
+
+Sending a message with email delivery
+  sends the message and emails the recipient
+
+EnvironmentConfigReader
+  sets ENV only while the file runs
+  records nested assignments, including ones set to nil
+  leaves the running application and the real Bullet settings alone
+  exposes legacy pool keys, so a staging file that still used them would fail
+
+Primary navigation below 1200 px
+  collapses behind a Menu button that opens it
+  stays reachable when JavaScript does not run
+
+FriendlyPhotos::SourcePolicy
+  .reviewed_portrait_url
+    returns nothing for a blank value
+    returns an allowed portrait address trimmed of surrounding spaces
+    returns nothing for an address on a host the finder does not allow
+
+WebMock after system examples
+  runs a system example so Capybara hooks execute
+  blocks non-localhost HTTP after system teardown
+
+Comments
+  GET /cases/:slug/comments
+    will get list of comments
+      will return status code 200
+      will list the comment
+  POST /cases/:slug/comments
+    will create comment
+      sets a success notice
+      redirect to the case page
+    when the comment is blank
+      does not create a comment
+      redirects to the case with an alert
+
+Users
+  GET /users/:id
+    will return status code 200
+    will return a user info
+  GET /users/:id/edit
+    will return status code 200
+    will return a user info
+  PUT /users/:id
+    when params are invalid
+      will show a validation error
+    when params are valid
+      will return a redirect to the user page
+      will update the users name
+
+scopes
+  returns cases sorted by update date
+  returns the most recently occurring cases
+  based on follows
+    returns cases sorted by number of followers
+
+Schema migration teardown with a concurrent connection
+  keeps another thread leased until all example teardown has finished
+
+geocoded
+  updates geocoded coordinates when relevant fields are updated
+  generates longitude and latitude from city and state on save
+
+FriendlyPhotos::Attribution
+  reduces creator markup to plain text and caps its length
+  is empty when nothing can be credited
+  does not save the Wikipedia page image placeholder as the license name
+  drops a source page or rights link that is not a safe allowed link
+  keeps the creator, source page and license of a named-creator CC BY photo
+
+ValueObject
+  #==
+    should return false if the objects are not equal
+    should return true if the objects are equal
+  #to_s
+    should return a string
+  #initialize
+    should initialize a value object
+
+Pg search migration rollback cleanup
+  ReweightCasesTsvForSearch
+    drops leftover owned coalesced temp indexes when rolling back the tsv reweight
+    keeps an unlisted title trigram index on public.cases
+  EnablePgSearchExtensions
+    keeps an unlisted title trigram index on public.cases
+    drops owned trigram indexes on cases before disabling pg_trgm
+
+db/seeds.rb outside local environments
+  aborts outside local environments with an honest operator message
+
+Maps::PublicCoordinate
+  .coarsen
+    rounds to one decimal place for the public feed
+
+EbwikiE2e
+  e2e/rails.rb entrypoint
+    honours server -e when choosing the guard env
+    refuses to boot in production
+  production guard in source
+    gates the /tiles route on maps_stub_enabled?
+    gates the map initializer on maps_stub_enabled?
+  .rails_env_from_argv
+    reads -e from a server command
+  .maps_stub_enabled?
+    is true in test when EBWIKI_E2E is set
+    is false in production when EBWIKI_E2E is set
+    is false in staging when EBWIKI_E2E is set
+    is true in development when EBWIKI_E2E is set
+    is false when the flag is unset
+
+DeployCommandGuard
+  FORBIDDEN pattern
+    flags "bundle exec rails db:rollback"
+    allows "bundle exec rails s"
+    allows "bundle exec rails db:migrate:status"
+    flags "bundle exec rails db:reset"
+    flags "bundle exec rails db:truncate_all"
+    flags "bundle exec rails db:migrate:reset"
+    flags "bundle exec rails db:drop"
+    flags "bundle exec rails db:seed"
+    flags "bundle exec rails db:setup"
+    flags "bundle exec rails db:migrate:redo"
+    allows "bundle exec rails db:migrate"
+    flags "bundle exec rails db:schema:load"
+
+the follow process
+  shows redirects to sign in page when visitor clicks follow
+  shows the unfollow link if user is already following case
+  shows the follow link when user visits case page
+
+Maps::CasePin
+  #to_h
+    uses the short keys the browser code reads
+  .for_case
+    builds a pin from a case with coordinates
+    returns nil when the case has no coordinates
+    returns nil when the coordinates are out of range
+  .mappable?
+    accepts numbers and numeric strings inside the valid range
+    rejects missing, non-numeric and out-of-range values
+  .new
+    refuses coordinates out of range
+
+User visits home page
+  and sees the preview text on rollover
+
+Agency
+  User Creates new Agency
+    Logged in user with correct agency params
+    user creates agency with in correct credentials
+
+deploy commands
+  .railway/railway.ts has no seed, reset or sample-data step when present
+  Dockerfile is present and has no seed, reset or sample-data step
+  Dockerfile.railway is present and has no seed, reset or sample-data step
+  protects staging and production from destructive database tasks
+  Procfile is present and has no seed, reset or sample-data step
+  release-tasks.sh is present and has no seed, reset or sample-data step
+  railway.toml is present and has no seed, reset or sample-data step
+
+Admin agencies
+  gives the agency a version
+  GET /admin/agencies/:id/edit
+    renders the edit agency form when the URL uses the slug
+    renders the edit agency form when the URL uses the numeric id
+  GET /admin/agencies/new
+    renders the new agency form
+
+Friendly photo search over the GKT-175 sample set
+  has at least five named cases, with both outcomes and at least one booking photo
+  when searching for Cleo Marrowdale (friendly)
+    never applies a booking or jail photo
+    ends with the expected outcome
+    searches the providers for this case
+  when searching for Flynn Ashgrove (none_found)
+    searches the providers for this case
+    ends with the expected outcome
+    never applies a booking or jail photo
+  when searching for Esme Thornbury (none_found)
+    searches the providers for this case
+    never applies a booking or jail photo
+    ends with the expected outcome
+  when searching for Dorian Felsworth (friendly)
+    never applies a booking or jail photo
+    ends with the expected outcome
+    searches the providers for this case
+  when searching for Avery Quillfeather (friendly)
+    never applies a booking or jail photo
+    ends with the expected outcome
+    searches the providers for this case
+  when searching for Bram Ostrowind (none_found)
+    ends with the expected outcome
+    never applies a booking or jail photo
+    searches the providers for this case
+
+friendly_photos:review_list
+  prints the review list with the service default when no count is given
+  parses a leading-zero count as decimal
+  passes a given limit
+  when the service refuses the count
+    exits with the service's message for "0"
+    exits with the service's message for "51"
+    exits with the service's message for "ten"
+    exits with the service's message for "0x10"
+
+StagingRailwayHosts
+  when neither HOST nor RAILWAY_PUBLIC_DOMAIN is set
+    allows GET /up for any Host header
+    returns 403 for other paths
+  when only HOST is set
+    allows GET /up for any Host header
+    allows requests to the configured host
+    blocks other hosts
+  when only RAILWAY_PUBLIC_DOMAIN is set
+    allows requests to the Railway default host
+    allows GET /up for any Host header
+    blocks other hosts
+  when both HOST and RAILWAY_PUBLIC_DOMAIN are set
+    blocks unlisted hosts
+    allows GET /up for any Host header
+    allows either configured host
+
+ReweightCasesTsvForSearch
+  does not drop the tsv GIN index before the column rewrite
+
+Case
+  case map cache
+    keeps the cached pins when only other fields change
+    retires the cached pins when the case is removed
+    retires the cached pins when a field shown on the pin changes
+    retires the cached pins when a pin field and then another field change in one transaction
+    keeps a committed change and reports the error when the cache cannot be written
+    keeps a committed pin change when a later nested savepoint on the same case rolls back
+    forgets a pin change that was rolled back
+  blurb
+    is expected to validate that :blurb cannot be empty/falsy, producing a custom validation error on failure
+    is expected to validate that the length of :blurb is at most 500
+  validity
+    should not accept dates in the future
+    is expected to validate that :summary cannot be empty/falsy, producing a custom validation error on failure
+    is expected to validate that :state_id cannot be empty/falsy, producing a custom validation error on failure
+    is expected to validate that :city cannot be empty/falsy, producing a custom validation error on failure
+    is expected to validate that :overview cannot be empty/falsy, producing a custom validation error on failure
+
+BrowserConsoleErrors
+  keeps a failed request to the app itself
+  leaves out a request to another site, which the driver blocks on purpose
+  leaves out warnings and information
+  keeps a script error
+  keeps a failed resource whose address cannot be read
+  .default_local_hosts
+    is localhost and the Capybara server host
+  .read
+    reads the browser log of the page and empties it
+
+Comment
+  is expected to validate that :content cannot be empty/falsy
+  scopes
+    returns comments sorted by desc create time
+
+User
+  Validations
+    is expected to validate that :name cannot be empty/falsy, producing a custom validation error on failure
+    is expected to validate that :email is case-insensitively unique
+
+MpvPhotoImport::MugshotUrlRejector
+  allows ordinary news and archive URLs
+  rejects mugshot text in the image path
+  rejects mugshot and booking-site hosts
+
+cases/history.html.erb
+  displays all the articles
+
+Admin Dashboard
+  User signs in
+    without admin credentials (PENDING: No reason given)
+    without any credentials
+  Anonymous User
+    without sign in
+  Admin signs in
+    without any credentials
+    with incorrect admin credentials
+    with admin credentials
+
+Registrations
+  POST /registrations
+    on success
+      redirects to the users' home page
+      creates a new user
+    on failure
+      displays the registration form successfully
+      sends no welcome email
+      displays an error message
+
+SearchPresenter
+  should create the right text with just a state
+  should create the right text with just a query
+
+users:confirm_all
+"Start confirming users"
+"All users are confirmed"
+  updates confirmed_at of unconfirmed users
+
+ChromeLocator
+  reports Chrome missing when no known location has it
+  finds chrome.exe on a Windows PATH through PATHEXT
+  finds Chrome on PATH
+  finds the default Windows install when PATH has no Chrome
+  finds the default macOS install when PATH has no Chrome
+
+Branded home page
+  GET /
+    returns 200
+    renders header and footer wordmark markup
+    links stylesheets with relative asset paths when no asset host is configured
+
+FriendlyPhotos::Mugshot
+  .marked?
+    does not flag custody words that do not name the photo
+    flags custody photo wording "Flynn Ashgrove inmate photo"
+    flags custody photo wording "Cleo Marrowdale jail intake photo"
+    flags the description "MUG  SHOT, 1929"
+    flags a Commons file name that spells it with an underscore
+    flags booking photo wording
+    flags custody photo wording "File:Jane_Doe_custody_photo.jpg"
+    flags custody photo wording "Prison ID photo, 1998"
+    flags the description "Mugshot of Al Capone"
+    flags the description "Mug shot of Al Capone"
+    flags the description "Mug-shot of Al Capone"
+    does not flag ordinary arrest wording or words that contain "mug shot"
+
+CaseMapChromeDriver
+  CapybaraChromeStorageReset.needed?
+    is true up to Capybara 3.40.0 and false after, so an upgrade drops the fix
+  .local_only_host_rules
+    lists localhost once when the server listens there
+    excludes the address the Capybara server listens on
+  .register
+    registers the driver under its own name
+  .build
+    resolves no host but localhost and the Capybara server, so pages cannot load from other sites
+    starts the Chrome binary the locator found
+    keeps every browser console message, so specs can check for script errors
+    runs headless at the size the map specs expect
+    leaves the binary to Selenium when the locator found none
+  the storage reset
+    passes every other command through unchanged
+    adds the fix after Capybara's Chrome support, so the fix runs first
+    replaces the wildcard storage clear with cookies and each server origin
+    leaves the shared Chrome driver unpatched
+
+#content
+  returns the correct content
+
+agencies/index.html.erb
+  displays all the agencies (PENDING: Temporarily skipped with xit)
+
+Case map
+  scrolls a case page under the mouse wheel without zooming its map, and keeps the zoom buttons
+  opens a popup that links to the case page
+  stops at the world's west edge when the map is dragged past the antimeridian
+  lets a touch swipe over a case page map scroll the page and leaves the map where it was
+  zooms the /maps map under the mouse wheel
+  draws tiles and one marker per located case on /maps
+  shows a case page with no location without any map
+  draws the world once when zoomed all the way out
+  draws the map without loading anything from other sites
+  loads /maps without script errors in the browser console
+  leaves a two-finger pinch over a case page map to the page
+  stops a mouse drag of a case page map at the edge of the world
+  draws a one-pin location map on a case page
+  moves keyboard focus into a popup opened with Enter, and back to the pin on Escape
+
+FriendlyPhotos::MediaWikiPages
+  returns the pages of a normal reply
+  uses a fixed name when the error code is not a plain identifier
+  returns no pages when the search matched nothing
+  raises a request error named after the MediaWiki error code
+
+PgSearchMigrationSupport
+  .cases_tsv_shape
+    reads the weighted generated column installed by db/structure.sql
+  .owned_title_trgm_index?
+    rejects allowlisted names whose expression is not a title trigram index
+    accepts allowlisted plain and coalesced title indexes
+
+Admin agencies create
+  POST /admin/agencies
+    redirects to the show page using the slug
+
+Friendly photos
+  the case page
+    offers the photo finder to a signed-in editor
+    does not offer the photo finder to a guest
+  POST /cases/:id/friendly_photo with an unverified choice
+    refuses a signed choice whose contents were edited
+    refuses raw form fields sent without a signed choice
+    refuses a choice older than one hour
+    refuses a choice signed for a different case
+  GET /cases/:id/friendly_photo
+    shows a Wikipedia portrait with unresolved rights but offers no way to apply it
+    shows a rights link and says when a candidate has no safe link
+    asks a signed-in editor to sign in before searching
+    hides the image of a likely booking photo and lists it last
+    shows the Commons thumbnail on the card but signs the original for saving
+    still lists other portraits when Wikipedia fails
+  POST /cases/:id/friendly_photo
+    records the rights link when the label is blank
+    saves an image address without the spaces around it
+    refuses a Wikipedia page image with unresolved rights and keeps the case photo
+    credits the creator, source page and license under the portrait
+    refuses an unsafe rights link and leaves the case photo unchanged
+    saves the portrait and records the label and rights link in case history
+
+config/newrelic.yml
+  keeps the environment-specific switches
+  names the app per environment
+  keeps the license key and log level in every environment
+  uses no YAML anchors, aliases or merge keys
+  loads with a safe YAML load, the way the 7.x agent reads it under Psych 4
+
+MapsHelper
+  #case_location_pin
+    returns a pin for a case with coordinates
+    returns nil for a case without coordinates
+  #case_map_data_attributes
+    reads the tile URL when called, so a test can swap in a local tile server
+    passes OpenStreetMap's tiles, its credit and the fingerprinted marker images to the browser
+
+AdminMailer
+  admin mailer
+    new admin email
+      renders the subject and receiver email
+      renders the sender email
+    removed admin email
+      renders the sender email
+      renders the subject and receiver email
+
+Staging cache store configuration
+  leaves the asset host unset unless ASSET_HOST is set
+  configures a Redis cache store with the Rails 8 pool options
+  writes and reads one value through the cache store staging configures
+  runs the main RSpec process in the test environment, not staging
+  rejects legacy pool_size and pool_timeout keywords on redis_cache_store
+
+ReweightCasesTsvForSearch#up on an already weighted tsv column
+  keeps the existing column instead of rewriting it
+  rewrites the column when it is unweighted
+
+SortCollectionOrdinally
+  when one agency starts with a number
+    sorts the agencies correctly
+  when genders are used
+    sorts the genders properly
+  when no agencies start with a number
+    sorts the agencies correctly
+  when agencies start with varying numbers
+    sorts the agencies correctly
+  when two agencies start with the same number
+    sorts the agencies correctly
+  when two agencies have very similar names
+    sorts the agencies correctly
+
+versioning
+  adds a version when the city is changed
+  adds a version when the slug is changed
+  copies the this_case.summary attribute to version.comment
+  adds a version when the title is changed
+  adds a version when the overview is changed
+  adds a version when the date is changed
+  adds a version when the video url is changed
+
+CalendarEvent
+  #location
+    creates a location object
+  #location=
+    sets new location
+  Validations
+    is expected to validate that :description cannot be empty/falsy
+    is expected to validate that :title cannot be empty/falsy
+    is expected to validate that :schedule cannot be empty/falsy
+  polymorphic links association
+    allows creating a link for a CalendarEvent without violating the legacy cases FK
+
+cases/show.html.erb
+  displays litigation subheader if litigation text field is present
+
+Conversations
+  GET /conversations/new
+    when not authenticated
+      will return a redirect to the login page
+    when authenticated
+      will return status code 200
+      will return the list of other users
+  POST /conversations
+    when the subject is blank
+      keeps what the sender typed
+      shows the form again with the error instead of failing
+      sends nothing
+    when not authenticated
+      will return a redirect to the login page
+    when authenticated
+      will create a new conversation
+      will return a redirect to the conversation page
+    when the body is blank
+      shows the form again with the error instead of failing
+  POST /conversations/:id/trash
+    when not authenticated
+      will return a redirect to the login page
+    when authenticated
+      will return a redirect to the mailbox inbox page
+      will trash the conversation
+  POST /conversations/:id/reply
+    when authenticated
+      will reply to conversation
+      will return a redirect to the conversation page
+    when not authenticated
+      will return a redirect to the login page
+    when the reply cannot be saved
+      does not claim success for a reply that is too long
+      says a blank reply cannot be sent
+  POST /conversations/:id/untrash
+    when not authenticated
+      will return a redirect to the login page
+    when authenticated
+      will untrash the conversation
+      will return a redirect to the mailbox inbox page
+  GET /conversations/:id
+    when not authenticated
+      will return a redirect to the login page
+    when authenticated
+      will return the conversation
+      will return status code 200
+
+FriendlyPhotoReviewList
+  changes no case
+  searches by the first subject name and the case city, and links the photo page
+  uses the Railway hostname when a custom host label is too long
+  rejects an Active Record update while the list is built
+  refuses a limit outside 1 to 50
+  lists only cases with no uploaded and no reviewed photo
+  falls back to the case title when the case has no subject
+  stops at the limit, oldest case first
+  refuses a count that is not a whole number
+  uses the Railway hostname when the custom host is malformed
+  counts a case whose default_avatar_url is a leftover upload or placeholder as having no photo
+
+CaseQuery
+  .most_recent_as_of
+    returns, given a date, the cases available that day occurring within 30 days prior
+  .recently_updated_as_of
+    returns, given a date, the cases available that day and updated within 30 days prior
+  .created_by
+    returns, given a date, the cases created by that date
+
+ReweightCasesTsvForSearch retry after a canceled tsv index build
+  rebuilds an invalid tsv index on a repeated down
+  rebuilds an invalid tsv index on up without rewriting the column
+
+Organizations
+  GET /edit
+    as admin
+      succeeds
+    as non admin
+      fails
+  GET /organizations
+    works! (now write some real specs)
+  GET /organizations/:id
+    returns the organization page
+  PUT /organizations/:id
+    as non admin
+      fails to update
+    as admin
+      successfully updates
+
+OrganizationPolicy
+  edit?
+    denies access current user is not admin
+    permits access if user is an admin
+  update?
+    denies access current user is not admin
+    permits access if user is an admin
+
+FriendlyPhotos::SignedCandidate
+  returns nil for a blank or malformed token
+  returns nil for a token signed for another scope
+  reads back the fields it signed, with symbol keys
+  returns nil for a token signed with another key
+  returns nil once the lifetime has passed
+
+CaseMailer
+  send_followers_email
+    renders the receiver email
+    renders the subject
+    renders the sender email
+    includes user.name
+
+FriendlyPhotos::CandidateSearch
+  keeps Commons rights when the Wikipedia copy of the same image has none
+  does not borrow Commons rights for a file that Wikipedia hosts itself
+  lists a flagged booking photo after every portrait that is not flagged
+  drops a Commons audio file
+  keeps the Wikipedia portrait when Commons rights metadata is missing
+  keeps other portraits when Wikipedia itself fails
+  merges Wikipedia and Commons copies whose URLs differ only in utm tracking parameters
+  keeps the Wikipedia portrait when the Commons rights request fails
+  keeps only Openverse results the finder can show, up to six
+  keeps a booking flag when the same image also arrives without that wording
+  reports a Commons error reply instead of treating it as an empty search
+  keeps other query parameters apart when grouping Wikimedia uploads
+  keeps the Wikipedia portrait when the Commons rights payload is malformed
+  prefers a copy with a rights link over one with only a license name
+  reports a Wikipedia error reply instead of treating it as an empty search
+  flags a booking photo and still returns it for review
+  asks Wikipedia for the file name and keeps the Commons rights link
+
+DateRange
+  should mark date ranges with the same dates as equal
+  should return a string representing the date object
+
+Guest
+  #name
+    returns Guest
+
+CaseSearch
+  paginates with Kaminari
+  treats a whitespace-only query as match-all
+  uses GIN indexes for pg_search subqueries without seq scans
+  ranks an exact title token above a weaker fuzzy title match
+  treats a * query as match-all
+  tolerates a title misspelling via title trigram
+  returns no rows for nonsense queries
+  filters by state_id
+  treats a nil query as match-all
+  ranks an exact personal name above a fuzzier title match
+  supports prefix matching via tsearch
+  matches cases by full-text query (exact)
+  orders nonblank search results by combined rank, then date and id
+  orders blank-query results by date descending
+
+Agency
+  slug
+    updates slug if agency title is updated
+  #location
+    creates a location object
+  geocoded
+    generates longitude and latitude from city and state on save
+    updates geocoded coordinates when relevant fields are updated
+  Validations
+    is expected to validate that :name cannot be empty/falsy, producing a custom validation error on failure
+    is expected to validate that :name is unique, producing a custom validation error on failure
+    is expected to validate that :state_id cannot be empty/falsy, producing a custom validation error on failure
+  #location=
+    sets new location
+  #retrieve_state
+    retrieves the state of the agency
+
+#portrait_attribution
+  clears the portrait credit when an upload replaces the portrait
+
+cases/index.html.erb
+  displays all the cases (PENDING: Temporarily skipped with xit)
+
+Admin agencies show
+  GET /admin/agencies/:id
+    renders the agency page when the URL uses the slug
+    renders the agency page when the URL uses the numeric id
+    renders the agency with that id when another agency has a numeric slug
+
+MpvPhotoImport::NameNormalizer
+  .normalize
+    returns an empty string for blank input
+    keeps unicode letters and still strips a suffix after trailing space
+    lowercases, strips punctuation, and removes generational suffixes
+
+MpvPhotoImport::Importer
+  refuses a direct call in production
+  does not auto-accept when only the name is slightly off
+  imports the fixture with auto matches, review rows, and mugshot rejections
+  changes nothing when the same file is imported twice
+
+CaseVersion
+  tells a photo choice from an ordinary edit by its event, not its comment
+  does not touch another case when trimming
+  counts an ordinary edit whose summary reads like a photo choice as an ordinary edit
+  trims only the group the new row belongs to
+  splits rows into photo choices and ordinary edits, counting blank comments as edits
+  is the history class cases use
+
+StagingBasicAuth
+  staging indexing protection
+    marks authenticated and exempt responses as noindex
+    is configured only in staging, not production or the shared application config
+    marks missing, wrong and unconfigured credentials as noindex without weakening auth
+    with frozen headers and an existing robots directive
+      replaces case variants without mutating the application headers
+    when the app returns 404
+      preserves the response and adds noindex
+    when the app returns 302
+      preserves the response and adds noindex
+    when the app returns 500
+      preserves the response and adds noindex
+  exempt paths
+    allows /up without credentials
+  protected paths
+    requires credentials for /health
+    returns 401 when credentials are missing
+    returns 401 when STAGING_USERNAME or STAGING_PASSWORD is blank
+    returns 401 when credentials are wrong
+    returns 200 when credentials match
+
+.github/workflows/droid.yml
+  groups runs per pull request on the droid job
+  has no workflow-level concurrency group
+  never cancels a review that is already running
+
+FriendlyPhotos::RightsPath
+  .recorded?
+    does not count the Wikipedia page image placeholder as a license
+    still counts a safe rights link that comes with the placeholder
+  .history_fragment
+    leaves the Wikipedia page image placeholder out of the history
+    drops a rights link that is not an allowed HTTPS address
+    keeps only the rights link when the label is blank
+    keeps the license label and the rights link
+  .attach_comment
+    puts the label and rights link in the history sentence
+  .sanitize_url
+    accepts an allowed HTTPS rights link
+    rejects javascript, plain HTTP, and userinfo links
+
+Devise::Mailer
+  send_confirmation_email
+    addresses the user
+    renders the subject
+    is polite
+    renders the receiver email
+    prompts the user to confirm
+
+FriendlyPhotos::ApplyCandidate
+  refuses a portrait when the rights link is not an allowed HTTPS address
+  allows a portrait when only the rights link is present
+  refuses a Wikipedia page image whose rights were never resolved
+  refuses a booking photo
+  refuses a photo described as a mug shot, with a space
+  refuses a photo with no license label or rights link
+
+cases/show.html.erb
+  displays community action subheader if overview text field is present
+
+FriendlyPhotos::ReviewList
+  says none found for a case with no candidates
+  links allowed source pages with unmatched parentheses
+  does not link a source page outside the allowed hosts
+  escapes Markdown punctuation in external labels without breaking the source link
+  lists each candidate with its source page and rights link
+  flags a likely booking photo and does not count it as found
+  counts cases with a usable candidate in the heading
+  strips markup, brackets and table pipes from outside text
+  preserves a trailing hash in the case title
+  does not list the Wikipedia page image placeholder as rights
+  preserves literal ampersand entities in source URLs
+  removes control characters from license labels
+  keeps only the first candidates per case
+  says when no rights were recorded
+  searches each case by its name and city
+
+users/show.html.erb
+  displays an update button if the user is the current user
+  displays an update button if the user is the current user
+
+Rails health check
+  GET /up
+    includes deploy_rev in JSON when DEPLOY_REV is set
+    returns 503 when the liveness check raises an error
+    returns JSON status when requested
+    returns 200 when the app is booted
+
+Versions
+  POST /revert
+    reverts the version of the case
+      redirects to the previous page
+    when signed out
+      redirects to sign in
+    when the case is new
+      redirects to the previous page
+
+User checks mailbox
+  example at ./spec/features/user_checks_mailbox_spec.rb:9 (PENDING: Not yet implemented)
+  Logged in user checks mailbox by accessing the mailbox URL
+  Anonymous user tries to check mailbox by accessing the mailbox URL
+
+SendAdminEmail
+  should send a removed admin email when a admin is removed
+  should send a new admin email when a new admin is added
+
+Follows
+  POST /cases/:slug/follows
+    will make the user a follower of a case
+      will redirect to the case page
+  DELETE /cases/:slug/follows
+    will unfollow a case for a user
+      will redirect to the case page
+
+follower_count
+  gives the correct followers count
+
+SchemaChangeIsolation
+  .reset!
+    does not touch a connection leased by another thread in the real pool
+    clears only the current and idle connections under pool.synchronize and resets model columns
+  spec metadata
+    tags specs under spec/db as schema changing
+  a column rewrite between two lookups in a transaction
+    fails without a reset, which is the CI failure this guards against
+    finds the row again after reset!
+
+Health readiness check
+  GET /health
+    includes deploy_rev when DEPLOY_REV is set
+    returns 200 with all dependency checks when services are up
+    returns 503 when Postgres is unreachable
+    returns 503 when Redis is unreachable
+
+#title
+  returns the correct title
+
+cases/show.html.erb
+  should not display a content field
+
+SitemapGenerator::Interpreter
+  .run
+    does not raise an error
+
+maps/index.html.erb
+  renders a labelled map container with its settings
+  embeds the pins as JSON
+  tells people to click the pins
+
+Maps::SharedCache
+  .read
+    reads what another request wrote after this request already read the key
+    reads a store without a request-local cache directly
+    leaves the request's own copy as it was
+    passes read options on, such as raw counters
+  .write
+    reports a write the store refuses instead of raising it
+    writes the value with the options given
+
+slugs
+  updates slug if this_case title is updated
+  adds city to slug to maintain uniqueness
+
+AgenciesHelper
+  #link_to_edit
+    displays formatted edit link
+  #link_to_name
+    displays formatted agency name
+
+release-tasks.sh
+  when db:migrate succeeds
+    exits zero in production after migrate only
+    exits zero in staging after migrate only
+  when db:migrate fails
+    exits nonzero in staging without running later tasks
+    exits nonzero in production without running later tasks
+
+RolloutHistory
+  #sanitize
+    for leading and trailing whitespace
+      strips those whitespaces
+
+CaseMailer
+  notify_of_removal
+    renders the subject
+    renders the receiver email
+    renders the sender email
+
+CasesHelper
+  shows the upload when the stored address is not an allowed image host
+  credits a reviewed portrait and not an upload
+  shows a reviewed portrait when an upload is also stored
+  shows a reviewed portrait saved with surrounding spaces as an absolute address
+
+cases:add_blurb
+Going to update 0 cases
+  adds a blurb to each case
+
+Atlas navigation
+  keeps account actions available when signed in
+  gives the globe page the same way past the navigation
+  lets keyboard users bypass the primary navigation
+
+mpv_photo_import:run
+line 3: RuntimeError: boom
+  exits non-zero when a row failed
+MPV photo import runs on staging only
+  refuses to run in production
+  prints the counts and succeeds when no row failed
+
+Maps::CasePinSource
+  .generation
+    stays the same until something expires it
+    starts from the clock, not zero, when the cache has none
+  #payload when the cache refuses writes
+    returns the pins from the database and reports each failed write
+    shows a change on the next read after the recheck interval
+  #payload
+    stores the fingerprint of the rows it built, not of an earlier moment
+    shows a case added in place of a removed one even when nothing expired the cache
+    keeps one payload file in a file cache however many edits come in
+    checks again when the stored check time is ahead of the clock
+    trusts pins checked within the recheck interval without reading every case again
+    shows an edit that kept the old update time
+    rebuilds pins older than the cache lifetime even when the fingerprint still matches
+    honours an ordered, limited scope for both the pins and the fingerprint
+    uses the scope it is given
+    rebuilds a stored payload that has no build time
+    shows text moved between columns, even across characters that could be separators
+    does not let a slow check put back a case that a later read already removed
+    returns checked pins unwritten when their lifetime runs out during the check
+    returns one pin for each case with coordinates and skips the rest
+    gives the same scope the same key in every source
+    caches the payload under one versioned key for its scope, tagged with its generation and fingerprint
+    drops a removed case even when nothing expired the cache
+    still shows a change that expired the cache within the interval
+    keeps a narrower scope and the full map apart in the cache
+    checks the fingerprint again once the interval has passed, and trusts the pins anew
+    does not let a slow check put back a removed case through the request-local cache
+    shows an edit even when nothing expired the cache
+    shows an edit that left the update time behind another case
+    stamps a check with the time its read began, not when it finished
+    keeps the payload's lifetime from its build when a check renews it
+    rebuilds a payload stored for an older generation
+  #fingerprint
+    is a digest that stays the same while the pins do
+    changes when any pin column changes
+    is nil when the scope is empty
+    covers only the scope it is given
+    matches the digest a rebuild stores, so a fresh cache is served without rebuilding
+  #expire
+    makes the next read go back to the database
+    moves the generation on, so later reads ignore the old payload
+    stops a read that started before an edit from writing the old pins back
+
+#new
+  takes three parameters and returns an Case object
+
+Cases
+  GET /cases/new
+    will return status code 200
+    will return the agency form
+  PATCH /cases/:slug
+    when the blurb contains HTML
+      stores the blurb without HTML tags
+    when the case is successfully updated
+      will redirect to the case show page
+    when the case has errors
+      will navigate to the case form
+      will return status code 200
+  GET /cases/:slug/history
+    will get history page
+      will return the history of the case
+      will return status code 200
+  POST /cases
+    when the blurb contains HTML
+      stores the blurb without HTML tags
+    when the case has errors
+      will navigate to the case form
+      will return status code 200
+    when the case is successfully saved
+      will navigate to the case show page
+      will return status code 200
+  GET /cases/:slug/followers
+    will get followers page
+      will return status code 200
+      will return a list of followers
+  GET /cases/:slug
+    will get case page
+      will return status code 200
+      will return the case page
+  GET /cases/:slug/edit
+    will return the case form
+    will return status code 200
+  GET /cases
+    will get list of cases
+      will return the list of cases
+      will return status code 200
+
+FriendlyPhotos::PlainText
+  leaves a long run of angle brackets as text when no tag closes
+  still removes encoded tags, tags with attributes and comments
+  removes tags and collapses the space they leave
+  leaves an unclosed comment as text
+  keeps angle brackets that do not form a tag
+  decodes a character reference before the booking words are read
+
+Staging asset host
+  sets action_controller.asset_host in staging from ASSET_HOST
+  leaves action_controller.asset_host unset in staging when ASSET_HOST is blank
+  rendered stylesheet URLs
+    use the configured asset host when one is set
+    stay relative when no asset host is configured
+
+Editor edits an agency
+  Editor arrives at the agency edit page and sees the agency's name
+  Editor arrives at the agency edit page and selects back button
+
+VideoEmbed
+  .iframe
+    does not embed an arbitrary stored URL
+    does not treat youtube.com or vimeo.com in the path as a host
+    reads the YouTube v parameter when other query params are present
+    returns a content tag if youtube video URL is provided
+    returns a content tag if vimeo video URL is provided
+    returns an empty string if the video URL is blank
+    reads the Vimeo id when the path has a trailing slash or query
+
+FollowQuery
+  #distinct_count
+    returns the number of distinct followers
+
+User visits user profile page
+  and sees the cases that they follow
+
+Article redirects
+  redirects for the show action
+  redirects for the index action
+  redirects for the history action
+  redirects for the followers action
+
+CasePolicy
+  destroy?
+    denies access if current user is not admin
+    permits access if current user is an admin
+
+FriendlyPhotos::ErrorReporter
+  writes a structured log line without the search text or a web address
+  sends the event to the hook when one is configured
+  records a safe code for our own request errors
+  logs a hook failure and keeps the original event
+
+Maps globe page
+  GET /maps/globe
+    loads the globe shell and cases JSON endpoint
+    links back to the flat map
+    returns success
+
+cases/show.html.erb
+  displays summary subheader if overview text field is present
+
+Follow
+  scopes
+    returns follows occurring by a given date
+
+UserPolicy
+  edit?
+    permits access if user is an admin
+    permits access if user is editing own account
+    denies access current user is not user or admin
+  update?
+    permits access if user is updating own account
+    denies access if not current user doing the update
+    permits access if current user is an admin
+
+Maps
+  other pages
+    do not load the case map assets
+  cached pins after a case changes
+    shows the new position after a case is moved
+    warms the cache on the first request
+    drops the pin after a case loses its coordinates
+    drops the pin after a case is removed
+  GET /maps/:id
+    shows the full map instead of an error
+  GET /maps
+    points the map at the OpenStreetMap tile server with its credit
+    embeds exactly the cases that have a location
+    escapes a case title that tries to close the script tag
+    returns 200
+    no longer shows the outcome legend, which the pins cannot match
+    loads the case map scripts and styles
+  case pages
+    shows no map for a case without coordinates
+    shows a location map for a case with coordinates
+
+AgencyPolicy
+  destroy?
+    denies the ability to destroy agency if current user is not admin
+    permits the ability to destroy agency if current user is an admin
+
+User visits case history page
+  User arrives at the case history page and sees history
+
+AdminPasswordReset
+  #call
+unknown OID 2278: failed to recognize type of 'pg_advisory_lock'. It will be treated as String.
+    raises a post-doppler error when a non-database step fails after Doppler succeeds
+    confirms an unconfirmed admin before saving the password
+unknown OID 2278: failed to recognize type of 'pg_advisory_lock'. It will be treated as String.
+    serializes concurrent resets so the database matches the last Doppler upload
+    refuses a non-admin user
+unknown OID 2278: failed to recognize type of 'pg_advisory_lock'. It will be treated as String.
+    writes to Doppler with the expected payload and updates the password
+    keeps PostDopplerPersistenceError when advisory unlock also fails
+    raises PostDopplerPersistenceError when the commit lock fails after Doppler
+    leaves the old password when Doppler returns an error
+    raises a rerun message when the database save fails after Doppler succeeds
+    refuses a blank email
+    refuses when the environment is not allowed
+    refuses a unknown email
+    refuses when the Doppler token is missing
+    holds a Postgres advisory lock from the Doppler upload through the database save
+    does not upload to Doppler when staged user changes fail validation
+    unlocks the account when Devise lockable is enabled
+    calls Doppler only when no database transaction is open
+    authenticates with the new password and not the previous one
+  .allowed_environment?
+    allows opt-in in development and test
+    refuses production even when opt-in is set
+    allows staging
+
+Versions revert
+  POST /cases/:case_id/versions/:id/revert
+    when signed in
+      when reverting a create version
+        shows an alert
+        does not destroy the case
+      when the version belongs to another case
+        responds with a redirect and alert without changing this case
+      when the version id does not exist for the case
+        shows an alert
+        does not destroy the case
+      reverting an update version
+        restores the previous attribute value
+        redirects to the case
+    when signed out
+      redirects to sign in
+      does not change the case
+
+MpvPhotoImport::RowProcessor
+  counts a concurrent duplicate review as kept
+  reviews instead of writing when the case date changes before the lock
+  sends a different photo for a case that already shows one to review
+  counts the same photo already linked as kept
+  queues every case for review when two cases match exactly, and updates none
+  leaves a hidden photo alone on a rerun
+  links the photo on a single exact match
+  skips a row whose image is not an http url
+  leaves a removed photo alone on a rerun
+  does not requeue a photo a reviewer already rejected
+  does not add the same review row again on a rerun
+
+versions:set_nil_comment
+  should update the table
+
+#nearby_cases
+  does not raise an error if the nearbys method returns nil
+  returns an empty array if no cases are nearby
+
+Globe case points
+  renders case entities after loading the globe (FAILED - 1)
+
+FriendlyPhotoRollbar
+  reports the error class without the original message
+  reports an event name when there is no exception
+
+Maps public case points
+  GET /maps/cases
+    returns public map fields only for geocoded cases
+    when signed out with a street-geocoded case
+      does not expose street-level coordinates in the JSON feed
+    when a case changes after the cache is warm
+      serves the updated title
+    when coordinates are out of range
+      omits invalid coordinates like the flat map does
+    when a signed-in user requests cases
+      returns exact coordinates
+
+FriendlyPhotos::CommonsSource
+  leaves the preview empty when Wikimedia sends no thumbnail
+  keeps the original as the photo address and the thumbnail as the preview
+  asks Wikimedia for a preview no wider than the card needs
+
+MpvPhotoImport::Row
+  rejects an incomplete or ambiguous date
+  parses a complete iso or us date
+
+MpvPhotoImport::MatchScorer
+  does not auto-accept when the state differs
+  auto-accepts only when name, date, and state all match exactly
+  does not auto-accept when the date differs
+  does not treat two empty normalized names as an exact match
+  does not auto-accept when the name is only a near match
+
+Pending: (Failures listed here are expected and do not affect your suite's status)
+
+  1) Admin Dashboard User signs in without admin credentials
+     # No reason given
+     Failure/Error: click_button 'Log in'
+
+     Capybara::ElementNotFound:
+       Unable to find button "Log in" that is not disabled
+     # ./spec/features/admin_spec.rb:29:in 'block (3 levels) in <main>'
+
+  2) agencies/index.html.erb displays all the agencies
+     # Temporarily skipped with xit
+     # ./spec/views/agencies/index.html.erb_spec.rb:6
+
+  3) cases/index.html.erb displays all the cases
+     # Temporarily skipped with xit
+     # ./spec/views/cases/index.html.erb_spec.rb:6
+
+  4) User checks mailbox 
+     # Not yet implemented
+     # ./spec/features/user_checks_mailbox_spec.rb:9
+
+Failures:
+
+  1) Globe case points renders case entities after loading the globe
+     Failure/Error: raise ActionController::RoutingError, "No route matches [#{env['REQUEST_METHOD']}] #{env['PATH_INFO'].inspect}"
+
+     ActionController::RoutingError:
+       No route matches [GET] "/globe/cesium/Widgets/widgets.css"
+
+     [Screenshot Image]: /agent/repos/ebwiki/tmp/capybara/failures_r_spec_example_groups_globe_case_points_renders_case_entities_after_loading_the_globe_399.png 
+
+
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/actionpack-8.1.4.1/lib/action_dispatch/middleware/debug_exceptions.rb:35:in 'ActionDispatch::DebugExceptions#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/rollbar-3.8.0/lib/rollbar/middleware/rails/show_exceptions.rb:27:in 'Rollbar::Middleware::Rails::ShowExceptions#call_with_rollbar'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/actionpack-8.1.4.1/lib/action_dispatch/middleware/show_exceptions.rb:32:in 'ActionDispatch::ShowExceptions#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/railties-8.1.4.1/lib/rails/rack/logger.rb:41:in 'Rails::Rack::Logger#call_app'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/railties-8.1.4.1/lib/rails/rack/logger.rb:29:in 'Rails::Rack::Logger#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/actionpack-8.1.4.1/lib/action_dispatch/middleware/remote_ip.rb:99:in 'ActionDispatch::RemoteIp#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/request_store-1.7.0/lib/request_store/middleware.rb:19:in 'RequestStore::Middleware#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/actionpack-8.1.4.1/lib/action_dispatch/middleware/request_id.rb:34:in 'ActionDispatch::RequestId#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/rack-3.2.9/lib/rack/method_override.rb:28:in 'Rack::MethodOverride#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/rack-3.2.9/lib/rack/runtime.rb:24:in 'Rack::Runtime#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/activesupport-8.1.4.1/lib/active_support/cache/strategy/local_cache_middleware.rb:30:in 'ActiveSupport::Cache::Strategy::LocalCache::Middleware#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/actionpack-8.1.4.1/lib/action_dispatch/middleware/executor.rb:20:in 'ActionDispatch::Executor#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/actionpack-8.1.4.1/lib/action_dispatch/middleware/static.rb:27:in 'ActionDispatch::Static#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/rack-3.2.9/lib/rack/sendfile.rb:131:in 'Rack::Sendfile#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/railties-8.1.4.1/lib/rails/engine.rb:534:in 'Rails::Engine#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/rack-3.2.9/lib/rack/urlmap.rb:76:in 'block in Rack::URLMap#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/rack-3.2.9/lib/rack/urlmap.rb:60:in 'Array#each'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/rack-3.2.9/lib/rack/urlmap.rb:60:in 'Rack::URLMap#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/rack-3.2.9/lib/rack/builder.rb:283:in 'Rack::Builder#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/rollbar-3.8.0/lib/rollbar/middleware/rack/builder.rb:16:in 'block in Rollbar::Middleware::Rack::Builder#call_with_rollbar'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/rollbar-3.8.0/lib/rollbar.rb:145:in 'Rollbar.scoped'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/rollbar-3.8.0/lib/rollbar/middleware/rack/builder.rb:14:in 'Rollbar::Middleware::Rack::Builder#call_with_rollbar'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/capybara-3.40.0/lib/capybara/server/middleware.rb:60:in 'Capybara::Server::Middleware#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/puma-7.2.4/lib/puma/configuration.rb:297:in 'Puma::Configuration::ConfigMiddleware#call'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/puma-7.2.4/lib/puma/request.rb:105:in 'block in Puma::Request#handle_request'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/puma-7.2.4/lib/puma/thread_pool.rb:355:in 'Puma::ThreadPool#with_force_shutdown'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/puma-7.2.4/lib/puma/request.rb:104:in 'Puma::Request#handle_request'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/puma-7.2.4/lib/puma/server.rb:543:in 'Puma::Server#process_client'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/puma-7.2.4/lib/puma/server.rb:265:in 'block in Puma::Server#run'
+     # /home/ubuntu/.local/share/mise/installs/ruby/3.4.13/lib/ruby/gems/3.4.0/gems/puma-7.2.4/lib/puma/thread_pool.rb:182:in 'block in Puma::ThreadPool#spawn_thread'
+     # 
+     #   Showing full backtrace because every line was filtered out.
+     #   See docs for RSpec::Configuration#backtrace_exclusion_patterns and
+     #   RSpec::Configuration#backtrace_inclusion_patterns for more information.
+     # ------------------
+     # --- Caused by: ---
+     # Capybara::ExpectationNotMet:
+     #   expected to find css "#globe-viewport[data-case-count]" but there were no matches
+     #   ./spec/system/globe_points_spec.rb:13:in 'block (2 levels) in <main>'
+
+Finished in 1 minute 11.6 seconds (files took 3.06 seconds to load)
+805 examples, 1 failure, 4 pending
+
+Failed examples:
+
+rspec ./spec/system/globe_points_spec.rb:10 # Globe case points renders case entities after loading the globe
+
+Randomized with seed 21076
+
+EXIT:1
