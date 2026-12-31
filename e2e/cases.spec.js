@@ -125,7 +125,7 @@ test.describe('case history', () => {
 
 test.describe('case followers', () => {
   test('happy path: empty followers state', async ({ page }) => {
-    await page.goto('/cases/janez-novak/followers')
+    await page.goto('/cases/max-mustermann/followers')
     await expect(
       page.getByRole('heading', { name: /no one currently following this case/i })
     ).toBeVisible()

@@ -2,7 +2,7 @@
 
 require_relative '../lib/ebwiki_e2e'
 
-rails_env = EbwikiE2e.rails_env_name
+rails_env = EbwikiE2e.rails_env_name(argv: ARGV)
 if EbwikiE2e::FORBIDDEN_RAILS_ENVS.include?(rails_env)
   abort "e2e/rails.rb refuses to run in #{rails_env}."
 end
@@ -10,6 +10,8 @@ unless EbwikiE2e::PLAYWRIGHT_RAILS_ENVS.include?(rails_env)
   abort "e2e/rails.rb only runs in development or test (current: #{rails_env})."
 end
 
+ENV['RAILS_ENV'] = rails_env
+ENV['RACK_ENV'] = rails_env
 ENV['EBWIKI_E2E'] = '1'
 
 # Boot Rails for Playwright with address lookups disabled, including during seeding.

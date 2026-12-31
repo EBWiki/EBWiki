@@ -54,6 +54,7 @@ RSpec.describe EbwikiE2e do
     it 'gates the map initializer on maps_stub_enabled?' do
       body = Rails.root.join('config/initializers/ebwiki_e2e_maps.rb').read
       expect(body).to include('EbwikiE2e.maps_stub_enabled?')
+      expect(body).to include('config.to_prepare')
       expect(body).not_to match(/return unless ENV\['EBWIKI_E2E'\] == '1'/)
     end
 
@@ -63,7 +64,18 @@ RSpec.describe EbwikiE2e do
     end
   end
 
+  describe '.rails_env_from_argv' do
+    it 'reads -e from a server command' do
+      expect(described_class.rails_env_from_argv(%w[server -e production])).to eq('production')
+    end
+  end
+
   describe 'e2e/rails.rb entrypoint' do
+    it 'honours server -e when choosing the guard env' do
+      body = Rails.root.join('e2e/rails.rb').read
+      expect(body).to include('rails_env_name(argv: ARGV)')
+    end
+
     it 'refuses to boot in production' do
       stdout, status = Open3.capture2e(
         { 'RAILS_ENV' => 'production' },
@@ -72,5 +84,6 @@ RSpec.describe EbwikiE2e do
       expect(status.exitstatus).not_to eq(0)
       expect(stdout).to include('refuses to run in production')
     end
+
   end
 end
