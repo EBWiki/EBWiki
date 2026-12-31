@@ -31,7 +31,12 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
   let(:state) { create(:state_ny) }
   let(:gender) { create(:gender) }
   let(:ethnicity) { create(:ethnicity) }
-  let(:reader) { create(:user, name: 'Sample Reader', email: 'reader@example.com') }
+  # The profile page prints the last sign-in date and fails without one, so the
+  # made-up reader has signed in before.
+  let(:reader) do
+    create(:user, name: 'Sample Reader', email: 'reader@example.com',
+                  last_sign_in_at: Time.zone.local(2026, 12, 1, 9, 0))
+  end
   let(:admin) { create(:admin, name: 'Sample Editor', email: 'editor@example.com') }
   let(:agency) do
     create(:agency, name: 'Example City Police Department', city: 'Albany', state: state)
