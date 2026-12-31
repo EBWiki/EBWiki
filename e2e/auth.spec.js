@@ -83,9 +83,11 @@ test.describe('sign out', () => {
 
   test('error: guest has no log out control', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('link', { name: 'Log Out', exact: true })).not.toBeAttached()
-    await expect(page.getByRole('link', { name: 'Add a New Case' })).not.toBeAttached()
-    await expect(page.getByRole('link', { name: 'View Inbox' })).not.toBeAttached()
+    // Locators below match hidden links too; getByRole ignores hidden elements.
+    const header = page.locator('#ebwiki-site-header')
+    await expect(header.locator('a', { hasText: 'Log Out' })).toHaveCount(0)
+    await expect(header.locator('a', { hasText: 'Add a New Case' })).toHaveCount(0)
+    await expect(header.locator('a[href*="/mailbox/inbox"]')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Login' }).first()).toBeVisible()
   })
 
