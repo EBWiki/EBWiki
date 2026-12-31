@@ -49,7 +49,17 @@ module CasesHelper
   # Rows written before photo choices had their own event are "update" rows,
   # so those are recognized by the shape of the comment the app wrote.
   def photo_choice_row?(version)
-    version.photo_choice? ||
-      FriendlyPhotos::RightsPath::ATTACH_COMMENT_SHAPE.match?(version.comment.to_s)
+    return true if version.photo_choice?
+
+    FriendlyPhotos::RightsPath::ATTACH_COMMENT_SHAPE.match?(version.comment.to_s) &&
+      changed_photo_or_nothing?(version)
+  end
+
+  # Choosing a photo changed the photo fields, or nothing when that photo was
+  # already saved. A summary an editor typed in the same shape came with a
+  # change elsewhere on the case. Unreadable changes read as none.
+  def changed_photo_or_nothing?(version)
+    fields = version.changeset.to_h.keys
+    fields.empty? || fields.any? { |field| field.match?(/\A(default_avatar_url\z|portrait_)/) }
   end
 end

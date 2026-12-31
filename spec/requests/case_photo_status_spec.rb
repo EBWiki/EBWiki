@@ -100,19 +100,25 @@ RSpec.describe 'Case photo status', type: :request do
     let(:rights) { 'https://creativecommons.org/licenses/by/4.0/' }
     let(:details) { ['Sample Portrait Title', 'CC BY 4.0', rights] }
 
-    before do
-      hit = FriendlyPhotos::Hit.new(
+    let(:hit) do
+      FriendlyPhotos::Hit.new(
         source: 'wikipedia', title: 'Sample Portrait Title', image_url: portrait,
         page_url: 'https://en.wikipedia.org/wiki/Jane_Doe', license: 'CC BY 4.0',
         license_url: rights, author: 'Jane Photographer', description: '', likely_mugshot: false
       )
-      FriendlyPhotoAttacher.new(record: reviewed_case, hit: hit).call
     end
+
+    before { FriendlyPhotoAttacher.new(record: reviewed_case, hit: hit).call }
 
     def history_summaries
       get cases_history_path(reviewed_case)
       expect(response).to have_http_status(:ok)
       Nokogiri::HTML(response.body).css('pre').map(&:text)
+    end
+
+    def rechoose_the_saved_portrait
+      FriendlyPhotoAttacher.new(record: reviewed_case.reload, hit: hit).call
+      expect(reviewed_case.versions.reorder(id: :desc).first.changeset.to_h).to be_empty
     end
 
     def expect_details_withheld
@@ -145,6 +151,23 @@ RSpec.describe 'Case photo status', type: :request do
         reviewed_case.update_columns(photo_status: status)
 
         expect_details_withheld
+      end
+
+      it "also leaves them out of an older row for a re-chosen photo when the photo is #{status}" do
+        rechoose_the_saved_portrait
+        reviewed_case.versions.where(event: CaseVersion::PHOTO_CHOICE_EVENT)
+                     .update_all(event: 'update')
+        reviewed_case.update_columns(photo_status: status)
+
+        expect_details_withheld
+      end
+
+      it "keeps a typed summary worded exactly like a photo choice when the photo is #{status}" do
+        summary = "Applied reviewed profile picture 'Old photo' (added by hand)."
+        reviewed_case.update!(overview: 'New overview', summary: summary)
+        reviewed_case.update_columns(photo_status: status)
+
+        expect(history_summaries).to include(summary)
       end
 
       it "keeps an ordinary summary that starts the same way when the photo is #{status}" do
@@ -206,15 +229,18 @@ RSpec.describe 'Case photo status', type: :request do
           end
         end
 
-        it "quotes an ordinary summary when the photo is #{status}" do
-          reviewed_case.update_columns(photo_status: status)
+        ['Rewrote the overview',
+         "Applied reviewed profile picture 'Old photo' (added by hand)."].each do |summary|
+          it "quotes the typed summary #{summary.inspect} when the photo is #{status}" do
+            reviewed_case.update_columns(photo_status: status)
 
-          patch case_path(reviewed_case),
-                params: { case: { overview: 'New overview', summary: 'Rewrote the overview',
-                                  date: reviewed_case.date.to_s } }
+            patch case_path(reviewed_case),
+                  params: { case: { overview: 'New overview', summary: summary,
+                                    date: reviewed_case.date.to_s } }
 
-          email = Nokogiri::HTML(ActionMailer::Base.deliveries.last.body.decoded).text
-          expect(email).to include('says: "Rewrote the overview"')
+            email = Nokogiri::HTML(ActionMailer::Base.deliveries.last.body.decoded).text
+            expect(email).to include(%(says: "#{summary}"))
+          end
         end
       end
     end
