@@ -1,0 +1,57 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# The calendar on the case form must open next to its field, inside the screen.
+RSpec.describe 'Date picker placement', type: :system do
+  include PageEvidence
+
+  before do
+    unless ChromeLocator.new.available?
+      raise 'Chrome is required for the page evidence specs in CI' if ENV['CI']
+
+      skip 'Chrome is not installed on this machine'
+    end
+
+    driven_by CaseMapChromeDriver::NAME
+    login_as(create(:user), scope: :user)
+  end
+
+  after { Warden.test_reset! }
+
+  def open_picker
+    visit new_case_path
+    page.execute_script(<<~JAVASCRIPT)
+      $('.datetimepicker').filter(function () { return $(this).data('DateTimePicker'); })
+        .first().data('DateTimePicker').show();
+    JAVASCRIPT
+    expect(page).to have_css('.bootstrap-datetimepicker-widget')
+  end
+
+  # Gap in pixels between the field and the calendar above or below it, and whether the calendar
+  # stays between the left and right edges of the screen.
+  def placement
+    page.evaluate_script(<<~JAVASCRIPT)
+      (function () {
+        const widget = document.querySelector('.bootstrap-datetimepicker-widget');
+        const box = widget.getBoundingClientRect();
+        const field = widget.parentElement.getBoundingClientRect();
+        return [Math.min(Math.abs(box.top - field.bottom), Math.abs(field.top - box.bottom)),
+                box.left >= 0 && box.right <= window.innerWidth];
+      })()
+    JAVASCRIPT
+  end
+
+  %w[390 1440].each do |size|
+    it "opens next to the date field at #{size} wide" do
+      capture_menu('date-picker', size, '.bootstrap-datetimepicker-widget') do
+        open_picker
+        gap, inside = placement
+        expect(gap).to be <= 16
+        expect(inside).to be(true)
+      end
+      expect(broken_pages).to be_empty
+      expect(overlaps).to be_empty
+    end
+  end
+end
