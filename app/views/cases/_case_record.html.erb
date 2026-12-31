@@ -9,7 +9,8 @@
         <time datetime="<%= this_case.date.iso8601 %>"><%= this_case.date.to_formatted_s(:long) %></time>
       <% end %>
     </p>
-    <% if this_case.title.present? %>
+    <%# The title already heads the record when no subject is named. %>
+    <% if this_case.title.present? && this_case.subjects.first&.name.present? %>
       <p class="ebwiki-case-record__title"><%= this_case.title %></p>
     <% end %>
   <% end %>
