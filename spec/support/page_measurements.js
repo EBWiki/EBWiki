@@ -93,7 +93,10 @@ document.querySelectorAll('body *').forEach((element) => {
   if (box.right > window.innerWidth + 1 && !element.closest('.leaflet-container')) {
     result.overflow.push(`${Math.round(box.right)}px ${label(element)}`);
   }
-  if (element.matches('a[href], button, input:not([type=hidden]), select, textarea, summary')) {
+  // Custom controls count too: help icons, chosen-item removal marks, calendar cells and arrows.
+  if (element.matches('a[href], button, input:not([type=hidden]), select, textarea, summary, ' +
+      '[role=button], img[data-toggle=popover], [data-action], .select2-selection__choice__remove') &&
+      !element.matches('.disabled')) {
     // Only a link with words right beside it is part of a sentence. Punctuation alone does not count.
     const inProse = element.tagName === 'A' && style.display === 'inline' &&
       [element.previousSibling, element.nextSibling].some((node) =>
@@ -107,7 +110,8 @@ document.querySelectorAll('body *').forEach((element) => {
       const credit = element.closest(
         '.leaflet-control-attribution, .cesium-widget-credits, .cesium-viewer-bottom, [class*="cesium-credit"]');
       (credit ? result.creditTargets : result.smallTargets)
-        .push(`${Math.round(target.width)}x${Math.round(target.height)} ${label(element)} "${name}"`);
+        .push(`${Math.round(target.width)}x${Math.round(target.height)} ${label(element)} "${name}"` +
+          (credit ? ` ${element.getAttribute('href')}` : ''));
     }
   }
 });

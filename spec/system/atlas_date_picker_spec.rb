@@ -95,6 +95,7 @@ RSpec.describe 'Date picker placement', type: :system do
       end
       expect(broken_pages).to be_empty
       expect(overlaps).to be_empty
+      expect(faults).to be_empty
     end
   end
 end
