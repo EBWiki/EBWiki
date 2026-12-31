@@ -187,12 +187,16 @@ button.case-btn,
 .article_subheader {
   margin: var(--atlas-section-gap) 0 var(--atlas-space-4);
   color: var(--color-text);
+}
 
-  img {
-    width: 18px;
-    height: 18px;
-    vertical-align: middle;
-  }
+// Help marks are pressed to open their note, so the target is 44 px around a 16 px mark.
+.ebwiki-main img[data-toggle="popover"] {
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0;
+  padding: 14px;
+  vertical-align: middle;
 }
 
 .ebwiki-case__story > .article_subheader:first-child {
@@ -205,20 +209,10 @@ button.case-btn,
   line-height: var(--type-read-leading);
   overflow-wrap: anywhere;
 
-  // Editors can give a picture or table a fixed size. It shrinks to the column.
-  img,
-  iframe,
-  video {
-    max-width: 100%;
-  }
-
+  // Editors can give a picture a fixed size. It shrinks to the column.
   img {
-    height: auto !important;
-  }
-
-  table {
-    width: auto !important;
     max-width: 100%;
+    height: auto !important;
   }
 }
 
