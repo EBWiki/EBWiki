@@ -103,8 +103,9 @@ document.querySelectorAll('body *').forEach((element) => {
     const target = wrapper ? wrapper.getBoundingClientRect() : box;
     if (!inProse && (target.width < 43.5 || target.height < 43.5)) {
       const name = (element.textContent || element.value || '').trim().slice(0, 30);
-      // The map credits are lines of small print that the map library draws over the globe.
-      const credit = element.closest('.cesium-widget-credits, .cesium-viewer-bottom, [class*="cesium-credit"]');
+      // The map credits are lines of small print that the map libraries draw over the map.
+      const credit = element.closest(
+        '.leaflet-control-attribution, .cesium-widget-credits, .cesium-viewer-bottom, [class*="cesium-credit"]');
       (credit ? result.creditTargets : result.smallTargets)
         .push(`${Math.round(target.width)}x${Math.round(target.height)} ${label(element)} "${name}"`);
     }
