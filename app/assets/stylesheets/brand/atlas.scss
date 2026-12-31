@@ -157,7 +157,20 @@ a:focus {
   }
 }
 
+// A long agency name wraps inside its chip instead of being cut off.
+.ebwiki-main .select2-container .select2-selection--multiple .select2-selection__rendered {
+  white-space: normal;
+}
+
+.ebwiki-main .select2-container:focus-within .select2-selection {
+  outline: var(--atlas-focus-width) solid var(--color-focus);
+  outline-offset: var(--atlas-focus-offset);
+}
+
 .ebwiki-main .select2-container .select2-selection__choice {
+  max-width: calc(100% - 5px);
+  white-space: normal;
+  overflow-wrap: anywhere;
   border-color: var(--color-rule);
   background: var(--color-surface);
   color: var(--color-text);

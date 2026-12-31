@@ -5,7 +5,7 @@
 <div class="ebwiki-directory">
   <p id="notice"><%= notice %></p>
 
-  <h1><%= @organization.name %></h1>
+  <h1><%= @organization.name.presence || "Organization #{@organization.id}" %></h1>
 
   <p>
     <strong>Description:</strong>

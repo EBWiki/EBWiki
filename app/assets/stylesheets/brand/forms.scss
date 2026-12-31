@@ -163,3 +163,9 @@
   color: var(--color-text-muted);
   font-size: var(--type-meta-size);
 }
+
+.ebwiki-editor small a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--atlas-tap);
+}

@@ -146,7 +146,6 @@
   }
 
   $(document).ready(function() {
-    $('#case_agency_ids').select2();
     $('.datetimepicker').datetimepicker();
     $('input[id=lefile_article]').change(function() {
       $('#photoCover_article').val(_.last($(this).val().split("\\")));
