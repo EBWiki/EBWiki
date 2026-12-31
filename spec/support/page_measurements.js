@@ -94,10 +94,10 @@ document.querySelectorAll('body *').forEach((element) => {
     result.overflow.push(`${Math.round(box.right)}px ${label(element)}`);
   }
   if (element.matches('a[href], button, input:not([type=hidden]), select, textarea, summary')) {
-    const parent = element.parentElement;
-    // Only a link with words beside it is part of a sentence.
+    // Only a link with words right beside it is part of a sentence. Punctuation alone does not count.
     const inProse = element.tagName === 'A' && style.display === 'inline' &&
-      Array.from(parent.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+      [element.previousSibling, element.nextSibling].some((node) =>
+        node && node.nodeType === Node.TEXT_NODE && /\p{L}{2}/u.test(node.textContent));
     // A checkbox or radio button is also pressed through the label around it.
     const wrapper = element.matches('input[type=checkbox], input[type=radio]') && element.closest('label');
     const target = wrapper ? wrapper.getBoundingClientRect() : box;
@@ -111,8 +111,9 @@ document.querySelectorAll('body *').forEach((element) => {
   }
 });
 
-// Stored pictures, such as case photos, that did not load.
-result.brokenUploads = Array.from(document.querySelectorAll('img[src*="/uploads/"]'))
+// Stored pictures and case photos from any host that did not load.
+result.brokenUploads = Array.from(document.querySelectorAll(
+  'img[src*="/uploads/"], .ebwiki-case-record img, .ebwiki-case__portrait img'))
   .filter((image) => !image.complete || image.naturalWidth === 0)
   .map((image) => image.getAttribute('src'));
 // Web fonts that failed to load, so a fallback was drawn instead.
