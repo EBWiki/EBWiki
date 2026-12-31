@@ -10,7 +10,7 @@
 }
 
 .ebwiki-home-finding strong {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .ebwiki-home-lead {
@@ -38,11 +38,11 @@
   font-weight: var(--type-section-weight);
   font-size: var(--type-section-size);
   line-height: var(--type-section-leading);
-  background: var(--color-header);
-  color: var(--color-text-on-dark);
-  padding: 0.75rem 1rem;
-  margin: 0 0 0;
-  text-align: center;
+  letter-spacing: var(--type-section-tracking);
+  border-bottom: 1px solid var(--color-rule);
+  color: var(--color-text);
+  padding: 0 0 12px;
+  margin: 0;
 }
 
 .ebwiki-case-records {

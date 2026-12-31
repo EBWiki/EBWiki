@@ -2,336 +2,203 @@
  "name": "ebwiki",
  "colors": [
   {
-   "name": "color-header",
-   "hex": "#14171A",
-   "role": "dark header, finding and footer; also body text on light",
-   "grade": 90
-  },
-  {
-   "name": "color-header-raised",
-   "hex": "#1F2429",
-   "role": "raised panels inside the header",
-   "grade": 80
-  },
-  {
-   "name": "color-text-on-dark",
-   "hex": "#FFFFFF",
-   "role": "text on the dark header",
+   "name": "color-bg",
+   "hex": "#FAFBFC",
+   "role": "page background, header and footer",
    "grade": 0
   },
   {
-   "name": "color-text-on-dark-muted",
-   "hex": "#C9D0D6",
-   "role": "secondary text on the dark header",
-   "grade": 20
-  },
-  {
-   "name": "color-bg",
+   "name": "color-paper",
    "hex": "#FFFFFF",
-   "role": "page background under the header",
+   "role": "menus and panels that sit above the page",
    "grade": 0
   },
   {
    "name": "color-surface",
-   "hex": "#F2F4F6",
-   "role": "chart tracks and quiet panels",
+   "hex": "#F2F5F8",
+   "role": "quiet panels, messages and hover",
    "grade": 5
   },
   {
    "name": "color-text",
-   "hex": "#14171A",
-   "role": "body text and record names",
+   "hex": "#1F2630",
+   "role": "body text, headings and record names",
    "grade": 90
   },
   {
    "name": "color-text-muted",
-   "hex": "#5E6670",
+   "hex": "#5E6875",
    "role": "dates, places, notes",
    "grade": 60
   },
   {
    "name": "color-rule",
-   "hex": "#DADFE4",
-   "role": "decorative table rules only, never a control border",
+   "hex": "#E8ECF1",
+   "role": "decorative rules only, never a control border",
    "grade": 10
   },
   {
    "name": "color-map-land",
-   "hex": "#E6EAEE",
+   "hex": "#E4E9F0",
    "role": "state fills on the map, decorative",
    "grade": 5
   },
   {
    "name": "color-border",
-   "hex": "#6B747E",
-   "role": "input borders and UI outlines on light",
-   "grade": 50
+   "hex": "#8792A0",
+   "role": "field underlines and control outlines",
+   "grade": 40
   },
   {
    "name": "color-action",
-   "hex": "#14171A",
-   "role": "buttons and tabs on light, white label",
+   "hex": "#1F2630",
+   "role": "text buttons and selected controls",
    "grade": 90
   },
   {
-   "name": "color-action-on-dark",
-   "hex": "#F5C518",
-   "role": "the one bright call to action on the dark header, dark label",
-   "grade": 20
+   "name": "color-link",
+   "hex": "#1F2630",
+   "role": "links, always underlined",
+   "grade": 90
   },
   {
    "name": "color-focus",
-   "hex": "#14171A",
-   "role": "focus ring on light, offset 2px",
+   "hex": "#1F2630",
+   "role": "focus ring, 2px with 3px offset",
    "grade": 90
   },
   {
-   "name": "color-focus-on-dark",
-   "hex": "#F5C518",
-   "role": "focus ring on dark",
-   "grade": 20
-  },
-  {
    "name": "color-outcome-convicted",
-   "hex": "#0B4F8A",
-   "role": "someone convicted (map dot, bar, finding number)",
+   "hex": "#2F4E80",
+   "role": "someone convicted",
    "grade": 70
   },
   {
    "name": "color-outcome-federal",
-   "hex": "#2F7FC1",
+   "hex": "#5B7DB3",
    "role": "federal conviction only",
    "grade": 50
   },
   {
    "name": "color-outcome-charged",
-   "hex": "#A86400",
+   "hex": "#7690BB",
    "role": "charged, no conviction",
-   "grade": 50
-  },
-  {
-   "name": "color-outcome-none",
-   "hex": "#8A2A0A",
-   "role": "never charged, or charges dropped",
-   "grade": 70
-  },
-  {
-   "name": "color-outcome-convicted-on-dark",
-   "hex": "#3A87C8",
-   "role": "finding number box for convictions, on the dark header only",
    "grade": 40
   },
   {
-   "name": "color-outcome-none-on-dark",
+   "name": "color-outcome-open",
    "hex": "#C2410C",
-   "role": "finding number box for no charges, on the dark header only",
+   "role": "no outcome yet, the one warm accent",
    "grade": 50
   },
   {
    "name": "color-error",
-   "hex": "#A3123A",
-   "role": "form errors, with icon and words",
-   "grade": 60
+   "hex": "#1F2630",
+   "role": "form errors, with a mark and words",
+   "grade": 90
   },
   {
    "name": "color-success",
-   "hex": "#1F7A4D",
-   "role": "saved or following, with words; never an outcome",
-   "grade": 50
+   "hex": "#1F2630",
+   "role": "saved or following, with words",
+   "grade": 90
   },
   {
    "name": "color-warning-surface",
-   "hex": "#FFE08A",
+   "hex": "#F2F5F8",
    "role": "content warning surface with dark text",
-   "grade": 10
+   "grade": 5
   }
  ],
  "pairs": [
   {
-   "fg": "color-text-on-dark",
-   "bg": "color-header",
-   "use": "finding and header text"
-  },
-  {
-   "fg": "color-text-on-dark-muted",
-   "bg": "color-header",
-   "use": "header secondary text"
-  },
-  {
-   "fg": "color-text-on-dark",
-   "bg": "color-header-raised",
-   "use": "text on raised header panel"
-  },
-  {
    "fg": "color-text",
    "bg": "color-bg",
-   "use": "body and records"
-  },
-  {
-   "fg": "color-text",
-   "bg": "color-surface",
-   "use": "text on quiet panel"
+   "use": "text, links and buttons on the page"
   },
   {
    "fg": "color-text-muted",
    "bg": "color-bg",
-   "use": "dates and notes"
-  },
-  {
-   "fg": "color-text-muted",
-   "bg": "color-surface",
-   "use": "notes on quiet panel"
-  },
-  {
-   "fg": "color-bg",
-   "bg": "color-action",
-   "use": "button label on light"
-  },
-  {
-   "fg": "color-header",
-   "bg": "color-action-on-dark",
-   "use": "button label on yellow"
-  },
-  {
-   "fg": "color-action-on-dark",
-   "bg": "color-header",
-   "use": "yellow button against header",
-   "ui": true
-  },
-  {
-   "fg": "color-border",
-   "bg": "color-bg",
-   "use": "input border",
-   "ui": true
-  },
-  {
-   "fg": "color-border",
-   "bg": "color-surface",
-   "use": "input border on panel",
-   "ui": true
+   "use": "notes on the page"
   },
   {
    "fg": "color-focus",
    "bg": "color-bg",
-   "use": "focus ring on light",
+   "use": "focus ring on the page",
    "ui": true
-  },
-  {
-   "fg": "color-focus-on-dark",
-   "bg": "color-header",
-   "use": "focus ring on dark",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-convicted",
-   "bg": "color-bg",
-   "use": "outcome dot and bar on white",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-convicted",
-   "bg": "color-map-land",
-   "use": "dot on map",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-convicted",
-   "bg": "color-surface",
-   "use": "bar on track",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-federal",
-   "bg": "color-bg",
-   "use": "outcome dot and bar on white",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-federal",
-   "bg": "color-map-land",
-   "use": "dot on map",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-federal",
-   "bg": "color-surface",
-   "use": "bar on track",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-charged",
-   "bg": "color-bg",
-   "use": "outcome dot and bar on white",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-charged",
-   "bg": "color-map-land",
-   "use": "dot on map",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-charged",
-   "bg": "color-surface",
-   "use": "bar on track",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-none",
-   "bg": "color-bg",
-   "use": "outcome dot and bar on white",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-none",
-   "bg": "color-map-land",
-   "use": "dot on map",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-none",
-   "bg": "color-surface",
-   "use": "bar on track",
-   "ui": true
-  },
-  {
-   "fg": "color-text-on-dark",
-   "bg": "color-outcome-convicted-on-dark",
-   "use": "finding number, white on blue, large",
-   "large": true
-  },
-  {
-   "fg": "color-text-on-dark",
-   "bg": "color-outcome-none-on-dark",
-   "use": "finding number, white on vermilion, large",
-   "large": true
-  },
-  {
-   "fg": "color-outcome-convicted-on-dark",
-   "bg": "color-header",
-   "use": "blue box against dark header",
-   "ui": true
-  },
-  {
-   "fg": "color-outcome-none-on-dark",
-   "bg": "color-header",
-   "use": "vermilion box against dark header",
-   "ui": true
-  },
-  {
-   "fg": "color-error",
-   "bg": "color-bg",
-   "use": "error text"
-  },
-  {
-   "fg": "color-success",
-   "bg": "color-bg",
-   "use": "success text"
   },
   {
    "fg": "color-text",
-   "bg": "color-warning-surface",
-   "use": "content warning text"
+   "bg": "color-paper",
+   "use": "text, links and buttons on the menus"
+  },
+  {
+   "fg": "color-text-muted",
+   "bg": "color-paper",
+   "use": "notes on the menus"
+  },
+  {
+   "fg": "color-focus",
+   "bg": "color-paper",
+   "use": "focus ring on the menus",
+   "ui": true
+  },
+  {
+   "fg": "color-text",
+   "bg": "color-surface",
+   "use": "text, links and buttons on the quiet panel"
+  },
+  {
+   "fg": "color-text-muted",
+   "bg": "color-surface",
+   "use": "notes on the quiet panel"
+  },
+  {
+   "fg": "color-focus",
+   "bg": "color-surface",
+   "use": "focus ring on the quiet panel",
+   "ui": true
+  },
+  {
+   "fg": "color-border",
+   "bg": "color-bg",
+   "use": "field underline on the page",
+   "ui": true
+  },
+  {
+   "fg": "color-border",
+   "bg": "color-paper",
+   "use": "field underline on paper",
+   "ui": true
+  },
+  {
+   "fg": "color-paper",
+   "bg": "color-action",
+   "use": "label on a selected control"
+  },
+  {
+   "fg": "color-outcome-convicted",
+   "bg": "color-bg",
+   "use": "convicted outcome mark, always with a written label",
+   "ui": true
+  },
+  {
+   "fg": "color-outcome-federal",
+   "bg": "color-bg",
+   "use": "federal outcome mark, always with a written label",
+   "ui": true
+  },
+  {
+   "fg": "color-outcome-charged",
+   "bg": "color-bg",
+   "use": "charged outcome mark, always with a written label",
+   "ui": true
+  },
+  {
+   "fg": "color-outcome-open",
+   "bg": "color-bg",
+   "use": "open outcome mark, always with a written label",
+   "ui": true
   }
  ],
  "scales": {

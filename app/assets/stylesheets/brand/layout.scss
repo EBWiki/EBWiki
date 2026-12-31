@@ -9,15 +9,10 @@
 html {
   height: 100%;
   font-synthesis: none;
-  --atlas-font: "Public Sans", Arial, sans-serif;
   font-family: var(--atlas-font);
 }
 
 body.ebwiki-body {
-  @each $role in finding, name, section, subhead, lead, body, table, label, meta, button {
-    --type-#{$role}-family: var(--atlas-font);
-  }
-
   margin: 0;
   min-height: 100%;
   padding-top: 0;
@@ -43,15 +38,15 @@ a {
 
 .ebwiki-site-header {
   border-bottom: 1px solid var(--color-rule);
-  background: #FAFBFC;
+  background: var(--color-bg);
   color: var(--color-text);
   width: 100%;
 }
 
 .ebwiki-header-inner {
-  max-width: 1440px;
+  max-width: var(--atlas-frame);
   margin: 0 auto;
-  padding: 0.75rem 1.25rem;
+  padding: 8px var(--atlas-gutter);
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -151,7 +146,7 @@ a {
 
   .form-control {
     background: var(--color-bg);
-    border: 1px solid var(--color-text-muted);
+    border: 1px solid var(--color-border);
     color: var(--color-text);
     font-family: var(--type-body-family);
     font-size: var(--type-label-size);
@@ -166,7 +161,7 @@ a {
   .btn-search {
     flex: 0 0 auto;
     background: var(--color-bg) !important;
-    border: 1px solid var(--color-text-muted) !important;
+    border: 1px solid var(--color-border) !important;
     color: var(--color-text) !important;
     font-family: var(--type-button-family);
     font-weight: var(--type-button-weight);
@@ -179,7 +174,8 @@ a {
 .ebwiki-nav-toggle {
   display: none;
   background: transparent;
-  border: 1px solid var(--color-text-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--atlas-radius);
   color: var(--color-text);
   padding: 0.35rem 0.6rem;
   margin-left: auto;
@@ -239,15 +235,15 @@ a {
 
 .ebwiki-site-footer {
   border-top: 1px solid var(--color-rule);
-  background: #FAFBFC;
+  background: var(--color-bg);
   color: var(--color-text-muted);
   margin-top: 3rem;
-  padding: 1.5rem 1.25rem;
+  padding: 24px var(--atlas-gutter);
   width: 100%;
 }
 
 .ebwiki-footer-inner {
-  max-width: 1440px;
+  max-width: var(--atlas-frame);
   margin: 0 auto;
   display: flex;
   flex-wrap: wrap;
@@ -297,9 +293,9 @@ a {
 }
 
 .ebwiki-main {
-  max-width: 1440px;
+  max-width: var(--atlas-frame);
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 2rem;
+  padding: 32px var(--atlas-gutter) 64px;
   width: 100%;
 }
 
@@ -328,14 +324,14 @@ a {
 }
 
 .ebwiki-site-header .dropdown-menu {
-  background: var(--color-bg);
-  border: 1px solid var(--color-text-muted);
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
 
   a {
     color: var(--color-text);
 
     &:hover {
-      background: #FAFBFC;
+      background: var(--color-surface);
       color: var(--color-text);
     }
   }
@@ -355,7 +351,6 @@ a {
     transform: translateY(4px);
   }
 
-  // scaffolds.scss turns hovered links white, which would be invisible here.
   &:hover,
   &:focus,
   &:visited {

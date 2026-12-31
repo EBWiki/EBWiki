@@ -8,7 +8,7 @@
 }
 
 .article_subheader{
-  color: #999;
+  color: var(--color-text-muted);
   font-weight: bold;
 }
 
@@ -17,10 +17,7 @@
 }
 
 .side-leader{
-  background: var(--color-header);
-  color: var(--color-text-on-dark) !important;
-  padding:10px 0;
-  text-align:center;
+  padding: 0 0 12px;
   margin-top: 40px;
   margin-bottom:0px!important;
 }
@@ -56,7 +53,7 @@
 }
 
 .timeAgo {
-  color:green;
+  color: var(--color-text-muted);
 }
 
 .articleMap {
@@ -262,15 +259,18 @@
 }
 
 form.case-btn {
-  background-color: var(--color-action);
-  border: 1px solid white;
-  border-radius: 5px;
+  background: transparent;
+  border: 0;
 }
 
-input.case-btn {
-  background-color: var(--color-action);
-  color: white;
-  border: none;
+input.case-btn,
+button.case-btn {
+  min-height: var(--atlas-tap);
+  background: transparent;
+  border: 0;
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 6px;
 }
 .btn-group {
   position:relative;
@@ -283,14 +283,6 @@ input.case-btn {
     left:61% !important;
 }
 
-.btn.btn-warning {
-    background: var(--color-surface) !important;
-    color: var(--color-text) !important;
-}
-.btn-remove {
-  background-color: var(--color-text-muted) !important;
-  border-radius: 4px !important;
-}
 .rel-links {
   margin-top: -60px;
 }
@@ -304,10 +296,4 @@ input.case-btn {
 
 .form-submit {
   border-radius: 4px;
-  .btn-primary.back {
-    background-color: var(--color-text-muted);
-  }
-  a:visited {
-    color: white;
-  }
 }

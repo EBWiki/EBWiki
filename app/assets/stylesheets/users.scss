@@ -53,26 +53,12 @@
   }
 }
 
-.btn-success {
-  background-color: var(--color-action) !important;
-}
-
 .btn-capitalized {
   text-transform: none !important;
 }
 
 .btn-group.user-back {
     left: 70%;
-}
-
-.btn-group.user-back .btn-primary {
-	background-color: var(--color-text-muted) !important;
-	border-color: var(--color-text-muted) !important;
-	color: white !important;
-}
-
-.btn-group.submit .btn-success{
-	border-color: var(--color-action) !important;
 }
 
 label{

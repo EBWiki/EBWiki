@@ -6,6 +6,7 @@
 @import "brand/forms";
 
 // Vendor/gem stylesheets
+@import "brand/bootstrap_variables";
 @import "bootstrap-sprockets";
 @import "bootstrap";
 @import "bootstrap-datetimepicker";
@@ -26,6 +27,9 @@
 @import "scaffolds";
 @import "search";
 @import "users";
+
+// Atlas base styles come last so they win over Bootstrap and older page styles
+@import "brand/atlas";
 
 html {
   height: 100%;
