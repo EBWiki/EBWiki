@@ -36,6 +36,9 @@ In general, contributors will use the following languages, frameworks, and techn
 * [NodeJS](https://nodejs.org/en/)
 
 
+### Site layout
+Pages built on the `application` and `maps` layouts share one light Atlas header, footer and font (Public Sans). The admin pages and the static error pages do not use these layouts. When JavaScript runs, screens narrower than 1200 px put the search and main links behind a **Menu** button. Without JavaScript they stay on the page. On pages with the shared layout, **Skip to content** is first in the keyboard order and jumps past the header. The sign-in, sign-up, password, confirmation and account settings (`/users/edit`) forms place the cursor in a field when they load, so there the first Tab moves on from that field and does not reach the skip link.
+
 ### Testing
 
 We use [RSpec](https://github.com/rspec/rspec-rails), [shoulda-matchers](http://matchers.shoulda.io/), and [FactoryBot](https://github.com/thoughtbot/factory_bot) for our tests.  You can run the tests locally with the following commands:

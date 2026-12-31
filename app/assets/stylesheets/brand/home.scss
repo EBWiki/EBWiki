@@ -97,6 +97,7 @@
   font-size: clamp(27px, 2.2vw, 35px);
   line-height: var(--type-name-leading);
   margin: 0 0 0.35rem;
+  overflow-wrap: anywhere;
 }
 
 .ebwiki-case-record__meta {
