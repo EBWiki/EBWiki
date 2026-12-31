@@ -225,11 +225,12 @@ RSpec.describe 'Case map', type: :system do
     centre_in_window('#case-location-map')
     longitude_before = map_longitude
 
-    drag_sideways('#case-location-map', -200)
+    # The map sits in the right-hand column, so both drags stay short enough to end in the window.
+    drag_sideways('#case-location-map', -150)
 
     expect(wait_for_change(longitude_before) { map_longitude }).to be > longitude_before
 
-    drag_sideways('#case-location-map', 300)
+    drag_sideways('#case-location-map', 220)
     sleep 0.5 # longer than the glide Leaflet adds after a drag
 
     expect(map_west_edge).to be_within(0.001).of(-180)
