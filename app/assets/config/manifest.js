@@ -10,3 +10,5 @@
 //= link leaflet/marker-icon.png
 //= link leaflet/marker-icon-2x.png
 //= link leaflet/marker-shadow.png
+//= link public-sans/normal.woff2
+//= link public-sans/italic.woff2
