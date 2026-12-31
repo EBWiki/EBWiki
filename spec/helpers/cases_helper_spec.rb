@@ -29,6 +29,27 @@ RSpec.describe CasesHelper, type: :helper do
     expect(helper.case_portrait_url(this_case)).to eq('/uploads/large.png')
   end
 
+  it 'shows a reviewed portrait in a case list' do
+    this_case = build(:case, default_avatar_url: portrait)
+
+    expect(helper.case_list_photo_url(this_case)).to eq(portrait)
+  end
+
+  it 'keeps a hidden or removed photo out of a case list' do
+    %w[hidden removed].each do |status|
+      this_case = build(:case, default_avatar_url: portrait, photo_status: status)
+
+      expect(helper.case_list_photo_url(this_case)).to be_nil
+    end
+  end
+
+  it 'shows no photo in a case list when there is neither a portrait nor an upload' do
+    this_case = build(:case, default_avatar_url: nil)
+    allow(this_case).to receive(:avatar?).and_return(false)
+
+    expect(helper.case_list_photo_url(this_case)).to be_nil
+  end
+
   it 'credits a reviewed portrait and not an upload' do
     credited = build(:case, default_avatar_url: portrait, portrait_creator: 'Jane Photographer')
     upload = build(:case, default_avatar_url: '/uploads/case/avatar/1/photo.jpg',
