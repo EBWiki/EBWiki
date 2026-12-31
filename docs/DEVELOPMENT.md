@@ -54,6 +54,7 @@ The EBWiki repo has a `db/seeds.rb` file that you can use to add some basic data
 * Redis
 * Sumologic
 * Photo finder (`/cases/:id/friendly_photo`, `FriendlyPhotoFinder`): searches the Wikipedia, Wikimedia Commons and Openverse public APIs live, with no API key. Specs never reach them: WebMock stubs every request (see `spec/requests/friendly_photos_spec.rb` and the fixtures in `spec/fixtures/friendly_photos/`). When a source fails, the finder still lists results from the others and reports the failure to Rollbar through `FriendlyPhotos::ErrorReporter` and `FriendlyPhotoRollbar`. The finder only suggests photos; an editor applies one, and it is refused when the case's reviewed photo is hidden or removed.
+* Hidden or removed case photos (`cases.photo_status`): case pages, case cards and the case edit page show the placeholder instead (editors can still delete an upload from the edit page), the photo finder says why and searches nothing, and the public history page and follower emails leave the title, license and rights link out of photo-choice rows. The stored history rows are not changed. A new page or email that shows case photos should check `Case#photo_withheld?`, and one that quotes history comments should use `case_history_comment`.
 
 ## Recaptcha & Local Development
 

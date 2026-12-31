@@ -21,7 +21,14 @@
 					<%# <h4>Upload a new image to replace the placeholder:</h4> %>
 				<% else %>
 					<h4>Current image showing on the case page: </h4>
-		      <% if @this_case.avatar? %>
+		      <% if @this_case.photo_withheld? %>
+			      <p class="text-danger">This case's photo was hidden or removed in review, so it isn't shown here.</p>
+			      <%= image_tag('default-user-icon.png', :size => "150x150", :class => "img-responsive") %>
+			      <% if @this_case.avatar? %>
+				      <%= f.check_box :remove_avatar %>
+				      <%= f.label :remove_avatar, 'Delete the uploaded image' %>
+			      <% end %>
+		      <% elsif @this_case.avatar? %>
 			      <%= image_tag(@this_case.avatar.medium_avatar.url, :class => "img-responsive") %>
 			      <%= f.check_box :remove_avatar, :label => 'Remove current image' %>
 			    <% else %>
