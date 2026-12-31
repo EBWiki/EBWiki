@@ -117,6 +117,12 @@ a {
       color: var(--color-text-muted);
     }
   }
+
+  // Short words such as Login are narrower than a 44 px touch target.
+  > li > a {
+    justify-content: center;
+    min-width: var(--atlas-tap);
+  }
 }
 
 .ebwiki-header-search {
