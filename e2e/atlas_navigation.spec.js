@@ -45,6 +45,7 @@ test.describe('Atlas navigation', () => {
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto('/')
 
+    const header = page.locator('#ebwiki-site-header')
     const state = page.locator('.ebwiki-search-form__state')
     const query = page.locator('.ebwiki-search-form__query')
     const searchButton = page.locator('.ebwiki-header-search .btn-search')
