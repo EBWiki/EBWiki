@@ -8,6 +8,12 @@
    "grade": 0
   },
   {
+   "name": "color-atlas-chrome",
+   "hex": "#FAFBFC",
+   "role": "site header and footer background, same value as color-bg",
+   "grade": 0
+  },
+  {
    "name": "color-paper",
    "hex": "#FFFFFF",
    "role": "menus and panels that sit above the page",
@@ -198,6 +204,22 @@
    "fg": "color-outcome-open",
    "bg": "color-bg",
    "use": "open outcome mark, always with a written label",
+   "ui": true
+  },
+  {
+   "fg": "color-text",
+   "bg": "color-atlas-chrome",
+   "use": "Atlas primary navigation links"
+  },
+  {
+   "fg": "color-text-muted",
+   "bg": "color-atlas-chrome",
+   "use": "Atlas footer and secondary chrome text"
+  },
+  {
+   "fg": "color-focus",
+   "bg": "color-atlas-chrome",
+   "use": "focus ring on Atlas chrome",
    "ui": true
   }
  ],
