@@ -29,4 +29,9 @@ end
 
 Geocoder::Store::ActiveRecord.prepend(GeocoderSkip)
 
+# Keep email in memory so a test run can never send a real message.
+ActiveSupport.on_load(:after_initialize) do
+  ActionMailer::Base.delivery_method = :test
+end
+
 load File.expand_path('../bin/rails', __dir__)
