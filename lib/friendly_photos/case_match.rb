@@ -69,8 +69,10 @@ module FriendlyPhotos
       end
     end
 
+    # The spaces around a name are looked at but not taken, so that the same
+    # name twice in a row is left out both times.
     def without(words, others)
-      others.reduce(words) { |rest, other| rest.gsub(" #{other} ", ' | ') }
+      others.reduce(words) { |rest, other| rest.gsub(/(?<= )#{Regexp.escape(other)}(?= )/, '|') }
     end
   end
 end

@@ -67,6 +67,13 @@ RSpec.describe FriendlyPhotos::CaseMatch do
     expect(about('Jane Roe of York, not New York, 2015.', city: 'York', state: 'Maine')).to be(true)
   end
 
+  it 'leaves out a longer place name that comes twice in a row' do
+    york = { city: 'York', state: 'Maine' }
+
+    expect(about('Jane Roe, New York, New York, 2015.', **york)).to be(false)
+    expect(about('Jane Roe, West Virginia West Virginia, 2015.', city: 'Salem', state: 'Virginia')).to be(false)
+  end
+
   it 'still matches Washington, D.C. as the case city' do
     facts = { city: 'Washington', state: 'District of Columbia' }
 
