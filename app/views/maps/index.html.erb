@@ -1,24 +1,27 @@
 <%= render "maps/assets" %>
 
-<div class="ebwiki-map-intro">
-  <% if user_signed_in? %>
-    Click a pin, open the case, and use its follow button. We will keep you updated as these cases proceed.
-  <% else %>
-    <%= link_to "Login", new_user_registration_path %> and follow specific cases and we will update you as they proceed.
-  <% end %>
-</div>
+<div class="container ebwiki-map">
+  <h1 class="page-header">Map</h1>
+  <div class="ebwiki-map-intro">
+    <% if user_signed_in? %>
+      Click a pin, open the case, and use its follow button. We will keep you updated as these cases proceed.
+    <% else %>
+      <%= link_to "Login", new_user_registration_path %> and follow specific cases and we will update you as they proceed.
+    <% end %>
+  </div>
 
-<p class="text-center">
-  <%= link_to "Back to the main page", root_path, class: "btn btn-primary" %>
-  <%= link_to "3D globe", globe_maps_path, class: "btn btn-default" %>
-</p>
+  <p class="ebwiki-map-actions">
+    <%= link_to "Back to the main page", root_path, class: "btn btn-default" %>
+    <%= link_to "3D globe", globe_maps_path, class: "btn btn-default" %>
+  </p>
 
-<h2 class="page-subheader">Click on the map pins below to learn more.</h2>
-<div id="markers-on-the-map">
-  <%= tag.div id: "map-container",
-              role: "region",
-              aria: { label: "Map of #{pluralize(@case_pins.size, 'case')}" },
-              data: case_map_data_attributes.merge(case_map: true) %>
-  <script type="application/json" data-case-map-pins><%= raw json_escape(@case_pins.to_json) %></script>
-  <noscript>The case map needs JavaScript. You can browse every case from the <%= link_to "case list", cases_path %>.</noscript>
+  <p class="ebwiki-map-note">Click on the map pins below to learn more.</p>
+  <div id="markers-on-the-map">
+    <%= tag.div id: "map-container",
+                role: "region",
+                aria: { label: "Map of #{pluralize(@case_pins.size, 'case')}" },
+                data: case_map_data_attributes.merge(case_map: true) %>
+    <script type="application/json" data-case-map-pins><%= raw json_escape(@case_pins.to_json) %></script>
+    <noscript>The case map needs JavaScript. You can browse every case from the <%= link_to "case list", cases_path %>.</noscript>
+  </div>
 </div>

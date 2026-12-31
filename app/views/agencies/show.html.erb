@@ -36,7 +36,9 @@
 </div>
 <div class="row">
   <div class="col-lg-12">
-    <%= render partial: 'cases/thumbnail', layout: 'cases/show_thumbnail', collection: @cases, as: :this_case %>
+    <ol class="ebwiki-case-records">
+      <%= render partial: 'cases/case_record', collection: @cases, as: :this_case %>
+    </ol>
   </div>
 </div>
 

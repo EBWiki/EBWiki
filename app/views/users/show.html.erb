@@ -41,7 +41,9 @@
             <% end %>
           </h3>
         <% end %>
-        <%= render partial: 'cases/thumbnail', layout: 'cases/show_thumbnail', collection: @cases, as: :this_case %>
+        <ol class="ebwiki-case-records">
+          <%= render partial: 'cases/case_record', collection: @cases, as: :this_case %>
+        </ol>
       </div>
     </div>
 <!-- ROW END -->

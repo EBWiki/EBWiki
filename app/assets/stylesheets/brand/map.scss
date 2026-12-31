@@ -1,7 +1,29 @@
-.ebwiki-map-intro {
+// Map pages and search results (GKT-1979).
+.ebwiki-map,
+.ebwiki-search {
+  padding-top: var(--atlas-space-6);
+  padding-bottom: var(--atlas-section-gap);
+}
+
+.ebwiki-map-intro,
+.ebwiki-search__summary {
+  max-width: var(--atlas-measure);
+  margin-bottom: var(--atlas-space-4);
   font-family: var(--type-lead-family);
   font-size: var(--type-lead-size);
-  margin-bottom: 1.5rem;
+  line-height: var(--type-lead-leading);
+  overflow-wrap: anywhere;
+}
+
+.ebwiki-map-note,
+.ebwiki-search__count {
+  color: var(--color-text-muted);
+}
+
+.ebwiki-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--atlas-space-2) var(--atlas-space-5);
 }
 
 #map-container {

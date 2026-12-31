@@ -25,7 +25,6 @@
 @import "mailbox";
 @import "organizations";
 @import "scaffolds";
-@import "search";
 @import "users";
 
 // Atlas base styles come last so they win over Bootstrap and older page styles
@@ -90,31 +89,6 @@ ul {
   background-color: #777;
   color: #fff;
 }
-
-.caption {
-  width: 100%;
-  bottom: 0px;
-  position: absolute;
-  background: #000;
-  background: -webkit-linear-gradient(bottom, #000 40%, rgba(0, 0, 0, 0) 100%) repeat scroll 0 0 rgba(0, 0, 0, 0);
-  background: -moz-linear-gradient(bottom, #000 40%, rgba(0, 0, 0, 0) 100%) repeat scroll 0 0 rgba(0, 0, 0, 0);
-  background: -o-linear-gradient(bottom, #000 40%, rgba(0, 0, 0, 0) 100%) repeat scroll 0 0 rgba(0, 0, 0, 0);
-  background: linear-gradient(to top, #000 40%, rgba(0, 0, 0, 0) 100%) repeat scroll 0 0 rgba(0, 0, 0, 0);
-}
-
-.thumbnail {
-  border: 0 none;
-  box-shadow: none;
-  margin: 0;
-  padding: 0;
-}
-
-.caption h4 {
-  color: #fff;
-  text-transform: uppercase;
-  -webkit-font-smoothing: antialiased;
-}
-
 
 /* Removing the default padding for cells */
 
