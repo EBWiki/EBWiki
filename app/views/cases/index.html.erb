@@ -22,21 +22,13 @@
   </div>
   <aside id="front-sidebar">
     <h2 class="ebwiki-sidebar-heading">Recently updated</h2>
-    <table class="ebwiki-records-table leader-list">
-      <thead>
-        <tr>
-          <th scope="col">Case</th>
-          <th scope="col">Updated</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% @recently_updated_cases.each do |this_case| %>
-          <tr>
-            <td><%= link_to_case_title(this_case, 25) %></td>
-            <td><time datetime="<%= this_case.updated_at.iso8601 %>"><%= display_updated_at(this_case) %></time></td>
-          </tr>
-        <% end %>
-      </tbody>
-    </table>
+    <ul class="ebwiki-recent">
+      <% @recently_updated_cases.each do |this_case| %>
+        <li>
+          <%= link_to_case_title(this_case, 60) %>
+          <time datetime="<%= this_case.updated_at.iso8601 %>"><%= display_updated_at(this_case) %></time>
+        </li>
+      <% end %>
+    </ul>
   </aside>
 </div>

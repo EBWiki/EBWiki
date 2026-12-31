@@ -10,7 +10,7 @@ Run the focused PostgreSQL tests with `bundle exec rspec spec/db/schema_change_i
 
 The page frame is in `app/views/layouts/` (`application`, `_header`, `_footer`) and `app/assets/stylesheets/brand/layout.scss`. Public Sans is self-hosted from `app/assets/fonts/public-sans/` (license in `OFL.txt`), declared in `brand/fonts.scss` and linked in `app/assets/config/manifest.js`. The layout adds no settings, secrets or database changes. To roll it back, revert its commits and redeploy.
 
-Colors and type sizes live in `app/assets/stylesheets/brand/tokens.scss`, with the same values in `tokens.css` and `brand/ebwiki/palette.json`. Edit all three together. Bootstrap cannot read CSS variables, so `brand/_bootstrap_variables.scss` repeats the hex values. Page-wide element styles are in `brand/atlas.scss`, which is imported last. To check the color pairs, run `python brand/ebwiki/tools/contrast_matrix.py brand/ebwiki/palette.json --out <folder outside the repository>`.
+Colors and type sizes live in `app/assets/stylesheets/brand/tokens.scss`, with the same values in `tokens.css` and `brand/ebwiki/palette.json`. Edit all three together. Bootstrap cannot read CSS variables, so `brand/_bootstrap_variables.scss` repeats the hex values. Page-wide element styles are in `brand/atlas.scss`, which is imported last. Home page and case list styles are in `brand/home.scss`. To check the color pairs, run `python brand/ebwiki/tools/contrast_matrix.py brand/ebwiki/palette.json --out <folder outside the repository>`.
 
 The header and footer go to staging before the EBWiki brand sheet is approved (decided December 30, 2026, GKT-1979), so colors and type may still change after that approval. The decision covers staging only. A live release on ebwiki.org is decided separately.
 
