@@ -169,6 +169,11 @@ a:focus {
   }
 }
 
+// The box typed into stays wide enough to press.
+.ebwiki-main .select2-container .select2-search--inline .select2-search__field {
+  min-width: var(--atlas-tap);
+}
+
 // Messages: words and a mark, on a quiet surface. No red.
 body > .ebwiki-main > .alert {
   display: flex;

@@ -31,6 +31,11 @@
     color: var(--color-text-muted);
     font-size: var(--type-meta-size);
   }
+
+  input[type="file"] {
+    min-height: var(--atlas-tap);
+    padding: 10px 0;
+  }
 }
 
 .ebwiki-actions {
@@ -82,6 +87,7 @@
   width: 96px;
   height: 96px;
   border-radius: 50%;
+  font-size: 30px;
 }
 
 .ebwiki-profile__seen {
