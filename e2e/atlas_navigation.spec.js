@@ -68,5 +68,23 @@ test.describe('Atlas navigation', () => {
       expect(Math.abs(heights[i] - heights[0])).toBeLessThan(1)
       expect(Math.abs(tops[i] - tops[0])).toBeLessThan(1)
     }
+
+    for (const height of heights) {
+      expect(height).toBeGreaterThanOrEqual(44)
+    }
+
+    const aboutBox = await header.getByRole('link', { name: 'About' }).boundingBox()
+    expect(aboutBox).not.toBeNull()
+    expect(aboutBox.x - (buttonBox.x + buttonBox.width)).toBeGreaterThanOrEqual(16)
+    expect(Math.abs((queryBox.x - (stateBox.x + stateBox.width)) + 1)).toBeLessThan(1)
+
+    const placeholderFits = await query.evaluate((input) => {
+      const style = getComputedStyle(input)
+      const context = document.createElement('canvas').getContext('2d')
+      context.font = getComputedStyle(input, '::placeholder').fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily
+      const available = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      return context.measureText(input.placeholder).width <= available
+    })
+    expect(placeholderFits).toBe(true)
   })
 })
