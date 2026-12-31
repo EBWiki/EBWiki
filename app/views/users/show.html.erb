@@ -42,7 +42,7 @@
           </h3>
         <% end %>
         <ol class="ebwiki-case-records">
-          <%= render partial: 'cases/case_record', collection: @cases, as: :this_case %>
+          <%= render partial: 'cases/case_record', collection: @cases, as: :this_case, locals: { heading: :h4 } %>
         </ol>
       </div>
     </div>
