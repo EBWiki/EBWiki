@@ -7,7 +7,7 @@
 # * <name>-keyboard.txt, what Tab reaches on the desktop width, in order
 #
 # Capturing fails on nothing. The files are for a reviewer to read, and a spec can assert on
-# {#overlaps}.
+# {#overlaps} and {#faults}.
 module PageEvidence
   DIRECTORY = 'tmp/screenshots/atlas'
   MEASUREMENTS = File.read(File.join(__dir__, 'page_measurements.js')).freeze
@@ -33,6 +33,7 @@ module PageEvidence
       wait_for_fonts
       found = page.evaluate_script("(function () {#{MEASUREMENTS}})()")
       found['overlaps'] = find_overlaps(name, suffix)
+      note_faults("#{name}-#{suffix}", found)
       screenshot("#{name}-#{suffix}")
       save_keyboard_pass(name) if suffix == 'desktop'
       [suffix, found]
@@ -52,6 +53,13 @@ module PageEvidence
   # @return [Array<String>]
   def overlaps
     @overlaps ||= []
+  end
+
+  # Tap targets under 44 px and stored pictures that did not load, one line each.
+  #
+  # @return [Array<String>]
+  def faults
+    @faults ||= []
   end
 
   # Checks an opened menu at one of the {WIDTHS}. The block opens it.
@@ -77,6 +85,12 @@ module PageEvidence
     script = "(function (rootSelector) {#{OVERLAPS}})(arguments[0])"
     page.evaluate_script(script, root).each do |line|
       overlaps << "#{name}-#{suffix}: #{line}"
+    end
+  end
+
+  def note_faults(page_name, found)
+    found.values_at('smallTargets', 'brokenUploads').flatten.each do |line|
+      faults << "#{page_name}: #{line}"
     end
   end
 

@@ -4,8 +4,9 @@ require 'rails_helper'
 require 'support/made_up_portrait'
 
 # Phone and desktop evidence for every page that shares the site layout, using made-up records
-# only. An example fails when a page does not render, or when something on it or in an opened
-# menu is drawn over something else. See PageEvidence for the files.
+# only. An example fails when a page does not render, when something on it or in an opened menu
+# is drawn over something else, or when a page has a tap target under 44 px or a stored picture
+# that did not load. See PageEvidence for the files.
 RSpec.describe 'Page evidence', type: :system, versioning: true do
   include PageEvidence
 
@@ -142,6 +143,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     )
     expect(broken_pages).to be_empty
     expect(overlaps).to be_empty
+    expect(faults).to be_empty
   end
 
   it 'captures the sign-in, sign-up, password and static pages' do
@@ -172,6 +174,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     end
     expect(broken_pages).to be_empty
     expect(overlaps).to be_empty
+    expect(faults).to be_empty
   end
 
   it 'captures the pages a signed-in reader reaches' do
@@ -204,6 +207,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     end
     expect(broken_pages).to be_empty
     expect(overlaps).to be_empty
+    expect(faults).to be_empty
   end
 
   def open_menu(account:)
@@ -236,6 +240,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     )
     expect(broken_pages).to be_empty
     expect(overlaps).to be_empty
+    expect(faults).to be_empty
   end
 
   it 'captures the static error pages' do
@@ -244,5 +249,6 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     end
     expect(broken_pages).to be_empty
     expect(overlaps).to be_empty
+    expect(faults).to be_empty
   end
 end

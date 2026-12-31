@@ -45,7 +45,7 @@ const label = (element) => {
     (classes ? '.' + classes.split(/\s+/).join('.') : '');
 };
 
-const result = { declaredFonts: {}, fontFailures: [], pairs: {}, smallText: [], smallTargets: [], darkFills: [], overflow: [] };
+const result = { declaredFonts: {}, fontFailures: [], pairs: {}, smallText: [], smallTargets: [], creditTargets: [], darkFills: [], overflow: [] };
 
 const addPair = (element, colour, size, weight, sample) => {
   const under = background(element);
@@ -102,11 +102,18 @@ document.querySelectorAll('body *').forEach((element) => {
     const target = wrapper ? wrapper.getBoundingClientRect() : box;
     if (!inProse && (target.width < 43.5 || target.height < 43.5)) {
       const name = (element.textContent || element.value || '').trim().slice(0, 30);
-      result.smallTargets.push(`${Math.round(target.width)}x${Math.round(target.height)} ${label(element)} "${name}"`);
+      // The map credits are lines of small print that the map library draws over the globe.
+      const credit = element.closest('.cesium-widget-credits, .cesium-viewer-bottom, [class*="cesium-credit"]');
+      (credit ? result.creditTargets : result.smallTargets)
+        .push(`${Math.round(target.width)}x${Math.round(target.height)} ${label(element)} "${name}"`);
     }
   }
 });
 
+// Stored pictures, such as case photos, that did not load.
+result.brokenUploads = Array.from(document.querySelectorAll('img[src*="/uploads/"]'))
+  .filter((image) => !image.complete || image.naturalWidth === 0)
+  .map((image) => image.getAttribute('src'));
 // Web fonts that failed to load, so a fallback was drawn instead.
 document.fonts.forEach((face) => {
   if (face.status === 'error') result.fontFailures.push(face.family);
