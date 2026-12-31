@@ -43,7 +43,7 @@ a {
 
 .ebwiki-site-header {
   border-bottom: 1px solid var(--color-rule);
-  background: #FAFBFC;
+  background: var(--color-atlas-chrome);
   color: var(--color-text);
   width: 100%;
 }
@@ -239,7 +239,7 @@ a {
 
 .ebwiki-site-footer {
   border-top: 1px solid var(--color-rule);
-  background: #FAFBFC;
+  background: var(--color-atlas-chrome);
   color: var(--color-text-muted);
   margin-top: 3rem;
   padding: 1.5rem 1.25rem;
@@ -335,7 +335,7 @@ a {
     color: var(--color-text);
 
     &:hover {
-      background: #FAFBFC;
+      background: var(--color-atlas-chrome);
       color: var(--color-text);
     }
   }

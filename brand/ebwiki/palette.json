@@ -2,9 +2,15 @@
  "name": "ebwiki",
  "colors": [
   {
+   "name": "color-atlas-chrome",
+   "hex": "#FAFBFC",
+   "role": "Atlas site header and footer background (light chrome only)",
+   "grade": 0
+  },
+  {
    "name": "color-header",
    "hex": "#14171A",
-   "role": "dark header, finding and footer; also body text on light",
+   "role": "finding and statistics bands on home and cases; body text on light",
    "grade": 90
   },
   {
@@ -150,12 +156,28 @@
   {
    "fg": "color-text-on-dark",
    "bg": "color-header",
-   "use": "finding and header text"
+   "use": "finding band primary text"
   },
   {
    "fg": "color-text-on-dark-muted",
    "bg": "color-header",
-   "use": "header secondary text"
+   "use": "finding band secondary text"
+  },
+  {
+   "fg": "color-text",
+   "bg": "color-atlas-chrome",
+   "use": "Atlas primary navigation links"
+  },
+  {
+   "fg": "color-text-muted",
+   "bg": "color-atlas-chrome",
+   "use": "Atlas footer and secondary chrome text"
+  },
+  {
+   "fg": "color-focus",
+   "bg": "color-atlas-chrome",
+   "use": "focus ring on Atlas chrome",
+   "ui": true
   },
   {
    "fg": "color-text-on-dark",
