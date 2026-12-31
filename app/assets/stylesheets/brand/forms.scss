@@ -58,6 +58,18 @@
     padding-top: 10px;
   }
 
+  .checkbox-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--atlas-tap);
+
+    input[type="checkbox"] {
+      position: static;
+      margin: 0;
+    }
+  }
+
   .help-block {
     color: var(--color-text-muted);
     font-size: var(--type-meta-size);
