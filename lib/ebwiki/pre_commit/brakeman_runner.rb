@@ -80,7 +80,7 @@ module Ebwiki
       end
 
       # Evaluate unfiltered warnings against the validated baseline and ignore file from
-      # scanned_root so an alternate ignore_file in config/brakeman.yml cannot bypass the gate.
+      # scanned_root.
       def finish_scan!(tracker, logger, label, baseline)
         ensure_scanner_clean!(tracker, logger)
         baseline.reject_unapproved!(tracker.warnings, logger: logger)
@@ -92,31 +92,22 @@ module Ebwiki
         Dir.mktmpdir('ebwiki-brakeman-') do |scratch|
           Brakeman.run(
             app_path: app_root,
-            config_file: config_file_for(app_root, scratch),
+            config_file: empty_config(scratch),
             ignore_file: File.join(app_root, BrakemanBaseline::IGNORE_PATH),
             print_report: false,
             min_confidence: 2,
             exit_on_warn: false, exit_on_error: false,
             run_all_checks: true,
-            # A staged config/brakeman.yml must not write report or ignore files for the developer.
+            # A scan must not write report or ignore files for the developer.
             output_files: nil, interactive_ignore: false,
             quiet: true
           )
         end
       end
 
-      # Without an explicit file Brakeman falls back to ~/.brakeman/config.yml and
-      # /etc/brakeman/config.yml, so one person's settings could skip checks.
-      def config_file_for(app_root, scratch)
-        dir = File.join(app_root, 'config')
-        tracked = File.join(dir, 'brakeman.yml')
-        if File.symlink?(dir) || File.symlink?(tracked) ||
-           (File.exist?(tracked) && !File.file?(tracked))
-          raise ToolFailedError,
-                'Brakeman configuration must be a regular file inside the staged repository.'
-        end
-        return tracked if File.file?(tracked)
-
+      # The hook reads no Brakeman settings file, neither the staged config/brakeman.yml nor one
+      # in the home or system folder, because any of them can skip checks or files.
+      def empty_config(scratch)
         File.join(scratch, 'brakeman.yml').tap { |empty| File.write(empty, "--- {}\n") }
       end
 

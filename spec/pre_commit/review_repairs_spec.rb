@@ -174,13 +174,32 @@ RSpec.describe 'GKT-1499 review repairs' do
       end
     end
 
-    it 'rejects a symlinked scanner configuration before scanning' do
+    it 'refuses a symlinked scanner configuration like any other staged link' do
       with_pre_commit_repo do |root|
         write_file(root, 'external.yml', "--- {}\n")
         File.symlink(File.join(root, 'external.yml'), File.join(root, 'config/brakeman.yml'))
         run_git(root, 'add', 'config/brakeman.yml')
         expect(run_static(root)).to be(false)
         expect(messages.flatten.join("\n")).to include('must not be symbolic links')
+      end
+    end
+
+    it 'does not let a staged config/brakeman.yml skip checks or files' do
+      with_pre_commit_repo do |root|
+        stage_file(root, 'config/brakeman.yml',
+                   "---\n:skip_checks:\n- CheckSQL\n:skip_files:\n- app/controllers/evil_controller.rb\n")
+        stage_file(root, 'app/controllers/evil_controller.rb', <<~RUBY)
+          # frozen_string_literal: true
+
+          class EvilController < ApplicationController
+            def show
+              User.where("id = \#{params[:id]}")
+            end
+          end
+        RUBY
+
+        expect(run_static(root)).to be(false)
+        expect(messages.flatten.join("\n")).to include('unapproved warnings')
       end
     end
 

@@ -53,6 +53,16 @@ if [[ "\$(git rev-parse --absolute-git-dir)" != "\$(git rev-parse --path-format=
   echo "[pre-commit] Linked worktrees are unsupported; use an independent clone." >&2
   exit 1
 fi
+# A .bundle/config inside the repository overrides the two settings below, so stop when it
+# could install gems or rewrite Gemfile.lock. Only the values "false" and "true" pass.
+bundle_config="\${BUNDLE_APP_CONFIG:-.bundle}/config"
+if [[ -f "\$bundle_config" ]] &&
+   grep -E '^BUNDLE_(AUTO_INSTALL|FROZEN):' "\$bundle_config" |
+     grep -Evq '^(BUNDLE_AUTO_INSTALL: "?false"?|BUNDLE_FROZEN: "?true"?)[[:space:]]*\$'; then
+  echo "[pre-commit] \$bundle_config overrides the no-install settings. Run" >&2
+  echo "  bundle config unset --local auto_install; bundle config unset --local frozen" >&2
+  exit 1
+fi
 export BUNDLE_FROZEN=true BUNDLE_AUTO_INSTALL=false
 exec bundle exec ruby bin/ebwiki-pre-commit "\$@"
 HOOK_EOF
