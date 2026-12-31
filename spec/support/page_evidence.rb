@@ -72,6 +72,7 @@ module PageEvidence
     cdp('Emulation.setDeviceMetricsOverride', **WIDTHS.fetch(suffix), deviceScaleFactor: 1)
     yield
     wait_for_fonts
+    note_faults("#{name}-#{suffix}", page.evaluate_script("(function () {#{MEASUREMENTS}})()"))
     find_overlaps(name, suffix, root)
     screenshot("#{name}-#{suffix}")
   rescue StandardError, RSpec::Expectations::ExpectationNotMetError => e

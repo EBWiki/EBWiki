@@ -95,8 +95,9 @@ document.querySelectorAll('body *').forEach((element) => {
   }
   if (element.matches('a[href], button, input:not([type=hidden]), select, textarea, summary')) {
     const parent = element.parentElement;
+    // Only a link with words beside it is part of a sentence.
     const inProse = element.tagName === 'A' && style.display === 'inline' &&
-      parent.textContent.trim().length > element.textContent.trim().length;
+      Array.from(parent.childNodes).some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
     // A checkbox or radio button is also pressed through the label around it.
     const wrapper = element.matches('input[type=checkbox], input[type=radio]') && element.closest('label');
     const target = wrapper ? wrapper.getBoundingClientRect() : box;

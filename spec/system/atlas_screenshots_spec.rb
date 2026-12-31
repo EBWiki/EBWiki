@@ -122,7 +122,11 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
   end
 
   it 'captures the case, map and search pages a visitor reaches' do
-    capture('home') { open_page('/') }
+    capture('home') do
+      open_page('/')
+      # The load check in PageEvidence needs the picture to be there at all.
+      expect(page).to have_css(".ebwiki-case-record img[src*='#{PHOTO_NAME}']")
+    end
     capture('case') { open_page("/cases/#{main_case.slug}", ready: case_map_ready) }
     capture('map') { open_page('/maps', ready: '#map-container[data-case-map-state="ready"]') }
     capture('globe') do
@@ -228,6 +232,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     end
     expect(broken_pages).to be_empty
     expect(overlaps).to be_empty
+    expect(faults).to be_empty
   end
 
   it 'captures the pages an administrator reaches' do
