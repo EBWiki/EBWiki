@@ -195,6 +195,34 @@
   }
 }
 
+// The subject is a heading for screen reader navigation, set as row text.
+.ebwiki-mail-list__row .ebwiki-mail-list__subject {
+  margin: 0;
+  font-family: var(--type-body-family);
+  font-weight: var(--type-body-weight);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+  letter-spacing: 0;
+}
+
+// `media`, `media-body` and `panel-body` stay as hooks for the browser tests;
+// these rules undo the Bootstrap layout that comes with them.
+.ebwiki-mail-list__row .media-body {
+  display: block;
+  width: auto;
+  min-width: 0;
+  overflow: visible;
+}
+
+.ebwiki-mail-thread.panel-body {
+  padding: 0;
+}
+
+.ebwiki-mail-thread__message.media {
+  margin-top: 0;
+  overflow: visible;
+}
+
 .ebwiki-mail-list__preview,
 .ebwiki-mail-list__date,
 .ebwiki-mail-thread__meta {
