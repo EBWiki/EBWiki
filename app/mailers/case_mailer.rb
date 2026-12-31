@@ -2,6 +2,8 @@
 
 # Class responsible for sending emails about cases
 class CaseMailer < ApplicationMailer
+  helper CasesHelper
+
   default from: 'EndBiasWiki@gmail.com'
 
   def send_followers_email(users:, this_case:)

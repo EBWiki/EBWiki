@@ -155,5 +155,68 @@ RSpec.describe 'Case photo status', type: :request do
         expect(history_summaries).to include(summary)
       end
     end
+
+    describe 'the follower email after a save that changes only the edit summary' do
+      let(:editor) { create(:user, name: 'Sample Editor') }
+      let(:follower) { create(:user, name: 'Sample Follower') }
+
+      before do
+        follower.follow(reviewed_case)
+        sign_in editor
+        reviewed_case.versions.update_all(whodunnit: editor.id.to_s)
+        ActionMailer::Base.deliveries.clear
+      end
+
+      def emailed_after_summary_save
+        expect do
+          patch case_path(reviewed_case),
+                params: { case: { summary: 'Fixed a typo', date: reviewed_case.date.to_s } }
+        end.not_to(change { reviewed_case.versions.count })
+
+        expect(ActionMailer::Base.deliveries.map(&:to)).to eq([[follower.email]])
+        Nokogiri::HTML(ActionMailer::Base.deliveries.last.body.decoded).text
+      end
+
+      def stored_choice
+        reviewed_case.versions.reorder(id: :desc).pick(:comment)
+      end
+
+      [nil, 'shown'].each do |status|
+        it "quotes the photo choice when the photo status is #{status.inspect}" do
+          reviewed_case.update_columns(photo_status: status)
+
+          expect(emailed_after_summary_save).to include(stored_choice, *details)
+        end
+      end
+
+      %w[hidden removed].each do |status|
+        %w[photo_choice update].each do |event|
+          it "leaves the photo details out when the photo is #{status} (#{event} row)" do
+            reviewed_case.versions.where(event: CaseVersion::PHOTO_CHOICE_EVENT)
+                         .update_all(event: event)
+            reviewed_case.update_columns(photo_status: status)
+            stored = stored_choice
+
+            email = emailed_after_summary_save
+
+            expect(email).to include(CasesHelper::WITHHELD_PHOTO_HISTORY_COMMENT)
+            expect(email).not_to include('Jane Photographer', *details)
+            expect(stored_choice).to eq(stored)
+            expect(stored).to include(*details)
+          end
+        end
+
+        it "quotes an ordinary summary when the photo is #{status}" do
+          reviewed_case.update_columns(photo_status: status)
+
+          patch case_path(reviewed_case),
+                params: { case: { overview: 'New overview', summary: 'Rewrote the overview',
+                                  date: reviewed_case.date.to_s } }
+
+          email = Nokogiri::HTML(ActionMailer::Base.deliveries.last.body.decoded).text
+          expect(email).to include('says: "Rewrote the overview"')
+        end
+      end
+    end
   end
 end
