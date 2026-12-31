@@ -45,6 +45,11 @@
     color: var(--color-text);
   }
 
+  // The map credit is ink like the text around it, so the underline marks the link.
+  .leaflet-control-attribution a {
+    text-decoration: underline;
+  }
+
   .leaflet-bar a {
     width: var(--atlas-tap);
     height: var(--atlas-tap);
