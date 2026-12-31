@@ -2,17 +2,21 @@
 
 # Saves evidence about a rendered page to tmp/screenshots/atlas for pull request review:
 #
-# * <name>-360.png and <name>-desktop.png, full-page screenshots
-# * <name>.json, what page_measurements.js finds at both widths
+# * <name>-360.png, <name>-390.png, <name>-desktop.png and <name>-1440.png, full-page screenshots
+# * <name>.json, what page_measurements.js and page_overlaps.js find at those sizes
 # * <name>-keyboard.txt, what Tab reaches on the desktop width, in order
 #
-# Nothing here fails on a finding. The files are for a reviewer to read.
+# Capturing fails on nothing. The files are for a reviewer to read, and a spec can assert on
+# {#overlaps}.
 module PageEvidence
   DIRECTORY = 'tmp/screenshots/atlas'
   MEASUREMENTS = File.read(File.join(__dir__, 'page_measurements.js')).freeze
+  OVERLAPS = File.read(File.join(__dir__, 'page_overlaps.js')).freeze
   WIDTHS = {
     '360' => { width: 360, height: 780, mobile: true },
-    'desktop' => { width: 1280, height: 900, mobile: false }
+    '390' => { width: 390, height: 844, mobile: true },
+    'desktop' => { width: 1280, height: 900, mobile: false },
+    '1440' => { width: 1440, height: 900, mobile: false }
   }.freeze
   TALLEST = 8000
 
@@ -28,6 +32,7 @@ module PageEvidence
       yield
       wait_for_fonts
       found = page.evaluate_script("(function () {#{MEASUREMENTS}})()")
+      found['overlaps'] = find_overlaps(name, suffix)
       screenshot("#{name}-#{suffix}")
       save_keyboard_pass(name) if suffix == 'desktop'
       [suffix, found]
@@ -42,7 +47,38 @@ module PageEvidence
     @broken_pages ||= []
   end
 
+  # What was drawn over something else on the pages captured so far, one line each.
+  #
+  # @return [Array<String>]
+  def overlaps
+    @overlaps ||= []
+  end
+
+  # Checks an opened menu at one of the {WIDTHS}. The block opens it.
+  #
+  # @param name [String] file name stem
+  # @param suffix [String] a key of {WIDTHS}
+  # @param root [String] CSS selector of the opened menu
+  # @return [void]
+  def capture_menu(name, suffix, root)
+    cdp('Emulation.setDeviceMetricsOverride', **WIDTHS.fetch(suffix), deviceScaleFactor: 1)
+    yield
+    wait_for_fonts
+    find_overlaps(name, suffix, root)
+    screenshot("#{name}-#{suffix}")
+  rescue StandardError, RSpec::Expectations::ExpectationNotMetError => e
+    broken_pages << "#{name}: #{e.class}: #{e.message.lines.first&.strip}"
+    Capybara.current_session.server&.reset_error!
+  end
+
   private
+
+  def find_overlaps(name, suffix, root = nil)
+    script = "(function (rootSelector) {#{OVERLAPS}})(arguments[0])"
+    page.evaluate_script(script, root).each do |line|
+      overlaps << "#{name}-#{suffix}: #{line}"
+    end
+  end
 
   def cdp(command, **params)
     page.driver.browser.execute_cdp(command, **params)
