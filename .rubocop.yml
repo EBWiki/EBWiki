@@ -8,6 +8,10 @@ Layout/LineLength:
 Metrics/BlockLength:
   Max: 35
 
+Rails/Exit:
+  Exclude:
+    - 'lib/ebwiki/pre_commit/cli.rb'
+
 AllCops:
   NewCops: enable
   Exclude:

@@ -1,0 +1,23 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# A commit check reads the dependency list; it never installs or rewrites it.
+ENV['BUNDLE_FROZEN'] = 'true'
+ENV['BUNDLE_AUTO_INSTALL'] = 'false'
+require 'bundler/setup'
+
+repo_root = File.expand_path('..', __dir__)
+Dir.chdir(repo_root)
+
+$LOAD_PATH.unshift(File.join(repo_root, 'lib'))
+require 'pre-commit'
+require 'ebwiki/pre_commit'
+require 'plugins/pre_commit/checks/ci'
+
+# Keep the gem's built-in CI check registered so a legacy hook stops.
+# The managed launcher runs the shared staged checker directly, exactly once.
+unless PreCommit::Runner.new.list_to_run(:checks).include?(PreCommit::Checks::Ci)
+  abort '[pre-commit] The legacy migration check is not registered; see config/pre_commit.yml.'
+end
+
+exit(Ebwiki::PreCommit::Runner.new(repo_root: repo_root).call ? 0 : 1)

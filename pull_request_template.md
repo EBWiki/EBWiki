@@ -1,3 +1,11 @@
+## Style/security rule changes
+
+None
+
+<!-- Fill in this section when the pull request enables, disables, or changes a RuboCop cop, Brakeman check, or related config. Include the exact rule name, before and after, why, affected paths, any exclusion or baseline update, and how you verified it (including tool or plugin version bumps and new cops from upgrades). Write `None` only when no style or security rule files changed. -->
+
+## Checklist
+
 In your PR did you:
 
   - [ ] Keep this to one named change plus the smallest unlock (no mixed hygiene and UI)?

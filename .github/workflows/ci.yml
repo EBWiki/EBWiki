@@ -81,9 +81,9 @@ jobs:
           RSPEC_SEED: ${{ inputs.seed }}
         run: |
           if [ -n "$RSPEC_SEED" ]; then
-            bundle exec rspec spec/ --seed "$RSPEC_SEED"
+            bundle exec rspec spec/ --exclude-pattern "spec/pre_commit/**/*_spec.rb" --seed "$RSPEC_SEED"
           else
-            bundle exec rspec spec/
+            bundle exec rspec spec/ --exclude-pattern "spec/pre_commit/**/*_spec.rb"
           fi
 
       - name: Upload case map screenshots
@@ -128,9 +128,9 @@ jobs:
       - name: Install gems
         run: bundle install
 
-      - name: Run Brakeman
+      - name: Run Brakeman (blocking baseline gate)
         run: |
-          bundle exec brakeman -A --no-pager --no-exit-on-warn --no-exit-on-error
+          bundle exec ruby -e "require './lib/ebwiki/brakeman_gate'; Ebwiki::BrakemanGate.verify_repo!(repo_root: Dir.pwd)"
 
   markdown-link-checker:
     runs-on: ubuntu-24.04
@@ -167,3 +167,6 @@ jobs:
 
       - name: Run Rubocop
         run: bundle exec rubocop
+
+      - name: Pre-commit hook unit specs
+        run: cd spec/pre_commit && bundle exec rspec .
