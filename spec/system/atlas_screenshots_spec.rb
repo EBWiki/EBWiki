@@ -3,8 +3,8 @@
 require 'rails_helper'
 
 # Phone and desktop evidence for every page that shares the site layout, using made-up records
-# only. An example fails when a page does not render, and when something on the home page or in
-# an opened menu is drawn over something else. See PageEvidence for the files.
+# only. An example fails when a page does not render, or when something on it or in an opened
+# menu is drawn over something else. See PageEvidence for the files.
 RSpec.describe 'Page evidence', type: :system, versioning: true do
   include PageEvidence
 
@@ -119,7 +119,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       'profile' => "/users/#{reader.slug}"
     )
     expect(broken_pages).to be_empty
-    expect(overlaps.grep(/\Ahome-/)).to be_empty
+    expect(overlaps).to be_empty
   end
 
   it 'captures the sign-in, sign-up, password and static pages' do
@@ -149,6 +149,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       expect(page).to have_css('#error_explanation, .has-error, .alert')
     end
     expect(broken_pages).to be_empty
+    expect(overlaps).to be_empty
   end
 
   it 'captures the pages a signed-in reader reaches' do
@@ -180,7 +181,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       expect(page).to have_css('#error_explanation')
     end
     expect(broken_pages).to be_empty
-    expect(overlaps.grep(/\Ahome-/)).to be_empty
+    expect(overlaps).to be_empty
   end
 
   def open_menu(account:)
@@ -212,6 +213,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       'profile-edit-by-admin' => "/users/#{reader.slug}/edit"
     )
     expect(broken_pages).to be_empty
+    expect(overlaps).to be_empty
   end
 
   it 'captures the static error pages' do
@@ -219,5 +221,6 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       capture("error-#{code}") { open_page("/#{code}.html", ready: 'body') }
     end
     expect(broken_pages).to be_empty
+    expect(overlaps).to be_empty
   end
 end
