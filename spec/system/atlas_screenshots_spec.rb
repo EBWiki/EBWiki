@@ -1,0 +1,190 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+# Phone and desktop evidence for every page that shares the site layout, using made-up records
+# only. Each example fails only when a page does not render. See PageEvidence for the files.
+RSpec.describe 'Page evidence', type: :system, versioning: true do
+  include PageEvidence
+
+  around do |example|
+    original_app = Capybara.app
+    Capybara.app = CaseMapTileStub.app
+    example.run
+  ensure
+    Capybara.app = original_app
+    Warden.test_reset!
+  end
+
+  before do
+    unless ChromeLocator.new.available?
+      raise 'Chrome is required for the page evidence specs in CI' if ENV['CI']
+
+      skip 'Chrome is not installed on this machine'
+    end
+
+    driven_by CaseMapChromeDriver::NAME
+    stub_const('MapsHelper::CASE_MAP_TILE_URL', CaseMapTileStub::URL_TEMPLATE)
+    allow(FriendlyPhotoFinder).to receive(:call).and_return([])
+  end
+
+  let(:state) { create(:state_ny) }
+  let(:gender) { create(:gender) }
+  let(:ethnicity) { create(:ethnicity) }
+  let(:reader) { create(:user, name: 'Sample Reader', email: 'reader@example.com') }
+  let(:admin) { create(:admin, name: 'Sample Editor', email: 'editor@example.com') }
+  let(:agency) do
+    create(:agency, name: 'Example City Police Department', city: 'Albany', state: state)
+  end
+  let(:organization) do
+    create(:organization, name: 'Example Justice Project', avatar: nil,
+                          description: 'A made-up organization used for screenshots.')
+  end
+
+  def made_up_case(title, subject_name, latitude:, longitude:, date:)
+    record = create(:case, title: title, city: 'Albany', state: state, date: date,
+                           overview: 'A made-up overview. ' * 30,
+                           litigation: 'A made-up account of the court case.',
+                           community_action: 'A made-up account of what neighbours did.',
+                           blurb: 'A made-up summary of what happened, used for screenshots.')
+    record.subjects.create!(name: subject_name, age: 30, gender: gender, ethnicity: ethnicity)
+    record.update_columns(latitude: latitude, longitude: longitude)
+    record
+  end
+
+  let!(:main_case) do
+    made_up_case('Sample Person of Albany', 'Sample Person',
+                 latitude: 42.6526, longitude: -73.7562, date: Date.new(2020, 3, 4)).tap do |record|
+      create(:link, linkable: record, url: 'https://example.com/a-made-up-report',
+                    title: 'A made-up news report about this case')
+      create(:comment, user: reader, commentable: record, content: 'A made-up comment.')
+      record.agencies << agency
+      record.update!(overview: "#{record.overview} Edited.", summary: 'Added a made-up detail')
+      reader.follow(record)
+    end
+  end
+
+  before do
+    made_up_case('Another Example of Albany', 'Another Example',
+                 latitude: 42.6601, longitude: -73.7701, date: Date.new(2018, 7, 9))
+    made_up_case('Third Example With A Much Longer Name To Wrap', 'Third Example',
+                 latitude: 42.6401, longitude: -73.7401, date: Date.new(2015, 1, 2))
+    organization
+  end
+
+  def open_page(path, ready: 'body.ebwiki-body')
+    visit path
+    expect(page).to have_css(ready, wait: 20)
+  end
+
+  def submit_unchecked(form)
+    page.execute_script('document.querySelector(arguments[0]).noValidate = true', form)
+    find("#{form} input[type=submit]").click
+  end
+
+  def capture_paths(paths)
+    paths.each { |name, path| capture(name) { open_page(path) } }
+  end
+
+  def case_map_ready
+    '#case-location-map[data-case-map-state="ready"]'
+  end
+
+  it 'captures the case, map and search pages a visitor reaches' do
+    capture('home') { open_page('/') }
+    capture('case') { open_page("/cases/#{main_case.slug}", ready: case_map_ready) }
+    capture('map') { open_page('/maps', ready: '#map-container[data-case-map-state="ready"]') }
+    capture('globe') { open_page('/maps/globe', ready: '#globe-viewport, #globe-no-webgl') }
+    capture_paths(
+      'case-history' => "/cases/#{main_case.slug}/history",
+      'case-followers' => "/cases/#{main_case.slug}/followers",
+      'case-comments' => "/cases/#{main_case.slug}/comments",
+      'search' => '/search?query=Sample',
+      'search-empty' => '/search?query=zzzz',
+      'agencies' => '/agencies',
+      'agency' => "/agencies/#{agency.slug}",
+      'organizations' => '/organizations',
+      'organization' => "/organizations/#{organization.id}",
+      'profile' => "/users/#{reader.slug}"
+    )
+    expect(broken_pages).to be_empty
+  end
+
+  it 'captures the sign-in, sign-up, password and static pages' do
+    capture_paths(
+      'sign-in' => '/users/sign_in',
+      'sign-up' => '/users/sign_up',
+      'password-forgot' => '/users/password/new',
+      'password-reset' => '/users/password/edit?reset_password_token=made-up',
+      'confirmation' => '/users/confirmation/new',
+      'about' => '/about',
+      'guidelines' => '/guidelines',
+      'how-to-help' => '/how-to-help',
+      'get-involved' => '/get-involved',
+      'instructions' => '/instructions',
+      'javascript-lab' => '/javascript_lab'
+    )
+    capture('sign-in-error') do
+      open_page('/users/sign_in')
+      fill_in 'user_email', with: 'nobody@example.com'
+      fill_in 'user_password', with: 'not-the-password'
+      find('#new_user input[type=submit]').click
+      expect(page).to have_css('.alert')
+    end
+    capture('sign-up-errors') do
+      open_page('/users/sign_up')
+      submit_unchecked('#new_user')
+      expect(page).to have_css('#error_explanation, .has-error, .alert')
+    end
+    expect(broken_pages).to be_empty
+  end
+
+  it 'captures the pages a signed-in reader reaches' do
+    conversation = admin.send_message(reader, 'A made-up message.', 'A made-up subject')
+                        .conversation
+    login_as(reader, scope: :user)
+    capture('home-signed-in') { open_page('/') }
+    capture('case-signed-in') do
+      open_page("/cases/#{main_case.slug}", ready: case_map_ready)
+    end
+    capture_paths(
+      'account' => '/users/edit',
+      'profile-own' => "/users/#{reader.slug}",
+      'profile-edit' => "/users/#{reader.slug}/edit",
+      'mailbox-inbox' => '/mailbox/inbox',
+      'mailbox-sent' => '/mailbox/sent',
+      'mailbox-trash' => '/mailbox/trash',
+      'conversation-new' => '/conversations/new',
+      'conversation' => "/conversations/#{conversation.id}",
+      'case-new' => '/cases/new',
+      'case-edit' => "/cases/#{main_case.slug}/edit",
+      'case-photos' => "/cases/#{main_case.slug}/friendly_photo",
+      'agency-new' => '/agencies/new',
+      'agency-edit' => "/agencies/#{agency.slug}/edit"
+    )
+    capture('case-new-errors') do
+      open_page('/cases/new')
+      submit_unchecked('#new_case')
+      expect(page).to have_css('#error_explanation')
+    end
+    expect(broken_pages).to be_empty
+  end
+
+  it 'captures the pages an administrator reaches' do
+    reader
+    login_as(admin, scope: :user)
+    capture_paths(
+      'organization-new' => '/organizations/new',
+      'organization-edit' => "/organizations/#{organization.id}/edit",
+      'profile-edit-by-admin' => "/users/#{reader.slug}/edit"
+    )
+    expect(broken_pages).to be_empty
+  end
+
+  it 'captures the static error pages' do
+    %w[404 422 500].each do |code|
+      capture("error-#{code}") { open_page("/#{code}.html", ready: 'body') }
+    end
+    expect(broken_pages).to be_empty
+  end
+end
