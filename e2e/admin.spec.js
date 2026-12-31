@@ -5,7 +5,9 @@ test.describe('admin dashboard', () => {
   test('happy path: admin can open the agencies dashboard', async ({ page }) => {
     await login(page, ADMIN)
     await page.goto('/admin')
-    await expect(page.getByText('Agencies').first()).toBeVisible()
+    const dashboard = page.locator('.main-content')
+    await expect(dashboard.getByRole('heading', { name: 'Agencies' })).toBeVisible()
+    await expect(dashboard.getByRole('link', { name: /New agency/i })).toBeVisible()
   })
 
   test('error: guest is not an admin', async ({ page }) => {

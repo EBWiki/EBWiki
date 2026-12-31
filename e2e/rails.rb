@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+ENV['EBWIKI_E2E'] = '1'
+
 # Boot Rails for Playwright with address lookups disabled, including during seeding.
 # Only the forms listed here run. Resetting and seeding replace the data, so they
 # also need the caller to say that the database can be lost.

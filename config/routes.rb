@@ -87,4 +87,12 @@ Rails.application.routes.draw do
 
   get 'up' => 'rails/health#show', as: :rails_health_check
   get 'health' => 'health#show'
+
+  if ENV['EBWIKI_E2E'] == '1'
+    require Rails.root.join('spec/support/case_map_tile_stub')
+    e2e_tile_png = CaseMapTileStub::PNG
+    get '/tiles/:z/:x/:y.png', to: proc {
+      [200, { 'content-type' => 'image/png', 'cache-control' => 'no-store' }, [e2e_tile_png]]
+    }
+  end
 end

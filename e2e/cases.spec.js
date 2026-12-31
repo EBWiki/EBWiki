@@ -1,5 +1,6 @@
 const { test, expect } = require('./fixtures')
 const {
+  ADMIN,
   login,
   expectAuthRequired,
   expectNotFound,
@@ -134,7 +135,33 @@ test.describe('case followers', () => {
     await expectNotFound(page, '/cases/missing-case/followers')
   })
 
-  test('error: follow from the followers page still requires a real case', async ({ page }) => {
+  test('happy path: follow shows on the followers page after reload', async ({ page }) => {
+    await login(page, ADMIN)
+    await page.goto('/cases/janez-novak')
+    if (await page.getByRole('button', { name: 'Unfollow' }).isVisible()) {
+      page.once('dialog', (dialog) => dialog.accept())
+      await page.getByRole('button', { name: 'Unfollow' }).click()
+    }
+    await page.getByRole('button', { name: 'Follow', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Unfollow' })).toBeVisible()
+
+    await page.goto('/cases/janez-novak/followers')
+    await expect(
+      page.getByRole('heading', { name: /1 follower.+tracking it on EBWiki/i })
+    ).toBeVisible()
+    await expect(page.locator('.container a[href="/users/john-doe"] img')).toBeVisible()
+    await page.reload()
+    await expect(
+      page.getByRole('heading', { name: /1 follower.+tracking it on EBWiki/i })
+    ).toBeVisible()
+
+    await page.goto('/cases/janez-novak')
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Unfollow' }).click()
+    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+  })
+
+  test('error: unknown case has no followers page', async ({ page }) => {
     await expectNotFound(page, '/cases/999999/followers')
   })
 })

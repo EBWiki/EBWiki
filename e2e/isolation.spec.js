@@ -24,10 +24,39 @@ test('profile pictures are answered locally', async ({ page }) => {
   await expect(avatar).toHaveJSProperty('naturalWidth', 1)
 })
 
-test('the test server cannot send real email', () => {
-  const output = execFileSync('bundle', ['exec', 'ruby', '-e', MAIL_PROBE], {
-    cwd: path.resolve(__dirname, '..'),
-    encoding: 'utf8'
+test('map pages do not request OpenStreetMap tiles', async ({ page }) => {
+  const osmTileRequests = []
+  page.on('request', (request) => {
+    if (/tile\.openstreetmap\.org/i.test(request.url())) {
+      osmTileRequests.push(request.url())
+    }
   })
+  await page.goto('/maps')
+  await expect(page.locator('#map-container')).toBeVisible()
+  await expect
+    .poll(() => page.locator('img.leaflet-tile-loaded[src^="/tiles/"]').count(), { timeout: 15_000 })
+    .toBeGreaterThan(0)
+  expect(osmTileRequests).toEqual([])
+})
+
+function bundleMailProbeOutput() {
+  const root = path.resolve(__dirname, '..')
+  const attempts = [
+    ['mise', ['exec', 'ruby@3.4.13', '--', 'bundle', 'exec', 'ruby', '-e', MAIL_PROBE]],
+    ['bundle', ['exec', 'ruby', '-e', MAIL_PROBE]]
+  ]
+  let lastError
+  for (const [command, args] of attempts) {
+    try {
+      return execFileSync(command, args, { cwd: root, encoding: 'utf8' })
+    } catch (error) {
+      lastError = error
+    }
+  }
+  throw lastError
+}
+
+test('the test server cannot send real email', () => {
+  const output = bundleMailProbeOutput()
   expect(output).toContain('delivery_method=test,test')
 })

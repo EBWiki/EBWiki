@@ -45,6 +45,13 @@ test.describe('sign up', () => {
     await expect(
       page.getByText(/confirmation link has been sent to your email address/i)
     ).toBeVisible()
+
+    await page.goto('/users/sign_in')
+    await page.getByLabel('Email').fill(email)
+    await page.getByLabel('Password').fill('password12')
+    await page.getByRole('button', { name: 'Log in' }).click()
+    await expect(page.getByText('You have to confirm your email address before continuing.')).toBeVisible()
+    await expect(page).toHaveURL(/\/users\/sign_in/)
   })
 
   test('error: password confirmation does not match', async ({ page }) => {
@@ -76,7 +83,9 @@ test.describe('sign out', () => {
 
   test('error: guest has no log out control', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('link', { name: 'Log Out', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Log Out', exact: true })).not.toBeAttached()
+    await expect(page.getByRole('link', { name: 'Add a New Case' })).not.toBeAttached()
+    await expect(page.getByRole('link', { name: 'View Inbox' })).not.toBeAttached()
     await expect(page.getByRole('link', { name: 'Login' }).first()).toBeVisible()
   })
 

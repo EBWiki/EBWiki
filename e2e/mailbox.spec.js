@@ -3,6 +3,7 @@ const {
   ADMIN,
   MEMBER,
   login,
+  logout,
   expectAuthRequired,
   expectNotFound,
   expectFlash,
@@ -43,6 +44,14 @@ test.describe('compose message', () => {
     await page.getByRole('button', { name: 'Send Message' }).click()
     await expectFlash(page, 'Your message was successfully sent!')
     await expect(page.getByText(subject)).toBeVisible()
+    await expect(page.getByText('Hello from Playwright.')).toBeVisible()
+
+    await logout(page, ADMIN)
+    await login(page, MEMBER)
+    await page.goto('/mailbox/inbox')
+    const thread = page.locator('.media-body').filter({ hasText: subject })
+    await expect(thread).toBeVisible()
+    await thread.getByRole('link', { name: 'View', exact: true }).click()
     await expect(page.getByText('Hello from Playwright.')).toBeVisible()
   })
 
