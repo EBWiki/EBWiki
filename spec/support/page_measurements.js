@@ -1,4 +1,4 @@
-// Run inside a page by PageEvidence. Returns the fonts, colour pairs, small text, small targets,
+// Run inside a page by PageEvidence. Returns the declared fonts, font load failures, colour pairs, small text, small targets,
 // dark fills and sideways overflow of what is rendered now.
 const parse = (value) => {
   const parts = value.match(/[\d.]+/g);
@@ -45,7 +45,7 @@ const label = (element) => {
     (classes ? '.' + classes.split(/\s+/).join('.') : '');
 };
 
-const result = { fonts: {}, pairs: {}, smallText: [], smallTargets: [], darkFills: [], overflow: [] };
+const result = { declaredFonts: {}, fontFailures: [], pairs: {}, smallText: [], smallTargets: [], darkFills: [], overflow: [] };
 
 const addPair = (element, colour, size, weight, sample) => {
   const under = background(element);
@@ -79,8 +79,9 @@ document.querySelectorAll('body *').forEach((element) => {
     addPair(element, parse(placeholder.color), size, weight, element.placeholder);
   }
   if (text) {
+    // The first family the CSS asks for, not the font Chrome drew with.
     const family = style.fontFamily.split(',')[0].replace(/["']/g, '');
-    result.fonts[family] = (result.fonts[family] || 0) + 1;
+    result.declaredFonts[family] = (result.declaredFonts[family] || 0) + 1;
     addPair(element, parse(style.color), size, weight, text);
     if (size < 15) result.smallText.push(`${size}px ${label(element)} "${text.slice(0, 40)}"`);
   }
@@ -103,6 +104,10 @@ document.querySelectorAll('body *').forEach((element) => {
   }
 });
 
+// Web fonts that failed to load, so a fallback was drawn instead.
+document.fonts.forEach((face) => {
+  if (face.status === 'error') result.fontFailures.push(face.family);
+});
 result.scrollWidth = document.documentElement.scrollWidth;
 result.viewportWidth = window.innerWidth;
 result.overflow = result.overflow.slice(0, 15);

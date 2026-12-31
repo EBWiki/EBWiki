@@ -45,6 +45,10 @@
   border-top: 1px solid var(--color-rule);
 }
 
+.ebwiki-home-lead + .ebwiki-case-records {
+  margin-top: 32px;
+}
+
 .ebwiki-case-record {
   border-bottom: 1px solid var(--color-rule);
   margin: 0;
