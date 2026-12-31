@@ -19,6 +19,7 @@ module PageEvidence
     '1440' => { width: 1440, height: 900, mobile: false }
   }.freeze
   TALLEST = 8000
+  NAMED_ROLES = %w[button checkbox combobox link listbox radio searchbox spinbutton textbox].freeze
 
   # Opens the page once per width with the block, then saves its evidence. A page that does not
   # render is noted in {#broken_pages} so the other pages are still captured.
@@ -33,6 +34,7 @@ module PageEvidence
       wait_for_fonts
       found = page.evaluate_script("(function () {#{MEASUREMENTS}})()")
       found['overlaps'] = find_overlaps(name, suffix)
+      found['unnamed'] = unnamed_controls
       note_faults("#{name}-#{suffix}", found)
       screenshot("#{name}-#{suffix}")
       save_keyboard_pass(name) if suffix == 'desktop'
@@ -55,7 +57,7 @@ module PageEvidence
     @overlaps ||= []
   end
 
-  # Tap targets under 44 px and stored pictures that did not load, one line each.
+  # Tap targets under 44 px, pictures that did not load and controls with no name, one line each.
   #
   # @return [Array<String>]
   def faults
@@ -72,7 +74,8 @@ module PageEvidence
     cdp('Emulation.setDeviceMetricsOverride', **WIDTHS.fetch(suffix), deviceScaleFactor: 1)
     yield
     wait_for_fonts
-    note_faults("#{name}-#{suffix}", page.evaluate_script("(function () {#{MEASUREMENTS}})()"))
+    found = page.evaluate_script("(function () {#{MEASUREMENTS}})()")
+    note_faults("#{name}-#{suffix}", found.merge('unnamed' => unnamed_controls))
     find_overlaps(name, suffix, root)
     screenshot("#{name}-#{suffix}")
   rescue StandardError, RSpec::Expectations::ExpectationNotMetError => e
@@ -82,6 +85,19 @@ module PageEvidence
 
   private
 
+  # Fields, buttons and links that Chrome itself has no name for, so a screen reader cannot
+  # say what they are.
+  def unnamed_controls
+    cdp('Accessibility.getFullAXTree').fetch('nodes').filter_map do |node|
+      next if node['ignored'] || !NAMED_ROLES.include?(node.dig('role', 'value'))
+      # An icon font gives a button a private-use character, which names nothing.
+      next if node.dig('name', 'value').to_s.match?(/[\p{L}\p{N}×]/)
+
+      html = cdp('DOM.getOuterHTML', backendNodeId: node.fetch('backendDOMNodeId'))
+      "no accessible name #{html.fetch('outerHTML')[0, 160]}"
+    end
+  end
+
   def find_overlaps(name, suffix, root = nil)
     script = "(function (rootSelector) {#{OVERLAPS}})(arguments[0])"
     page.evaluate_script(script, root).each do |line|
@@ -90,7 +106,7 @@ module PageEvidence
   end
 
   def note_faults(page_name, found)
-    lines = found.values_at('smallTargets', 'brokenUploads', 'brokenImages').flatten
+    lines = found.values_at('smallTargets', 'brokenUploads', 'brokenImages', 'unnamed').flatten
     # The map libraries' own credit links are small print and stay small. Any other one fails.
     lines += found.fetch('creditTargets').grep_v(/ "(Leaflet|Powered by Esri)?"\z/)
     lines.each do |line|
