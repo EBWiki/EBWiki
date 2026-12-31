@@ -16,7 +16,7 @@ RSpec.describe 'Home page layout', type: :system do
 
   # Screenshots of made-up records go to tmp/screenshots for the pull request evidence.
   def save_evidence(name, width, height)
-    page.current_window.resize_to(width, page.evaluate_script('document.documentElement.scrollHeight'))
+    page.current_window.resize_to(width, page.evaluate_script('document.documentElement.scrollHeight') + 200)
     FileUtils.mkdir_p(Rails.root.join('tmp/screenshots'))
     page.save_screenshot(Rails.root.join("tmp/screenshots/#{name}.png").to_s)
     page.current_window.resize_to(width, height)
