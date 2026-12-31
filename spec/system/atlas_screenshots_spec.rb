@@ -3,7 +3,8 @@
 require 'rails_helper'
 
 # Phone and desktop evidence for every page that shares the site layout, using made-up records
-# only. Each example fails only when a page does not render. See PageEvidence for the files.
+# only. An example fails when a page does not render, and when something on the home page or in
+# an opened menu is drawn over something else. See PageEvidence for the files.
 RSpec.describe 'Page evidence', type: :system, versioning: true do
   include PageEvidence
 
@@ -118,6 +119,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       'profile' => "/users/#{reader.slug}"
     )
     expect(broken_pages).to be_empty
+    expect(overlaps.grep(/\Ahome-/)).to be_empty
   end
 
   it 'captures the sign-in, sign-up, password and static pages' do
@@ -178,6 +180,27 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       expect(page).to have_css('#error_explanation')
     end
     expect(broken_pages).to be_empty
+    expect(overlaps.grep(/\Ahome-/)).to be_empty
+  end
+
+  def open_menu(account:)
+    open_page('/')
+    header = find('#ebwiki-site-header')
+    header.click_button('Menu') if header.has_button?('Menu', wait: 0)
+    return unless account
+
+    header.find('.dropdown-toggle').click
+    expect(header).to have_css('.dropdown.open .dropdown-menu')
+  end
+
+  it 'finds nothing covered in the opened menus' do
+    capture_menu('menu-visitor', '390', '#ebwiki-site-header') { open_menu(account: false) }
+    login_as(reader, scope: :user)
+    %w[390 1440].each do |size|
+      capture_menu('menu-account', size, '#ebwiki-site-header') { open_menu(account: true) }
+    end
+    expect(broken_pages).to be_empty
+    expect(overlaps).to be_empty
   end
 
   it 'captures the pages an administrator reaches' do
