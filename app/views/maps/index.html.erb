@@ -17,11 +17,12 @@
 
   <h2 class="ebwiki-map-note">Click on the map pins below to learn more.</h2>
   <div id="markers-on-the-map">
-    <%= tag.div id: "map-container",
-                role: "region",
-                aria: { label: "Map of #{pluralize(@case_pins.size, 'case')}" },
-                data: case_map_data_attributes.merge(case_map: true) %>
-    <script type="application/json" data-case-map-pins><%= raw json_escape(@case_pins.to_json) %></script>
+  <%= tag.div id: "map-container",
+              role: "region",
+              aria: { label: "Map of #{pluralize(@case_pins.size, 'case')}" },
+              data: case_map_data_attributes.merge(case_map: true) %>
+  <%= render "maps/openstreetmap_credit" %>
+  <script type="application/json" data-case-map-pins><%= raw json_escape(@case_pins.to_json) %></script>
     <noscript>The case map needs JavaScript. You can browse every case from the <%= link_to "case list", cases_path %>.</noscript>
   </div>
 </div>
