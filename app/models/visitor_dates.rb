@@ -33,7 +33,9 @@ class VisitorDates
     return new('mdy') unless tag
 
     language, *subtags = tag.split('-')
-    region = subtags.find { |subtag| subtag.match?(/\A([a-z]{2}|\d{3})\z/i) }
+    # A single letter starts an extension, whose keys are not regions.
+    region = subtags.take_while { |subtag| subtag.length > 1 }
+                    .find { |subtag| subtag.match?(/\A([a-z]{2}|\d{3})\z/i) }
     new(region ? order_for_region(region.upcase) : order_for_language(language.downcase))
   end
 
@@ -48,7 +50,8 @@ class VisitorDates
   end
 
   def self.weighted_tag(entry)
-    tag, *params = entry.split(';').map(&:strip)
+    # Empty parts are kept, so a stray semicolon makes the entry malformed.
+    tag, *params = entry.split(';', -1).map(&:strip)
     return unless LANGUAGE_TAG.match?(tag.to_s)
 
     weight = weight_of(params)
