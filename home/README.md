@@ -1,6 +1,6 @@
-# Step 2 of 7: home page
+# Step 2 of 8: home page
 
-Pictures of commit 886326c, made-up records only.
+Pictures of commit 00a1354, made-up records only.
 
 ### home
 

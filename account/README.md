@@ -1,6 +1,6 @@
-# Step 5 of 7: sign-in, account and mailbox
+# Step 5 of 8: sign-in, account and mailbox
 
-Pictures of commit 59f75dc, made-up records only.
+Pictures of commit 6fa0059, made-up records only.
 
 ### sign-in
 
@@ -8,6 +8,13 @@ Pictures of commit 59f75dc, made-up records only.
 | --- | --- |
 | <img src="sign-in-desktop-before.png" width="400"> | <img src="sign-in-desktop-after.png" width="400"> |
 | <img src="sign-in-phone-before.png" width="180"> | <img src="sign-in-phone-after.png" width="180"> |
+
+### sign-in-error
+
+| Before | After |
+| --- | --- |
+| <img src="sign-in-error-desktop-before.png" width="400"> | <img src="sign-in-error-desktop-after.png" width="400"> |
+| <img src="sign-in-error-phone-before.png" width="180"> | <img src="sign-in-error-phone-after.png" width="180"> |
 
 ### sign-up
 

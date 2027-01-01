@@ -1,6 +1,6 @@
-# Step 1 of 7: colors, type, links and buttons
+# Step 1 of 8: colors, type, links and buttons
 
-Pictures of commit 9554795, made-up records only.
+Pictures of commit 374c12d, made-up records only.
 
 ### home
 

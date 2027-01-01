@@ -1,6 +1,6 @@
-# Step 6 of 7: forms, agencies and organizations
+# Step 6 of 8: forms, agencies and organizations
 
-Pictures of commit 64e003c, made-up records only.
+Pictures of commit 96b73ed, made-up records only.
 
 ### case-new
 

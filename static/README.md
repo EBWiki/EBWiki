@@ -1,6 +1,6 @@
-# Step 7 of 7: written pages, error pages and footer
+# Step 7 of 8: written pages, error pages and footer
 
-Pictures of commit 1245ae0, made-up records only.
+Pictures of commit e258a85, made-up records only.
 
 ### about
 
