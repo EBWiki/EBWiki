@@ -354,6 +354,15 @@ a {
   flex-wrap: wrap;
   align-items: center;
   gap: 1rem 1.5rem;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+    padding: 0 4px;
+  }
 }
 
 // On a narrow phone the four footer links share one line.
