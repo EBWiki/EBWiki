@@ -12,3 +12,21 @@
   margin: 0 auto;
   background: var(--color-map-land);
 }
+
+.ebwiki-map-credit {
+  margin: 0.5rem 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--atlas-target-min);
+    min-height: var(--atlas-target-min);
+  }
+}
+
+.case-location-map + .ebwiki-map-credit {
+  margin-bottom: 1rem;
+}
