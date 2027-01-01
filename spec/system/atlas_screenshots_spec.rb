@@ -198,6 +198,11 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       fill_in 'user_password', with: 'not-the-password'
       find('#new_user input[type=submit]').click
       expect(page).to have_css('.alert')
+      # A message stays close to the page it is about.
+      expect(page.evaluate_script(<<~JAVASCRIPT)).to be <= 56
+        document.querySelector('main h1').getBoundingClientRect().top -
+          document.querySelector('.alert').getBoundingClientRect().bottom
+      JAVASCRIPT
     end
     capture('sign-up-errors') do
       open_page('/users/sign_up')
@@ -236,6 +241,11 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       open_page('/cases/new')
       submit_unchecked('#new_case')
       expect(page).to have_css('#error_explanation')
+      # The date hint sits under a field with an error and carries no error mark.
+      expect(page).to have_css('.has-error #case_date_hint')
+      expect(page.evaluate_script(<<~JAVASCRIPT)).to eq('none')
+        getComputedStyle(document.querySelector('#case_date_hint'), '::before').content
+      JAVASCRIPT
     end
     expect(broken_pages).to be_empty
     expect(overlaps).to be_empty
