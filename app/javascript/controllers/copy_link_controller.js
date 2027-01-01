@@ -1,9 +1,22 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Copies the case page URL for the share row. Announces success in an aria-live region.
+const DEFAULT_LABEL = "Copy link"
+const COPIED_LABEL = "Link copied"
+const LABEL_RESET_MS = 2000
+
+// Copies the case page URL for the share row. Announces success in an aria-live region and
+// briefly updates the visible button label.
 export default class extends Controller {
-  static targets = ["status"]
+  static targets = ["status", "label"]
   static values = { url: String }
+
+  connect() {
+    this.resetTimer = null
+  }
+
+  disconnect() {
+    if (this.resetTimer) clearTimeout(this.resetTimer)
+  }
 
   async copy() {
     const url = this.urlValue
@@ -11,7 +24,7 @@ export default class extends Controller {
 
     try {
       await navigator.clipboard.writeText(url)
-      this.announce("Link copied")
+      this.confirmCopy(true)
     } catch (_error) {
       this.fallbackCopy(url)
     }
@@ -26,7 +39,27 @@ export default class extends Controller {
     field.select()
     const copied = document.execCommand("copy")
     field.remove()
-    this.announce(copied ? "Link copied" : "Could not copy link")
+    this.confirmCopy(copied)
+  }
+
+  confirmCopy(copied) {
+    const message = copied ? COPIED_LABEL : "Could not copy link"
+    if (copied) {
+      this.showCopiedLabel()
+    }
+    this.announce(message)
+  }
+
+  showCopiedLabel() {
+    if (this.hasLabelTarget) {
+      this.labelTarget.textContent = COPIED_LABEL
+    }
+    if (this.resetTimer) clearTimeout(this.resetTimer)
+    this.resetTimer = window.setTimeout(() => {
+      if (this.hasLabelTarget) {
+        this.labelTarget.textContent = DEFAULT_LABEL
+      }
+    }, LABEL_RESET_MS)
   }
 
   announce(message) {
