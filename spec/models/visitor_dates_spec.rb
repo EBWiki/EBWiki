@@ -52,9 +52,16 @@ RSpec.describe VisitorDates do
       expect(described_class.new('ymd').parse('04/03/2026')).to be_nil
     end
 
-    it 'leaves other text for Rails to read' do
-      expect(described_class.new('mdy').parse('2026-04-03')).to eq('2026-04-03')
-      expect(described_class.new('mdy').parse('')).to eq('')
+    it 'leaves year-month-day and written months for Rails to read' do
+      ['2026-04-03', 'April 3, 2026', '3 April 2026', 'Apr 3 2026', ''].each do |text|
+        expect(described_class.new('mdy').parse(text)).to eq(text)
+      end
+    end
+
+    it 'takes no other text, which Rails would read day first' do
+      ['04/03/2026 00:00', 'on 04/03/2026', '04 / 03 / 2026', '2026/04/03 x'].each do |text|
+        expect(described_class.new('mdy').parse(text)).to be_nil
+      end
     end
   end
 end

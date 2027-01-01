@@ -56,6 +56,13 @@ RSpec.describe 'Dates in the visitor\'s order', type: :request do
     expect(Case.find_by!(title: 'Day first').date).to eq(Date.new(2026, 4, 3))
   end
 
+  it 'shows the profile of someone who has never signed in' do
+    get user_path(create(:user))
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).not_to include('Last seen')
+  end
+
   { 'en-US' => '12/31/2025 15:04:05', 'en-GB' => '31/12/2025 15:04:05' }.each do |tag, written|
     it "writes the profile and history timestamps for #{tag}" do
       at = Time.zone.local(2025, 12, 31, 15, 4, 5)

@@ -94,6 +94,19 @@ for (const { locale, typed, written } of [
   })
 }
 
+test.describe('case dates for a year-first visitor', () => {
+  test.use({ locale: 'en-CA' })
+
+  test('error: a year-last date stays as typed and is refused', async ({ page }) => {
+    await login(page)
+    await page.goto('/cases/new')
+    await fillNewCase(page, { title: `E2E Year Last ${Date.now()}`, date: '04/03/1990' })
+    await expect(page.locator('#case_date')).toHaveValue('04/03/1990')
+    await page.getByRole('button', { name: 'Create Case' }).click()
+    await expect(page.getByText('Please enter the date of death.').first()).toBeVisible()
+  })
+})
+
 test.describe('edit case', () => {
   test('happy path: signed-in user updates a case', async ({ page }) => {
     await login(page)

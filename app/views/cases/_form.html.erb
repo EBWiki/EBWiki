@@ -152,7 +152,9 @@
       widget.find('th.prev').attr({ role: 'button', 'aria-label': 'Previous' });
       widget.find('th.next').attr({ role: 'button', 'aria-label': 'Next' });
     });
-    $('.datetimepicker').datetimepicker();
+    // A typed date the calendar cannot read stays as typed, so the server decides what it means.
+    // Without these the calendar rewrites 04/03/2026 on a year-first form into another date.
+    $('.datetimepicker').datetimepicker({ useStrict: true, keepInvalid: true });
     $('input[id=lefile_article]').change(function() {
       $('#photoCover_article').val(_.last($(this).val().split("\\")));
     });

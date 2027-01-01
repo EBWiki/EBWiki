@@ -18,6 +18,9 @@ class VisitorDates
   LANGUAGE_TAG = /\A[a-z]{1,8}(-[a-z0-9]{1,8})*\z/i
   # Two numbers and a year. Ruby would always read these day first.
   NUMERIC_DATE = %r{\A(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\z}
+  # The only other shapes read: year-month-day, or a date with the month in words.
+  ISO_DATE = /\A\d{4}-\d{1,2}-\d{1,2}\z/
+  WRITTEN_DATE = /\A(\d{1,2} )?[a-z]{3,}\.? (\d{1,2},? )?\d{4}\z/i
 
   attr_reader :order
 
@@ -93,20 +96,27 @@ class VisitorDates
   end
 
   # Turns a typed numeric date into a Date using this order, or nil when it is
-  # not a real date. A year-first form takes no date with the year last, since
-  # nothing says which number is the month. Anything else is handed back for
-  # Rails to read as before.
+  # not a real date. Year-month-day text and dates with the month in words go to
+  # Rails as typed. Anything else is nil, because Rails would read it day first.
   def parse(text)
-    match = NUMERIC_DATE.match(text.to_s.strip)
-    return text unless match
+    typed = text.to_s.strip
+    match = NUMERIC_DATE.match(typed)
+    return numeric_date(match) if match
+
+    text if typed.empty? || ISO_DATE.match?(typed) || WRITTEN_DATE.match?(typed)
+  end
+
+  private
+
+  # A year-first form takes no date with the year last, since nothing says which
+  # number is the month.
+  def numeric_date(match)
     return if order == 'ymd' || match[3].length != 4
 
     first, second, year = match.captures.map(&:to_i)
     month, day = order == 'mdy' ? [first, second] : [second, first]
     Date.new(year, month, day) if Date.valid_date?(year, month, day)
   end
-
-  private
 
   def format_for(name)
     FORMATS.fetch(order).fetch(name)
