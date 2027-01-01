@@ -9,9 +9,15 @@
 html {
   height: 100%;
   font-synthesis: none;
+  --atlas-font: "Public Sans", Arial, sans-serif;
+  font-family: var(--atlas-font);
 }
 
 body.ebwiki-body {
+  @each $role in finding, name, section, subhead, lead, body, table, label, meta, button {
+    --type-#{$role}-family: var(--atlas-font);
+  }
+
   margin: 0;
   min-height: 100%;
   padding-top: 0;
@@ -36,8 +42,9 @@ a {
 }
 
 .ebwiki-site-header {
-  background: var(--color-header);
-  color: var(--color-text-on-dark);
+  border-bottom: 1px solid var(--color-rule);
+  background: var(--color-atlas-chrome);
+  color: var(--color-text);
   width: 100%;
 }
 
@@ -94,144 +101,195 @@ a {
 
 .ebwiki-header-nav {
   display: flex;
-  flex-wrap: nowrap;
   align-items: center;
   gap: 0.75rem 1rem;
   list-style: none;
   padding: 0;
   margin: 0;
-  flex: 0 0 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
 
   a {
-    color: var(--color-text-on-dark);
-    text-decoration: none;
+    color: var(--color-text);
+    text-decoration: underline;
     font-family: var(--type-label-family);
     font-weight: var(--type-label-weight);
     font-size: var(--type-label-size);
 
     &:hover,
     &:focus-visible {
-      color: var(--color-text-on-dark-muted);
-    }
-  }
-}
-
-.ebwiki-header-nav .ebwiki-cta {
-  a,
-  .btn {
-    background: var(--color-action-on-dark) !important;
-    border: 2px solid var(--color-action-on-dark) !important;
-    color: var(--color-header) !important;
-    text-decoration: none;
-    font-weight: 600;
-    padding: 0.5rem 1rem;
-    border-radius: 0;
-
-    &:hover,
-    &:focus-visible {
-      background: var(--color-action-on-dark) !important;
-      color: var(--color-header) !important;
-      outline: 2px solid var(--color-focus-on-dark);
-      outline-offset: 2px;
+      color: var(--color-text-muted);
     }
   }
 }
 
 .ebwiki-header-search {
+  // Fixed pixels keep the controls touch-sized when the root font size changes.
+  --ebwiki-search-control-height: 44px;
+  --ebwiki-search-control-radius: 4px;
+
   flex: 1 1 auto;
   min-width: 0;
-  max-width: 36rem;
+  max-width: 560px;
 
   .ebwiki-search-form {
     display: flex;
     flex-wrap: nowrap;
-    align-items: center;
-    gap: 0.5rem;
+    align-items: stretch;
+    gap: 0;
     width: 100%;
   }
 
   .ebwiki-search-form__state {
     flex: 0 0 auto;
     width: auto;
-    min-width: 8.5rem;
-    max-width: 10rem;
+    min-width: 110px;
+    max-width: 136px;
+    position: relative;
+    z-index: 1;
   }
 
   .ebwiki-search-form__query {
-    flex: 1 1 8rem;
+    flex: 1 1 220px;
     min-width: 0;
+    position: relative;
+    z-index: 1;
+  }
+
+  .form-control,
+  .btn-search {
+    box-sizing: border-box;
+    height: var(--ebwiki-search-control-height);
+    min-height: var(--ebwiki-search-control-height);
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 0;
+    font-family: var(--type-body-family);
+    font-size: var(--type-label-size);
+    font-weight: var(--type-label-weight);
+    line-height: 1.25;
   }
 
   .form-control {
-    background: var(--color-header-raised);
-    border: 1px solid var(--color-text-on-dark-muted);
-    color: var(--color-text-on-dark);
-    font-family: var(--type-body-family);
-    font-size: var(--type-label-size);
-    min-height: 2.25rem;
+    background: var(--color-bg);
+    color: var(--color-text);
     width: 100%;
 
     &::placeholder {
-      color: var(--color-text-on-dark-muted);
+      color: var(--color-text-muted);
+      font-weight: var(--type-body-weight);
     }
+
+    &:focus {
+      border-color: var(--color-text);
+      z-index: 2;
+    }
+  }
+
+  // Declared after the shared reset so the two fields share one border.
+  .ebwiki-search-form__query {
+    margin-left: -1px;
+  }
+
+  .ebwiki-search-form__state {
+    border-top-left-radius: var(--ebwiki-search-control-radius);
+    border-bottom-left-radius: var(--ebwiki-search-control-radius);
   }
 
   .btn-search {
     flex: 0 0 auto;
-    background: var(--color-header-raised) !important;
-    border: 1px solid var(--color-text-on-dark-muted) !important;
-    color: var(--color-text-on-dark) !important;
-    font-family: var(--type-button-family);
-    font-weight: var(--type-button-weight);
-    text-transform: none;
-    padding: 0.45rem 0.85rem;
+    position: relative;
+    z-index: 1;
+    margin-left: -1px;
+    padding-left: 16px;
+    padding-right: 16px;
+    border-top-right-radius: var(--ebwiki-search-control-radius);
+    border-bottom-right-radius: var(--ebwiki-search-control-radius);
     white-space: nowrap;
+    text-transform: none;
+
+    &:focus-visible {
+      z-index: 2;
+    }
+  }
+}
+
+@media (min-width: 1200px) {
+  .ebwiki-header-search {
+    flex: 1 1 560px;
+    margin-right: 12px;
+  }
+
+  .ebwiki-header-nav {
+    flex: 0 1 auto;
+    justify-content: flex-end;
   }
 }
 
 .ebwiki-nav-toggle {
   display: none;
   background: transparent;
-  border: 1px solid var(--color-text-on-dark-muted);
-  color: var(--color-text-on-dark);
+  border: 1px solid var(--color-text-muted);
+  color: var(--color-text);
   padding: 0.35rem 0.6rem;
   margin-left: auto;
 }
 
-@media (max-width: 991px) {
+@media (max-width: 1199px) {
   .ebwiki-header-inner {
     flex-wrap: wrap;
   }
 
-  .ebwiki-nav-toggle {
-    display: block;
-    margin-left: auto;
-  }
-
   .ebwiki-header-menu {
-    display: none;
     flex-direction: column;
     align-items: stretch;
     width: 100%;
     gap: 1rem;
   }
 
-  .ebwiki-site-header.is-nav-open .ebwiki-header-menu {
-    display: flex;
+  // ebwiki_nav.js adds has-ebwiki-nav. Without it there is no Menu button and nothing is hidden.
+  .has-ebwiki-nav {
+    .ebwiki-nav-toggle {
+      display: inline-flex;
+      align-items: center;
+      margin-left: auto;
+    }
+
+    .ebwiki-header-menu {
+      display: none;
+    }
+
+    .ebwiki-site-header.is-nav-open .ebwiki-header-menu {
+      display: flex;
+    }
   }
 
   .ebwiki-header-search {
     max-width: none;
+    flex: none;
     width: 100%;
 
     .ebwiki-search-form {
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
     }
 
     .ebwiki-search-form__state,
-    .ebwiki-search-form__query {
-      flex: 1 1 100%;
+    .ebwiki-search-form__query,
+    .btn-search {
+      flex: 1 1 auto;
+      width: 100%;
       max-width: none;
+      margin-left: 0;
+    }
+
+    .ebwiki-search-form__state,
+    .ebwiki-search-form__query,
+    .btn-search {
+      border-radius: var(--ebwiki-search-control-radius);
     }
   }
 
@@ -243,8 +301,9 @@ a {
 }
 
 .ebwiki-site-footer {
-  background: var(--color-header);
-  color: var(--color-text-on-dark-muted);
+  border-top: 1px solid var(--color-rule);
+  background: var(--color-atlas-chrome);
+  color: var(--color-text-muted);
   margin-top: 3rem;
   padding: 1.5rem 1.25rem;
   width: 100%;
@@ -262,12 +321,12 @@ a {
 }
 
 .ebwiki-footer-inner a {
-  color: var(--color-text-on-dark);
-  text-decoration: none;
+  color: var(--color-text);
+  text-decoration: underline;
 
   &:hover,
   &:focus-visible {
-    color: var(--color-text-on-dark-muted);
+    color: var(--color-text-muted);
     text-decoration: underline;
   }
 }
@@ -296,7 +355,7 @@ a {
     transform: translateY(-50%);
     width: 1px;
     height: 0.85em;
-    background: var(--color-text-on-dark-muted);
+    background: var(--color-text-muted);
   }
 }
 
@@ -332,15 +391,64 @@ a {
 }
 
 .ebwiki-site-header .dropdown-menu {
-  background: var(--color-header-raised);
-  border: 1px solid var(--color-text-on-dark-muted);
+  background: var(--color-bg);
+  border: 1px solid var(--color-text-muted);
 
   a {
-    color: var(--color-text-on-dark);
+    color: var(--color-text);
 
     &:hover {
-      background: var(--color-header);
-      color: var(--color-text-on-dark);
+      background: var(--color-atlas-chrome);
+      color: var(--color-text);
     }
   }
+}
+
+.ebwiki-skip {
+  position: absolute;
+  top: 0;
+  left: 1rem;
+  z-index: 1100;
+  transform: translateY(-110%);
+  padding: 12px;
+  background: var(--color-bg);
+  color: var(--color-text);
+
+  &:focus {
+    transform: translateY(4px);
+  }
+
+  // scaffolds.scss turns hovered links white, which would be invisible here.
+  &:hover,
+  &:focus,
+  &:visited {
+    color: var(--color-text);
+  }
+}
+
+.ebwiki-site-header a,
+.ebwiki-site-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.ebwiki-header-nav li {
+  max-width: 100%;
+}
+
+.ebwiki-nav-toggle {
+  min-height: 44px;
+}
+
+.ebwiki-header-search .btn-search {
+  min-height: var(--ebwiki-search-control-height);
+}
+
+.ebwiki-body .ebwiki-site-header :focus-visible,
+.ebwiki-body .ebwiki-site-footer :focus-visible,
+.ebwiki-body .ebwiki-skip:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
 }
