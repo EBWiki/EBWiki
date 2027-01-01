@@ -38,6 +38,11 @@ RSpec.describe CaseMapChromeDriver do
         .to eq('MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1')
     end
 
+    it 'also excludes the map hosts a screenshot run asks for' do
+      expect(described_class.local_only_host_rules(server_host: 'localhost', also: ['tiles.example']))
+        .to eq('MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE tiles.example')
+    end
+
     it 'lists localhost once when the server listens there' do
       expect(described_class.local_only_host_rules(server_host: 'localhost'))
         .to eq('MAP * ~NOTFOUND, EXCLUDE localhost')

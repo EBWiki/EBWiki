@@ -142,6 +142,22 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     JAVASCRIPT
   end
 
+  # The globe draws its map after the page is ready, so its picture waits until the tiles in
+  # view have stayed loaded for a few seconds.
+  def wait_for_globe_tiles
+    page.evaluate_async_script(<<~JAVASCRIPT)
+      const done = arguments[arguments.length - 1];
+      const globe = window.__ebwikiGlobeViewer.scene.globe;
+      let settled = 0;
+      const check = () => {
+        settled = globe.tilesLoaded ? settled + 1 : 0;
+        if (settled < 12) return setTimeout(check, 250);
+        done(true);
+      };
+      setTimeout(check, 1000);
+    JAVASCRIPT
+  end
+
   def case_map_ready
     '#case-location-map[data-case-map-state="ready"]'
   end
@@ -160,6 +176,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     capture('globe') do
       open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
       expect(globe_on_screen?).to be(true)
+      wait_for_globe_tiles
     end
     capture_paths(
       'case-history' => "/cases/#{main_case.slug}/history",
