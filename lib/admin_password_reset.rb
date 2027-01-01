@@ -128,6 +128,6 @@ class AdminPasswordReset
   def success_message(email)
     client = @secrets_client
     "Saved admin login for #{email} to Doppler #{client.project} / #{client.config} " \
-      "as #{DopplerAccountsSecrets::EMAIL_SECRET} and #{DopplerAccountsSecrets::PASSWORD_SECRET}."
+      "as #{DopplerAccountsSecrets::ADMIN_EMAIL_VAR} and #{DopplerAccountsSecrets::ADMIN_PASS_VAR}."
   end
 end
