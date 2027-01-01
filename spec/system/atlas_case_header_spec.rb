@@ -117,12 +117,7 @@ RSpec.describe 'Case page header', type: :system do
     visit case_path(this_case)
     expect(page).to have_css('#case-location-map[data-case-map-state="ready"]', wait: 20)
 
-    page.driver.browser.execute_cdp(
-      'Browser.setPermission',
-      permission: { name: 'clipboard-write' },
-      setting: 'granted',
-      origin: page.current_url.split('/cases').first
-    )
+    page.execute_script('navigator.clipboard = { writeText: () => Promise.resolve() }')
 
     find('.ebwiki-case__copy-link').click
     expect(page).to have_css('[data-copy-link-target="label"]', text: 'Link copied', wait: 2)
