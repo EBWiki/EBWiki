@@ -39,8 +39,56 @@
   gap: var(--atlas-space-2) var(--atlas-space-5);
 }
 
+// The globe is pale, so the map library's dark buttons and white small print are restyled.
 .globe-viewport {
   border: 1px solid var(--color-rule);
+  background: #fafbfc;
+
+  // Clear of the frame, so no button looks cut off.
+  .cesium-viewer-toolbar {
+    top: var(--atlas-space-3);
+    right: var(--atlas-space-3);
+  }
+
+  .cesium-viewer-fullscreenContainer {
+    right: var(--atlas-space-3);
+    bottom: var(--atlas-space-3);
+  }
+
+  .cesium-button {
+    border: 1px solid var(--color-rule);
+    border-radius: var(--atlas-radius);
+    background: #fff;
+    color: var(--color-text);
+    fill: var(--color-text);
+
+    &:hover {
+      border-color: var(--color-text-muted);
+      background: var(--atlas-mist);
+      color: var(--color-text);
+      fill: var(--color-text);
+      box-shadow: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-text);
+      outline-offset: 2px;
+    }
+  }
+
+  .cesium-widget-credits,
+  .cesium-widget-credits a,
+  .cesium-credit-expand-link {
+    color: var(--color-text-muted);
+    text-shadow: none;
+  }
+
+  // The map library's logo is drawn for a dark map, so it keeps a dark ground to stay legible.
+  .cesium-credit-logoContainer img {
+    padding: 2px 4px;
+    border-radius: var(--atlas-radius);
+    background: var(--color-text-muted);
+  }
 }
 
 #map-container {
