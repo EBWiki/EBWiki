@@ -36,9 +36,17 @@
   vertical-align: middle;
 }
 
-// The map credits wrap on a phone, so keep them clear of the full screen button.
+// The map credits wrap on a phone, so keep them clear of the full screen button. The map library
+// writes its own value on the element, hence the !important. They also sit off the bottom edge, so
+// the padded credit link stays inside the globe.
 .globe-viewport .cesium-viewer-bottom {
-  right: 60px;
+  right: 68px !important;
+  bottom: var(--atlas-space-3);
+}
+
+// Nothing may scroll inside the globe: a focused credit would push the buttons over its top edge.
+.globe-viewport .cesium-viewer {
+  overflow: clip;
 }
 
 // Opens the full list of map credits, so it is pressed like any other button. The map library
