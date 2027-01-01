@@ -9,12 +9,13 @@ class VisitorDates
                seconds: '%-l:%M:%S %p', stamp: '%A, %b %-d, %Y at %-l:%M %p' },
     'dmy' => { date: '%d/%m/%Y', picker: 'DD/MM/YYYY', long: '%-d %B %Y', clock: '%H:%M',
                seconds: '%H:%M:%S', stamp: '%A, %-d %b %Y at %H:%M' },
-    'ymd' => { date: '%Y-%m-%d', picker: 'YYYY-MM-DD', long: '%-d %B %Y', clock: '%H:%M',
-               seconds: '%H:%M:%S', stamp: '%A, %-d %b %Y at %H:%M' }
+    'ymd' => { date: '%Y-%m-%d', picker: 'YYYY-MM-DD', long: '%Y %B %-d', clock: '%H:%M',
+               seconds: '%H:%M:%S', stamp: '%A, %Y %b %-d at %H:%M' }
   }.freeze
   MONTH_FIRST_REGIONS = %w[AS GU MH MP PH PR UM US VI].freeze
   YEAR_FIRST_REGIONS = %w[CA CN HU JP KR LT MN SE TW ZA].freeze
   YEAR_FIRST_LANGUAGES = %w[hu ja ko lt sv zh].freeze
+  LANGUAGE_TAG = /\A[a-z]{1,8}(-[a-z0-9]{1,8})*\z/i
   # Two numbers and a year. Ruby would always read these day first.
   NUMERIC_DATE = %r{\A(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\z}
 
@@ -35,14 +36,19 @@ class VisitorDates
     new(order) if FORMATS.key?(order)
   end
 
+  # The well formed language tag with the highest weight; the first one wins a tie.
   def self.preferred_tag(accept_language)
-    weighted = accept_language.to_s.split(',').filter_map.with_index do |entry, index|
-      tag, *params = entry.split(';').map(&:strip)
-      weight = params.grep(/\Aq=/).first&.delete_prefix('q=')
-      weight = weight ? weight.to_f : 1.0
-      [tag, -weight, index] if tag.present? && tag != '*' && weight.positive?
-    end
-    weighted.min_by { |_tag, weight, index| [weight, index] }&.first
+    weighted = accept_language.to_s.split(',').filter_map { |entry| weighted_tag(entry) }
+    weighted.each_with_index.min_by { |(_tag, weight), index| [-weight, index] }&.dig(0, 0)
+  end
+
+  def self.weighted_tag(entry)
+    tag, *params = entry.split(';').map(&:strip)
+    return unless LANGUAGE_TAG.match?(tag.to_s)
+
+    given = params.grep(/\Aq=/).first
+    weight = given ? given.delete_prefix('q=').to_f : 1.0
+    [tag, weight] if weight.positive?
   end
 
   def self.order_for_region(region)
@@ -56,7 +62,7 @@ class VisitorDates
 
     YEAR_FIRST_LANGUAGES.include?(language) ? 'ymd' : 'dmy'
   end
-  private_class_method :preferred_tag, :order_for_region, :order_for_language
+  private_class_method :preferred_tag, :weighted_tag, :order_for_region, :order_for_language
 
   def initialize(order)
     @order = order
@@ -87,11 +93,13 @@ class VisitorDates
   end
 
   # Turns a typed numeric date into a Date using this order, or nil when it is
-  # not a real date. Anything else is handed back for Rails to read as before.
+  # not a real date. A year-first form takes no date with the year last, since
+  # nothing says which number is the month. Anything else is handed back for
+  # Rails to read as before.
   def parse(text)
     match = NUMERIC_DATE.match(text.to_s.strip)
     return text unless match
-    return unless match[3].length == 4
+    return if order == 'ymd' || match[3].length != 4
 
     first, second, year = match.captures.map(&:to_i)
     month, day = order == 'mdy' ? [first, second] : [second, first]

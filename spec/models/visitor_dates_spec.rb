@@ -10,7 +10,8 @@ RSpec.describe VisitorDates do
       nil => 'mdy', '' => 'mdy', '*' => 'mdy', 'en' => 'mdy', 'en-US,en;q=0.9' => 'mdy',
       'es-US' => 'mdy', 'en-GB,en;q=0.9' => 'dmy', 'fr' => 'dmy', 'es-419' => 'dmy',
       'zh-Hant-HK' => 'dmy', 'zh-CN' => 'ymd', 'ja' => 'ymd', 'en-CA' => 'ymd',
-      'fr;q=0.5, en-US;q=0.8' => 'mdy', 'en-US;q=0, en-GB' => 'dmy'
+      'fr;q=0.5, en-US;q=0.8' => 'mdy', 'en-US;q=0, en-GB' => 'dmy', '-' => 'mdy', '--, ;q=1' => 'mdy',
+      '-, en-GB' => 'dmy'
     }.each do |header, order|
       it "reads #{header.inspect} as #{order}" do
         expect(described_class.from_header(header).order).to eq(order)
@@ -31,6 +32,7 @@ RSpec.describe VisitorDates do
     it 'writes long dates in the same order' do
       expect(described_class.new('mdy').long(april_third)).to eq('April 3, 2026')
       expect(described_class.new('dmy').long(april_third)).to eq('3 April 2026')
+      expect(described_class.new('ymd').long(april_third)).to eq('2026 April 3')
     end
   end
 
@@ -44,6 +46,10 @@ RSpec.describe VisitorDates do
       expect(described_class.new('mdy').parse('15/06/1990')).to be_nil
       expect(described_class.new('mdy').parse('02/30/1990')).to be_nil
       expect(described_class.new('mdy').parse('04/03/26')).to be_nil
+    end
+
+    it 'takes no year-last date on a year-first form' do
+      expect(described_class.new('ymd').parse('04/03/2026')).to be_nil
     end
 
     it 'leaves other text for Rails to read' do

@@ -5,6 +5,7 @@ require 'rails_helper'
 RSpec.describe 'Dates in the visitor\'s order', type: :request do
   let(:user) { create(:user) }
   let(:this_case) { create(:case, date: Date.new(2026, 4, 3)) }
+  let(:other_day) { Date.new(2026, 1, 15) }
 
   def language(tag)
     { 'Accept-Language' => tag }
@@ -23,8 +24,11 @@ RSpec.describe 'Dates in the visitor\'s order', type: :request do
         expect(field_value('case_date')).to eq(typed)
         order = field_value('date_order')
 
+        # Start from another day, so a save that does nothing is caught.
+        this_case.update_columns(date: other_day)
         patch case_path(this_case), headers: language(tag),
                                     params: { date_order: order, case: { date: typed, summary: 'Same day' } }
+        expect(response).to be_redirect
         expect(this_case.reload.date).to eq(Date.new(2026, 4, 3))
 
         get case_path(this_case), headers: language(tag)
