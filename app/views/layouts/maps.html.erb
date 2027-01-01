@@ -19,6 +19,7 @@
     <%= yield :head %>
   </head>
   <body class="ebwiki-body">
+    <a class="ebwiki-skip" href="#main">Skip to content</a>
     <% flash.to_hash.except(:undo, :redo).each do |key, value| %>
       <div class="ebwiki-main">
         <div class="alert alert-<%= key %>">
@@ -28,7 +29,7 @@
       </div>
     <% end %>
     <%= render 'layouts/header' %>
-    <main class="ebwiki-main maps-page-content">
+    <main id="main" class="ebwiki-main maps-page-content" tabindex="-1">
       <%= yield %>
     </main>
     <%= render 'layouts/footer' %>
