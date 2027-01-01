@@ -21,8 +21,23 @@ RSpec.describe 'Inline scripts in views' do
     end
   end
 
-  it 'no longer loads the retired page scripts' do
-    loaded = %w[app/javascript/application.js config/importmap.rb].map { |path| Rails.root.join(path).read }.join
-    expect(loaded).not_to match(/['"](case_pages|cases|popover|underscore)['"]/)
+  describe 'page scripts the controllers replaced' do
+    retired = %w[case_pages cases popover underscore]
+
+    it 'are not pinned in the import map' do
+      expect(Rails.application.importmap.packages.keys).not_to include(*retired)
+    end
+
+    it 'are not imported by application.js' do
+      source = Rails.root.join('app/javascript/application.js').read
+      imported = source.scan(/^\s*import\s+(?:[^'"\n]*?\sfrom\s+)?["']([^"']+)["']/).flatten
+      expect(imported).to include('controllers', 'jquery')
+      expect(imported).not_to include(*retired)
+    end
+
+    it 'have no file left in a script folder' do
+      folders = 'app/javascript,app/assets/javascripts,lib/assets/javascripts,vendor/javascript,vendor/assets/javascripts'
+      expect(Rails.root.glob("{#{folders}}/{#{retired.join(',')}}.js")).to be_empty
+    end
   end
 end
