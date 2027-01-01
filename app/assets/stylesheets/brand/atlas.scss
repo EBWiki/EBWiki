@@ -86,6 +86,13 @@ a:focus {
   outline-offset: var(--atlas-focus-offset);
 }
 
+// WCAG 2.2: compact controls still meet a 24×24 CSS px target.
+.ebwiki-main input[type="checkbox"],
+.ebwiki-main input[type="radio"] {
+  min-width: var(--atlas-target-min);
+  min-height: var(--atlas-target-min);
+}
+
 ::placeholder {
   color: var(--color-text-muted);
   opacity: 1;
