@@ -28,4 +28,16 @@ RSpec.describe FriendlyPhotos::MediaWikiPages do
     expect { described_class.from({ 'error' => 'unavailable' }) }
       .to raise_error(FriendlyPhotos::RequestError, 'mediawiki_error')
   end
+
+  [
+    { 'detail' => 'unavailable' },
+    { 'query' => { 'pages' => 'unavailable' } },
+    { 'query' => { 'pages' => nil } },
+    { 'query' => { 'pages' => { '42' => nil } } }
+  ].each do |reply|
+    it "raises for the unreadable reply #{reply.inspect}" do
+      expect { described_class.from(reply) }
+        .to raise_error(FriendlyPhotos::RequestError, 'mediawiki_unexpected_reply')
+    end
+  end
 end

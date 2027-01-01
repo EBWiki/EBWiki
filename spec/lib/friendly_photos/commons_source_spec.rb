@@ -39,7 +39,7 @@ RSpec.describe FriendlyPhotos::CommonsSource do
   it 'leaves the preview empty when Wikimedia sends no thumbnail' do
     hit = search_with(fixture('commons_search_public_domain.json')).first
 
-    expect(hit.image_url).to eq("#{commons}/b/bc/County_archive.jpg")
+    expect(hit.image_url).to eq("#{commons}/b/bc/Jane_Doe_archive.jpg")
     expect(hit.preview_url).to be_nil
   end
 end

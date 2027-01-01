@@ -4,6 +4,7 @@ require_relative 'commons_rights'
 require_relative 'commons_source'
 require_relative 'mugshot'
 require_relative 'openverse_source'
+require_relative 'person_name'
 require_relative 'rights_path'
 require_relative 'source_policy'
 require_relative 'wikipedia_source'
@@ -12,30 +13,36 @@ module FriendlyPhotos
   class CandidateSearch
     WIKIMEDIA_UPLOAD_HOST = 'upload.wikimedia.org'
 
-    def initialize(name:, http:, reporter:, city: nil)
+    def initialize(name:, http:, reporter:, city: nil, sleeper: Kernel.method(:sleep))
       @name = name.to_s.strip
+      @person = PersonName.new(@name)
       @city = city.to_s.strip
       @http = http
       @reporter = reporter
+      @sleeper = sleeper
     end
 
-    def call
-      return [] if @name.empty?
+    # Returns the candidates. A block, when given, is called with the name of
+    # each provider whose search failed, so the caller can tell a failed search
+    # from one that found nothing.
+    def call(&)
+      # One word, or none, cannot say who a picture shows.
+      return [] if @person.last.nil?
 
-      prepare(collect)
+      prepare(collect(&))
     end
 
     private
 
-    def collect
-      providers.flat_map { |provider| fetch(provider) }
+    def collect(&)
+      providers.flat_map { |provider| fetch(provider, &) }
     end
 
     def providers
       rights = CommonsRights.new(http: @http, reporter: @reporter)
       [
         WikipediaSource.new(http: @http, rights: rights, reporter: @reporter),
-        CommonsSource.new(http: @http),
+        CommonsSource.new(http: @http, sleeper: @sleeper),
         OpenverseSource.new(http: @http)
       ]
     end
@@ -48,6 +55,7 @@ module FriendlyPhotos
         error: e,
         provider: provider.class.provider_name
       )
+      yield provider.class.provider_name if block_given?
       []
     end
 
@@ -57,9 +65,43 @@ module FriendlyPhotos
 
     def prepare(hits)
       combined = hits.group_by { |hit| file_identity(hit.image_url) }
-                     .filter_map { |_, group| combine(group) }
+                     .filter_map { |_, group| combine(group) if names_person?(group) }
       portraits, flagged = combined.partition { |hit| !hit.likely_mugshot }
-      portraits + flagged
+      cap_openverse(portraits + flagged)
+    end
+
+    # Applied after the name check, so unrelated results do not use up the
+    # places meant for pictures of the person.
+    def cap_openverse(hits)
+      kept = 0
+      hits.select do |hit|
+        hit.source != OpenverseSource::PROVIDER || (kept += 1) <= OpenverseSource::MAX_HITS
+      end
+    end
+
+    # A provider's text search also returns pages that only mention the words
+    # searched for, such as an election page or a team page. Keep a picture only
+    # when the person's full name is in the title, the last part of the page
+    # address or the file name of at least one copy of it. A name buried in a
+    # description, or a folder such as a photographer's account, is not enough.
+    def names_person?(group)
+      group.any? do |hit|
+        [hit.title, last_part(hit.page_url), last_part(hit.image_url)].any? do |text|
+          @person.found_in?(decoded(text))
+        end
+      end
+    end
+
+    # A query or fragment can carry words, such as a campaign name, that say
+    # nothing about the picture.
+    def last_part(url)
+      url.to_s.sub(/[?#].*\z/m, '').split('/').last
+    end
+
+    def decoded(text)
+      URI.decode_www_form_component(text.to_s.tr('_', ' ')).scrub
+    rescue ArgumentError
+      text.to_s
     end
 
     # Wikipedia and Commons can return the same upload with different utm_*

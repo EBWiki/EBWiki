@@ -2,6 +2,7 @@
 
 require_relative 'hit'
 require_relative 'plain_text'
+require_relative 'request_error'
 require_relative 'source_policy'
 
 module FriendlyPhotos
@@ -23,7 +24,11 @@ module FriendlyPhotos
 
     def call(query:)
       data = @http.get_json(API, { q: query, page_size: PAGE_SIZE, license_type: 'all' })
-      Array(data['results']).lazy.filter_map { |result| hit_for(result) }.first(MAX_HITS)
+      results = data['results']
+      # A reply without a result list is a failed search, not an empty one.
+      raise RequestError, 'unexpected_reply' unless results.is_a?(Array)
+
+      results.filter_map { |result| hit_for(result) }
     end
 
     private

@@ -4,12 +4,12 @@
     "pages": {
       "200": {
         "pageid": 200,
-        "title": "File:County_archive.jpg",
+        "title": "File:Jane_Doe_archive.jpg",
         "imageinfo": [
           {
-            "url": "https://upload.wikimedia.org/wikipedia/commons/b/bc/County_archive.jpg",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/b/bc/Jane_Doe_archive.jpg",
             "mime": "image/jpeg",
-            "descriptionurl": "https://commons.wikimedia.org/wiki/File:County_archive.jpg",
+            "descriptionurl": "https://commons.wikimedia.org/wiki/File:Jane_Doe_archive.jpg",
             "extmetadata": {
               "LicenseShortName": { "value": "Public domain" }
             }

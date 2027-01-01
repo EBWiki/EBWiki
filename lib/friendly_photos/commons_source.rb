@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'uri'
+require_relative 'busy_retry'
 require_relative 'hit'
 require_relative 'media_wiki_pages'
 require_relative 'plain_text'
@@ -28,16 +29,22 @@ module FriendlyPhotos
       PROVIDER
     end
 
-    def initialize(http:)
+    def initialize(http:, sleeper: Kernel.method(:sleep))
       @http = http
+      @sleeper = sleeper
     end
 
     def call(query:)
-      data = @http.get_json(API, search_params(query))
-      MediaWikiPages.from(data).filter_map { |page| hit_for(page) }
+      pages(query).filter_map { |page| hit_for(page) }
     end
 
     private
+
+    def pages(query)
+      BusyRetry.call(sleeper: @sleeper) do
+        MediaWikiPages.from(@http.get_json(API, search_params(query)))
+      end
+    end
 
     def search_params(query)
       SEARCH_PARAMS.merge(gsrsearch: query)

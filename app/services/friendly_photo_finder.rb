@@ -5,7 +5,7 @@ require Rails.root.join('lib/friendly_photos')
 class FriendlyPhotoFinder
   USER_AGENT = 'EBWikiPhotos/1.0 (https://ebwiki.org; info@ebwiki.org)'
 
-  def self.call(name:, city:)
+  def self.call(name:, city:, &)
     FriendlyPhotos::CandidateSearch.new(
       name: name,
       city: city,
@@ -14,6 +14,6 @@ class FriendlyPhotoFinder
         logger: Rails.logger,
         notifier: FriendlyPhotoRollbar.new
       )
-    ).call
+    ).call(&)
   end
 end
