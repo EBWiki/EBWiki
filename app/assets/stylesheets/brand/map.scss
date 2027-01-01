@@ -76,6 +76,15 @@
     }
   }
 
+  // Keep tile credits expanded; the page also carries an OpenStreetMap line below the globe.
+  .cesium-credit-expand-link {
+    display: none !important;
+  }
+
+  .cesium-viewer .cesium-widget-credits {
+    max-height: none !important;
+  }
+
   // Named with the viewer, because the map library's own rule for these does.
   .cesium-viewer .cesium-widget-credits,
   .cesium-viewer .cesium-widget-credits a,
@@ -122,8 +131,10 @@
   button.cesium-infoBox-close,
   button.cesium-infoBox-camera {
     top: 0;
-    width: 44px;
-    height: 44px;
+    min-width: var(--atlas-target-min);
+    min-height: var(--atlas-target-min);
+    width: var(--atlas-tap);
+    height: var(--atlas-tap);
     margin: 0;
   }
 
@@ -157,6 +168,31 @@
   max-height: 720px;
   margin: 0 auto;
   background: var(--color-map-land);
+}
+
+.ebwiki-map-credit {
+  margin: 0.5rem 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--atlas-target-min);
+    min-height: var(--atlas-target-min);
+  }
+}
+
+.case-location-map + .ebwiki-map-credit {
+  margin-bottom: 1rem;
+}
+
+#map-container + .ebwiki-map-credit,
+.globe-viewport + .ebwiki-map-credit {
+  max-width: 960px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 // Map pins and groups are pressed by thumb. The pin is drawn at its own size inside a wider
@@ -204,4 +240,9 @@
     min-width: var(--atlas-tap);
     min-height: var(--atlas-tap);
   }
+}
+
+// Leaflet puts attribution in a corner control; the always-visible page line carries the credit.
+.leaflet-control-attribution {
+  display: none !important;
 }
