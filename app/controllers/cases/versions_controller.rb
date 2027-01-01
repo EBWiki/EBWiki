@@ -39,7 +39,7 @@ module Cases
     end
 
     def complete_revert(reified)
-      reified.save!
+      reified.preserving_blank_rich_text { reified.save! }
       Rails.logger.debug { "Reverted case_id=#{@case.id}" }
       flash[:success] = 'Reverted changes'
       flash[:reversion] = @version

@@ -11,6 +11,22 @@ RSpec.describe Case do
         .with_message('An overview of the case is required')
     end
 
+    it 'treats an overview with markup but no text as missing' do
+      this_case = build(:case, overview: '<div><!--block--><br>&nbsp;</div>')
+
+      expect(this_case).not_to be_valid
+      expect(this_case.errors[:overview]).to include('An overview of the case is required')
+    end
+
+    it 'clears optional sections that hold markup but no text' do
+      this_case = build(:case, litigation: '<div><br><br></div>',
+                               community_action: '<div>Vigil held</div>')
+      this_case.valid?
+
+      expect(this_case.litigation).to be_nil
+      expect(this_case.community_action).to eq '<div>Vigil held</div>'
+    end
+
     it do
       should validate_presence_of(:summary).with_message('Please use the last field at the ' \
              'bottom of this form to summarize your edits to the case.')

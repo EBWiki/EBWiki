@@ -13,8 +13,8 @@ require_relative 'chrome_locator'
 #
 # Chrome resolves no host but localhost and the Capybara server's address, so pages can load
 # only from the Capybara server.
-# The layout loads CKEditor from its CDN in a blocking script tag, and WebMock cannot stop
-# requests Chrome makes, so a slow CDN could otherwise stall the map specs even when the map
+# The layouts load a Google tag from another site, and WebMock cannot stop requests Chrome
+# makes, so a slow outside server could otherwise stall the map specs even when the map
 # works. A request to any other host fails at once instead.
 #
 # Chrome keeps every console message, so BrowserConsoleErrors can check that a page ran without
