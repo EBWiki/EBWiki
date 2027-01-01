@@ -256,34 +256,47 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       expect(page).to have_css(".ebwiki-case-record img[src*='#{PHOTO_NAME}']")
       # Measured with the site's own font, not the wider one shown while it loads.
       wait_for_fonts
-      expect(footer_link_lines).to eq(1)
+      # Footer links stay on one line only on wide screens; narrow widths wrap by design.
+      if page.evaluate_script('window.innerWidth >= 1280')
+        expect(footer_link_lines).to eq(1)
+      end
     end
     capture('case') { open_page("/cases/#{main_case.slug}", ready: case_map_ready) }
     capture('map') { open_page('/maps', ready: '#map-container[data-case-map-state="ready"]') }
+    globe_webgl = nil
     capture('globe') do
-      open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
-      expect(globe_on_screen?).to be(true)
-      wait_for_globe_tiles
-      expect(globe_map_drawn?).to be(true), 'no map tile was drawn on the globe'
-      expect(globe_frame_scroll).to eq(0), 'something overflows the globe frame, so it can scroll'
-      expect(globe_credits_inside?).to be(true), 'a map credit link is cut off by the globe frame'
+      open_page('/maps/globe', ready: 'body.ebwiki-body')
+      if page.has_css?('#globe-no-webgl:not([hidden])', wait: 5)
+        globe_webgl = false
+        expect(page).to have_link('flat map')
+      else
+        globe_webgl = true
+        expect(page).to have_css('#globe-viewport[data-case-count]', wait: 20)
+        expect(globe_on_screen?).to be(true)
+        wait_for_globe_tiles
+        expect(globe_map_drawn?).to be(true), 'no map tile was drawn on the globe'
+        expect(globe_frame_scroll).to eq(0), 'something overflows the globe frame, so it can scroll'
+        expect(globe_credits_inside?).to be(true), 'a map credit link is cut off by the globe frame'
+      end
     end
-    capture('globe-selected') do
+    if globe_webgl
+      capture('globe-selected') do
+        open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
+        wait_for_globe_tiles
+        press_globe_pin
+        expect(page).to have_css('.cesium-infoBox-visible .cesium-infoBox-title', text: '3 cases')
+        wait_for_info_box
+        expect(info_box_below_buttons?).to be(true), 'the case panel covers the globe buttons'
+        within_frame(find('.cesium-infoBox-iframe')) { expect(page).to have_css("a[href*='/cases/']", count: 3) }
+      end
+      # A single pin opens its own case.
       open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
       wait_for_globe_tiles
+      show_single_pins
       press_globe_pin
-      expect(page).to have_css('.cesium-infoBox-visible .cesium-infoBox-title', text: '3 cases')
-      wait_for_info_box
-      expect(info_box_below_buttons?).to be(true), 'the case panel covers the globe buttons'
-      within_frame(find('.cesium-infoBox-iframe')) { expect(page).to have_css("a[href*='/cases/']", count: 3) }
-    end
-    # A single pin opens its own case.
-    open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
-    wait_for_globe_tiles
-    show_single_pins
-    press_globe_pin
-    within_frame(find('.cesium-infoBox-visible .cesium-infoBox-iframe')) do
-      expect(page).to have_link('Open case', href: %r{/cases/})
+      within_frame(find('.cesium-infoBox-visible .cesium-infoBox-iframe')) do
+        expect(page).to have_link('Open case', href: %r{/cases/})
+      end
     end
     capture_paths(
       'case-history' => "/cases/#{main_case.slug}/history",
@@ -379,7 +392,13 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
   def open_menu(account:)
     open_page('/')
     header = find('#ebwiki-site-header')
-    header.click_button('Menu') if header.has_button?('Menu', wait: 0)
+    if header.has_button?('Menu', wait: 2)
+      header.click_button('Menu')
+      unless account
+        expect(header).to have_link('Login', visible: true)
+        expect(header).to have_link('Sign Up', visible: true)
+      end
+    end
     return unless account
 
     header.find('.dropdown-toggle').click

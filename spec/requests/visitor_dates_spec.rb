@@ -45,16 +45,25 @@ RSpec.describe 'Dates in the visitor\'s order', type: :request do
     expect(this_case.reload.date).to eq(Date.new(2026, 2, 1))
   end
 
-  it 'saves a new case from a day-first date' do
+  it 'saves a new case from an ISO date' do
     state = create(:state)
 
     post cases_path, headers: language('en-GB'),
                      params: { date_order: 'dmy',
-                               case: { title: 'Day first', date: '03/04/2026', city: 'Albany',
+                               case: { title: 'ISO day', date: '2026-04-03', city: 'Albany',
                                        state_id: state.id, overview: 'Overview', summary: 'Added',
                                        blurb: 'Blurb' } }
 
-    expect(Case.find_by!(title: 'Day first').date).to eq(Date.new(2026, 4, 3))
+    expect(Case.find_by!(title: 'ISO day').date).to eq(Date.new(2026, 4, 3))
+  end
+
+  it 'keeps the stored date when a pre-release edit form saves without date_order' do
+    this_case.update_columns(date: Date.new(2020, 3, 4))
+    patch case_path(this_case), headers: language('en-GB'),
+                                params: { case: { date: VisitorDates.legacy_long(this_case.date),
+                                                  summary: 'Same day' } }
+
+    expect(this_case.reload.date).to eq(Date.new(2020, 3, 4))
   end
 
   { 'en-US' => 'MM/DD/YYYY', 'en-GB' => 'DD/MM/YYYY' }.each do |tag, pattern|

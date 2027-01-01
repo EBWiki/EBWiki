@@ -37,20 +37,26 @@ class VisitorDates
   # The only other shapes read: year-month-day, or a date with the month in words.
   ISO_DATE = /\A\d{4}-\d{1,2}-\d{1,2}\z/
   WRITTEN_DATE = /\A(\d{1,2} )?[a-z]{3,}\.? (\d{1,2},? )?\d{4}\z/i
+  # Year-first long dates, as shown to visitors who read dates year first.
+  WRITTEN_YMD = /\A(\d{4})\s+([A-Za-z]+)\s+(\d{1,2})\z/
+  # Month-first long dates before this release.
+  LEGACY_LONG_DATE = '%B %-d, %Y'
 
   attr_reader :order, :long_order
 
   # The site's readers are mostly in the United States, so a request that names
   # no language gets month first.
   def self.from_header(accept_language)
-    tag = LANGUAGE_TAG.match(preferred_tag(accept_language).to_s)
+    full_tag = preferred_tag(accept_language).to_s
+    tag = LANGUAGE_TAG.match(full_tag)
     return new('mdy') unless tag
 
     language = tag[:language].downcase
     script = tag[:script]&.capitalize
     region = tag[:region]&.upcase
-    new(LocaleDateOrder.numeric(language, script, region),
-        LocaleDateOrder.long(language, script, region))
+    numeric = LocaleDateOrder.numeric(language, script, region)
+    numeric = 'ymd' if full_tag.downcase.include?('u-ca-iso8601')
+    new(numeric, LocaleDateOrder.long(language, script, region))
   end
 
   # The well formed language tag with the highest weight; the first one wins a tie.
@@ -119,7 +125,15 @@ class VisitorDates
     match = NUMERIC_DATE.match(typed)
     return numeric_date(match) if match
 
+    written = written_ymd_date(typed)
+    return written if written
+
     text if typed.empty? || ISO_DATE.match?(typed) || WRITTEN_DATE.match?(typed)
+  end
+
+  # A pre-release edit form showed this US long shape regardless of visitor locale.
+  def self.legacy_long(date)
+    date.strftime(LEGACY_LONG_DATE)
   end
 
   private
@@ -140,5 +154,22 @@ class VisitorDates
 
   def words(name)
     WORDS.fetch(long_order).fetch(name)
+  end
+
+  def written_ymd_date(text)
+    match = WRITTEN_YMD.match(text)
+    return unless match
+
+    year, month_name, day = match.captures
+    month = month_index(month_name)
+    return unless month
+
+    built = Date.new(year.to_i, month, day.to_i)
+    built if Date.valid_date?(year.to_i, month, day.to_i)
+  end
+
+  def month_index(name)
+    month = name.capitalize
+    Date::MONTHNAMES.index(month) || Date::ABBR_MONTHNAMES.index(month[0, 3].capitalize)
   end
 end

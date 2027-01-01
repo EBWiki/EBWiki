@@ -80,7 +80,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
       CaseMailer.send_deletion_email(users: @this_case.followers,
                                      this_case: @this_case).deliver_now
     rescue ActiveRecord::RecordNotFound
-      flash[:notice] = I18n.t('cases_controller.case_not_found_message')
+      flash[:alert] = I18n.t('cases_controller.case_not_found_message')
     end
     redirect_to root_path
   end
@@ -103,8 +103,24 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
     typed = params[:case][:date]
     return unless typed.is_a?(String)
 
-    params[:case][:date] = date_reader.parse(typed)
-    keep_refused_date(typed) if typed.present? && !a_date?(params[:case][:date])
+    stripped = typed.strip
+    if VisitorDates::ISO_DATE.match?(stripped)
+      params[:case][:date] = stripped
+      return
+    end
+
+    if action_name == 'create'
+      params[:case][:date] = nil
+      keep_refused_date(stripped) if stripped.present?
+      return
+    end
+
+    params[:case][:date] = if params[:date_order].blank?
+                             legacy_update_date(stripped) || date_reader.parse(stripped)
+                           else
+                             date_reader.parse(stripped)
+                           end
+    keep_refused_date(stripped) if stripped.present? && !a_date?(params[:case][:date])
   end
 
   # Text that only looks like a date, such as April 31, would be saved as nothing.
@@ -129,6 +145,19 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
   # Uses the order the form was shown in, or the visitor's own.
   def date_reader
     helpers.visitor_dates.typed_in(params[:date_order])
+  end
+
+  # Forms opened before the release have no date_order and may show a US long date.
+  def legacy_update_date(typed)
+    return @this_case.date if typed.blank? || @this_case.blank?
+    return typed if typed == VisitorDates.legacy_long(@this_case.date)
+
+    existing = @this_case.date
+    %w[mdy dmy ymd].each do |order|
+      return existing if VisitorDates.new(order).parse(typed) == existing
+    end
+
+    nil
   end
 
   def case_params # rubocop:todo Metrics/MethodLength

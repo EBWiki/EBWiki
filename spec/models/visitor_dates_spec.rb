@@ -15,7 +15,7 @@ RSpec.describe VisitorDates do
       'en-US;q=abc, en-GB;q=0.5' => 'dmy', 'en-GB;q =0, en-US;q=0.8' => 'mdy',
       'en-GB;q=0.5;q=1, en-US;q=0.8' => 'mdy', 'en-GB;, en-US;q=0.9' => 'mdy',
       'en-GB;q=1;;, en-US;q=0.9' => 'mdy', 'en-u-ca-gregory' => 'mdy',
-      'en-GB-u-ca-gregory' => 'dmy',
+      'en-GB-u-ca-gregory' => 'dmy', 'en-US-u-ca-iso8601' => 'ymd',
       'x-GB, en-US;q=0.9' => 'mdy', 'i-default, en-GB;q=0.9' => 'dmy',
       'en-GB-US, en-US;q=0.9' => 'mdy', 'zh-yue-HK' => 'dmy', 'en-x-GB' => 'mdy',
       'sr-Latn-RS' => 'dmy', 'ca-ES-valencia' => 'dmy',
