@@ -56,6 +56,16 @@ RSpec.describe 'Dates in the visitor\'s order', type: :request do
     expect(Case.find_by!(title: 'Day first').date).to eq(Date.new(2026, 4, 3))
   end
 
+  { 'en-US' => 'MM/DD/YYYY', 'en-GB' => 'DD/MM/YYYY' }.each do |tag, pattern|
+    it "says beside a blank date field which order to type for #{tag}" do
+      get new_case_path, headers: language(tag)
+
+      page = Nokogiri::HTML(response.body)
+      hint = page.at_css("##{page.at_css('#case_date')['aria-describedby']}")
+      expect(hint.text.strip).to eq("Type the date as #{pattern}.")
+    end
+  end
+
   it 'keeps a refused date in the field' do
     patch case_path(this_case), headers: language('en-CA'),
                                 params: { date_order: 'ymd', case: { date: '04/03/1990', summary: 'Moved' } }
