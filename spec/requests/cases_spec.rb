@@ -214,7 +214,8 @@ RSpec.describe 'Cases', type: :request do
 
     it 'lists the newest change first and marks the oldest as the addition', :versioning do
       first_summary = _case.summary
-      _case.update!(summary: 'A later made-up edit')
+      # The summary alone is not versioned, so change a tracked field with it.
+      _case.update!(city: 'Troy', summary: 'A later made-up edit')
       get "/cases/#{_case.slug}/history"
 
       expect(response.body.scan(/(Added|Edited) by:/).flatten).to eq(%w[Edited Added])
