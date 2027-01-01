@@ -23,8 +23,9 @@ RSpec.describe 'The cause of death on the edit case form', type: :request do
 
     get edit_case_path(record)
 
-    options = Nokogiri::HTML(response.body).css('#case_cause_of_death option')
-    expect([options.first['value'], options.first.text]).to eq(['', 'Not yet known'])
-    expect(options.css('[selected]')).to be_empty
+    page = Nokogiri::HTML(response.body)
+    first = page.at_css('#case_cause_of_death option')
+    expect([first['value'], first.text]).to eq(['', 'Not yet known'])
+    expect(page.css('#case_cause_of_death option[selected]')).to be_empty
   end
 end
