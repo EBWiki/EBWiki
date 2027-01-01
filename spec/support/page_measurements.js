@@ -101,7 +101,7 @@ document.querySelectorAll('body *').forEach((element) => {
     // The map credits are lines of small print that the map libraries draw over the map. They are
     // listed apart and checked by address, even when words sit beside them.
     const credit = element.closest(
-      '.leaflet-control-attribution, .cesium-widget-credits, .cesium-viewer-bottom, [class*="cesium-credit"]');
+      '.leaflet-control-attribution, .cesium-widget-credits, .cesium-viewer-bottom, [class*="cesium-credit"], .ebwiki-map-credit');
     // Only a link with words right beside it is part of a sentence. Punctuation alone does not count.
     const inProse = !credit && element.tagName === 'A' && style.display === 'inline' &&
       [element.previousSibling, element.nextSibling].some((node) =>
