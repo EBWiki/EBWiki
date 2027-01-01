@@ -8,9 +8,9 @@
   overflow-wrap: anywhere;
 
   @media (min-width: 768px) {
-    grid-template-columns: 200px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 200px;
     gap: var(--atlas-gutter);
-    // The photograph starts level with the name.
+    // The photograph sits in the second column, level with the name.
     align-items: start;
   }
 }
@@ -201,10 +201,24 @@ button.case-btn,
   .ssb-facebook::after {
     content: "Facebook";
   }
+}
 
-  .ssb-tumblr::after {
-    content: "Tumblr";
-  }
+.ebwiki-case__copy-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--atlas-tap);
+  min-height: var(--atlas-tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-family: var(--type-button-family);
+  font-weight: var(--type-button-weight);
+  font-size: var(--type-button-size);
+  text-decoration: underline;
+  text-underline-offset: 6px;
 }
 
 .ebwiki-case__facts {

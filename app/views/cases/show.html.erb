@@ -7,6 +7,40 @@
 <div class="container ebwiki-case">
 
   <header class="ebwiki-case__header">
+    <div class="ebwiki-case__heading">
+      <h1 class="ebwiki-case-name case-title">
+        <%= @subjects.first&.name %><%= @subjects.first&.age ? ", #{@subjects.first.age}" : "" %>
+      </h1>
+      <p class="ebwiki-case-meta"><%= case_died_subtitle(@this_case) %></p>
+      <div class="ebwiki-case__actions">
+        <% if !current_user || !current_user.following?(@this_case) %>
+          <% popover = { controller: 'popover', toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
+          <% popover[:title] = 'Login to Follow this case!' unless current_user %>
+          <%= button_to 'Follow this case', follows_case_path(@this_case), class: 'btn btn-main-action', data: popover %>
+        <% end %>
+        <% if @this_case.followers.present? %>
+          <%= link_to "#{@this_case.followers.size} #{'person'.pluralize(@this_case.followers.size)} tracking",
+                      cases_followers_path(@this_case),
+                      class: 'ebwiki-case__action' %>
+        <% end %>
+      </div>
+      <div class="ebwiki-case__share" data-controller="copy-link" data-copy-link-url-value="<%= case_url(@this_case) %>">
+        <span>Share</span>
+        <%= social_share_button_tag("Take a look at what I just found on EBWiki:") %>
+        <button type="button" class="ebwiki-case__copy-link" data-action="copy-link#copy">
+          Copy link
+        </button>
+        <span class="visually-hidden" aria-live="polite" data-copy-link-target="status"></span>
+      </div>
+      <p class="ebwiki-case__editors">
+        <span class="ebwiki-case__editors-label">For editors</span>
+        <%= render 'button_group' %>
+        <% if user_signed_in? %>
+          <%= link_to 'Find a photo', case_friendly_photo_path(@this_case), class: 'ebwiki-case__action' %>
+        <% end %>
+      </p>
+    </div>
+
     <div class="ebwiki-case__portrait">
       <% if (portrait = case_portrait_url(@this_case)) %>
         <%= image_tag(portrait, :class => "img-responsive articleImage") %>
@@ -25,36 +59,6 @@
           </figcaption>
         </figure>
       <% end %>
-    </div>
-
-    <div class="ebwiki-case__heading">
-      <h1 class="ebwiki-case-name case-title">
-        <%= @subjects.first&.name %><%= @subjects.first&.age ? ", #{@subjects.first.age}" : "" %>
-      </h1>
-      <p class="ebwiki-case-meta"><%= case_died_subtitle(@this_case) %></p>
-      <div class="ebwiki-case__actions">
-        <% if !current_user || !current_user.following?(@this_case) %>
-          <% popover = { controller: 'popover', toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
-          <% popover[:title] = 'Login to Follow this case!' unless current_user %>
-          <%= button_to 'Follow this case', follows_case_path(@this_case), class: 'btn btn-main-action', data: popover %>
-        <% end %>
-        <% if @this_case.followers.present? %>
-          <%= link_to "#{@this_case.followers.size} #{'person'.pluralize(@this_case.followers.size)} tracking",
-                      cases_followers_path(@this_case),
-                      class: 'ebwiki-case__action' %>
-        <% end %>
-      </div>
-      <p class="ebwiki-case__editors">
-        <span class="ebwiki-case__editors-label">For editors</span>
-        <%= render 'button_group' %>
-        <% if user_signed_in? %>
-          <%= link_to 'Find a photo', case_friendly_photo_path(@this_case), class: 'ebwiki-case__action' %>
-        <% end %>
-      </p>
-      <div class="ebwiki-case__share">
-        <span>Share</span>
-        <%= social_share_button_tag("Take a look at what I just found on EBWiki:") %>
-      </div>
     </div>
   </header>
 
