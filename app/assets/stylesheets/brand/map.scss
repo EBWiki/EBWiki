@@ -72,3 +72,28 @@
     margin-left: 7px;
   }
 }
+
+// The globe and flat map switch starts at the same edge as the page heading.
+.ebwiki-main .maps-view-toggle .btn:first-child {
+  padding-left: 0;
+}
+
+// A pin's card has a close button and a case link that a finger can hit.
+.leaflet-container a.leaflet-popup-close-button {
+  width: var(--atlas-tap);
+  height: var(--atlas-tap);
+  font-size: 24px !important;
+  line-height: var(--atlas-tap);
+}
+
+.leaflet-popup-content .case-map-popup {
+  // Room for the close button in the corner.
+  padding-right: 24px;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+  }
+}
