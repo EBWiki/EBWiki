@@ -251,7 +251,7 @@ RSpec.describe 'Cases', type: :request do
 
       follow_links = Nokogiri::HTML(response.body)
                              .css("[href$='/follows'], form[action$='/follows']")
-      expect(follow_links.map { |node| node.text.strip }).to eq(['Follow This Case'])
+      expect(follow_links.map { |node| node.text.strip }).to eq(['Follow this case'])
     end
   end
 end
