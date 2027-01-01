@@ -98,8 +98,12 @@ document.querySelectorAll('body *').forEach((element) => {
       '[role=button], img[data-toggle=popover], [data-action], .select2-selection__choice__remove, ' +
       '.select2-results__option[aria-selected]') &&
       !element.matches('.disabled')) {
+    // The map credits are lines of small print that the map libraries draw over the map. They are
+    // listed apart and checked by address, even when words sit beside them.
+    const credit = element.closest(
+      '.leaflet-control-attribution, .cesium-widget-credits, .cesium-viewer-bottom, [class*="cesium-credit"]');
     // Only a link with words right beside it is part of a sentence. Punctuation alone does not count.
-    const inProse = element.tagName === 'A' && style.display === 'inline' &&
+    const inProse = !credit && element.tagName === 'A' && style.display === 'inline' &&
       [element.previousSibling, element.nextSibling].some((node) =>
         node && node.nodeType === Node.TEXT_NODE && /\p{L}{2}/u.test(node.textContent));
     // A checkbox or radio button is also pressed through the label around it.
@@ -107,9 +111,6 @@ document.querySelectorAll('body *').forEach((element) => {
     const target = wrapper ? wrapper.getBoundingClientRect() : box;
     if (!inProse && (target.width < 43.5 || target.height < 43.5)) {
       const name = (element.textContent || element.value || '').trim().slice(0, 30);
-      // The map credits are lines of small print that the map libraries draw over the map.
-      const credit = element.closest(
-        '.leaflet-control-attribution, .cesium-widget-credits, .cesium-viewer-bottom, [class*="cesium-credit"]');
       (credit ? result.creditTargets : result.smallTargets)
         .push(`${Math.round(target.width)}x${Math.round(target.height)} ${label(element)} "${name}"` +
           (credit ? ` ${element.getAttribute('href')}` : ''));
