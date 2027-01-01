@@ -64,7 +64,7 @@
         <h2 id="case-key-facts-heading" class="ebwiki-case__facts-heading">Key facts</h2>
         <p class="ebwiki-case__facts-updated">
           Last updated
-          <time datetime="<%= @this_case.updated_at.iso8601 %>"><%= visitor_dates.long(@this_case.updated_at.to_date) %></time>
+          <time datetime="<%= @this_case.updated_at.iso8601 %>"><%= @this_case.updated_at.to_date.to_fs(:long) %></time>
         </p>
       </div>
       <dl class="ebwiki-case__facts">
@@ -72,7 +72,7 @@
           <dt>Date</dt>
           <dd>
             <% if @this_case.date.present? %>
-              <time datetime="<%= @this_case.date.iso8601 %>"><%= visitor_dates.long(@this_case.date) %></time>
+              <time datetime="<%= @this_case.date.iso8601 %>"><%= @this_case.date.to_fs(:long) %></time>
             <% else %>
               Not yet known
             <% end %>
