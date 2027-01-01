@@ -6,12 +6,19 @@ en:
       case:
         state_id: 'State'
         'subjects.name': "Subject's name"
+        'links.url': "Link's web address"
       case/subjects:
         name: "Subject's name"
+      case/links:
+        url: "Link's web address"
       mailboxer/notification:
         body: 'Message'
     errors:
       models:
+        link:
+          attributes:
+            url:
+              blank: 'needs to be filled in, or remove the link'
         mailboxer/conversation:
           attributes:
             subject:
