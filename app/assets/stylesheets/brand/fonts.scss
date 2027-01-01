@@ -1,6 +1,3 @@
-<<<<<<< HEAD
-// @fontsource-variable/public-sans 5.3.1, Latin variable faces.
-=======
 @font-face {
   font-family: "Barlow";
   font-style: normal;
@@ -61,7 +58,6 @@
 
 // Public Sans variable faces (Latin), self-hosted under app/assets/fonts/public-sans/.
 // Licensed under the SIL Open Font License 1.1; see app/assets/fonts/public-sans/OFL.txt.
->>>>>>> feat/gkt-1979-atlas-tokens
 @each $style in normal, italic {
   @font-face {
     font-family: "Public Sans";

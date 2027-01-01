@@ -16,6 +16,11 @@ module CasesHelper
     "#{name}, no photograph on file"
   end
 
+  # Shown only when a resource link changed or failed a check. Healthy links carry no badge.
+  def case_resource_link_badge(link)
+    CaseResourceLinks.badge_for(link)
+  end
+
   def link_to_case_title(this_case, length)
     link_to truncate(this_case.title, length: length), this_case
   end
