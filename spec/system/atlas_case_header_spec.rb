@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'support/made_up_portrait'
 
 # Case page header order matches the Light Atlas case spec (portrait, share row, editors row).
 RSpec.describe 'Case page header', type: :system do
@@ -24,7 +25,7 @@ RSpec.describe 'Case page header', type: :system do
   end
 
   let(:state) { create(:state_ny) }
-  let(:portrait) { 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg' }
+  let(:portrait_files) { [] }
 
   let(:this_case) do
     record = create(:case, city: 'Albany', state: state, date: Date.new(2020, 3, 4),
@@ -36,14 +37,29 @@ RSpec.describe 'Case page header', type: :system do
 
   let(:case_with_portrait) do
     record = create(:case, city: 'Albany', state: state, date: Date.new(2020, 3, 4),
-                           latitude: 42.6526, longitude: -73.7562,
-                           default_avatar_url: portrait)
+                           latitude: 42.6526, longitude: -73.7562)
     record.subjects.create!(name: 'Sample Person', age: 30,
                             gender: create(:gender), ethnicity: create(:ethnicity))
+    attach_case_portrait(record)
     record
   end
 
+  def attach_case_portrait(record)
+    photo_name = 'atlas-case-header-portrait.png'
+    record.update_columns(avatar: photo_name)
+    directory = Rails.public_path.join("uploads/case/avatar/#{record.id}")
+    FileUtils.mkdir_p(directory)
+    MadeUpPortrait.png.tap do |bytes|
+      ['', 'large_avatar_', 'medium_avatar_'].each do |prefix|
+        file = directory.join("#{prefix}#{photo_name}")
+        File.binwrite(file, bytes)
+        portrait_files << file
+      end
+    end
+  end
+
   def set_viewport(width:, height:, mobile:)
+    page.current_window.resize_to(width, height)
     page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride',
                                     width: width, height: height, mobile: mobile, deviceScaleFactor: 1)
   end
@@ -89,9 +105,8 @@ RSpec.describe 'Case page header', type: :system do
   end
 
   shared_examples 'case header matches the Atlas spec' do |width:, height:, mobile:, desktop:|
-    before { set_viewport(width: width, height: height, mobile: mobile) }
-
     it 'orders portrait, share and editors correctly' do
+      set_viewport(width: width, height: height, mobile: mobile)
       visit case_path(this_case)
       expect(page).to have_css('#case-location-map[data-case-map-state="ready"]', wait: 20)
 
@@ -155,6 +170,8 @@ RSpec.describe 'Case page header', type: :system do
   end
 
   after do
+    portrait_files.each { |file| FileUtils.rm_f(file) }
+    portrait_files.clear
     page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
   rescue StandardError
     nil

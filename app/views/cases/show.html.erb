@@ -45,7 +45,7 @@
       <% subject_name = @subjects.first&.name %>
       <% if (portrait = case_portrait_url(@this_case)) %>
         <figure class="ebwiki-case__portrait-stack">
-          <%= render 'no_photo_figure', subject_name: subject_name %>
+          <%= render partial: 'no_photo_figure', locals: { subject_name: subject_name } %>
           <%= image_tag(portrait, alt: '', class: 'ebwiki-case__portrait-photo img-responsive articleImage') %>
         </figure>
         <% if (credit = case_portrait_attribution(@this_case)) %>
@@ -54,7 +54,7 @@
           </div>
         <% end %>
       <% else %>
-        <%= render 'no_photo_figure', subject_name: subject_name %>
+        <%= render partial: 'no_photo_figure', locals: { subject_name: subject_name } %>
       <% end %>
     </div>
   </header>
