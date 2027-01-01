@@ -1,33 +1,40 @@
 // Adapted from God's Eye View (MIT License, Copyright (c) 2026 Bilawal Sidhu)
 // https://github.com/bilawalsidhu/gods-eye-view — src/maps/defaultSources.js (simplified)
 import * as Cesium from 'cesium';
-import { createEsriImagery, createOsmImagery, ESRI_ATTRIBUTION_HTML, OSM_ATTRIBUTION_HTML } from './imagery.js';
+import {
+  BUNDLED_LOOK,
+  createBundledImagery,
+  createLightGrayImagery,
+  ESRI_ATTRIBUTION_HTML,
+  LIGHT_GRAY_LOOK,
+  OSM_ATTRIBUTION_HTML,
+} from './imagery.js';
 import { createKeylessTerrain } from './terrain.js';
 
-async function applyImagery(viewer, imageryProvider, canUseViewer) {
+async function applyImagery(viewer, imageryProvider, look, canUseViewer) {
   if (!canUseViewer()) return null;
-  viewer.imageryLayers.removeAll();
   const provider = await imageryProvider;
   if (!canUseViewer()) return null;
-  viewer.imageryLayers.addImageryProvider(provider);
+  viewer.imageryLayers.removeAll();
+  Object.assign(viewer.imageryLayers.addImageryProvider(provider), look);
   return provider;
 }
 
-function registerOsmFallback(viewer, activeProvider, switchedRef, canUseViewer) {
-  const switchToOsm = async () => {
+function registerBundledFallback(viewer, activeProvider, switchedRef, canUseViewer) {
+  const switchToBundled = async () => {
     if (!canUseViewer() || switchedRef.current) return;
     switchedRef.current = true;
-    console.warn('[EBWiki globe] Esri imagery failed at runtime; using OSM.');
-    await applyImagery(viewer, createOsmImagery(), canUseViewer);
+    console.warn('[EBWiki globe] Esri imagery failed at runtime; using the bundled map.');
+    await applyImagery(viewer, createBundledImagery(), BUNDLED_LOOK, canUseViewer);
   };
 
   if (activeProvider?.errorEvent) {
-    activeProvider.errorEvent.addEventListener(switchToOsm);
+    activeProvider.errorEvent.addEventListener(switchToBundled);
   }
 
   const esriLayer = viewer.imageryLayers.get(0);
   if (esriLayer?.errorEvent) {
-    esriLayer.errorEvent.addEventListener(switchToOsm);
+    esriLayer.errorEvent.addEventListener(switchToBundled);
   }
 }
 
@@ -41,18 +48,18 @@ export async function applyKeylessImageryStack(viewer, canUseViewer = () => !vie
   let activeProvider;
 
   try {
-    activeProvider = await applyImagery(viewer, createEsriImagery(), canUseViewer);
+    activeProvider = await applyImagery(viewer, createLightGrayImagery(), LIGHT_GRAY_LOOK, canUseViewer);
   } catch (error) {
     if (!canUseViewer()) return;
-    console.warn('[EBWiki globe] Esri imagery failed; using OSM.', error);
-    activeProvider = await applyImagery(viewer, createOsmImagery(), canUseViewer);
+    console.warn('[EBWiki globe] Esri imagery failed; using the bundled map.', error);
     switchedRef.current = true;
+    await applyImagery(viewer, createBundledImagery(), BUNDLED_LOOK, canUseViewer);
   }
 
   if (!canUseViewer()) return;
 
   if (!switchedRef.current && activeProvider) {
-    registerOsmFallback(viewer, activeProvider, switchedRef, canUseViewer);
+    registerBundledFallback(viewer, activeProvider, switchedRef, canUseViewer);
   }
 
   viewer.creditDisplay.addStaticCredit(

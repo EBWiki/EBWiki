@@ -17,17 +17,23 @@
   <div class="ebwiki-profile__columns">
     <section>
       <h2><%= "#{@user.name}'s bio:" %></h2>
-      <p><%= @user.description %></p>
-    </section>
-    <section>
-      <% if @user == current_user %>
-        <h2>Your Mailboxes:</h2>
-        <%= render 'mailbox/folders' %>
+      <% if @user.description.present? %>
+        <p><%= @user.description %></p>
       <% else %>
-        <h2>Messages</h2>
-        <%= link_to 'Send a Message', new_conversation_path, class: 'btn btn-main-action' %>
+        <p class="ebwiki-profile__empty">No bio yet.</p>
       <% end %>
     </section>
+    <% if @user == current_user %>
+      <section>
+        <h2>Your Mailboxes:</h2>
+        <%= render 'mailbox/folders' %>
+      </section>
+    <% elsif user_signed_in? %>
+      <section>
+        <h2>Messages</h2>
+        <%= link_to 'Send a Message', new_conversation_path, class: 'btn btn-main-action' %>
+      </section>
+    <% end %>
   </div>
 
   <% if @user != current_user %>
