@@ -76,6 +76,10 @@
     }
   }
 
+  .cesium-fullscreenButton:focus-visible {
+    outline-offset: -3px;
+  }
+
   // Keep tile credits expanded; the page also carries an OpenStreetMap line below the globe.
   .cesium-credit-expand-link {
     display: none !important;
@@ -179,8 +183,10 @@
   a {
     display: inline-flex;
     align-items: center;
-    min-width: var(--atlas-target-min);
-    min-height: var(--atlas-target-min);
+    justify-content: center;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+    padding: 0 var(--atlas-space-2);
   }
 }
 
