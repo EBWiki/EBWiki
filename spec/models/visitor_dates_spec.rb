@@ -22,7 +22,8 @@ RSpec.describe VisitorDates do
       'es-PR' => 'mdy', 'es-PA' => 'mdy', 'es-MX' => 'dmy', 'fr-US' => 'dmy', 'zh-US' => 'ymd',
       'fil-US' => 'mdy', 'chr-US' => 'mdy', 'fa-IR' => 'ymd', 'fa' => 'ymd',
       'eu-ES' => 'ymd', 'ne-NP' => 'ymd', 'si-LK' => 'ymd', 'af' => 'ymd', 'en-ZA' => 'ymd',
-      'zh-HK' => 'dmy', 'fa-AF' => 'mdy', 'tl-PH' => 'mdy', 'ky' => 'dmy', 'zz-CN' => 'dmy'
+      'zh-HK' => 'dmy', 'fa-AF' => 'mdy', 'tl-PH' => 'mdy', 'ky' => 'dmy', 'zz-CN' => 'dmy',
+      'sd' => 'ymd', 'sd-Deva' => 'mdy', 'sd-deva-IN' => 'mdy', 'uz-Arab-AF' => 'ymd', 'uz' => 'dmy'
     }.each do |header, order|
       it "reads #{header.inspect} as #{order}" do
         expect(described_class.from_header(header).order).to eq(order)

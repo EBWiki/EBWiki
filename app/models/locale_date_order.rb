@@ -5,6 +5,14 @@
 # then the countries that differ from their language. Year-day-month is not listed, since its
 # numbers read like year-month-day, so those few languages are written day first.
 module LocaleDateOrder
+  # The scripts that write a language's dates in another order than its usual script.
+  SCRIPTS = {
+    'ff-Adlm' => { numeric: 'dmy', long: 'dmy' },
+    'ks-Deva' => { numeric: 'mdy', long: 'dmy' },
+    'sd-Deva' => { numeric: 'mdy', long: 'mdy' },
+    'uz-Arab' => { numeric: 'ymd', long: 'ymd' }
+  }.freeze
+
   NUMERIC = {
     languages: {
       'mdy' => %w[blo ceb chr ee en fil ks om or ti tl xh],
@@ -55,12 +63,12 @@ module LocaleDateOrder
     }.freeze
   }.freeze
 
-  def self.numeric(language, region)
-    find(NUMERIC, language, region)
+  def self.numeric(language, script, region)
+    SCRIPTS.dig("#{language}-#{script}", :numeric) || find(NUMERIC, language, region)
   end
 
-  def self.long(language, region)
-    find(LONG, language, region)
+  def self.long(language, script, region)
+    SCRIPTS.dig("#{language}-#{script}", :long) || find(LONG, language, region)
   end
 
   def self.find(table, language, region)

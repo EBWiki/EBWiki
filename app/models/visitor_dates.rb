@@ -24,7 +24,7 @@ class VisitorDates
   # extensions and private use. Anything else, such as two regions, is not read.
   LANGUAGE_TAG = /\A
     (?<language>[a-z]{2,8})(?:-[a-z]{3}){0,3}
-    (?:-[a-z]{4})?
+    (?:-(?<script>[a-z]{4}))?
     (?:-(?<region>[a-z]{2}|\d{3}))?
     (?:-(?:[a-z0-9]{5,8}|\d[a-z0-9]{3}))*
     (?:-[a-wyz0-9](?:-[a-z0-9]{2,8})+)*
@@ -47,8 +47,10 @@ class VisitorDates
     return new('mdy') unless tag
 
     language = tag[:language].downcase
+    script = tag[:script]&.capitalize
     region = tag[:region]&.upcase
-    new(LocaleDateOrder.numeric(language, region), LocaleDateOrder.long(language, region))
+    new(LocaleDateOrder.numeric(language, script, region),
+        LocaleDateOrder.long(language, script, region))
   end
 
   # The well formed language tag with the highest weight; the first one wins a tie.
