@@ -66,6 +66,21 @@ RSpec.describe 'Date picker placement', type: :system do
     expect(page).to have_css(heading, text: shown.strftime('%B %Y'))
   end
 
+  it 'keeps month and year choices large enough to press' do
+    switch = '.bootstrap-datetimepicker-widget th.picker-switch'
+    { 'date-picker-months' => 1, 'date-picker-years' => 2 }.each do |name, presses|
+      capture_menu(name, '390', '.bootstrap-datetimepicker-widget') do
+        open_picker
+        presses.times { find(switch).click }
+        expect(page).to have_css(".bootstrap-datetimepicker-widget td span.#{name.split('-').last.chomp('s')}",
+                                 minimum: 12)
+      end
+    end
+    expect(broken_pages).to be_empty
+    expect(overlaps).to be_empty
+    expect(faults).to be_empty
+  end
+
   %w[390 1440].each do |size|
     it "opens next to the date field at #{size} wide" do
       capture_menu('date-picker', size, '.bootstrap-datetimepicker-widget') do
