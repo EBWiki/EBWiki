@@ -1,0 +1,54 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe VisitorDates do
+  let(:april_third) { Date.new(2026, 4, 3) }
+
+  describe '.from_header' do
+    {
+      nil => 'mdy', '' => 'mdy', '*' => 'mdy', 'en' => 'mdy', 'en-US,en;q=0.9' => 'mdy',
+      'es-US' => 'mdy', 'en-GB,en;q=0.9' => 'dmy', 'fr' => 'dmy', 'es-419' => 'dmy',
+      'zh-Hant-HK' => 'dmy', 'zh-CN' => 'ymd', 'ja' => 'ymd', 'en-CA' => 'ymd',
+      'fr;q=0.5, en-US;q=0.8' => 'mdy', 'en-US;q=0, en-GB' => 'dmy'
+    }.each do |header, order|
+      it "reads #{header.inspect} as #{order}" do
+        expect(described_class.from_header(header).order).to eq(order)
+      end
+    end
+  end
+
+  describe 'writing and reading back' do
+    { 'en-US' => '04/03/2026', 'en-GB' => '03/04/2026', 'ja' => '2026-04-03' }.each do |header, text|
+      it "writes April 3 as #{text} for #{header} and reads it back" do
+        dates = described_class.from_header(header)
+
+        expect(dates.date(april_third)).to eq(text)
+        expect(Date.parse(dates.parse(text).to_s)).to eq(april_third)
+      end
+    end
+
+    it 'writes long dates in the same order' do
+      expect(described_class.new('mdy').long(april_third)).to eq('April 3, 2026')
+      expect(described_class.new('dmy').long(april_third)).to eq('3 April 2026')
+    end
+  end
+
+  describe '#parse' do
+    it 'reads 04/03/2026 in the order given' do
+      expect(described_class.new('mdy').parse('04/03/2026')).to eq(april_third)
+      expect(described_class.new('dmy').parse('04/03/2026')).to eq(Date.new(2026, 3, 4))
+    end
+
+    it 'does not swap an impossible date to make it fit' do
+      expect(described_class.new('mdy').parse('15/06/1990')).to be_nil
+      expect(described_class.new('mdy').parse('02/30/1990')).to be_nil
+      expect(described_class.new('mdy').parse('04/03/26')).to be_nil
+    end
+
+    it 'leaves other text for Rails to read' do
+      expect(described_class.new('mdy').parse('2026-04-03')).to eq('2026-04-03')
+      expect(described_class.new('mdy').parse('')).to eq('')
+    end
+  end
+end

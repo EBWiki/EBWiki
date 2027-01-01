@@ -1,0 +1,106 @@
+# frozen_string_literal: true
+
+# Writes and reads dates in the order the visitor's browser language uses:
+# month first, day first or year first. Only what a person sees and types
+# changes. Stored dates are untouched.
+class VisitorDates
+  FORMATS = {
+    'mdy' => { date: '%m/%d/%Y', picker: 'MM/DD/YYYY', long: '%B %-d, %Y', clock: '%-l:%M %p',
+               seconds: '%-l:%M:%S %p', stamp: '%A, %b %-d, %Y at %-l:%M %p' },
+    'dmy' => { date: '%d/%m/%Y', picker: 'DD/MM/YYYY', long: '%-d %B %Y', clock: '%H:%M',
+               seconds: '%H:%M:%S', stamp: '%A, %-d %b %Y at %H:%M' },
+    'ymd' => { date: '%Y-%m-%d', picker: 'YYYY-MM-DD', long: '%-d %B %Y', clock: '%H:%M',
+               seconds: '%H:%M:%S', stamp: '%A, %-d %b %Y at %H:%M' }
+  }.freeze
+  MONTH_FIRST_REGIONS = %w[AS GU MH MP PH PR UM US VI].freeze
+  YEAR_FIRST_REGIONS = %w[CA CN HU JP KR LT MN SE TW ZA].freeze
+  YEAR_FIRST_LANGUAGES = %w[hu ja ko lt sv zh].freeze
+  # Two numbers and a year. Ruby would always read these day first.
+  NUMERIC_DATE = %r{\A(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\z}
+
+  attr_reader :order
+
+  # The site's readers are mostly in the United States, so a request that names
+  # no language gets month first.
+  def self.from_header(accept_language)
+    tag = preferred_tag(accept_language)
+    return new('mdy') unless tag
+
+    language, *subtags = tag.split('-')
+    region = subtags.find { |subtag| subtag.match?(/\A([a-z]{2}|\d{3})\z/i) }
+    new(region ? order_for_region(region.upcase) : order_for_language(language.downcase))
+  end
+
+  def self.for_order(order)
+    new(order) if FORMATS.key?(order)
+  end
+
+  def self.preferred_tag(accept_language)
+    weighted = accept_language.to_s.split(',').filter_map.with_index do |entry, index|
+      tag, *params = entry.split(';').map(&:strip)
+      weight = params.grep(/\Aq=/).first&.delete_prefix('q=')
+      weight = weight ? weight.to_f : 1.0
+      [tag, -weight, index] if tag.present? && tag != '*' && weight.positive?
+    end
+    weighted.min_by { |_tag, weight, index| [weight, index] }&.first
+  end
+
+  def self.order_for_region(region)
+    return 'mdy' if MONTH_FIRST_REGIONS.include?(region)
+
+    YEAR_FIRST_REGIONS.include?(region) ? 'ymd' : 'dmy'
+  end
+
+  def self.order_for_language(language)
+    return 'mdy' if language == 'en'
+
+    YEAR_FIRST_LANGUAGES.include?(language) ? 'ymd' : 'dmy'
+  end
+  private_class_method :preferred_tag, :order_for_region, :order_for_language
+
+  def initialize(order)
+    @order = order
+  end
+
+  def date(value)
+    value.strftime(format_for(:date))
+  end
+
+  def long(value)
+    value.strftime(format_for(:long))
+  end
+
+  def long_time(value)
+    value.strftime("#{format_for(:long)} #{format_for(:clock)}")
+  end
+
+  def stamp(value)
+    value.strftime(format_for(:stamp))
+  end
+
+  def timestamp(value)
+    value.strftime("#{format_for(:date)} #{format_for(:seconds)}")
+  end
+
+  def picker_pattern
+    format_for(:picker)
+  end
+
+  # Turns a typed numeric date into a Date using this order, or nil when it is
+  # not a real date. Anything else is handed back for Rails to read as before.
+  def parse(text)
+    match = NUMERIC_DATE.match(text.to_s.strip)
+    return text unless match
+    return unless match[3].length == 4
+
+    first, second, year = match.captures.map(&:to_i)
+    month, day = order == 'mdy' ? [first, second] : [second, first]
+    Date.new(year, month, day) if Date.valid_date?(year, month, day)
+  end
+
+  private
+
+  def format_for(name)
+    FORMATS.fetch(order).fetch(name)
+  end
+end

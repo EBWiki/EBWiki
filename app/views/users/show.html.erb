@@ -4,7 +4,7 @@
     <div>
       <h1><%= @user.name %></h1>
       <p class="ebwiki-profile__seen">
-        Last seen at <%= l(@user.last_sign_in_at, format: "%-d.%m.%Y %H:%M:%S") %>
+        Last seen at <%= visitor_dates.timestamp(@user.last_sign_in_at) %>
       </p>
       <% if policy(@user).edit? %>
         <p class="ebwiki-actions">

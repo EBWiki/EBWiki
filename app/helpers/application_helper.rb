@@ -36,8 +36,13 @@ module ApplicationHelper
     nil
   end
 
+  # Dates in the order this visitor's browser language uses.
+  def visitor_dates
+    @visitor_dates ||= VisitorDates.from_header(request.headers['Accept-Language'])
+  end
+
   def display_updated_at(object)
-    object.updated_at.to_fs(:stamp)
+    visitor_dates.stamp(object.updated_at)
   end
 
   def link_to_case_title(this_case, length)

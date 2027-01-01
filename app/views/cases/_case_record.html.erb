@@ -10,7 +10,7 @@
       <% end %>
       <p class="ebwiki-case-record__meta">
         <%= this_case.city %>, <%= this_case.state&.ansi_code %><% if this_case.date.present? %>.
-          <time datetime="<%= this_case.date.iso8601 %>"><%= this_case.date.to_formatted_s(:long) %></time>
+          <time datetime="<%= this_case.date.iso8601 %>"><%= visitor_dates.long(this_case.date) %></time>
         <% end %>
       </p>
       <%# The title already heads the record when no subject is named. %>

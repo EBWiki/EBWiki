@@ -72,6 +72,28 @@ test.describe('create case', () => {
   })
 })
 
+// The typed date, the date picker and the saved case page use the same order.
+for (const { locale, typed, written } of [
+  { locale: 'en-US', typed: '04/03/1990', written: 'April 3, 1990' },
+  { locale: 'en-GB', typed: '03/04/1990', written: '3 April 1990' }
+]) {
+  test.describe(`case dates for ${locale}`, () => {
+    test.use({ locale })
+
+    test('happy path: April 3 is saved and read back', async ({ page }) => {
+      await login(page)
+      await page.goto('/cases/new')
+      const title = await fillNewCase(page, { title: `E2E Date ${locale} ${Date.now()}`, date: typed })
+      await page.getByRole('button', { name: 'Create Case' }).click()
+      await expectFlash(page, 'Case was created!')
+      await expect(page).toHaveTitle(new RegExp(title))
+      await expect(page.getByText(written).first()).toBeVisible()
+      await page.getByRole('button', { name: 'Edit', exact: true }).click()
+      await expect(page.locator('#case_date')).toHaveValue(typed)
+    })
+  })
+}
+
 test.describe('edit case', () => {
   test('happy path: signed-in user updates a case', async ({ page }) => {
     await login(page)

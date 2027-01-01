@@ -98,8 +98,18 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
 
   private
 
+  # Reads the typed date in the order the form showed it.
+  def read_typed_date
+    typed = params[:case][:date]
+    return unless typed.is_a?(String)
+
+    dates = VisitorDates.for_order(params[:date_order]) || helpers.visitor_dates
+    params[:case][:date] = dates.parse(typed)
+  end
+
   def case_params # rubocop:todo Metrics/MethodLength
     params[:case][:date] ||= []
+    read_typed_date
     params.expect(
       case: [:title,
              :age,

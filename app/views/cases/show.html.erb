@@ -27,7 +27,7 @@
       <p class="ebwiki-case-meta">
         <%= @this_case.city %>, <%= @this_case.state.name %>
         <br />
-        <%= @this_case.date.to_formatted_s(:long) %>
+        <%= visitor_dates.long(@this_case.date) %>
       </p>
       <div class="ebwiki-case__actions">
         <%= render 'button_group' %>

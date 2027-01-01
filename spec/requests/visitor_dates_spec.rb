@@ -1,0 +1,70 @@
+# frozen_string_literal: true
+
+require 'rails_helper'
+
+RSpec.describe 'Dates in the visitor\'s order', type: :request do
+  let(:user) { create(:user) }
+  let(:this_case) { create(:case, date: Date.new(2026, 4, 3)) }
+
+  def language(tag)
+    { 'Accept-Language' => tag }
+  end
+
+  def field_value(name)
+    Nokogiri::HTML(response.body).at_css("##{name}")['value']
+  end
+
+  before { sign_in user }
+
+  { 'en-US' => ['04/03/2026', 'April 3, 2026'], 'en-GB' => ['03/04/2026', '3 April 2026'] }
+    .each do |tag, (typed, long)|
+      it "shows, saves and reads back April 3 for #{tag}" do
+        get edit_case_path(this_case), headers: language(tag)
+        expect(field_value('case_date')).to eq(typed)
+        order = field_value('date_order')
+
+        patch case_path(this_case), headers: language(tag),
+                                    params: { date_order: order, case: { date: typed, summary: 'Same day' } }
+        expect(this_case.reload.date).to eq(Date.new(2026, 4, 3))
+
+        get case_path(this_case), headers: language(tag)
+        expect(response.body).to include(long)
+        expect(response.headers['Vary']).to include('Accept-Language')
+      end
+    end
+
+  it 'reads a typed date in the order the form showed, not the order of the later request' do
+    patch case_path(this_case), headers: language('en-GB'),
+                                params: { date_order: 'mdy', case: { date: '02/01/2026', summary: 'Moved' } }
+
+    expect(this_case.reload.date).to eq(Date.new(2026, 2, 1))
+  end
+
+  it 'saves a new case from a day-first date' do
+    state = create(:state)
+
+    post cases_path, headers: language('en-GB'),
+                     params: { date_order: 'dmy',
+                               case: { title: 'Day first', date: '03/04/2026', city: 'Albany',
+                                       state_id: state.id, overview: 'Overview', summary: 'Added',
+                                       blurb: 'Blurb' } }
+
+    expect(Case.find_by!(title: 'Day first').date).to eq(Date.new(2026, 4, 3))
+  end
+
+  { 'en-US' => '12/31/2025 15:04:05', 'en-GB' => '31/12/2025 15:04:05' }.each do |tag, written|
+    it "writes the profile and history timestamps for #{tag}" do
+      at = Time.zone.local(2025, 12, 31, 15, 4, 5)
+      # Signing in moves the current time into the last one, so set both.
+      user.update_columns(current_sign_in_at: at, last_sign_in_at: at)
+      this_case.versions.create!(event: 'update', created_at: at, whodunnit: user.id.to_s)
+      written = written.sub('15:04:05', '3:04:05 PM') if tag == 'en-US'
+
+      get "/cases/#{this_case.slug}/history", headers: language(tag)
+      expect(response.body).to include("Date: #{written}")
+
+      get user_path(user), headers: language(tag)
+      expect(response.body).to include("Last seen at #{written}")
+    end
+  end
+end
