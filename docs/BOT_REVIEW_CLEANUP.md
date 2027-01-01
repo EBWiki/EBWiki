@@ -1,11 +1,11 @@
 # First-pass comments, one human Approve
 
-**Update, 29 November 2026.** CodeRabbit automatic reviews are on again
-for ready pull requests on this public repository. Comments are
-first-pass notes only. They are not an Approve. Drafts are not reviewed
-automatically. A reviewer can type `@coderabbitai review` for a one-off
+**Update, December 2026.** CodeRabbit automatic reviews have been on
+again since 29 November 2026 and now include draft pull requests
+(GKT-2297). Comments are first-pass notes only. They are not an Approve.
+A reviewer can type `@coderabbitai review` for a one-off
 review. Required Approve is still `@gktreviewer` via `CODEOWNERS`.
-GitHub Copilot may still comment. Factory Droid stays retired. The
+GitHub Copilot may still comment. The
 September 2026 notes below are the earlier cleanup that turned
 CodeRabbit off. They are kept as history.
 

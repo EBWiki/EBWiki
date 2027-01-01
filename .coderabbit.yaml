@@ -1,10 +1,12 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-# CodeRabbit reviews ready pull requests automatically on this public
-# repository. It is free for open source. Comments are first-pass notes
-# only. They are not an Approve. A reviewer can type `@coderabbitai review`
-# to request a one-off review, including on drafts.
+# CodeRabbit reviews pull requests automatically on this public
+# repository, drafts included (GKT-2297), so a draft gets first-pass notes
+# before it is marked ready. It is free for open source, within CodeRabbit's
+# free review limit. Comments are first-pass notes only. They are not an
+# Approve. A reviewer can type `@coderabbitai review` to request a one-off
+# review.
 reviews:
   request_changes_workflow: false
   auto_review:
     enabled: true
-    drafts: false
+    drafts: true

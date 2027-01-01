@@ -2,8 +2,8 @@
 
 _Snapshot as of 2026-09-19._
 
-**Update, 29 November 2026.** CodeRabbit automatic reviews are on
-again for ready pull requests. Comments are first-pass notes only.
+**Update, December 2026.** CodeRabbit automatic reviews are on for
+pull requests, drafts included (GKT-2297). Comments are first-pass notes only.
 They are not an Approve. Required Approve is still `@gktreviewer`.
 
 ## Repo
@@ -55,8 +55,8 @@ queue until this review path is quiet.
 
 ## PR Review Workflow
 - **Required:** `CI` (RSpec, RuboCop, Brakeman, markdown links) and CodeQL
-- **Review comments:** CodeRabbit reviews ready pull requests
-  automatically. GitHub Copilot may also comment. Comments are not an
+- **Review comments:** CodeRabbit reviews pull requests
+  automatically, drafts included. GitHub Copilot may also comment. Comments are not an
   Approve. Leave both enabled. You may type `@coderabbitai review` for
   a one-off review. Do not request Copilot as an Approver.
 - **Reviewer:** a human from `.github/CODEOWNERS` (`@gktreviewer`). That

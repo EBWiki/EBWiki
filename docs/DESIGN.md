@@ -21,8 +21,8 @@ This is the main bar. Graphic polish is not.
 
 - **One CI suite** on `main`: RSpec, RuboCop, Brakeman, markdown links.
   CodeQL is the security scan. That pair is merge truth.
-- **First-pass comments:** CodeRabbit and Factory Droid review ready
-  pull requests automatically. GitHub Copilot may also comment. Those
+- **First-pass comments:** CodeRabbit reviews pull requests
+  automatically, drafts included, and Factory Droid reviews ready ones. GitHub Copilot may also comment. Those
   comments are not an Approve and cannot replace a human.
 - **One required Approve:** a human in `.github/CODEOWNERS` (currently
   `@gktreviewer`). Hosted review apps do not replace that.
@@ -125,8 +125,8 @@ quality checks:
 
 ## Review quality
 
-- First-pass comments: CodeRabbit and Factory Droid review ready pull
-  requests automatically. GitHub Copilot may also comment. Leave all
+- First-pass comments: CodeRabbit reviews pull requests automatically,
+  drafts included, and Factory Droid reviews ready ones. GitHub Copilot may also comment. Leave all
   three on. These comments are not an Approve.
 - One required Approve per PR: a human listed in
   `.github/CODEOWNERS` (currently `@gktreviewer`).
