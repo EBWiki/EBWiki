@@ -1,6 +1,8 @@
 # Step 4 of 8: search and map
 
-Pictures of commit 1c64d68, made-up records only.
+Pictures of commit 425081d, made-up records only.
+
+The globe "after" pictures were taken from the top commit (b0d4c9f) with its map loaded; the globe code is the same there.
 
 ### globe
 

@@ -1,6 +1,6 @@
 # Step 8 of 8: dates in the visitor's order
 
-Pictures of commit 6756228, made-up records only.
+Pictures of commit b0d4c9f, made-up records only.
 
 ### case-edit
 

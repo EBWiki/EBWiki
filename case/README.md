@@ -1,6 +1,6 @@
 # Step 3 of 8: case page
 
-Pictures of commit 30de42a, made-up records only.
+Pictures of commit e09ab18, made-up records only.
 
 ### case
 

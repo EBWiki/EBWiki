@@ -1,6 +1,6 @@
 # Step 5 of 8: sign-in, account and mailbox
 
-Pictures of commit 6fa0059, made-up records only.
+Pictures of commit 32f8567, made-up records only.
 
 ### sign-in
 
@@ -22,6 +22,13 @@ Pictures of commit 6fa0059, made-up records only.
 | --- | --- |
 | <img src="sign-up-desktop-before.png" width="400"> | <img src="sign-up-desktop-after.png" width="400"> |
 | <img src="sign-up-phone-before.png" width="180"> | <img src="sign-up-phone-after.png" width="180"> |
+
+### profile
+
+| Before | After |
+| --- | --- |
+| <img src="profile-desktop-before.png" width="400"> | <img src="profile-desktop-after.png" width="400"> |
+| <img src="profile-phone-before.png" width="180"> | <img src="profile-phone-after.png" width="180"> |
 
 ### profile-edit
 
