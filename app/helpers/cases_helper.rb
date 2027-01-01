@@ -2,6 +2,18 @@
 
 # Helper for case pages.
 module CasesHelper
+  def case_died_subtitle(this_case)
+    line = 'Died'
+    line = "#{line} #{visitor_dates.long(this_case.date)}" if this_case.date.present?
+    line = "#{line}, in #{this_case.city}, #{this_case.state.name}" if this_case.city.present? && this_case.state
+    line
+  end
+
+  def case_no_photo_label(subject_name)
+    name = subject_name.presence || 'This person'
+    "#{name}, no photograph on file"
+  end
+
   def link_to_case_title(this_case, length)
     link_to truncate(this_case.title, length: length), this_case
   end

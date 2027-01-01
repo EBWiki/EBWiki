@@ -5,6 +5,30 @@ require 'rails_helper'
 RSpec.describe CasesHelper, type: :helper do
   let(:portrait) { 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg' }
 
+  describe '#case_died_subtitle' do
+    let(:state) { build(:state_ny) }
+    let(:this_case) do
+      build(:case, city: 'Albany', state: state, date: Date.new(2024, 3, 14))
+    end
+
+    before do
+      allow(helper).to receive(:visitor_dates).and_return(
+        VisitorDates.new('mdy')
+      )
+    end
+
+    it 'reads as died on the date in the city and state' do
+      expect(helper.case_died_subtitle(this_case)).to eq('Died March 14, 2024, in Albany, NY')
+    end
+  end
+
+  describe '#case_no_photo_label' do
+    it 'names the subject and notes that no photograph is on file' do
+      expect(helper.case_no_photo_label('Sample Person'))
+        .to eq('Sample Person, no photograph on file')
+    end
+  end
+
   it 'shows a reviewed portrait when an upload is also stored' do
     this_case = build(:case, default_avatar_url: portrait)
     allow(this_case).to receive(:avatar?).and_return(true)

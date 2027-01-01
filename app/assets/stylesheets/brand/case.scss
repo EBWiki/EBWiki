@@ -34,11 +34,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   width: 120px;
   height: 150px;
+  border: 1px solid var(--color-blue-border);
   border-radius: var(--atlas-radius);
-  background: var(--atlas-mist);
-  color: var(--color-text-muted);
+  background: var(--color-surface);
+  color: var(--color-action);
   font-size: 40px;
   font-weight: var(--atlas-weight-light);
 }
@@ -69,9 +71,40 @@
   gap: var(--atlas-space-2) var(--atlas-space-5);
   margin-top: var(--atlas-space-4);
 
-  form.case-btn {
+  form.case-btn,
+  form:has(.btn-main-action) {
     margin: 0;
   }
+}
+
+.ebwiki-case__editors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--atlas-space-2) var(--atlas-space-5);
+  margin: var(--atlas-space-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--type-meta-size);
+}
+
+.ebwiki-case__editors-label {
+  font-weight: var(--atlas-weight-regular);
+}
+
+.ebwiki-case__editors form.case-btn {
+  margin: 0;
+}
+
+.ebwiki-case__facts-block {
+  margin-top: var(--atlas-space-4);
+}
+
+.ebwiki-case__facts-heading {
+  margin: 0 0 var(--atlas-space-3);
+  font-family: var(--type-lead-family);
+  font-size: var(--type-lead-size);
+  font-weight: var(--type-lead-weight);
+  color: var(--color-text);
 }
 
 button.case-btn,
@@ -117,7 +150,7 @@ button.case-btn,
   }
 
   .ssb-twitter::after {
-    content: "Twitter";
+    content: "X";
   }
 
   .ssb-facebook::after {
@@ -158,10 +191,6 @@ button.case-btn,
     min-width: var(--atlas-tap);
     min-height: var(--atlas-tap);
   }
-}
-
-.ebwiki-case__follow {
-  margin: 0;
 }
 
 .ebwiki-case__body {
