@@ -11,6 +11,8 @@ updates:
     labels:
       - "dependencies"
       - "ruby"
+    commit-message:
+      prefix: "build(deps)"
     ignore:
       - dependency-name: "*"
         update-types:
@@ -56,6 +58,8 @@ updates:
     labels:
       - "dependencies"
       - "javascript"
+    commit-message:
+      prefix: "build(deps)"
     ignore:
       - dependency-name: "*"
         update-types:
@@ -90,6 +94,8 @@ updates:
     labels:
       - "dependencies"
       - "github_actions"
+    commit-message:
+      prefix: "ci(deps)"
     ignore:
       - dependency-name: "*"
         update-types:

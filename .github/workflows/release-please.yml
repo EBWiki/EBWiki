@@ -1,0 +1,67 @@
+# Keeps one open "release PR" that collects everything merged to main since the
+# last release. Merging that PR is the release: it bumps version.txt, writes
+# CHANGELOG.md, tags vX.Y.Z and creates the GitHub Release.
+# See docs/RELEASING.md.
+name: Release Please
+
+on:
+  push:
+    branches: [main]
+  # Pull requests that change this setup only prove the credentials work (see the
+  # check step below). They never create a release.
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/release-please.yml
+      - release-please-config.json
+      - .release-please-manifest.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-24.04
+    steps:
+      # The Factory GitHub App id and key live only in Doppler (project
+      # gha-release-please, config prd). This read-only service token is the only
+      # secret stored in the repository. Fetched values are masked in the log.
+      - name: Fetch GitHub App credentials from Doppler
+        id: doppler
+        uses: dopplerhq/secrets-fetch-action@b2b4eeeab4991d60546bcba16f46a189eda9e764 # v2.0.1
+        with:
+          doppler-token: ${{ secrets.DOPPLER_TOKEN_RELEASE }}
+      # Mints a one-hour installation token for this repository only, so release
+      # pull requests and tags start the normal checks. It is revoked when the job ends.
+      # issues: write is only for the "autorelease" labels release-please puts on its PRs.
+      - name: Mint a short-lived GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ steps.doppler.outputs.GITHUB_APP_CLIENT_ID }}
+          private-key: ${{ steps.doppler.outputs.GITHUB_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+      - name: Check the token can reach this repository (pull request runs only)
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/pulls?per_page=1" --silent
+          gh api "repos/${GITHUB_REPOSITORY}/contents/release-please-config.json?ref=${HEAD_SHA}" --silent
+          echo "App token works for ${GITHUB_REPOSITORY}"
+      - if: github.event_name != 'pull_request'
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
