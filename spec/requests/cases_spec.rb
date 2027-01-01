@@ -224,6 +224,19 @@ RSpec.describe 'Cases', type: :request do
       expect(response.body).to include('Unknown user')
     end
 
+    it 'names who added and who edited on their own rows', :versioning do
+      adder = create(:user, name: 'Sample Adder')
+      editor = create(:user, name: 'Sample Editor')
+      _case.versions.reload.first.update_columns(whodunnit: adder.id.to_s)
+      _case.update!(blurb: 'A later made-up blurb', summary: 'A later made-up edit')
+      _case.versions.reload.last.update_columns(whodunnit: editor.id.to_s)
+      get "/cases/#{_case.slug}/history"
+
+      rows = Nokogiri::HTML(response.body).css('.ebwiki-history li')
+      expect(rows.map { |row| row.css('p')[1].text.squish })
+        .to eq(['Edited by: Sample Editor', 'Added by: Sample Adder'])
+    end
+
     it 'does not call an edit the addition when the addition has no row' do
       _case.versions.create!(event: 'update', whodunnit: 'Guest')
       get "/cases/#{_case.slug}/history"
