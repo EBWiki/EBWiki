@@ -12,13 +12,9 @@ class VisitorDates
   WORDS = {
     'mdy' => { long: '%B %-d, %Y', clock: '%-l:%M %p', seconds: '%-l:%M:%S %p',
                stamp: '%A, %b %-d, %Y at %-l:%M %p' },
-    'dmy' => { long: '%-d %B %Y', clock: '%H:%M', seconds: '%H:%M:%S',
-               stamp: '%A, %-d %b %Y at %H:%M' },
-    'ymd' => { long: '%Y %B %-d', clock: '%H:%M', seconds: '%H:%M:%S',
-               stamp: '%A, %Y %b %-d at %H:%M' }
+    'dmy' => { long: '%-d %B %Y', clock: '%H:%M', seconds: '%H:%M:%S', stamp: '%A, %-d %b %Y at %H:%M' },
+    'ymd' => { long: '%Y %B %-d', clock: '%H:%M', seconds: '%H:%M:%S', stamp: '%A, %Y %b %-d at %H:%M' }
   }.freeze
-  # A language tag in the order BCP 47 allows: language, script, one region, variants,
-  # extensions and private use. Anything else, such as two regions, is not read.
   LANGUAGE_TAG = /\A
     (?<language>[a-z]{2,8})(?:-[a-z]{3}){0,3}
     (?:-(?<script>[a-z]{4}))?
@@ -27,18 +23,13 @@ class VisitorDates
     (?:-[a-wyz0-9](?:-[a-z0-9]{2,8})+)*
     (?:-x(?:-[a-z0-9]{1,8})+)?
   \z/ix
-  # A language weight from 0 to 1, as HTTP defines it.
   QUALITY = /\Aq=(0(\.\d{0,3})?|1(\.0{0,3})?)\z/i
-  # Two numbers and a year. Ruby would always read these day first.
   NUMERIC_DATE = %r{\A(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\z}
-  # The only other shapes read: year-month-day, or a date with the month in words.
   ISO_DATE = /\A\d{4}-\d{1,2}-\d{1,2}\z/
   WRITTEN_DATE = /\A(\d{1,2} )?[a-z]{3,}\.? (\d{1,2},? )?\d{4}\z/i
 
   attr_reader :order, :long_order
 
-  # The site's readers are mostly in the United States, so a request that names
-  # no language gets month first.
   def self.from_header(accept_language)
     full_tag = preferred_tag(accept_language).to_s
     tag = LANGUAGE_TAG.match(full_tag)
@@ -51,14 +42,12 @@ class VisitorDates
         LocaleDateOrder.long(language, script, region))
   end
 
-  # The well formed language tag with the highest weight; the first one wins a tie.
   def self.preferred_tag(accept_language)
     weighted = accept_language.to_s.split(',').filter_map { |entry| weighted_tag(entry) }
     weighted.each_with_index.min_by { |(_tag, weight), index| [-weight, index] }&.dig(0, 0)
   end
 
   def self.weighted_tag(entry)
-    # Empty parts are kept, so a stray semicolon makes the entry malformed.
     tag, *params = entry.split(';', -1).map(&:strip)
     return unless LANGUAGE_TAG.match?(tag.to_s)
 
@@ -66,7 +55,6 @@ class VisitorDates
     [tag, weight] if weight&.positive?
   end
 
-  # 1 when nothing follows the tag, and nil unless what follows is one good weight.
   def self.weight_of(params)
     return 1.0 if params.empty?
 
@@ -80,7 +68,6 @@ class VisitorDates
     @long_order = long_order
   end
 
-  # The same visitor reading a form that was shown in this numeric order.
   def typed_in(form_order)
     NUMBERS.key?(form_order) ? self.class.new(form_order, long_order) : self
   end
@@ -109,9 +96,6 @@ class VisitorDates
     numbers(:picker)
   end
 
-  # Turns a typed numeric date into a Date using this order, or nil when it is
-  # not a real date. Year-month-day text and dates with the month in words go to
-  # Rails as typed. Anything else is nil, because Rails would read it day first.
   def parse(text)
     typed = text.to_s.strip
     match = NUMERIC_DATE.match(typed)
@@ -125,8 +109,6 @@ class VisitorDates
 
   private
 
-  # A year-first form takes no date with the year last, since nothing says which
-  # number is the month.
   def numeric_date(match)
     return if order == 'ymd' || match[3].length != 4
 
