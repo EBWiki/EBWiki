@@ -3,6 +3,7 @@
 require_relative 'staging_user_scrub/report'
 require_relative 'staging_user_scrub/table_scrub'
 require_relative 'staging_user_scrub/target_guard'
+require_relative 'staging_user_scrub/profile'
 
 # Removes personal data from every user row after a copy of real data has been
 # restored onto staging. Case data is not touched.
@@ -10,6 +11,7 @@ require_relative 'staging_user_scrub/target_guard'
 # Each email becomes user-<id>@example.invalid, so it stays unique and can never
 # receive mail. The password hash is blanked, which Devise treats as a password
 # that never matches. Reset and confirmation tokens and sign-in IPs are cleared.
+# Account names, profile links and profile fields are replaced (see Profile).
 # Visitor and edit-history IPs and private message text in other tables are
 # overwritten too (see OTHER_TABLES).
 class StagingUserScrub
@@ -23,7 +25,8 @@ class StagingUserScrub
     "email = #{SCRUBBED_EMAIL}, encrypted_password = '', " \
     'reset_password_token = NULL, reset_password_sent_at = NULL, ' \
     'remember_created_at = NULL, confirmation_token = NULL, ' \
-    'current_sign_in_ip = NULL, last_sign_in_ip = NULL'.freeze
+    'current_sign_in_ip = NULL, last_sign_in_ip = NULL, ' \
+    "#{Profile::ASSIGNMENTS}".freeze
 
   MESSAGE_SUBJECT = 'Message'
   MESSAGE_BODY = 'Message text removed on staging.'
@@ -35,7 +38,8 @@ class StagingUserScrub
     TableScrub.new(table: 'mailboxer_notifications', label: 'message texts',
                    values: { subject: MESSAGE_SUBJECT, body: MESSAGE_BODY }),
     TableScrub.new(table: 'mailboxer_conversations', label: 'conversation subjects',
-                   values: { subject: CONVERSATION_SUBJECT })
+                   values: { subject: CONVERSATION_SUBJECT }),
+    *Profile::TABLES
   ].freeze
 
   class RefusedError < StandardError; end
@@ -56,9 +60,9 @@ class StagingUserScrub
     @other_tables = other_tables
   end
 
-  # Emails go through a temporary address unique to this run first. Otherwise a
-  # row still holding another user's final address would trip the unique email
-  # index and stop the scrub.
+  # Emails and profile links go through temporary values unique to this run
+  # first. Otherwise a row still holding another user's final value would trip a
+  # unique index and stop the scrub.
   def call
     refuse_outside_allowed_environments
 
@@ -83,14 +87,17 @@ class StagingUserScrub
     Report.new(users: @users.count, real_emails: real_emails, usable_passwords: usable_passwords,
                open_tokens: open_tokens, sign_in_ips: sign_in_ips,
                stored_times: any_present(:remember_created_at, :reset_password_sent_at),
+               account_names: Profile.names_left(@users),
+               profile_links: Profile.slugs_left(@users),
+               filled_profiles: Profile.filled_in(@users),
                other_records: @other_tables.to_h { |table| [table.label, table.leftover] })
   end
 
   private
 
   def scrub_all
-    temporary_email = "'scrub-#{SecureRandom.hex(8)}-' || id || '@#{EMAIL_DOMAIN}'"
-    update_users("email = #{temporary_email}")
+    temporary = "'scrub-#{SecureRandom.hex(8)}-' || id"
+    update_users("email = #{temporary} || '@#{EMAIL_DOMAIN}', slug = #{temporary}")
     update_users(SCRUBBED_COLUMNS)
     @other_tables.each(&:call)
   end

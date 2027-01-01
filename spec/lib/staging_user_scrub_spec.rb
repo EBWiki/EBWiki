@@ -123,11 +123,8 @@ RSpec.describe StagingUserScrub do
       expect(user.last_sign_in_ip).to be_nil
     end
 
-    it 'keeps public profile fields and the user count' do
-      name = user.name
-
+    it 'keeps every user row' do
       expect { described_class.new.call }.not_to change(User, :count)
-      expect(user.reload.name).to eq(name)
     end
 
     it 'returns a clean report' do
@@ -210,8 +207,10 @@ RSpec.describe StagingUserScrub do
         'users: 2, real emails: 2, usable password hashes: 2, ' \
         'open reset or confirmation tokens: 1, stored sign-in IPs: 1, ' \
         'remember-me or reset-request times: 1, ' \
+        'account names not replaced: 2, profile links not replaced: 2, ' \
+        'users with profile fields: 0, ' \
         'visitor IPs, user agents, cities and regions: 0, edit-history IPs: 0, message texts: 0, ' \
-        'conversation subjects: 0'
+        'conversation subjects: 0, earlier profile links: 0, rollout author names: 0'
       )
     end
   end
@@ -268,7 +267,8 @@ RSpec.describe StagingUserScrub do
     it 'counts what is left in each table, and nothing after the scrub' do
       expect(described_class.new.report.other_records).to eq(
         'visitor IPs, user agents, cities and regions' => 1, 'edit-history IPs' => 1,
-        'message texts' => 1, 'conversation subjects' => 1
+        'message texts' => 1, 'conversation subjects' => 1,
+        'earlier profile links' => 0, 'rollout author names' => 0
       )
 
       report = described_class.new.call

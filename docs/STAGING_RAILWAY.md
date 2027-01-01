@@ -131,11 +131,16 @@ bundle exec rails staging:scrub_users
 
 It rewrites every user email to `user-<id>@example.invalid`, blanks every
 password hash (no existing password signs in), and clears reset and
-confirmation tokens, remember-me times and sign-in IPs. Outside the users
+confirmation tokens, remember-me times and sign-in IPs. It also replaces every
+account name with `Member <id>` and every profile link name with `member-<id>`,
+and clears the profile fields (storytime name, description, city, state,
+location and social links). Outside the users
 table it clears visitor IPs, user agents, cities and regions (`visits`) and edit-history IPs
 (`versions`), and replaces private message subjects and text
 (`mailboxer_notifications`, `mailboxer_conversations`) with placeholder text.
-No rows are deleted. Case data and public profile fields stay as they are. The task refuses to run unless `RAILS_ENV` is
+It replaces any earlier profile links kept in `friendly_id_slugs` and the author
+names in `rollout_histories`.
+No rows are deleted. Case data stays as it is. The task refuses to run unless `RAILS_ENV` is
 `staging` or `test`, prints one line of counts, and exits non-zero if any
 of the fields it checks still holds a value that should have been cleared or
 replaced.

@@ -4,14 +4,16 @@ class StagingUserScrub
   # Overwrites personal columns of one table outside users, in place, and only
   # in rows that still hold something to clear. Rows are never deleted. A table
   # that doesn't exist in this database is skipped, so legacy tables (such as
-  # Ahoy's visits) can be listed safely.
+  # Ahoy's visits) can be listed safely. `only` limits the scrub to matching
+  # rows, and a value may be SQL (Arel.sql) to give each row its own replacement.
   class TableScrub
     attr_reader :label
 
-    def initialize(table:, label:, values:)
+    def initialize(table:, label:, values:, only: {})
       @table = table
       @label = label
       @values = values.freeze
+      @only = only.freeze
     end
 
     # Checks the real Rails environment itself, so a direct call outside the
@@ -22,13 +24,13 @@ class StagingUserScrub
       return unless model.table_exists?
 
       # rubocop:disable-next Rails/SkipsModelValidations -- these tables have no models or callbacks
-      model.where(leftover_condition).update_all(@values)
+      leftover_rows.update_all(@values)
     end
 
     def leftover
       return 0 unless model.table_exists?
 
-      model.where(leftover_condition).count
+      leftover_rows.count
     end
 
     private
@@ -43,6 +45,10 @@ class StagingUserScrub
 
     def verify_staging_database
       StagingUserScrub.verify_staging_database!(connection: model.connection)
+    end
+
+    def leftover_rows
+      model.where(@only).where(leftover_condition)
     end
 
     def leftover_condition

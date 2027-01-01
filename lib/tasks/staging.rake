@@ -3,7 +3,8 @@
 require 'staging_user_scrub'
 
 namespace :staging do
-  desc 'Replace user emails, password hashes, tokens and sign-in IPs (staging and test only)'
+  desc 'Replace user emails, names and profile fields; clear passwords, tokens and IPs ' \
+       '(staging and test only)'
   task scrub_users: :environment do
     report = StagingUserScrub.new.call
     puts report.summary
