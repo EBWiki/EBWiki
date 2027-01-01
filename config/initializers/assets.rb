@@ -7,8 +7,8 @@ Rails.application.config.assets.version = '1.0'
 
 # Add additional assets to the asset load path.
 # Rails.application.config.assets.paths << Emoji.images_path
-# Add Yarn node_modules folder to the asset load path.
-Rails.application.config.assets.paths << Rails.root.join('node_modules')
+# Leave node_modules off this path. Propshaft takes the first match, so the npm
+# copy of ckeditor/config.js would replace the ckeditor gem's editor settings.
 
 # Precompile additional assets.
 # application.js, application.css, and all non-JS/CSS in the app/assets
