@@ -1,42 +1,45 @@
 /* Same values as tokens.scss. Edit both together with brand/ebwiki/palette.json. */
 /* Atlas design tokens (GKT-1979). Colour names and hex values match brand/ebwiki/palette.json.
-   The --atlas-* roles come from the Atlas direction of December 10, 2026. Do not rename them.
+   Values follow the Atlas blue specification sheet (ebwiki-lf-atlas.grandkru.com/design/spec).
    Focus offset, page title size and page title tracking follow the newer Atlas parity design. */
 :root {
   /* Surface */
-  --atlas-bg: #FAFBFC;
+  --atlas-bg: #F7F9FC;
   --atlas-paper: #FFFFFF;
-  --atlas-mist: #F2F5F8;
-  --atlas-line: #E8ECF1; /* rules only, never a control border */
+  --atlas-mist: #EEF3F9;
+  --atlas-line: #D6DFEA; /* rules only, never a control border */
 
   /* Text */
-  --atlas-ink: #1F2630;
-  --atlas-ink-2: #5E6875;
-  --atlas-link: #1F2630; /* links are ink and underlined, not blue */
+  --atlas-ink: #141D2B;
+  --atlas-ink-2: #4A586B;
+  --atlas-link: #2B5694;
 
-  /* One job each */
-  --atlas-blue: #3B5F99; /* outcomes and data only */
-  --atlas-ember: #C2410C; /* the open outcome */
+  /* Interactive blue */
+  --atlas-blue: #234B82;
+  --atlas-blue-hover: #1A3A66;
+  --atlas-blue-soft: #EAF1FA;
+  --atlas-blue-border: #BDD0E8;
+  --atlas-ember: #C2410C;
 
-  /* Outcome set: colour plus shape plus a written label, always */
+  /* Map legend outcomes: colour plus shape plus a written label, always */
   --atlas-outcome-convicted: #2F4E80;
   --atlas-outcome-federal: #5B7DB3;
   --atlas-outcome-charged: #7690BB;
   --atlas-outcome-none: #FFFFFF;
-  --atlas-outcome-none-border: #1F2630;
+  --atlas-outcome-none-border: #141D2B;
   --atlas-outcome-open: #C2410C;
 
   /* Map density ramp, decorative only */
-  --atlas-dot-0: #F0F3F7;
+  --atlas-dot-0: #EEF3F9;
   --atlas-dot-1: #E4E9F0;
   --atlas-dot-2: #D5DEE9;
-  --atlas-dot-3: #C1CFE1;
-  --atlas-dot-4: #A8BCD8;
+  --atlas-dot-3: #BDD0E8;
+  --atlas-dot-4: #8FA8CA;
 
   /* Focus: same ring on every surface */
-  --atlas-focus: #1F2630;
+  --atlas-focus: #234B82;
   --atlas-focus-width: 2px;
-  --atlas-focus-offset: 3px;
+  --atlas-focus-offset: 2px;
 
   /* Type: Public Sans only, italic for emphasis */
   --atlas-font: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -90,25 +93,30 @@
   --atlas-radius: 6px;
 
   /* Colour names used by the stylesheets */
-  --color-bg: #FAFBFC;
-  --color-atlas-chrome: #FAFBFC; /* header and footer, same value as --color-bg */
-  --color-paper: #FFFFFF;
-  --color-surface: #F2F5F8;
-  --color-text: #1F2630;
-  --color-text-muted: #5E6875;
-  --color-rule: #E8ECF1;
+  --color-bg: var(--atlas-bg);
+  --color-atlas-chrome: var(--atlas-bg);
+  --color-paper: var(--atlas-paper);
+  --color-surface: var(--atlas-mist);
+  --color-blue-soft: var(--atlas-blue-soft);
+  --color-text: var(--atlas-ink);
+  --color-text-secondary: var(--atlas-ink-2);
+  --color-text-muted: #59677A;
+  --color-rule: var(--atlas-line);
+  --color-blue-border: var(--atlas-blue-border);
   --color-map-land: #E4E9F0;
-  --color-border: #8792A0;
-  --color-action: #1F2630;
-  --color-link: #1F2630;
-  --color-focus: #1F2630;
-  --color-outcome-convicted: #2F4E80;
-  --color-outcome-federal: #5B7DB3;
-  --color-outcome-charged: #7690BB;
-  --color-outcome-open: #C2410C;
-  --color-error: #1F2630; /* words and a mark, never red */
-  --color-success: #1F2630;
-  --color-warning-surface: #F2F5F8;
+  --color-border: #6E8199;
+  --color-action: var(--atlas-blue);
+  --color-action-hover: var(--atlas-blue-hover);
+  --color-link: var(--atlas-link);
+  --color-focus: var(--atlas-focus);
+  --color-outcome-convicted: var(--atlas-outcome-convicted);
+  --color-outcome-federal: var(--atlas-outcome-federal);
+  --color-outcome-charged: var(--atlas-outcome-charged);
+  --color-outcome-open: var(--atlas-outcome-open);
+  --color-error: #9B1C1C;
+  --color-error-surface: #FDF2F2;
+  --color-success: var(--atlas-ink);
+  --color-warning-surface: var(--atlas-mist);
 
   /* Type roles used by the stylesheets */
   --type-finding-family: var(--atlas-font);
