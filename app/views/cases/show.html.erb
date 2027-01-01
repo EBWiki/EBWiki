@@ -15,9 +15,15 @@
         <% end %>
       <% else %>
         <% subject_name = @subjects.first&.name %>
-        <div class="ebwiki-case__no-photo" role="img" aria-label="<%= case_no_photo_label(subject_name) %>">
-          <%= subject_name.to_s.split.first(2).map { |word| word[0] }.join.upcase %>
-        </div>
+        <figure class="ebwiki-case__no-photo-figure">
+          <div class="ebwiki-case__no-photo" role="img" aria-label="<%= case_no_photo_label(subject_name) %>">
+            <%= subject_name.to_s.split.first(2).map { |word| word[0] }.join.upcase %>
+          </div>
+          <figcaption class="ebwiki-case__no-photo-caption">
+            <strong>No photograph on file</strong>
+            <span>We only publish portraits shared by family or verified public sources.</span>
+          </figcaption>
+        </figure>
       <% end %>
     </div>
 
@@ -30,7 +36,12 @@
         <% if !current_user || !current_user.following?(@this_case) %>
           <% popover = { controller: 'popover', toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
           <% popover[:title] = 'Login to Follow this case!' unless current_user %>
-          <%= button_to 'Follow This Case', follows_case_path(@this_case), class: 'btn btn-main-action', data: popover %>
+          <%= button_to 'Follow this case', follows_case_path(@this_case), class: 'btn btn-main-action', data: popover %>
+        <% end %>
+        <% if @this_case.followers.present? %>
+          <%= link_to "#{@this_case.followers.size} #{'person'.pluralize(@this_case.followers.size)} tracking",
+                      cases_followers_path(@this_case),
+                      class: 'ebwiki-case__action' %>
         <% end %>
       </div>
       <p class="ebwiki-case__editors">
@@ -48,35 +59,45 @@
   </header>
 
   <section class="ebwiki-case__facts-block" aria-labelledby="case-key-facts-heading">
-    <h2 id="case-key-facts-heading" class="ebwiki-case__facts-heading">Key facts</h2>
-    <dl class="ebwiki-case__facts">
-      <div>
-        <dt>Date</dt>
-        <dd>
-          <% if @this_case.date.present? %>
-            <time datetime="<%= @this_case.date.iso8601 %>"><%= visitor_dates.long(@this_case.date) %></time>
-          <% else %>
-            Not yet known
-          <% end %>
-        </dd>
+    <div class="ebwiki-case__facts-card">
+      <div class="ebwiki-case__facts-banner">
+        <h2 id="case-key-facts-heading" class="ebwiki-case__facts-heading">Key facts</h2>
+        <p class="ebwiki-case__facts-updated">
+          Last updated
+          <time datetime="<%= @this_case.updated_at.iso8601 %>"><%= visitor_dates.long(@this_case.updated_at.to_date) %></time>
+        </p>
       </div>
-      <div>
-        <dt>Location</dt>
-        <dd><%= @this_case.city %>, <%= @this_case.state.name %></dd>
-      </div>
-      <% if @this_case.agencies.present? %>
+      <dl class="ebwiki-case__facts">
+        <div>
+          <dt>Date</dt>
+          <dd>
+            <% if @this_case.date.present? %>
+              <time datetime="<%= @this_case.date.iso8601 %>"><%= visitor_dates.long(@this_case.date) %></time>
+            <% else %>
+              Not yet known
+            <% end %>
+          </dd>
+        </div>
+        <div>
+          <dt>Location</dt>
+          <dd><%= @this_case.city %>, <%= @this_case.state.name %></dd>
+        </div>
         <div>
           <dt>Agencies</dt>
-          <% @this_case.agencies.each do |agency| %>
-            <dd><%= link_to agency.name, agency_path(agency), class: 'ebwiki-case__agency' %></dd>
+          <% if @this_case.agencies.present? %>
+            <% @this_case.agencies.each do |agency| %>
+              <dd><%= link_to agency.name, agency_path(agency), class: 'ebwiki-case__agency' %></dd>
+            <% end %>
+          <% else %>
+            <dd>Not yet recorded</dd>
           <% end %>
         </div>
-      <% end %>
-      <div>
-        <dt>Cause of death</dt>
-        <dd><%= @this_case.cause_of_death ? t("case.cause_of_death.#{@this_case.cause_of_death}") : "Not Yet Known" %></dd>
-      </div>
-    </dl>
+        <div>
+          <dt>Cause of death</dt>
+          <dd><%= @this_case.cause_of_death ? t("case.cause_of_death.#{@this_case.cause_of_death}") : 'Not yet known' %></dd>
+        </div>
+      </dl>
+    </div>
   </section>
 
   <% pin = case_location_pin(@this_case) %>
