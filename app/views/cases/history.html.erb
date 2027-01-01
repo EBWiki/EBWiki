@@ -15,7 +15,7 @@
           <div>
             <p>Date: <%= l(version.created_at, format: "%-d.%m.%Y %H:%M:%S %Z") %></p>
             <p>
-              <% if i == @case_history.size - 1 %>
+              <% if version.event == 'create' %>
                 Added by:
               <% else %>
                 Edited by:

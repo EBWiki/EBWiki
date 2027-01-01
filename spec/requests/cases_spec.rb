@@ -224,6 +224,13 @@ RSpec.describe 'Cases', type: :request do
       expect(response.body).to include('Unknown user')
     end
 
+    it 'does not call an edit the addition when the addition has no row' do
+      _case.versions.create!(event: 'update', whodunnit: 'Guest')
+      get "/cases/#{_case.slug}/history"
+
+      expect(response.body.scan(/(Added|Edited) by:/).flatten).to eq(%w[Edited])
+    end
+
     it 'offers a visitor one way to follow the case' do
       get "/cases/#{_case.slug}"
 
