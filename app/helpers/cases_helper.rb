@@ -16,6 +16,10 @@ module CasesHelper
     "#{name}, no photograph on file"
   end
 
+  def case_subject_initials(subject_name)
+    subject_name.to_s.split.first(2).filter_map { |word| word[0] }.join.upcase
+  end
+
   # Shown only when a resource link changed or failed a check. Healthy links carry no badge.
   def case_resource_link_badge(link)
     CaseResourceLinks.badge_for(link)

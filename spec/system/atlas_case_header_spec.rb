@@ -24,9 +24,20 @@ RSpec.describe 'Case page header', type: :system do
   end
 
   let(:state) { create(:state_ny) }
+  let(:portrait) { 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg' }
+
   let(:this_case) do
     record = create(:case, city: 'Albany', state: state, date: Date.new(2020, 3, 4),
                            latitude: 42.6526, longitude: -73.7562)
+    record.subjects.create!(name: 'Sample Person', age: 30,
+                            gender: create(:gender), ethnicity: create(:ethnicity))
+    record
+  end
+
+  let(:case_with_portrait) do
+    record = create(:case, city: 'Albany', state: state, date: Date.new(2020, 3, 4),
+                           latitude: 42.6526, longitude: -73.7562,
+                           default_avatar_url: portrait)
     record.subjects.create!(name: 'Sample Person', age: 30,
                             gender: create(:gender), ethnicity: create(:ethnicity))
     record
@@ -46,17 +57,23 @@ RSpec.describe 'Case page header', type: :system do
         const editors = document.querySelector('.ebwiki-case__editors');
         const name = document.querySelector('.ebwiki-case-name');
         const copyButton = document.querySelector('.ebwiki-case__copy-link');
+        const copyLabel = document.querySelector('[data-copy-link-target="label"]');
         const tumblr = document.querySelector('.ssb-tumblr');
+        const noPhoto = document.querySelector('.ebwiki-case__no-photo');
         const portraitBox = portrait.getBoundingClientRect();
         const nameBox = name.getBoundingClientRect();
+        const noPhotoBox = noPhoto ? noPhoto.getBoundingClientRect() : null;
         return {
           headingFollowedByPortrait: heading.nextElementSibling === portrait,
           shareBeforeEditors: share.compareDocumentPosition(editors) & Node.DOCUMENT_POSITION_FOLLOWING,
           editorsBeforePortrait: editors.compareDocumentPosition(portrait) & Node.DOCUMENT_POSITION_FOLLOWING,
           portraitRightOfName: portraitBox.left > nameBox.left + 40,
+          portraitWidth: portraitBox.width,
+          noPhotoWidth: noPhotoBox ? noPhotoBox.width : null,
+          noPhotoHeight: noPhotoBox ? noPhotoBox.height : null,
           copyButtonHeight: copyButton.getBoundingClientRect().height,
           hasTumblr: Boolean(tumblr),
-          hasCopyLabel: copyButton && copyButton.textContent.trim() === 'Copy link',
+          hasCopyLabel: copyLabel && copyLabel.textContent.trim() === 'Copy link',
           shareHasAriaLive: Boolean(share.querySelector('[aria-live]'))
         };
       })()
@@ -81,6 +98,11 @@ RSpec.describe 'Case page header', type: :system do
 
       if desktop
         expect(order['portraitRightOfName']).to be(true)
+        expect(order['portraitWidth']).to be_within(6).of(240)
+      else
+        expect(order['noPhotoWidth']).to be >= order['portraitWidth'] - 4
+        expect(order['noPhotoHeight']).to be <= 96
+        expect(order['noPhotoHeight']).to be >= 56
       end
     end
   end
@@ -89,6 +111,41 @@ RSpec.describe 'Case page header', type: :system do
                                                          desktop: false
   include_examples 'case header matches the Atlas spec', width: 1280, height: 900, mobile: false,
                                                          desktop: true
+
+  it 'shows a visible "Link copied" label and keeps the aria-live announcement' do
+    set_viewport(width: 1280, height: 900, mobile: false)
+    visit case_path(this_case)
+    expect(page).to have_css('#case-location-map[data-case-map-state="ready"]', wait: 20)
+
+    page.driver.browser.execute_cdp(
+      'Browser.setPermission',
+      permission: { name: 'clipboard-write' },
+      setting: 'granted',
+      origin: page.current_url.split('/cases').first
+    )
+
+    find('.ebwiki-case__copy-link').click
+    expect(page).to have_css('[data-copy-link-target="label"]', text: 'Link copied', wait: 2)
+    expect(page).to have_css('[data-copy-link-target="status"]', text: 'Link copied', visible: :all)
+
+    expect(page).to have_css('[data-copy-link-target="label"]', text: 'Copy link', wait: 5)
+  end
+
+  it 'falls back to the no-photo frame when the portrait fails to load' do
+    set_viewport(width: 1280, height: 900, mobile: false)
+    visit case_path(case_with_portrait)
+    expect(page).to have_css('#case-location-map[data-case-map-state="ready"]', wait: 20)
+    expect(page).to have_css('.ebwiki-case__portrait-photo')
+
+    page.execute_script(<<~JS)
+      document.querySelector('.ebwiki-case__portrait-photo')
+        .dispatchEvent(new Event('error'));
+    JS
+
+    expect(page).to have_css('.ebwiki-case__portrait-stack--fallback')
+    expect(page).to have_content('No photograph on file')
+    expect(page).not_to have_css('.ebwiki-case__portrait-photo', visible: :visible)
+  end
 
   after do
     page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')

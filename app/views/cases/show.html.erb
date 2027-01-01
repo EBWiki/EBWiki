@@ -28,7 +28,7 @@
         <span>Share</span>
         <%= social_share_button_tag("Take a look at what I just found on EBWiki:") %>
         <button type="button" class="ebwiki-case__copy-link" data-action="copy-link#copy">
-          Copy link
+          <span data-copy-link-target="label">Copy link</span>
         </button>
         <span class="visually-hidden" aria-live="polite" data-copy-link-target="status"></span>
       </div>
@@ -42,22 +42,19 @@
     </div>
 
     <div class="ebwiki-case__portrait">
+      <% subject_name = @subjects.first&.name %>
       <% if (portrait = case_portrait_url(@this_case)) %>
-        <%= image_tag(portrait, :class => "img-responsive articleImage") %>
+        <figure class="ebwiki-case__portrait-stack">
+          <%= render 'no_photo_figure', subject_name: subject_name %>
+          <%= image_tag(portrait, alt: '', class: 'ebwiki-case__portrait-photo img-responsive articleImage') %>
+        </figure>
         <% if (credit = case_portrait_attribution(@this_case)) %>
-          <%= render 'portrait_credit', credit: credit %>
+          <div class="ebwiki-case__portrait-credit">
+            <%= render 'portrait_credit', credit: credit %>
+          </div>
         <% end %>
       <% else %>
-        <% subject_name = @subjects.first&.name %>
-        <figure class="ebwiki-case__no-photo-figure">
-          <div class="ebwiki-case__no-photo" role="img" aria-label="<%= case_no_photo_label(subject_name) %>">
-            <%= subject_name.to_s.split.first(2).map { |word| word[0] }.join.upcase %>
-          </div>
-          <figcaption class="ebwiki-case__no-photo-caption">
-            <strong>No photograph on file</strong>
-            <span>We only publish portraits shared by family or verified public sources.</span>
-          </figcaption>
-        </figure>
+        <%= render 'no_photo_figure', subject_name: subject_name %>
       <% end %>
     </div>
   </header>

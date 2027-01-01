@@ -10,7 +10,7 @@
 
   @media (min-width: 768px) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 200px;
+    grid-template-columns: minmax(0, 1fr) 240px;
     gap: var(--atlas-gutter);
     // The photograph sits in the second column, level with the name.
     align-items: start;
@@ -18,7 +18,7 @@
 }
 
 .ebwiki-case__portrait {
-  max-width: 200px;
+  max-width: 240px;
 
   .articleImage {
     width: 100%;
@@ -26,9 +26,41 @@
     border-radius: var(--atlas-radius);
   }
 
+  .ebwiki-case__portrait-credit,
   .portrait-credit {
     margin: var(--atlas-space-2) 0 0;
     color: var(--color-text-muted);
+  }
+
+  &:has(.ebwiki-case__portrait-stack--fallback) .ebwiki-case__portrait-credit {
+    display: none;
+  }
+}
+
+.ebwiki-case__portrait-stack {
+  margin: 0;
+
+  .ebwiki-case__portrait-photo {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    margin: 0;
+    border-radius: var(--atlas-radius);
+  }
+
+  .ebwiki-case__no-photo-figure {
+    display: none;
+  }
+
+  &.ebwiki-case__portrait-stack--fallback {
+    .ebwiki-case__portrait-photo {
+      display: none;
+    }
+
+    .ebwiki-case__no-photo-figure {
+      display: block;
+    }
   }
 }
 
@@ -37,14 +69,21 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 120px;
-  height: 150px;
+  width: 100%;
+  max-width: 240px;
+  height: 72px;
   border: 1px solid var(--color-blue-border);
   border-radius: var(--atlas-radius);
   background: var(--color-surface);
   color: var(--color-action);
-  font-size: 40px;
+  font-size: 32px;
   font-weight: var(--atlas-weight-light);
+
+  @media (min-width: 768px) {
+    width: 240px;
+    height: 300px;
+    font-size: 40px;
+  }
 }
 
 .ebwiki-case-name {
@@ -105,7 +144,7 @@
   display: grid;
   gap: var(--atlas-space-2);
   margin-top: var(--atlas-space-3);
-  max-width: 200px;
+  max-width: 240px;
   color: var(--color-text-muted);
   font-size: var(--type-meta-size);
   line-height: var(--type-meta-leading);
