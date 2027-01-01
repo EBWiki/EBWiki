@@ -144,8 +144,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     capture('case') { open_page("/cases/#{main_case.slug}", ready: case_map_ready) }
     capture('map') { open_page('/maps', ready: '#map-container[data-case-map-state="ready"]') }
     capture('globe') do
-      open_page('/maps/globe',
-                ready: '#globe-viewport[data-case-count], #globe-no-webgl:not([hidden])')
+      open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
     end
     capture_paths(
       'case-history' => "/cases/#{main_case.slug}/history",
