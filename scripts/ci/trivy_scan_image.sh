@@ -11,37 +11,37 @@ export PATH="${HOME}/.local/bin:${PATH}"
 
 "${ROOT}/scripts/ci/install_trivy.sh"
 
-IGNORE_IDS="$(
-  python3 - "${ROOT}/.trivyignore.yaml" <<'PY'
+GENERATED_IGNORE="$(mktemp)"
+trap 'rm -f "${GENERATED_IGNORE}"' EXIT
+python3 - "${ROOT}/.trivyignore.yaml" "${GENERATED_IGNORE}" <<'PY'
+import re
 import sys
 from pathlib import Path
 
-try:
-    import yaml  # type: ignore
-except ImportError:
-    yaml = None
-
-path = Path(sys.argv[1])
-text = path.read_text()
-ids: list[str] = []
-if yaml is not None:
-    data = yaml.safe_load(text) or {}
-    for row in data.get("vulnerabilities") or []:
-        if row.get("id"):
-            ids.append(str(row["id"]))
-else:
-    import re
-
-    ids = re.findall(r"^\s*-\s*id:\s*(\S+)\s*$", text, re.MULTILINE)
-
-print(",".join(ids))
+src = Path(sys.argv[1])
+dst = Path(sys.argv[2])
+text = src.read_text()
+blocks = re.split(r"\n\s*-\s*id:\s*", text)
+lines: list[str] = ["# Generated from .trivyignore.yaml; do not edit."]
+if len(blocks) > 1:
+    for block in blocks[1:]:
+        vuln_id, rest = block.split("\n", 1)
+        vuln_id = vuln_id.strip()
+        statement = ""
+        expiry = ""
+        for row in rest.splitlines():
+            row = row.strip()
+            if row.startswith("statement:"):
+                statement = row.split(":", 1)[1].strip()
+            elif row.startswith("expired_at:"):
+                expiry = row.split(":", 1)[1].strip()[:10]
+        comment_parts = [p for p in (f"exp:{expiry}" if expiry else "", statement) if p]
+        if comment_parts:
+            lines.append(f"{vuln_id} # {'; '.join(comment_parts)}")
+        else:
+            lines.append(vuln_id)
+dst.write_text("\n".join(lines) + "\n")
 PY
-)"
-
-ignore_args=()
-if [ -n "${IGNORE_IDS}" ]; then
-  ignore_args=(--ignore-ids "${IGNORE_IDS}")
-fi
 
 echo "Scanning image (secrets)…"
 trivy image \
@@ -71,8 +71,7 @@ trivy image \
   --scanners vuln \
   --severity HIGH,CRITICAL \
   --ignore-unfixed \
-  "${ignore_args[@]}" \
-  --ignorefile "${ROOT}/.trivyignore.yaml" \
+  --ignorefile "${GENERATED_IGNORE}" \
   --exit-code 1 \
   --quiet \
   "${IMAGE_REF}"
@@ -82,7 +81,6 @@ trivy image \
   --config "${ROOT}/trivy.yaml" \
   --scanners vuln \
   --severity HIGH,CRITICAL,MEDIUM,LOW \
-  --ignorefile "${ROOT}/.trivyignore.yaml" \
   --format json \
   --output "${report_json}" \
   --exit-code 0 \
@@ -118,5 +116,5 @@ print(f"  high_or_critical_without_fix_version: {unfixed}")
 print(f"  high_or_critical_with_fix_version: {fixable_hi}")
 PY
 
-rm -f "${report_json}"
+rm -f "${report_json}" "${GENERATED_IGNORE}"
 echo "trivy_scan_image: OK"
