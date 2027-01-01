@@ -2,32 +2,37 @@
 <% content_for :meta_title, "#{@organization.name} on EBWiki" %>
 <% content_for :meta_description, "#{@organization.description}" %>
 <% content_for :meta_keywords, "#{@organization.name} police violence people color" %>
-<p id="notice"><%= notice %></p>
+<div class="ebwiki-directory">
+  <p id="notice"><%= notice %></p>
 
-<p>
-  <strong>Name:</strong>
-  <%= @organization.name %>
-</p>
+  <h1><%= @organization.name.presence || "Organization #{@organization.id}" %></h1>
 
-<p>
-  <strong>Description:</strong>
-  <%= @organization.description %>
-</p>
+  <p>
+    <strong>Description:</strong>
+    <%= @organization.description %>
+  </p>
 
-<p>
-  <strong>Website:</strong>
-  <%= @organization.website %>
-</p>
+  <p>
+    <strong>Website:</strong>
+    <%= @organization.website %>
+  </p>
 
-<p>
-  <strong>Telephone:</strong>
-  <%= @organization.telephone %>
-</p>
+  <p>
+    <strong>Telephone:</strong>
+    <%= @organization.telephone %>
+  </p>
 
-<p>
-  <strong>Avatar:</strong>
-  <%= @organization.avatar %>
-</p>
+  <% if @organization.avatar.present? %>
+    <p>
+      <strong>Avatar:</strong>
+      <%= @organization.avatar %>
+    </p>
+  <% end %>
 
-<%= link_to 'Edit', edit_organization_path(@organization) %> |
-<%= link_to 'Back', organizations_path %>
+  <div class="ebwiki-actions">
+    <% if user_signed_in? %>
+      <%= link_to 'Edit', edit_organization_path(@organization), class: 'btn btn-default' %>
+    <% end %>
+    <%= link_to 'Back', organizations_path, class: 'btn btn-default' %>
+  </div>
+</div>

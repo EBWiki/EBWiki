@@ -7,6 +7,16 @@ import { useOpeningView } from './openingView.js';
 import { awaitParallelBootStep, createCanUseViewer } from './viewerGuard.js';
 
 const CASE_LINK_ATTRS = 'target="_top" rel="noopener noreferrer"';
+const PAGE_COLOR = '#F7F9FC';
+const LAND_COLOR = '#E4E9F0';
+const PIN_FILL = 'rgba(106, 139, 187, 0.85)';
+// Dark enough to stand out from the pale land and sea at 3:1 or better.
+const PIN_RIM = '#3F5F8F';
+// The case details are drawn in the map library's own frame, which the page's styles do not reach.
+const INFO_TEXT_STYLE = 'color:#141D2B;font:14px/1.5 sans-serif';
+const INFO_LINK_STYLE = 'display:block;padding:12px 0;line-height:20px;color:#2B5694';
+// Pins and groups are drawn on a square this size, which is also the area a finger can press.
+const PIN_TARGET = 44;
 
 function readConfig() {
   const node = document.getElementById('globe-config');
@@ -76,12 +86,12 @@ function locationLabel(point) {
 }
 
 function caseOpenLink(url, label = 'Open case') {
-  return `<a href="${escapeHtml(url)}" ${CASE_LINK_ATTRS}>${escapeHtml(label)}</a>`;
+  return `<a href="${escapeHtml(url)}" ${CASE_LINK_ATTRS} style="${INFO_LINK_STYLE}">${escapeHtml(label)}</a>`;
 }
 
 function caseInfoDescription(point) {
   return `
-    <div class="globe-case-info">
+    <div class="globe-case-info" style="${INFO_TEXT_STYLE}">
       <strong>${escapeHtml(point.name)}</strong><br/>
       ${escapeHtml(formatDate(point.date))}<br/>
       ${escapeHtml(locationLabel(point))}<br/>
@@ -99,11 +109,53 @@ function clusterInfoDescription(entities) {
     })
     .join('');
   return `
-    <div class="globe-case-info">
+    <div class="globe-case-info" style="${INFO_TEXT_STYLE}">
       <p>${entities.length} cases at this location:</p>
       <ul>${items}</ul>
     </div>
   `;
+}
+
+// No sky, sun or atmosphere: a pale globe on the page's own background.
+function useLightLook(viewer) {
+  const { scene } = viewer;
+  scene.backgroundColor = Cesium.Color.fromCssColorString(PAGE_COLOR);
+  scene.globe.baseColor = Cesium.Color.fromCssColorString(LAND_COLOR);
+  scene.globe.showGroundAtmosphere = false;
+  scene.globe.enableLighting = false;
+  scene.fog.enabled = false;
+  if (scene.sun) scene.sun.show = false;
+  if (scene.moon) scene.moon.show = false;
+  scene.highDynamicRange = false;
+}
+
+// A disc in the middle of a press area that is all but clear, so the map still shows it.
+function pinImage(diameter, label = '') {
+  const canvas = document.createElement('canvas');
+  canvas.width = PIN_TARGET * 2;
+  canvas.height = PIN_TARGET * 2;
+  const context = canvas.getContext('2d');
+  context.scale(2, 2);
+  const middle = PIN_TARGET / 2;
+  const disc = (radius, fill) => {
+    context.beginPath();
+    context.arc(middle, middle, radius, 0, Math.PI * 2);
+    context.fillStyle = fill;
+    context.fill();
+  };
+  disc(middle, 'rgba(106, 139, 187, 0.02)');
+  disc(diameter / 2, PIN_FILL);
+  context.lineWidth = 2;
+  context.strokeStyle = PIN_RIM;
+  context.stroke();
+  if (label) {
+    context.fillStyle = '#141D2B';
+    context.font = '600 14px sans-serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText(label, middle, middle + 0.5);
+  }
+  return canvas.toDataURL();
 }
 
 async function addCaseEntities(viewer, cases) {
@@ -111,16 +163,16 @@ async function addCaseEntities(viewer, cases) {
   dataSource.clustering.enabled = true;
   dataSource.clustering.pixelRange = 50;
   dataSource.clustering.minimumClusterSize = 2;
+  const casePin = pinImage(14);
 
   for (const point of cases) {
     dataSource.entities.add({
       id: String(point.id),
       position: Cesium.Cartesian3.fromDegrees(point.lng, point.lat),
-      point: {
-        pixelSize: 12,
-        color: Cesium.Color.fromCssColorString('#F65732'),
-        outlineColor: Cesium.Color.WHITE,
-        outlineWidth: 2,
+      billboard: {
+        image: casePin,
+        width: PIN_TARGET,
+        height: PIN_TARGET,
         disableDepthTestDistance: Number.POSITIVE_INFINITY,
       },
       description: caseInfoDescription(point),
@@ -134,21 +186,15 @@ async function addCaseEntities(viewer, cases) {
   await viewer.dataSources.add(dataSource);
 
   dataSource.clustering.clusterEvent.addEventListener((clusteredEntities, cluster) => {
-    cluster.label.show = true;
-    cluster.label.text = String(clusteredEntities.length);
-    cluster.label.font = '14px sans-serif';
-    cluster.label.fillColor = Cesium.Color.WHITE;
-    cluster.label.outlineColor = Cesium.Color.BLACK;
-    cluster.label.outlineWidth = 2;
-    cluster.label.style = Cesium.LabelStyle.FILL_AND_OUTLINE;
-    cluster.label.verticalOrigin = Cesium.VerticalOrigin.CENTER;
-    cluster.label.horizontalOrigin = Cesium.HorizontalOrigin.CENTER;
-    cluster.billboard.show = false;
-    cluster.point.pixelSize = 28;
-    cluster.point.color = Cesium.Color.fromCssColorString('#F65732').withAlpha(0.9);
-    cluster.point.outlineColor = Cesium.Color.WHITE;
-    cluster.point.outlineWidth = 2;
-    cluster.point.disableDepthTestDistance = Number.POSITIVE_INFINITY;
+    cluster.label.show = false;
+    cluster.point.show = false;
+    cluster.billboard.show = true;
+    cluster.billboard.image = pinImage(36, String(clusteredEntities.length));
+    cluster.billboard.width = PIN_TARGET;
+    cluster.billboard.height = PIN_TARGET;
+    cluster.billboard.disableDepthTestDistance = Number.POSITIVE_INFINITY;
+    // A press on the group reports the cases in it.
+    cluster.billboard.id = cluster.label.id;
     cluster.properties = new Cesium.PropertyBag({
       ebwikiCluster: true,
       clusteredEntities,
@@ -160,6 +206,7 @@ async function addCaseEntities(viewer, cases) {
 }
 
 function clusteredEntitiesFromPick(picked) {
+  if (Array.isArray(picked?.id)) return picked.id;
   if (!picked?.id?.properties?.ebwikiCluster) return null;
   const members = picked.id.properties.clusteredEntities?.getValue();
   return Array.isArray(members) && members.length > 0 ? members : null;
@@ -207,12 +254,17 @@ async function bootGlobe() {
       baseLayerPicker: false,
       navigationHelpButton: false,
       fullscreenButton: true,
+      skyBox: false,
+      skyAtmosphere: false,
       infoBox: true,
       selectionIndicator: true,
       baseLayer: false,
       terrainProvider: new Cesium.EllipsoidTerrainProvider(),
     });
     viewerRef.current = viewer;
+    useLightLook(viewer);
+    // The map library's close button is a bare multiplication sign, which names nothing.
+    viewer.infoBox.container.querySelector('.cesium-infoBox-close')?.setAttribute('aria-label', 'Close');
 
     const casesPromise = loadCases(config.casesUrl);
     imageryPromise = applyKeylessImageryStack(viewer, canUseViewer);

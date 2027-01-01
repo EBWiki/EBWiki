@@ -10,11 +10,50 @@
 }
 
 .globe-viewport {
+  position: relative;
   width: 100%;
   max-width: 960px;
-  height: 720px;
+  height: 70vh;
+  min-height: 360px;
+  max-height: 720px;
   margin: auto;
-  border: 1px solid #ddd;
+  overflow: hidden;
+  border: 1px solid var(--color-rule);
+}
+
+// Cesium's own buttons are smaller than the 44 px touch target.
+.globe-viewport .cesium-viewer-toolbar .cesium-button,
+.globe-viewport .cesium-viewer-fullscreenContainer,
+.globe-viewport .cesium-viewer-fullscreenContainer .cesium-button {
+  width: 44px;
+  height: 44px;
+}
+
+// Cesium reserves 32 px for this menu, which pushes the larger button down and over the edge.
+.globe-viewport span.cesium-sceneModePicker-wrapper {
+  width: 44px;
+  height: 44px;
+  vertical-align: middle;
+}
+
+// The map credits wrap on a phone, so keep them clear of the full screen button, and off the bottom
+// edge so the padded credit link stays inside the globe. The map library writes its own values on the
+// element, hence the !important.
+.globe-viewport .cesium-viewer-bottom {
+  right: 68px !important;
+  bottom: var(--atlas-space-3) !important;
+}
+
+// Nothing may scroll inside the globe: a focused credit would push the buttons over its top edge.
+.globe-viewport .cesium-viewer {
+  overflow: clip;
+}
+
+// Opens the full list of map credits, so it is pressed like any other button. The map library
+// shows and hides the link itself, so the target grows by padding rather than by display.
+.globe-viewport .cesium-credit-expand-link {
+  padding-top: 17px;
+  padding-bottom: 17px;
 }
 
 .globe-attribution {

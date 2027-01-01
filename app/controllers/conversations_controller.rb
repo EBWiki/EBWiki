@@ -25,7 +25,7 @@ class ConversationsController < ApplicationController
   end
 
   def reply
-    return reject_reply('Reply cannot be blank.') if message_params[:body].blank?
+    return reject_reply('Enter a reply before sending.') if message_params[:body].blank?
 
     receipt = current_user.reply_to_conversation(conversation, message_params[:body])
     return reject_unsaved(receipt) unless receipt.persisted?

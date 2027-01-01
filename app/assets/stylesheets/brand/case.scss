@@ -1,37 +1,466 @@
+// Case page and its history, followers, comments and photo pages (GKT-1979).
+
+.ebwiki-case__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--atlas-space-5);
+  padding: var(--atlas-section-gap) 0 var(--atlas-space-6);
+  // A long city or photo credit has no break points of its own.
+  overflow-wrap: anywhere;
+
+  @media (min-width: 768px) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 200px;
+    gap: var(--atlas-gutter);
+    // The photograph sits in the second column, level with the name.
+    align-items: start;
+  }
+}
+
+.ebwiki-case__portrait {
+  max-width: 200px;
+
+  .articleImage {
+    width: 100%;
+    margin: 0;
+    border-radius: var(--atlas-radius);
+  }
+
+  .portrait-credit {
+    margin: var(--atlas-space-2) 0 0;
+    color: var(--color-text-muted);
+  }
+}
+
+.ebwiki-case__no-photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 120px;
+  height: 150px;
+  border: 1px solid var(--color-blue-border);
+  border-radius: var(--atlas-radius);
+  background: var(--color-surface);
+  color: var(--color-action);
+  font-size: 40px;
+  font-weight: var(--atlas-weight-light);
+}
+
 .ebwiki-case-name {
   font-family: var(--type-name-family);
   font-weight: var(--type-name-weight);
   font-size: var(--type-name-size);
   line-height: var(--type-name-leading);
+  letter-spacing: var(--atlas-name-tracking);
   color: var(--color-text);
-  margin: 0 0 0.5rem;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
 .ebwiki-case-meta {
+  margin: var(--atlas-space-4) 0 0;
   font-family: var(--type-lead-family);
   font-size: var(--type-lead-size);
+  line-height: var(--type-lead-leading);
   color: var(--color-text-muted);
 }
 
-.ebwiki-case-layout {
-  display: grid;
-  gap: 2rem;
-}
+.ebwiki-case__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--atlas-space-2) var(--atlas-space-5);
+  margin-top: var(--atlas-space-4);
 
-@media (min-width: 768px) {
-  .ebwiki-case-layout {
-    grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  form.case-btn,
+  form:has(.btn-main-action) {
+    margin: 0;
   }
 }
 
+.ebwiki-case__editors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--atlas-space-2) var(--atlas-space-5);
+  margin: var(--atlas-space-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--type-meta-size);
+}
+
+.ebwiki-case__editors-label {
+  font-weight: var(--atlas-weight-regular);
+}
+
+.ebwiki-case__editors form.case-btn {
+  margin: 0;
+}
+
+.ebwiki-case__no-photo-figure {
+  margin: 0;
+}
+
+.ebwiki-case__no-photo-caption {
+  display: grid;
+  gap: var(--atlas-space-2);
+  margin-top: var(--atlas-space-3);
+  max-width: 200px;
+  color: var(--color-text-muted);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-leading);
+
+  strong {
+    color: var(--color-text);
+    font-weight: var(--atlas-weight-regular);
+  }
+}
+
+.ebwiki-case__facts-block {
+  margin-top: var(--atlas-space-4);
+}
+
+.ebwiki-case__facts-card {
+  overflow: hidden;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--atlas-radius);
+  background: var(--color-paper);
+}
+
+.ebwiki-case__facts-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--atlas-space-2) var(--atlas-space-5);
+  padding: var(--atlas-space-3) var(--atlas-space-5);
+  border-bottom: 1px solid var(--color-blue-border);
+  background: var(--color-blue-soft);
+}
+
+.ebwiki-case__facts-heading {
+  margin: 0;
+  font-family: var(--type-body-family);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-action);
+}
+
+.ebwiki-case__facts-updated {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--type-meta-size);
+}
+
+button.case-btn,
+.ebwiki-case__action {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--atlas-tap);
+  min-height: var(--atlas-tap);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font-family: var(--type-button-family);
+  font-weight: var(--type-button-weight);
+  font-size: var(--type-button-size);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+// The share links read as words, like the other actions.
+.ebwiki-case__share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--atlas-space-5);
+  color: var(--color-text-muted);
+
+  .social-share-button {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--atlas-space-5);
+  }
+
+  .social-share-button .ssb-icon {
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    min-width: var(--atlas-tap);
+    height: var(--atlas-tap);
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .ssb-twitter::after {
+    content: "X";
+  }
+
+  .ssb-facebook::after {
+    content: "Facebook";
+  }
+}
+
+.ebwiki-case__copy-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--atlas-tap);
+  min-height: var(--atlas-tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-family: var(--type-button-family);
+  font-weight: var(--type-button-weight);
+  font-size: var(--type-button-size);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+.ebwiki-case__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--atlas-space-5);
+  margin: 0;
+  padding: var(--atlas-space-5);
+  background: var(--color-paper);
+
+  dt {
+    margin-bottom: var(--atlas-space-1);
+    color: var(--color-text-muted);
+    font-size: var(--type-meta-size);
+    font-weight: var(--atlas-weight-regular);
+  }
+
+  // Long agency names wrap inside their own column.
+  dd {
+    overflow-wrap: anywhere;
+  }
+
+  dt a,
+  .ebwiki-case__agency {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+  }
+}
+
+.ebwiki-case__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--atlas-space-6);
+  padding-top: var(--atlas-section-gap);
+
+  @media (min-width: 992px) {
+    &--mapped {
+      grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+      gap: var(--atlas-section-gap);
+    }
+  }
+}
+
+.ebwiki-case__aside .case-location-map {
+  margin: 0;
+  border-color: var(--color-rule);
+}
+
+.article_subheader {
+  margin: var(--atlas-section-gap) 0 var(--atlas-space-4);
+  color: var(--color-text);
+}
+
+// Help marks are pressed to open their note, so the target is 44 px around a 16 px mark.
+.ebwiki-main img[data-toggle="popover"] {
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0;
+  padding: 14px;
+  vertical-align: middle;
+}
+
+.ebwiki-case__story > .article_subheader:first-child {
+  margin-top: 0;
+}
+
+.ebwiki-case__text {
+  max-width: 60ch;
+  font-size: var(--type-read-size);
+  line-height: var(--type-read-leading);
+  overflow-wrap: anywhere;
+
+  // Editors can give a picture a fixed size. It shrinks to the column.
+  img {
+    max-width: 100%;
+    height: auto !important;
+  }
+}
+
+.background-links,
+.ebwiki-comments,
+.ebwiki-followers__list,
+.ebwiki-photos__list,
+.ebwiki-history ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.background-links li,
+.ebwiki-comments li {
+  padding: var(--atlas-space-4) 0;
+  border-bottom: 1px solid var(--color-rule);
+  overflow-wrap: anywhere;
+}
+
+// Each resource link sits on its own line above its date, so it is a full target.
+.background-links a {
+  display: inline-block;
+  min-height: var(--atlas-tap);
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.ebwiki-case-link-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--atlas-target-min);
+  margin-left: var(--atlas-space-2);
+  padding: 2px 8px;
+  border-radius: var(--atlas-radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-blue-border);
+  color: var(--color-text-muted);
+  font-size: var(--type-meta-size);
+  line-height: 1.3;
+  vertical-align: middle;
+}
+
+.ebwiki-case__comments,
+.ebwiki-comments-page {
+  max-width: var(--atlas-measure);
+  margin-left: 0;
+}
+
+.ebwiki-comment-form {
+  margin-bottom: var(--atlas-space-5);
+
+  textarea {
+    width: 100%;
+    resize: vertical;
+  }
+}
+
+.ebwiki-comments__meta {
+  margin-bottom: var(--atlas-space-1);
+  color: var(--color-text-muted);
+  font-size: var(--type-meta-size);
+}
+
+.ebwiki-history__intro {
+  max-width: var(--atlas-measure);
+  margin-bottom: var(--atlas-space-6);
+  color: var(--color-text-muted);
+}
+
+.ebwiki-history {
+  ul {
+    border-top: 1px solid var(--color-rule);
+  }
+
+  li {
+    display: grid;
+    gap: var(--atlas-space-3) var(--atlas-space-6);
+    padding: var(--atlas-space-5) 0;
+    border-bottom: 1px solid var(--color-rule);
+
+    @media (min-width: 768px) {
+      grid-template-columns: 240px minmax(0, 1fr);
+    }
+  }
+
+  // A long name with no spaces must not widen the page.
+  li > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  p {
+    margin: 0 0 var(--atlas-space-1);
+  }
+
+  pre {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    font-family: var(--type-body-family);
+    font-size: var(--type-body-size);
+    line-height: var(--type-body-leading);
+    white-space: pre-wrap;
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.ebwiki-history__label {
+  color: var(--color-text-muted);
+  font-size: var(--type-meta-size);
+}
+
+.ebwiki-followers__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--atlas-space-5) var(--atlas-space-4);
+
+  a {
+    display: inline-block;
+    border-radius: 50%;
+  }
+}
+
+// A plain figure shows where a follower has no picture.
+.ebwiki-initials-tile.ebwiki-followers__avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--atlas-mist) url('large_avatar_default-user-icon.png') center / cover;
+}
+
+.ebwiki-photos__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--atlas-section-gap) var(--atlas-space-6);
+
+  h2 {
+    margin: var(--atlas-space-4) 0 var(--atlas-space-2);
+    font-size: var(--type-subhead-size);
+    font-weight: var(--type-subhead-weight);
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.ebwiki-photos__reason {
+  font-weight: var(--atlas-weight-medium);
+}
+
 .timeAgo {
-  color: var(--color-success);
+  color: var(--color-text-muted);
 }
 
 .side-leader {
-  background: var(--color-header);
-  color: var(--color-text-on-dark) !important;
+  font-weight: var(--type-section-weight);
+  border-bottom: 1px solid var(--color-rule);
+  color: var(--color-text);
 }
 
 .orange-font,

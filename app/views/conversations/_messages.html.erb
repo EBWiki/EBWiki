@@ -1,17 +1,11 @@
 <% @receipts.each do |receipt| %>
-    <% message = receipt.message %>
-    <div class="media">
-      <div class="media-left">
-        <!-- user avators can go here -->
-        <%= image_tag 'default-user-icon.png', size: "64",  class: "media-object" %>
-      </div>
-      <div class="media-body">
-        <h4 class="media-heading">
-          <%= message.sender.name %> <br>
-          <small><b>Subject: </b><%= message.subject %></small><br>
-          <small><b>Date: </b><%=  message.created_at.to_formatted_s(:stamp) %></small>
-        </h4>
-        <%= message.body %>
-      </div>
-    </div>
+  <% message = receipt.message %>
+  <li class="ebwiki-mail-thread__message media">
+    <%# A subject that matches the page heading is not repeated. %>
+    <% subject = message.subject unless message.subject == conversation.subject %>
+    <h2 class="ebwiki-mail-thread__meta">
+      <%= [message.sender.name, subject, message.created_at.to_formatted_s(:stamp)].compact_blank.join(', ') %>
+    </h2>
+    <div class="ebwiki-mail-thread__body"><%= message.body %></div>
+  </li>
 <% end %>

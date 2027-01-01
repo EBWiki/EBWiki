@@ -1,51 +1,52 @@
-<div class="container">
-  <section class="userAvatar">
-    <div class="row">
-      <div class="col-md-2">
-        <%= image_tag avatar_url(@user,200),  class: "img-rounded img-responsive" %>
-        <%= @user.name %>
-        <br>
+<div class="ebwiki-profile">
+  <header class="ebwiki-profile__header">
+    <%= initials_tile(@user.name, avatar_url(@user, 200), css_class: 'ebwiki-profile__photo') %>
+    <div>
+      <h1><%= @user.name %></h1>
+      <p class="ebwiki-profile__seen">
         Last seen at <%= l(@user.last_sign_in_at, format: "%-d.%m.%Y %H:%M:%S") %>
-        <br>
-        <% if @user == current_user %>
-          <div class="panel panel-default mailFoldershort">
-            <div class="panel-body">
-              Your Mailboxes:
-              <%= render 'mailbox/folders' %>
-            </div>
-          </div>
-        <% else %>
-          <%= link_to "Send a Message", new_conversation_path, class: "btn btn-success" %>
-        <% end %>
-        <br>
-      </div>
-      <div class="col-md-10">
-        <div class="alert alert-info">
-          <h2></h2>
-          <div class="user-header">
-            <h4><%= "#{@user.name}'s bio:" %></h4>
-            <% if policy(@user).edit? %>
-              <%= link_to 'Edit profile', edit_user_path(@user), class: "btn btn-success btn-capitalized" %>
-            <% end %>
-          </div>
-          <p class="user-description"><%= @user.description %></p>
-        </div>
-        <% if @user != current_user %>
-          <h3 class="page-header">Cases <%= @user.name %> follows:</h3>
-        <% else %>
-          <h3 class="page-header">
-            <% if @cases.size.zero? %>
-              Please take 30 seconds and <%= link_to 'pick a case', root_path %> that you want to track and click the follow button. We'll take it from there to keep you informed.
-            <% else %>
-              <h3 class="page-header">Cases we are tracking for you:</h3>
-            <% end %>
-          </h3>
-        <% end %>
-        <%= render partial: 'cases/thumbnail', layout: 'cases/show_thumbnail', collection: @cases, as: :this_case %>
-      </div>
+      </p>
+      <% if policy(@user).edit? %>
+        <p class="ebwiki-actions">
+          <%= link_to 'Edit profile', edit_user_path(@user), class: 'btn btn-default' %>
+        </p>
+      <% end %>
     </div>
-<!-- ROW END -->
-  </section>
-  <!-- SECTION END -->
+  </header>
+
+  <div class="ebwiki-profile__columns">
+    <section>
+      <h2><%= "#{@user.name}'s bio:" %></h2>
+      <% if @user.description.present? %>
+        <p><%= @user.description %></p>
+      <% else %>
+        <p class="ebwiki-profile__empty">No bio yet.</p>
+      <% end %>
+    </section>
+    <% if @user == current_user %>
+      <section>
+        <h2>Your Mailboxes:</h2>
+        <%= render 'mailbox/folders' %>
+      </section>
+    <% elsif user_signed_in? %>
+      <section>
+        <h2>Messages</h2>
+        <%= link_to 'Send a Message', new_conversation_path, class: 'btn btn-main-action' %>
+      </section>
+    <% end %>
+  </div>
+
+  <% if @user != current_user %>
+    <h2>Cases <%= @user.name %> follows:</h2>
+  <% elsif @cases.size.zero? %>
+    <p class="ebwiki-profile__empty">
+      Please take 30 seconds and <%= link_to 'pick a case', root_path %> that you want to track
+      and click the follow button. We'll take it from there to keep you informed.
+    </p>
+  <% else %>
+    <h2>Cases we are tracking for you:</h2>
+  <% end %>
+  <ol class="ebwiki-case-records">
+    <%= render partial: 'cases/case_record', collection: @cases, as: :this_case, locals: { heading: :h3 } %>
+  </ol>
 </div>
-<!-- CONATINER END -->

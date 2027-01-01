@@ -8,6 +8,8 @@ class UsersController < ApplicationController
   def show
     @user = User.find(params[:id])
     @cases = @user.all_following
+    ActiveRecord::Associations::Preloader.new(records: @cases.grep(Case),
+                                              associations: %i[state subjects]).call
   end
 
   def edit

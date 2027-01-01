@@ -65,8 +65,8 @@ test.describe('compose message', () => {
     await page.goto('/conversations/new')
     await page.locator('select[name="conversation[recipients][]"]').selectOption({ label: MEMBER.name })
     await page.getByRole('button', { name: 'Send Message' }).click()
-    await expect(page.getByText("Subject can't be blank", { exact: false })).toBeVisible()
-    await expect(page.getByText("Body can't be blank", { exact: false })).toBeVisible()
+    await expect(page.getByText('Subject needs to be filled in', { exact: false })).toBeVisible()
+    await expect(page.getByText('Message needs to be filled in', { exact: false })).toBeVisible()
   })
 })
 
@@ -114,7 +114,7 @@ test.describe('reply and trash', () => {
 
     // Reply textarea has no required attribute; blank submit reaches the server (EBWiki #4724).
     await page.getByRole('button', { name: 'Reply' }).click()
-    await expect(page.getByText('Reply cannot be blank.')).toBeVisible()
+    await expect(page.getByText('Enter a reply before sending.')).toBeVisible()
     await expect(page.getByText('Your reply message was successfully sent!')).toHaveCount(0)
     await expect(messages).toHaveCount(1)
     await page.getByPlaceholder('Reply Message').fill('A real reply')

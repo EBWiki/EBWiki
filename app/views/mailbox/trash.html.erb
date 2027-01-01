@@ -1,3 +1,2 @@
-<%= render partial: 'mailbox/folder_view', locals: { is_conversation: false, messages: @trash } %>
-
-<%= link_to "Compose a message", new_conversation_path, class: "btn btn-success" %>
+<%= render partial: 'mailbox/folder_view',
+           locals: { heading: 'Trash', is_conversation: false, messages: @trash } %>

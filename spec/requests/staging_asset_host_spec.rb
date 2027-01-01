@@ -37,6 +37,13 @@ RSpec.describe 'Staging asset host', type: :request do
     # example had already changed the host, and would leave that host set for later specs.
     let!(:original_asset_host) { Rails.application.config.action_controller.asset_host }
 
+    # The first compile of a stylesheet is cached, font addresses included. Compile with no
+    # host first, or every later spec would ask the made-up host for the site's fonts.
+    before do
+      restore_asset_host!(nil)
+      get '/'
+    end
+
     after do
       restore_asset_host!(original_asset_host)
     end

@@ -9,7 +9,7 @@ RSpec.describe 'the follow process', type: :feature do
   it 'shows the follow link when user visits case page' do
     sign_in user
     visit case_path(this_case)
-    click_button 'Follow'
+    click_button 'Follow this case'
     visit case_path(this_case)
     expect(page).to have_button('Unfollow')
   end
@@ -19,12 +19,12 @@ RSpec.describe 'the follow process', type: :feature do
     user.follow(this_case)
     visit case_path(this_case)
     click_button 'Unfollow'
-    expect(page).to have_button('Follow')
+    expect(page).to have_button('Follow this case')
   end
 
   it 'shows redirects to sign in page when visitor clicks follow' do
     visit case_path(this_case)
-    click_button 'Follow'
+    click_button 'Follow this case'
     expect(current_path).to eq('/users/sign_in')
   end
 end
