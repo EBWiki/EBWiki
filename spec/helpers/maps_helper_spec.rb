@@ -20,4 +20,20 @@ RSpec.describe MapsHelper, type: :helper do
       expect(helper.case_map_data_attributes[:tile_url]).to eq('/tiles/{z}/{x}/{y}.png')
     end
   end
+
+  describe '#case_location_pin' do
+    it 'returns a pin for a case with coordinates' do
+      this_case = create(:case, title: 'Located')
+
+      expect(helper.case_location_pin(this_case)).to have_attributes(title: 'Located',
+                                                                     url: "/cases/#{this_case.slug}")
+    end
+
+    it 'returns nil for a case without coordinates' do
+      this_case = create(:case)
+      this_case.update_columns(latitude: nil, longitude: nil)
+
+      expect(helper.case_location_pin(this_case)).to be_nil
+    end
+  end
 end

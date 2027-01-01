@@ -29,5 +29,7 @@ A landing PR that crosses about 25 files, or that mixes bot/CODEOWNERS deletion 
 1. Write the named change in one sentence.
 2. Confirm every file is that change or its smallest unlock.
 3. If not, split the branch. Open the smallest PR first.
+4. Run the self-review: RuboCop on touched files, the relevant specs or an exercised UI flow, a secret scan if available, a security self-check, and a plain-language title and body.
+5. Open the pull request ready for review, not as a draft. Open a draft only when a maintainer asks for one.
 
 If a working tree is already mixed, agents should use `.cursor/skills/splitting-oversized-prs/SKILL.md`.
