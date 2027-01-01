@@ -95,16 +95,61 @@
   margin: 0;
 }
 
+.ebwiki-case__no-photo-figure {
+  margin: 0;
+}
+
+.ebwiki-case__no-photo-caption {
+  display: grid;
+  gap: var(--atlas-space-2);
+  margin-top: var(--atlas-space-3);
+  max-width: 200px;
+  color: var(--color-text-muted);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-meta-leading);
+
+  strong {
+    color: var(--color-text);
+    font-weight: var(--atlas-weight-regular);
+  }
+}
+
 .ebwiki-case__facts-block {
   margin-top: var(--atlas-space-4);
 }
 
+.ebwiki-case__facts-card {
+  overflow: hidden;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--atlas-radius);
+  background: var(--color-paper);
+}
+
+.ebwiki-case__facts-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--atlas-space-2) var(--atlas-space-5);
+  padding: var(--atlas-space-3) var(--atlas-space-5);
+  border-bottom: 1px solid var(--color-blue-border);
+  background: var(--color-blue-soft);
+}
+
 .ebwiki-case__facts-heading {
-  margin: 0 0 var(--atlas-space-3);
-  font-family: var(--type-lead-family);
-  font-size: var(--type-lead-size);
-  font-weight: var(--type-lead-weight);
-  color: var(--color-text);
+  margin: 0;
+  font-family: var(--type-body-family);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-action);
+}
+
+.ebwiki-case__facts-updated {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--type-meta-size);
 }
 
 button.case-btn,
@@ -166,11 +211,9 @@ button.case-btn,
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: var(--atlas-space-5);
-  margin: var(--atlas-space-4) 0 0;
+  margin: 0;
   padding: var(--atlas-space-5);
-  border: 1px solid var(--color-blue-border);
-  border-radius: var(--atlas-radius);
-  background: var(--color-blue-soft);
+  background: var(--color-paper);
 
   dt {
     margin-bottom: var(--atlas-space-1);
