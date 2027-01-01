@@ -18,6 +18,7 @@ on:
       - .trivyignore.yaml
       - Dockerfile
       - trivy.yaml
+      - trivy-secret.config.yaml
       - scripts/ci/**
       - scripts/test/docker_publish_tag_policy_test.sh
 

@@ -3,6 +3,4 @@
 # for time-boxed exceptions. Secret policy: fail on real secrets; skip known fixture paths below.
 
 secret:
-  skip-files:
-    # fog-aws 3.33.x YARD example in a comment block (not a shipped credential).
-    - "**/fog-aws-*/lib/fog/aws/models/compute/key_pairs.rb"
+  config: trivy-secret.config.yaml
