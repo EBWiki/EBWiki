@@ -95,7 +95,8 @@ document.querySelectorAll('body *').forEach((element) => {
   }
   // Custom controls count too: help icons, chosen-item removal marks, calendar cells and arrows.
   if (element.matches('a[href], button, input:not([type=hidden]), select, textarea, summary, ' +
-      '[role=button], img[data-toggle=popover], [data-action], .select2-selection__choice__remove') &&
+      '[role=button], img[data-toggle=popover], [data-action], .select2-selection__choice__remove, ' +
+      '.select2-results__option[aria-selected]') &&
       !element.matches('.disabled')) {
     // Only a link with words right beside it is part of a sentence. Punctuation alone does not count.
     const inProse = element.tagName === 'A' && style.display === 'inline' &&

@@ -24,7 +24,7 @@ module PageEvidence
     slider spinbutton switch tab textbox
   ].freeze
   # The map libraries' own credit links. They are small print and stay small.
-  LIBRARY_CREDIT = %r{ https://(www\.)?(leafletjs\.com|esri\.com|cesium\.com)/?[^ "]*\z}
+  LIBRARY_CREDIT = %r{ https://(www\.)?(leafletjs\.com|esri\.com|cesium\.com)(/[^ "]*)?\z}
 
   # Opens the page once per width with the block, then saves its evidence. A page that does not
   # render is noted in {#broken_pages} so the other pages are still captured.

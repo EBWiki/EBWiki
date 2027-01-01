@@ -235,6 +235,23 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     expect(faults).to be_empty
   end
 
+  it 'finds nothing too small in an opened agency list or pin card' do
+    capture_menu('pin-card', '390', '.leaflet-popup') do
+      open_page("/cases/#{main_case.slug}", ready: case_map_ready)
+      find('#case-location-map .leaflet-marker-icon').click
+      expect(page).to have_css('.leaflet-popup-close-button')
+    end
+    login_as(reader, scope: :user)
+    capture_menu('agency-picker', '390', '.select2-dropdown') do
+      open_page("/cases/#{main_case.slug}/edit")
+      page.execute_script("$('#case_agency_ids').select2('open')")
+      expect(page).to have_css('.select2-results__option[aria-selected]')
+    end
+    expect(broken_pages).to be_empty
+    expect(overlaps).to be_empty
+    expect(faults).to be_empty
+  end
+
   it 'captures the pages an administrator reaches' do
     reader
     login_as(admin, scope: :user)
