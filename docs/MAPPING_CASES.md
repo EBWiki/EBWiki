@@ -92,7 +92,7 @@ host. The tile images come from OpenStreetMap's own tile server.
 - A pin opened with Enter moves keyboard focus to the case link in its popup. Escape closes
   the popup, and focus goes back to the pin when the popup closes while focus is still in it.
   This follows the WAI-ARIA dialog pattern, linked from `KeyboardPopupFocus` in the script.
-- `lib/assets/stylesheets/case_map.scss` bundles the Leaflet styles and points Leaflet's
+- `lib/assets/stylesheets/case_map.css` bundles the Leaflet styles and points Leaflet's
   image rules at the fingerprinted images.
 - The vendored files and their licences are in `vendor/assets/*/leaflet`. See
   `vendor/assets/javascripts/leaflet/README.md` for versions and how to upgrade.
@@ -122,6 +122,7 @@ browser tests replace `MapsHelper::CASE_MAP_TILE_URL` with a local stub.
 Run them with:
 
 ```sh
+bin/rails dartsass:build
 bundle exec rspec spec/services/maps spec/helpers/maps_helper_spec.rb spec/views/maps spec/requests/maps_spec.rb spec/system/case_map_spec.rb
 node --test spec/javascript/*.test.js
 ```
