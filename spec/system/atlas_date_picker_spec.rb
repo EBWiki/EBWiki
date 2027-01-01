@@ -66,14 +66,23 @@ RSpec.describe 'Date picker placement', type: :system do
     expect(page).to have_css(heading, text: shown.strftime('%B %Y'))
   end
 
+  # The shortest side, in pixels, of anything the selector matches.
+  def smallest_side(selector)
+    page.evaluate_script(<<~JAVASCRIPT, selector)
+      Math.min(...Array.from(document.querySelectorAll(arguments[0]),
+        (cell) => Math.min(cell.getBoundingClientRect().width, cell.getBoundingClientRect().height)))
+    JAVASCRIPT
+  end
+
   it 'keeps month and year choices large enough to press' do
     switch = '.bootstrap-datetimepicker-widget th.picker-switch'
     { 'date-picker-months' => 1, 'date-picker-years' => 2 }.each do |name, presses|
       capture_menu(name, '390', '.bootstrap-datetimepicker-widget') do
         open_picker
         presses.times { find(switch).click }
-        expect(page).to have_css(".bootstrap-datetimepicker-widget td span.#{name.split('-').last.chomp('s')}",
-                                 minimum: 12)
+        choice = ".bootstrap-datetimepicker-widget td span.#{name.split('-').last.chomp('s')}"
+        expect(page).to have_css(choice, minimum: 12)
+        expect(smallest_side(choice)).to be >= 43.5
       end
     end
     expect(broken_pages).to be_empty
