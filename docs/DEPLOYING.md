@@ -98,12 +98,13 @@ railway variables --service ebwiki-web \
 
 To turn the login off again, set `BASIC_AUTH_ENABLED=false`.
 
-If a CDN (for example Cloudflare) sits in front of the host, purge that host's
-cache right after you turn the login on. Otherwise visitors may keep seeing pages
-that were cached before the login existed, until those entries expire. Use the
-Cloudflare dashboard (**Caching** then **Configuration** then **Purge Cache**),
-or the [Cloudflare purge cache API](https://developers.cloudflare.com/cache/how-to/purge-cache/).
-Purge everything for the host, or at least the URLs you know were public.
+If a CDN or shared proxy cache (for example Cloudflare) sits in front of the
+host, purge every cached response for that host right after you turn the login
+on. Partial purges can leave other public pages visible until they expire. Use
+the Cloudflare dashboard (**Caching** then **Configuration** then **Purge
+Cache**), or the [Cloudflare purge cache
+API](https://developers.cloudflare.com/cache/how-to/purge-cache/). Choose
+purge everything for the host, not a URL list.
 
 The login does not ask for a password over plain HTTP. Where Rails forces HTTPS
 (`config.force_ssl`, on in production), Rails' own redirect sends an `http://`
