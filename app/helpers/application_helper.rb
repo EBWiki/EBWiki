@@ -15,7 +15,7 @@ module ApplicationHelper
   # text, so one that is missing or fails to load leaves the initials showing
   # and no broken image. Without a name the tile carries no initials.
   def initials_tile(name, photo_url, css_class:)
-    initials = name.to_s.split.first(2).map { |word| word[0] }.join.upcase
+    initials = name.to_s.split.first(2).pluck(0).join.upcase
     attrs = { class: ['ebwiki-initials-tile', css_class] }
     if photo_url.present?
       attrs['aria-hidden'] = 'true'
