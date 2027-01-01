@@ -1,20 +1,23 @@
 /* Generated from ebwiki/palette.json by build_brand.py. Do not edit by hand. */
 :root{
-  --color-atlas-chrome: #FAFBFC; /* Atlas site header and footer background (light chrome only) */
+  --color-atlas-chrome: #F7F9FC; /* Atlas site header and footer background (light chrome only) */
   --color-header: #14171A; /* finding and statistics bands on home and cases; body text on light */
   --color-header-raised: #1F2429; /* raised panels inside the header */
   --color-text-on-dark: #FFFFFF; /* text on the dark header */
   --color-text-on-dark-muted: #C9D0D6; /* secondary text on the dark header */
-  --color-bg: #FFFFFF; /* page background under the header */
-  --color-surface: #F2F4F6; /* chart tracks and quiet panels */
-  --color-text: #14171A; /* body text and record names */
-  --color-text-muted: #5E6670; /* dates, places, notes */
-  --color-rule: #DADFE4; /* decorative table rules only, never a control border */
+  --color-bg: #F7F9FC; /* cool page canvas (Atlas Canvas) */
+  --color-surface: #EEF3F9; /* quiet panels */
+  --color-text: #141D2B; /* body text and record names */
+  --color-text-secondary: #4A586B; /* chrome navigation and footer */
+  --color-text-muted: #59677A; /* dates, places, notes */
+  --color-rule: #D6DFEA; /* decorative table rules only, never a control border */
   --color-map-land: #E6EAEE; /* state fills on the map, decorative */
   --color-border: #6B747E; /* input borders and UI outlines on light */
-  --color-action: #14171A; /* buttons and tabs on light, white label */
+  --color-action: #234B82; /* primary buttons (Atlas Blue Primary) */
+  --color-action-hover: #1A3A66; /* hover on primary buttons and links */
   --color-action-on-dark: #F5C518; /* the one bright call to action on the dark header, dark label */
-  --color-focus: #14171A; /* focus ring on light, offset 2px */
+  --color-link: #2B5694; /* inline links (Atlas Blue Link) */
+  --color-focus: #234B82; /* focus ring on light */
   --color-focus-on-dark: #F5C518; /* focus ring on dark */
   --color-outcome-convicted: #0B4F8A; /* someone convicted (map dot, bar, finding number) */
   --color-outcome-federal: #2F7FC1; /* federal conviction only */

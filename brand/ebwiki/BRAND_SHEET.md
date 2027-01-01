@@ -4,9 +4,9 @@ Source of truth for color tokens is `palette.json`. Compiled CSS variables live 
 
 ## Theme
 
-**Theme:** light Atlas (decided by Mark Nyon, Dec 31, 2026).
+**Theme:** light Atlas blue (decided by Mark Nyon, January 1, 2027; specification at `https://ebwiki-lf-atlas.grandkru.com/design/spec`).
 
-The shared site header and footer use the light Atlas chrome (`color-atlas-chrome`). There is no dark Atlas chrome variant, no theme toggle, and the layout does not follow `prefers-color-scheme`. The dark band on home and case pages (`color-header`) is only for statistics and finding blocks, not for navigation.
+The shared site header and footer use the light Atlas chrome (`color-atlas-chrome`, canvas `#F7F9FC`). Atlas Blue (`#234B82`) carries primary actions and focus; inline links use `#2B5694`. There is no dark Atlas chrome variant, no theme toggle, and the layout does not follow `prefers-color-scheme`. The dark band on home and case pages (`color-header`) is only for statistics and finding blocks, not for navigation.
 
 ## Type
 

@@ -3,7 +3,7 @@
  "colors": [
   {
    "name": "color-atlas-chrome",
-   "hex": "#FAFBFC",
+   "hex": "#F7F9FC",
    "role": "Atlas site header and footer background (light chrome only)",
    "grade": 0
   },
@@ -33,8 +33,8 @@
   },
   {
    "name": "color-bg",
-   "hex": "#FFFFFF",
-   "role": "page background under the header",
+   "hex": "#F7F9FC",
+   "role": "cool page canvas under the header",
    "grade": 0
   },
   {
@@ -45,19 +45,31 @@
   },
   {
    "name": "color-text",
-   "hex": "#14171A",
+   "hex": "#141D2B",
    "role": "body text and record names",
    "grade": 90
   },
   {
+   "name": "color-text-secondary",
+   "hex": "#4A586B",
+   "role": "chrome navigation and footer copy",
+   "grade": 70
+  },
+  {
    "name": "color-text-muted",
-   "hex": "#5E6670",
+   "hex": "#59677A",
    "role": "dates, places, notes",
    "grade": 60
   },
   {
+   "name": "color-link",
+   "hex": "#2B5694",
+   "role": "inline links",
+   "grade": 60
+  },
+  {
    "name": "color-rule",
-   "hex": "#DADFE4",
+   "hex": "#D6DFEA",
    "role": "decorative table rules only, never a control border",
    "grade": 10
   },
@@ -75,8 +87,8 @@
   },
   {
    "name": "color-action",
-   "hex": "#14171A",
-   "role": "buttons and tabs on light, white label",
+   "hex": "#234B82",
+   "role": "primary buttons and tabs on light, white label",
    "grade": 90
   },
   {
@@ -87,7 +99,7 @@
   },
   {
    "name": "color-focus",
-   "hex": "#14171A",
+   "hex": "#234B82",
    "role": "focus ring on light, offset 2px",
    "grade": 90
   },

@@ -1,20 +1,23 @@
 /* Design tokens from brand/ebwiki/palette.json (generated tokens.css). */
 :root {
-  --color-atlas-chrome: #FAFBFC;
+  --color-atlas-chrome: #F7F9FC;
   --color-header: #14171A;
   --color-header-raised: #1F2429;
   --color-text-on-dark: #FFFFFF;
   --color-text-on-dark-muted: #C9D0D6;
-  --color-bg: #FFFFFF;
-  --color-surface: #F2F4F6;
-  --color-text: #14171A;
-  --color-text-muted: #5E6670;
-  --color-rule: #DADFE4;
+  --color-bg: #F7F9FC;
+  --color-surface: #EEF3F9;
+  --color-text: #141D2B;
+  --color-text-secondary: #4A586B;
+  --color-text-muted: #59677A;
+  --color-rule: #D6DFEA;
   --color-map-land: #E6EAEE;
   --color-border: #6B747E;
-  --color-action: #14171A;
+  --color-action: #234B82;
+  --color-action-hover: #1A3A66;
   --color-action-on-dark: #F5C518;
-  --color-focus: #14171A;
+  --color-link: #2B5694;
+  --color-focus: #234B82;
   --color-focus-on-dark: #F5C518;
   --color-outcome-convicted: #0B4F8A;
   --color-outcome-federal: #2F7FC1;
