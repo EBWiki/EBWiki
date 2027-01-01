@@ -23,6 +23,11 @@
 
   <section>
     <h2>Following cases</h2>
-    <p>Pick a case you want to track and choose Follow This Case. Cases you follow are listed on your profile. <%= link_to 'Browse cases', cases_path %>.</p>
+    <p>
+      <% unless user_signed_in? %>
+        <%= link_to 'Log in', new_user_session_path %> first.
+      <% end %>
+      Pick a case you want to track and choose Follow This Case. Cases you follow are listed on your profile. <%= link_to 'Browse cases', cases_path %>.
+    </p>
   </section>
 </div>
