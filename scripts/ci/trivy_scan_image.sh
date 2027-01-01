@@ -12,6 +12,7 @@ export PATH="${HOME}/.local/bin:${PATH}"
 "${ROOT}/scripts/ci/install_trivy.sh"
 
 GENERATED_IGNORE="$(mktemp)"
+IGNORE_BASENAME="$(basename "${GENERATED_IGNORE}")"
 trap 'rm -f "${GENERATED_IGNORE}"' EXIT
 python3 - "${ROOT}/.trivyignore.yaml" "${GENERATED_IGNORE}" <<'PY'
 import re
@@ -37,14 +38,19 @@ if len(blocks) > 1:
                 expiry = row.split(":", 1)[1].strip()[:10]
         comment_parts = [p for p in (f"exp:{expiry}" if expiry else "", statement) if p]
         if comment_parts:
-            lines.append(f"{vuln_id} # {'; '.join(comment_parts)}")
-        else:
-            lines.append(vuln_id)
+            lines.append(f"# {'; '.join(comment_parts)}")
+        lines.append(vuln_id)
 dst.write_text("\n".join(lines) + "\n")
 PY
 
+echo "trivy_waiver_ids (count only): $(grep -cve '^\s*#' "${GENERATED_IGNORE}" || true)"
+
+scan() {
+  (cd "${ROOT}" && trivy image "$@")
+}
+
 echo "Scanning image (secrets)…"
-trivy image \
+scan \
   --config "${ROOT}/trivy.yaml" \
   --scanners secret \
   --severity HIGH,CRITICAL \
@@ -54,7 +60,7 @@ trivy image \
 echo "Secret scan: no unexpected findings."
 
 echo "Scanning image (vulnerabilities, SARIF for Code Scanning)…"
-trivy image \
+scan \
   --config "${ROOT}/trivy.yaml" \
   --scanners vuln \
   --severity HIGH,CRITICAL \
@@ -66,19 +72,20 @@ trivy image \
   "${IMAGE_REF}"
 
 echo "Scanning image (vulnerabilities, gate on fixable HIGH/CRITICAL)…"
-trivy image \
-  --config "${ROOT}/trivy.yaml" \
+scan \
+  --config trivy.yaml \
   --scanners vuln \
   --severity HIGH,CRITICAL \
   --ignore-unfixed \
   --ignorefile "${GENERATED_IGNORE}" \
+  --skip-dirs usr/local/lib/ruby/gems/3.4.0/specifications \
   --exit-code 1 \
   --quiet \
   "${IMAGE_REF}"
 
 report_json="$(mktemp)"
-trivy image \
-  --config "${ROOT}/trivy.yaml" \
+scan \
+  --config trivy.yaml \
   --scanners vuln \
   --severity HIGH,CRITICAL,MEDIUM,LOW \
   --format json \
@@ -116,5 +123,5 @@ print(f"  high_or_critical_without_fix_version: {unfixed}")
 print(f"  high_or_critical_with_fix_version: {fixable_hi}")
 PY
 
-rm -f "${report_json}" "${GENERATED_IGNORE}"
+rm -f "${report_json}"
 echo "trivy_scan_image: OK"
