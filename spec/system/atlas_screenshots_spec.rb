@@ -130,6 +130,18 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     JAVASCRIPT
   end
 
+  # Whether the drawn globe sits inside the screen. Its frame hides anything that spills out,
+  # so the page's own width would not show it.
+  def globe_on_screen?
+    page.evaluate_script(<<~JAVASCRIPT)
+      Array.from(document.querySelectorAll('#globe-viewport canvas')).some(canvas => {
+        const box = canvas.getBoundingClientRect();
+        return box.height > 0 && box.width > 0 && box.left >= 0 &&
+          box.right <= document.documentElement.clientWidth;
+      })
+    JAVASCRIPT
+  end
+
   def case_map_ready
     '#case-location-map[data-case-map-state="ready"]'
   end
@@ -145,6 +157,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     capture('map') { open_page('/maps', ready: '#map-container[data-case-map-state="ready"]') }
     capture('globe') do
       open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
+      expect(globe_on_screen?).to be(true)
     end
     capture_paths(
       'case-history' => "/cases/#{main_case.slug}/history",
