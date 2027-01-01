@@ -50,11 +50,14 @@ RSpec.describe 'Case page header', type: :system do
     directory = Rails.public_path.join("uploads/case/avatar/#{record.id}")
     FileUtils.mkdir_p(directory)
     MadeUpPortrait.png.tap do |bytes|
-      ['', 'large_avatar_', 'medium_avatar_'].each do |prefix|
+      %w[large_avatar_ medium_avatar_ small_avatar_ thumb_].each do |prefix|
         file = directory.join("#{prefix}#{photo_name}")
         File.binwrite(file, bytes)
         portrait_files << file
       end
+      original = directory.join(photo_name)
+      File.binwrite(original, bytes)
+      portrait_files << original
     end
   end
 
