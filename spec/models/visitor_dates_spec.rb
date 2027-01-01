@@ -88,6 +88,10 @@ RSpec.describe VisitorDates do
       end
     end
 
+    it 'reads a year-first long date the site shows to Japanese visitors' do
+      expect(described_class.new('ymd').parse('2026 April 3')).to eq(april_third)
+    end
+
     it 'takes no other text, which Rails would read day first' do
       ['04/03/2026 00:00', 'on 04/03/2026', '04 / 03 / 2026', '2026/04/03 x'].each do |text|
         expect(described_class.new('mdy').parse(text)).to be_nil
