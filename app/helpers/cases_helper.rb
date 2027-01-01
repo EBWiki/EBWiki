@@ -4,8 +4,10 @@
 module CasesHelper
   def case_died_subtitle(this_case)
     line = 'Died'
-    line = "#{line} #{visitor_dates.long(this_case.date)}" if this_case.date.present?
-    line = "#{line}, in #{this_case.city}, #{this_case.state.name}" if this_case.city.present? && this_case.state
+    line = "#{line} #{this_case.date.to_fs(:long)}" if this_case.date.present?
+    if this_case.city.present? && this_case.state
+      line = "#{line}, in #{this_case.city}, #{this_case.state.name}"
+    end
     line
   end
 
