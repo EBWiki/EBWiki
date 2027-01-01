@@ -80,6 +80,9 @@ yarn-debug.log*
 .compound-engineering/config.local.yaml
 .compound-engineering/artifacts/
 
+/app/assets/builds/*
+!/app/assets/builds/.keep
+
 # Playwright
 /playwright-report/
 /test-results/

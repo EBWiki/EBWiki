@@ -33,5 +33,5 @@ RUN mkdir -p tmp/pids log
 # Expose port
 EXPOSE 3000
 
-# Default command
-CMD ["bundle", "exec", "rails", "server", "-b", "0.0.0.0"]
+# Default command. The compiled stylesheet is not committed, so build it before serving.
+CMD ["sh", "-c", "bundle exec rails dartsass:build && exec bundle exec rails server -b 0.0.0.0"]
