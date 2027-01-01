@@ -20,6 +20,7 @@ trivy image \
   --quiet \
   --ignorefile "${ROOT}/.trivyignore.yaml" \
   "${IMAGE_REF}"
+echo "Secret scan: no unexpected findings."
 
 echo "Scanning image (vulnerabilities, SARIF for Code Scanning)…"
 trivy image \

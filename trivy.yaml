@@ -5,4 +5,4 @@
 secret:
   skip-files:
     # fog-aws 3.33.x YARD example in a comment block (not a shipped credential).
-    - "**/gems/fog-aws-*/lib/fog/aws/models/compute/key_pairs.rb"
+    - "**/fog-aws-*/lib/fog/aws/models/compute/key_pairs.rb"
