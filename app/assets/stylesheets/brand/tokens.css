@@ -1,6 +1,7 @@
 /* Generated from ebwiki/palette.json by build_brand.py. Do not edit by hand. */
 :root{
-  --color-header: #14171A; /* dark header, finding and footer; also body text on light */
+  --color-atlas-chrome: #FAFBFC; /* Atlas site header and footer background (light chrome only) */
+  --color-header: #14171A; /* finding and statistics bands on home and cases; body text on light */
   --color-header-raised: #1F2429; /* raised panels inside the header */
   --color-text-on-dark: #FFFFFF; /* text on the dark header */
   --color-text-on-dark-muted: #C9D0D6; /* secondary text on the dark header */
