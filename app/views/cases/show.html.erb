@@ -25,15 +25,7 @@
       <h1 class="ebwiki-case-name case-title">
         <%= @subjects.first&.name %><%= @subjects.first&.age ? ", #{@subjects.first.age}" : "" %>
       </h1>
-<<<<<<< HEAD
-      <p class="ebwiki-case-meta">
-        <%= @this_case.city %>, <%= @this_case.state.name %>
-        <br />
-        <%= visitor_dates.long(@this_case.date) %>
-      </p>
-=======
       <p class="ebwiki-case-meta"><%= case_died_subtitle(@this_case) %></p>
->>>>>>> feat/gkt-1979-atlas-static
       <div class="ebwiki-case__actions">
         <% if !current_user || !current_user.following?(@this_case) %>
           <% popover = { controller: 'popover', toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
