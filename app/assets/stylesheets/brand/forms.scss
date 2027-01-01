@@ -218,6 +218,21 @@ body .bootstrap-datetimepicker-widget {
     min-height: var(--atlas-tap);
     line-height: var(--atlas-tap);
   }
+
+  // Month and decade grids show four-digit years by default; each choice is tappable.
+  table td span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+    width: auto;
+    height: auto;
+    margin: 2px;
+    padding: 0 10px;
+    line-height: 1.2;
+  }
 }
 
 // Choices in an open list are tall enough to press.
