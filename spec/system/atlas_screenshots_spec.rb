@@ -151,6 +151,8 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       open_page('/')
       # The load check in PageEvidence needs the picture to be there at all.
       expect(page).to have_css(".ebwiki-case-record img[src*='#{PHOTO_NAME}']")
+      # Measured with the site's own font, not the wider one shown while it loads.
+      wait_for_fonts
       expect(footer_link_lines).to eq(1)
     end
     capture('case') { open_page("/cases/#{main_case.slug}", ready: case_map_ready) }
