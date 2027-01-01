@@ -1,6 +1,4 @@
 $(document).ready(function() {
-  $(".select2").select2();
-
     var IS_IPAD = navigator.userAgent.match(/iPad/i) !== null;
     var IS_IPHONE = (navigator.userAgent.match(/iPhone/i) !== null) || (navigator.userAgent.match(/iPod/i) !== null);
 
