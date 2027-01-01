@@ -360,6 +360,7 @@ a {
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
+    min-width: var(--atlas-tap);
     min-height: var(--atlas-tap);
     padding: 10px 6px;
     line-height: 1.2;
