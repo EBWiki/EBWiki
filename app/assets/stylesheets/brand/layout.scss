@@ -106,7 +106,7 @@ a {
   overflow-wrap: anywhere;
 
   a {
-    color: var(--color-text);
+    color: var(--color-text-secondary);
     text-decoration: underline;
     font-family: var(--type-label-family);
     font-weight: var(--type-label-weight);
@@ -114,7 +114,7 @@ a {
 
     &:hover,
     &:focus-visible {
-      color: var(--color-text-muted);
+      color: var(--color-link);
     }
   }
 
