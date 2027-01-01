@@ -20,7 +20,9 @@ module Maps
 
   # Reopened to add constants and validation to the value class above.
   class TileLayerSettings
-    # Raised when a tile URL template is unsafe or cannot be used by Leaflet.
+    # Raised when a tile URL template is unsafe or cannot be used by Leaflet. The message is
+    # logged and reported, and the address can carry a provider token, so it must never repeat
+    # any part of the setting.
     class InvalidTemplate < ArgumentError; end
 
     DEFAULT_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
@@ -153,11 +155,11 @@ module Maps
       missing = PLACEHOLDERS.reject { |placeholder| template.include?(placeholder) }
       raise InvalidTemplate, "tile URL is missing #{missing.join(', ')}" if missing.any?
 
-      unsupported = template.scan(/\{[^}]*\}/).uniq - SUPPORTED_PLACEHOLDERS
-      return if unsupported.empty?
+      return if (template.scan(/\{[^}]*\}/) - SUPPORTED_PLACEHOLDERS).empty?
 
       raise InvalidTemplate,
-            "tile URL has placeholders Leaflet cannot fill: #{unsupported.join(', ')}"
+            'tile URL has a placeholder Leaflet cannot fill ' \
+            "(it fills only #{SUPPORTED_PLACEHOLDERS.join(', ')})"
     end
 
     # The prefix check allows "https://:443/{z}/{x}/{y}.png", which expands to an address with no

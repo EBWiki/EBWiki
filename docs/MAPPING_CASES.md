@@ -105,6 +105,11 @@ provider with two environment settings; no code change is needed:
 | `CASE_MAP_TILE_URL` | The tile template, for example `https://tiles.example.com/{z}/{x}/{y}.png`. Unset or blank means OpenStreetMap. |
 | `CASE_MAP_TILE_ATTRIBUTION` | The credit shown in the map's corner, rendered by Leaflet as trusted HTML. Only set by operators with deployment access, and only to trusted credit markup. Used only for tiles from a host that isn't OpenStreetMap's: with OpenStreetMap's tiles, its own credit and copyright link always show. Unset means OpenStreetMap's credit. |
 
+**Do not put a confidential key in `CASE_MAP_TILE_URL`.** The address shows in the page's
+source and in the tile requests every visitor's browser makes. If the provider needs a token in
+the address, use only a token the provider makes to be seen in a browser, and restrict it in the
+provider's settings, for example to this site's address.
+
 OpenStreetMap's tiles means a host of `openstreetmap.org` or one of its subdomains, with or
 without a trailing dot. A name that only resembles it, such as `notopenstreetmap.org`, counts
 as another provider.
@@ -133,7 +138,8 @@ sample tile numbers), `Maps::TileTemplateAuthority` (host and port of a
 template), `Maps::BrowserHost` and `Maps::BrowserPorts`, all in `app/services/maps/`. A tile URL
 or credit holding broken text (bytes that aren't valid UTF-8) is refused too. A refused
 setting is logged as a warning and reported through `Rails.error`, and the map falls back to
-OpenStreetMap, so a bad setting never breaks the pages that show a map.
+OpenStreetMap, so a bad setting never breaks the pages that show a map. The warning and the
+report name the check that failed and never repeat the setting.
 
 A paid tile provider is a spending decision for Mark.
 

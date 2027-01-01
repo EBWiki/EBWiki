@@ -139,7 +139,7 @@ RSpec.describe Maps::TileLayerSettings do
     it 'rejects a placeholder Leaflet cannot fill, which would stop the map drawing' do
       expect do
         described_class.new(url_template: 'https://tiles.example/{z}/{x}/{y}/{token}.png', attribution_html: '')
-      end.to raise_error(described_class::InvalidTemplate, /\{token\}/)
+      end.to raise_error(described_class::InvalidTemplate, /placeholder Leaflet cannot fill/)
     end
 
     it 'accepts every placeholder Leaflet fills in' do
@@ -325,6 +325,72 @@ RSpec.describe Maps::TileLayerSettings do
       expect(logger).to have_received(:warn).with(/CASE_MAP_TILE_URL ignored/)
       expect(error_reporter).to have_received(:report)
         .with(an_instance_of(described_class::InvalidTemplate), handled: true, severity: :warning)
+    end
+
+    # The address can carry a provider token, so neither the log nor the error report may repeat
+    # any part of a refused one.
+    describe 'what it says about a refused CASE_MAP_TILE_URL' do
+      let(:warnings) { [] }
+      let(:reports) { [] }
+
+      def refuse(url)
+        allow(logger).to receive(:warn) { |message| warnings << message }
+        allow(error_reporter).to receive(:report) { |error, **| reports << error }
+
+        settings = described_class.from_env_or_default({ 'CASE_MAP_TILE_URL' => url },
+                                                       logger: logger, error_reporter: error_reporter)
+
+        expect(settings).to eq(described_class.default)
+        expect([warnings.size, reports.size]).to eq([1, 1])
+        expect(reports.first.cause).to be_nil
+      end
+
+      def expect_silence_about(*texts)
+        said = [warnings.first, reports.first.full_message(highlight: false)]
+
+        texts.each { |text| said.each { |message| expect(message).not_to include(text) } }
+      end
+
+      it 'leaves out the text an unfinished placeholder runs into' do
+        refuse('https://tiles.example/{z}/{x}/{y}.png?style={style&key=plain_key&scale={r}')
+
+        expect_silence_about('plain_key', 'style', 'tiles.example')
+      end
+
+      it 'leaves out a mistyped token placeholder' do
+        refuse('https://tiles.example/{z}/{x}/{y}.png?key={abc123}')
+
+        expect_silence_about('abc123', 'tiles.example')
+      end
+
+      it 'leaves out credentials that a stray brace turns into a placeholder' do
+        refuse('https://{made_up_user:made_up_password@tiles.example/{z}/{x}/{y}.png')
+
+        expect_silence_about('made_up_user', 'made_up_password', 'tiles.example')
+      end
+
+      it 'leaves out credentials written before the host' do
+        refuse('https://made_up_user:made_up_password@tiles.example/{z}/{x}/{y}.png')
+
+        expect_silence_about('made_up_user', 'made_up_password', 'tiles.example')
+      end
+
+      {
+        'a space' => 'https://tiles.example/{z}/{x}/{y}.png?key=plain_key x',
+        'a #' => 'https://tiles.example/{z}/{x}/{y}.png?key=plain_key#x',
+        'http' => 'http://tiles.example/{z}/{x}/{y}.png?key=plain_key',
+        'a placeholder as the port' => 'https://tiles.example:{z}/{z}/{x}/{y}.png?key=plain_key',
+        'a port that is not a number' => 'https://tiles.example:plain_key/{z}/{x}/{y}.png',
+        'a placeholder in the host' => 'https://plain_key{s}.example/{z}/{x}/{y}.png',
+        'a missing tile number' => 'https://tiles.example/{z}/{x}.png?key=plain_key',
+        'a host browsers refuse' => 'https://xn--plain_key.example/{z}/{x}/{y}.png'
+      }.each do |fault, url|
+        it "leaves out the setting when it is refused for #{fault}" do
+          refuse(url)
+
+          expect_silence_about('plain_key', 'tiles.example')
+        end
+      end
     end
   end
 end
