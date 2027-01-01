@@ -335,12 +335,12 @@ a {
 }
 
 .ebwiki-footer-inner a {
-  color: var(--color-text);
+  color: var(--color-link);
   text-decoration: underline;
 
   &:hover,
   &:focus-visible {
-    color: var(--color-text-muted);
+    color: var(--color-action-hover);
     text-decoration: underline;
   }
 }
@@ -349,8 +349,7 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 1.5rem;
-  row-gap: 0.35rem;
+  gap: 1rem 1.5rem;
 }
 
 // On a narrow phone the four footer links share one line.
@@ -358,7 +357,7 @@ a {
   .ebwiki-footer-nav {
     justify-content: space-between;
     width: 100%;
-    column-gap: 8px;
+    gap: 8px 12px;
   }
 }
 
