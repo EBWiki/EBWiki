@@ -56,6 +56,9 @@ RSpec.describe 'Date picker placement', type: :system do
         gap, inside = placement
         expect(gap).to be <= 16
         expect(inside).to be(true)
+        %w[Previous Next].each do |name|
+          expect(page).to have_css(".bootstrap-datetimepicker-widget th[role=button][aria-label=#{name}]")
+        end
         expect(chosen_day_color).to eq('rgb(31, 38, 48)')
       end
       expect(broken_pages).to be_empty

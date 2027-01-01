@@ -65,8 +65,8 @@ test.describe('compose message', () => {
     await page.goto('/conversations/new')
     await page.locator('select[name="conversation[recipients][]"]').selectOption({ label: MEMBER.name })
     await page.getByRole('button', { name: 'Send Message' }).click()
-    await expect(page.getByText("Subject can't be blank", { exact: false })).toBeVisible()
-    await expect(page.getByText("Body can't be blank", { exact: false })).toBeVisible()
+    await expect(page.getByText('Subject needs to be filled in', { exact: false })).toBeVisible()
+    await expect(page.getByText('Message needs to be filled in', { exact: false })).toBeVisible()
   })
 })
 

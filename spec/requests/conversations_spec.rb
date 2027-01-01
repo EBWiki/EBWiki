@@ -70,7 +70,7 @@ RSpec.describe 'Conversations', type: :request do
 
       it 'shows the form again with the error instead of failing' do
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include(ERB::Util.html_escape("Subject can't be blank"))
+        expect(response.body).to include(ERB::Util.html_escape('Subject needs to be filled in'))
       end
 
       it 'keeps what the sender typed' do
@@ -93,7 +93,7 @@ RSpec.describe 'Conversations', type: :request do
 
       it 'shows the form again with the error instead of failing' do
         expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include(ERB::Util.html_escape("Body can't be blank"))
+        expect(response.body).to include(ERB::Util.html_escape('Message needs to be filled in'))
         expect(response.body).to include('value="Typed subject"')
       end
     end

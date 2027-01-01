@@ -8,8 +8,20 @@ en:
         'subjects.name': "Subject's name"
       case/subjects:
         name: "Subject's name"
+      mailboxer/notification:
+        body: 'Message'
     errors:
       models:
+        mailboxer/conversation:
+          attributes:
+            subject:
+              blank: 'needs to be filled in'
+        mailboxer/notification:
+          attributes:
+            subject:
+              blank: 'needs to be filled in'
+            body:
+              blank: 'needs to be filled in'
         case:
           attributes:
             subjects:
