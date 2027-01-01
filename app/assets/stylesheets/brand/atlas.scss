@@ -264,7 +264,7 @@ body > .ebwiki-main > .alert-notice::before {
 .has-error .help-block,
 .has-error .checkbox,
 .has-error .radio {
-  color: var(--color-text);
+  color: var(--color-error);
 }
 
 // Errors are spans and hints are paragraphs, so a hint never reads as a second error.
@@ -276,7 +276,8 @@ body > .ebwiki-main > .alert-notice::before {
 }
 
 .ebwiki-main .has-error .form-control {
-  border-bottom: 2px solid var(--color-text);
+  border-color: var(--color-border);
+  border-bottom: 2px solid var(--color-error);
   box-shadow: none;
 }
 
@@ -286,18 +287,19 @@ body > .ebwiki-main > .alert-notice::before {
   input,
   textarea,
   select {
-    border-bottom: 2px solid var(--color-text);
+    border-bottom: 2px solid var(--color-error);
   }
 }
 
-#error_explanation {
+#error_explanation,
+.ebwiki-main .error-messages {
   max-width: var(--atlas-measure);
   margin-bottom: 24px;
   padding: 16px;
-  border: 1px solid var(--color-rule);
+  border: 0;
   border-radius: var(--atlas-radius);
-  background: var(--color-surface);
-  color: var(--color-text);
+  background: var(--color-error-surface);
+  color: var(--color-error);
 
   h2 {
     margin: 0 0 8px;
