@@ -6,6 +6,8 @@ module EnvBasicAuth
     TRUE_VALUES = %w[1 true yes on].freeze
     DEFAULT_PREFIX = 'BASIC_AUTH'
     DEFAULT_REALM = 'EBWiki'
+    # Would break the quoted realm in the 401's header.
+    UNSAFE_REALM_CHARACTERS = /[[:cntrl:]"\\]/
     DEFAULT_EXEMPT_PATHS = ['/up'].freeze
 
     attr_reader :username, :password, :realm, :exempt_paths
@@ -32,7 +34,7 @@ module EnvBasicAuth
       @enabled = enabled ? true : false
       @username = username.to_s
       @password = password.to_s
-      @realm = realm.to_s.strip.empty? ? DEFAULT_REALM : realm.to_s
+      @realm = clean_realm(realm)
       @exempt_paths = Array(exempt_paths).map(&:to_s).freeze
       freeze
     end
@@ -47,6 +49,13 @@ module EnvBasicAuth
 
     def exempt?(path)
       exempt_paths.include?(path.to_s)
+    end
+
+    private
+
+    def clean_realm(value)
+      realm = value.to_s.scrub('').gsub(UNSAFE_REALM_CHARACTERS, '')
+      realm.strip.empty? ? DEFAULT_REALM : realm
     end
   end
 end

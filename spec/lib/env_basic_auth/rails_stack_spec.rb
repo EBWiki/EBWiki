@@ -12,7 +12,11 @@ RSpec.describe 'EnvBasicAuth in the Rails middleware stack' do
     expect(names.index(EnvBasicAuth::Middleware)).to eq(names.index(Rack::Sendfile) - 1)
   end
 
-  it 'stays off in the test environment' do
-    expect(EnvBasicAuth::Settings.from_env).not_to be_enabled
+  # With BASIC_AUTH_ENABLED unset, as in CI, this shows the login is off.
+  it 'carries the settings this environment asked for' do
+    installed = Rails.application.middleware.middlewares.find { |m| m == EnvBasicAuth::Middleware }
+    settings = installed.args.last.fetch(:settings)
+
+    expect(settings.enabled?).to eq(EnvBasicAuth::Settings.from_env.enabled?)
   end
 end

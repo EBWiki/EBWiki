@@ -38,6 +38,12 @@ RSpec.describe EnvBasicAuth::Settings do
     end
   end
 
+  it 'drops characters that would break the quoted realm' do
+    settings = described_class.new(enabled: true, realm: "My \"Preview\"\\\r\n")
+
+    expect(settings.realm).to eq('My Preview')
+  end
+
   it 'falls back to the default realm' do
     expect(described_class.new(enabled: true, realm: '  ').realm).to eq('EBWiki')
   end

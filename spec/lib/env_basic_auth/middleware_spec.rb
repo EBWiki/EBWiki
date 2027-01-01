@@ -68,6 +68,40 @@ RSpec.describe EnvBasicAuth::Middleware do
       expect(response.body).to eq('OK')
     end
 
+    describe 'shared caches' do
+      def cache_control(downstream, settings: enabled_settings, path: '/cases', name: 'cache-control')
+        answer = downstream ? { name => downstream } : {}
+        inner = ->(_env) { [200, answer, ['OK']] }
+        app = with_host_header(described_class.new(inner, settings: settings))
+        headers = get(app, path, user: 'reviewer', password: 'secret').headers
+        headers.to_h.select { |key, _| key.casecmp?('cache-control') }.values
+      end
+
+      it 'makes a public answer private and keeps its lifetime' do
+        expect(cache_control('public, max-age=172800, s-maxage=60, immutable'))
+          .to eq(['private, max-age=172800, immutable'])
+      end
+
+      it 'replaces the header however the app spells its name' do
+        expect(cache_control('public, max-age=3600', name: 'Cache-Control'))
+          .to eq(['private, max-age=3600'])
+      end
+
+      it 'marks an answer with no cache header private' do
+        expect(cache_control(nil)).to eq(['private'])
+      end
+
+      it 'does not repeat private' do
+        expect(cache_control('max-age=0, private, must-revalidate'))
+          .to eq(['private, max-age=0, must-revalidate'])
+      end
+
+      it 'leaves the health check and a switched-off login alone' do
+        expect(cache_control('public', path: '/up')).to eq(['public'])
+        expect(cache_control('public', settings: EnvBasicAuth::Settings.disabled)).to eq(['public'])
+      end
+    end
+
     it 'keeps the health check open' do
       expect(get(app, '/up').status).to eq(200)
     end

@@ -15,8 +15,14 @@ module EnvBasicAuth
   # ActionDispatch::SSL does. The redirect keeps the request's own Host header
   # and ignores X-Forwarded-Host, so a forwarded header cannot send the visitor
   # to another site.
+  #
+  # An answer given to a signed-in visitor is marked private, so a CDN or proxy
+  # cache in front of the app does not hand it to the next visitor unasked.
   class Middleware
     SAFE_METHODS = %w[GET HEAD].freeze
+    # Cache-Control directives that speak to shared caches, plus private itself,
+    # which is put back without a field list.
+    SHARED_CACHE_DIRECTIVES = /\A(?:public|private|s-maxage|proxy-revalidate)\b/i
 
     def initialize(app, settings: Settings.from_env)
       @app = app
@@ -32,10 +38,28 @@ module EnvBasicAuth
       return redirect_to_https(request) unless request.ssl?
       return unauthorized(request) unless @settings.credentials_configured? && authorized?(env)
 
-      @app.call(env)
+      status, headers, body = @app.call(env)
+      [status, private_caching(headers), body]
     end
 
     private
+
+    # Keeps max-age and the like, so the visitor's own browser still caches.
+    def private_caching(headers)
+      headers = headers.dup
+      headers['cache-control'] = ['private', *take_browser_directives(headers)].join(', ')
+      headers
+    end
+
+    # Removes the cache headers and returns the directives meant for the browser.
+    # Names are matched without case: the file server sends them as the
+    # environment configuration spells them.
+    def take_browser_directives(headers)
+      names = headers.keys.select { |name| name.casecmp?('cache-control') }
+      values = names.flat_map { |name| Array(headers.delete(name)) }
+      directives = values.join(',').split(',').map(&:strip)
+      directives.reject { |part| part.empty? || part.match?(SHARED_CACHE_DIRECTIVES) }
+    end
 
     def authorized?(env)
       auth = Rack::Auth::Basic::Request.new(env)
@@ -64,7 +88,7 @@ module EnvBasicAuth
     def unauthorized(request)
       headers = {
         'content-type' => 'text/plain',
-        'www-authenticate' => %(Basic realm="#{@settings.realm.delete('"')}"),
+        'www-authenticate' => %(Basic realm="#{@settings.realm}"),
         'cache-control' => 'no-store'
       }
       [401, headers, body_for(request, 'Unauthorized')]

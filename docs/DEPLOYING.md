@@ -118,6 +118,10 @@ request's own `Host` header, ignores `X-Forwarded-Host`, and answers
 `400 Bad Request` when the `Host` header is missing or not a valid host name.
 Rails' redirect in production follows its own rules for both.
 
+Answers to a signed-in visitor are marked `Cache-Control: private`, so a CDN or
+proxy cache in front of the site is told not to keep a copy for the next
+visitor. The visitor's own browser still caches them as usual.
+
 The login is part of the app's code, not of the platform. If you roll a
 protected deployment back to a build from before this feature, the site opens
 up again even though the variables are still set. Before you roll back that
@@ -135,7 +139,8 @@ everyone out.
 3. Reload and enter the username and password. The home page loads.
 4. From a terminal, `curl -sI https://<host>/` shows `HTTP/2 401` and a
    `www-authenticate: Basic realm="EBWiki"` header.
-5. `curl -sI -u "<user>:<password>" https://<host>/` shows `HTTP/2 200`.
+5. `curl -sI -u "<user>" https://<host>/`, with the password typed at curl's
+   prompt so it stays out of your shell history, shows `HTTP/2 200`.
 6. `curl -sI https://<host>/up` shows `HTTP/2 200` with no login.
 7. `curl -sI http://<host>/cases` shows a `301` with
    `location: https://<host>/cases` and no `www-authenticate` header.
