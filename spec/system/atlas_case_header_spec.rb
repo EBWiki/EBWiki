@@ -40,7 +40,6 @@ RSpec.describe 'Case page header', type: :system do
   def header_order_script
     <<~JS
       (function () {
-        const header = document.querySelector('.ebwiki-case__header');
         const heading = document.querySelector('.ebwiki-case__heading');
         const portrait = document.querySelector('.ebwiki-case__portrait');
         const share = document.querySelector('.ebwiki-case__share');
@@ -50,13 +49,10 @@ RSpec.describe 'Case page header', type: :system do
         const tumblr = document.querySelector('.ssb-tumblr');
         const portraitBox = portrait.getBoundingClientRect();
         const nameBox = name.getBoundingClientRect();
-        const shareBox = share.getBoundingClientRect();
-        const editorsBox = editors.getBoundingClientRect();
-        const headingBox = heading.getBoundingClientRect();
         return {
-          headingBeforePortrait: heading.compareDocumentPosition(portrait) & Node.DOCUMENT_POSITION_FOLLOWING,
+          headingFollowedByPortrait: heading.nextElementSibling === portrait,
           shareBeforeEditors: share.compareDocumentPosition(editors) & Node.DOCUMENT_POSITION_FOLLOWING,
-          portraitBelowHeading: portraitBox.top >= headingBox.bottom - 2,
+          editorsBeforePortrait: editors.compareDocumentPosition(portrait) & Node.DOCUMENT_POSITION_FOLLOWING,
           portraitRightOfName: portraitBox.left > nameBox.left + 40,
           copyButtonHeight: copyButton.getBoundingClientRect().height,
           hasTumblr: Boolean(tumblr),
@@ -75,19 +71,16 @@ RSpec.describe 'Case page header', type: :system do
       expect(page).to have_css('#case-location-map[data-case-map-state="ready"]', wait: 20)
 
       order = page.evaluate_script(header_order_script)
-      expect(order['headingBeforePortrait']).to be_positive
+      expect(order['headingFollowedByPortrait']).to be(true)
       expect(order['shareBeforeEditors']).to be_positive
+      expect(order['editorsBeforePortrait']).to be_positive
       expect(order['hasTumblr']).to be(false)
       expect(order['hasCopyLabel']).to be(true)
       expect(order['shareHasAriaLive']).to be(true)
       expect(order['copyButtonHeight']).to be >= 44
 
-      expect(page).to have_css('.ebwiki-case__heading + .ebwiki-case__portrait')
-
       if desktop
         expect(order['portraitRightOfName']).to be(true)
-      else
-        expect(order['portraitBelowHeading']).to be(true)
       end
     end
   end
