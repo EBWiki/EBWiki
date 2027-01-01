@@ -45,8 +45,10 @@ phase. It does not make this project “designed.”
 
 ## Visual system (keep; do not restyle in hygiene PRs)
 
-- **Framework:** Bootstrap 3 via `bootstrap-sprockets` in
-  `app/assets/stylesheets/application.scss`. Simple Form uses the Bootstrap
+- **Framework:** Bootstrap 3. The styles come from the `bootstrap-sass`
+  gem through `@import "bootstrap"` in
+  `app/assets/stylesheets/application.scss`, and the JavaScript is
+  `vendor/javascript/bootstrap.js`. Simple Form uses the Bootstrap
   wrappers in `config/initializers/simple_form_bootstrap.rb`.
 - **Layout:** `app/views/layouts/application.html.erb` — `container`,
   header, `col-md-8` main column, footer. New pages use this layout unless
@@ -55,9 +57,11 @@ phase. It does not make this project “designed.”
   (`application.scss`, `bootstrap-mods.scss`). Do not introduce a second
   primary orange.
 - **Type:** `verdana, arial, helvetica, sans-serif` on `html`.
-- **Assets:** Sprockets. Per-feature sheets (`cases`, `search`, `forms`,
-  …). Add a new sheet only for a new feature; do not dump one-off rules
-  into `scaffolds.scss`.
+- **Assets:** Propshaft, `importmap-rails` and Dart Sass (see
+  [`DEVELOPMENT.md`](../DEVELOPMENT.md)). Per-feature sheets (`cases`,
+  `search`, `forms`, …) are imported by `application.scss`. Add a new
+  sheet only for a new feature; do not dump one-off rules into
+  `scaffolds.scss`.
 
 Do not add Tailwind, Bootstrap 5, or a second component library on a
 feature PR. That is a migration, same class as Puma 7 → 8.

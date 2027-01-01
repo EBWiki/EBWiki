@@ -6,6 +6,17 @@ Tests under `spec/db/` can change the schema. Their shared teardown resets prepa
 
 Run the focused PostgreSQL tests with `bundle exec rspec spec/db/schema_change_isolation_spec.rb spec/db/schema_pool_teardown_spec.rb`. Use an isolated test database, never a development, staging, or production database.
 
+## Stylesheets and JavaScript
+
+Propshaft serves the asset files, `importmap-rails` loads the application JavaScript and `dartsass-rails` builds the stylesheet.
+
+- Start the app with `bin/dev`, which runs the Rails server and a Sass watcher. The [full stack setup guide](docs/SETUP_LOCALLY_FULLSTACK.md) covers starting with `rails s` instead.
+- Sass builds `app/assets/stylesheets/application.scss` into `app/assets/builds/application.css`, which is not in Git. Add an `@import` to `application.scss` for each new stylesheet. Point to images and fonts with `url()`: Dart Sass copies Sprockets helpers such as `font-url` and `image-url` through unchanged, and `spec/assets/stylesheet_helpers_spec.rb` fails on them.
+- `app/javascript/` holds `application.js` and the Stimulus controllers. `vendor/javascript/` holds third-party copies and the older page scripts. Pin a new file in `config/importmap.rb` and import it in `application.js`. Files named `*_controller.js` in `app/javascript/controllers/` need neither step, because they are pinned and registered automatically.
+- Do not call jQuery from a `<script>` block in a view. The import map modules run after the page is read, so `$` does not exist yet. `spec/javascript/inline_view_scripts_spec.rb` checks this.
+- CKEditor, Leaflet on the map pages and the 3D globe load through their own script tags, not the import map. The globe is built with npm in `frontend/globe/`.
+- `bin/rails assets:precompile` also builds the stylesheet, so a deploy needs no separate Sass step.
+
 ## Shared layout and fonts
 
 The page frame is in `app/views/layouts/` (`application`, `_header`, `_footer`) and `app/assets/stylesheets/brand/layout.scss`. Public Sans is self-hosted from `app/assets/fonts/public-sans/` (license in `OFL.txt`), declared in `brand/fonts.scss` and served by Propshaft. The layout adds no settings, secrets or database changes. To roll it back, revert its commits and redeploy.
