@@ -66,6 +66,22 @@ RSpec.describe 'Dates in the visitor\'s order', type: :request do
     expect(this_case.reload.date).to eq(Date.new(2020, 3, 4))
   end
 
+  it 'keeps the stored date when a pre-release US form saves the long date unchanged' do
+    this_case.update_columns(date: Date.new(2020, 3, 4))
+    patch case_path(this_case), headers: language('en-US'),
+                                params: { case: { date: 'March 4, 2020', summary: 'Same day' } }
+
+    expect(this_case.reload.date).to eq(Date.new(2020, 3, 4))
+  end
+
+  it 'reads a changed numeric date day-first on a pre-release US form' do
+    this_case.update_columns(date: Date.new(2026, 4, 3))
+    patch case_path(this_case), headers: language('en-US'),
+                                params: { case: { date: '05/03/2026', summary: 'Moved' } }
+
+    expect(this_case.reload.date).to eq(Date.new(2026, 3, 5))
+  end
+
   { 'en-US' => 'MM/DD/YYYY', 'en-GB' => 'DD/MM/YYYY' }.each do |tag, pattern|
     it "says beside a blank date field which order to type for #{tag}" do
       get new_case_path, headers: language(tag)

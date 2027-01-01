@@ -117,7 +117,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
 
   def parsed_update_date(stripped)
     if params[:date_order].blank?
-      legacy_update_date(stripped) || date_reader.parse(stripped)
+      legacy_update_date(stripped) || VisitorDates.new('dmy').parse(stripped)
     else
       date_reader.parse(stripped)
     end
@@ -147,7 +147,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
     helpers.visitor_dates.typed_in(params[:date_order])
   end
 
-  # Forms opened before the release have no date_order and may show a US long date.
+  # Forms opened before the release have no date_order; numeric dates on them are day-first.
   def legacy_update_date(typed)
     return @this_case.date if typed.blank? || @this_case.blank?
     return typed if typed == @this_case.date.strftime('%B %-d, %Y')
