@@ -125,9 +125,7 @@ class Case < ApplicationRecord
   # A date that was typed but not accepted needs the shape to use, not only a
   # request for a date.
   def missing_date_message
-    return 'Please enter the date of death.' if expected_date_format.blank?
-
-    "Please enter a real date as #{expected_date_format}."
+    expected_date_format ? "Please enter a real date as #{expected_date_format}." : 'Please enter the date of death.'
   end
 
   def strip_html_from_blurb

@@ -40,7 +40,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
   # rubocop:enable Metrics/AbcSize
 
   def create
-    @this_case = Case.new(case_params.merge(refused_date_hint))
+    @this_case = Case.new(case_params)
     if @this_case.save
       current_user.follow(@this_case)
       flash[:success] = 'Case was created!'
@@ -59,7 +59,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
   def update
     @this_case = Case.find(params[:id])
     @this_case.slug = nil
-    if @this_case.update(case_params.merge(refused_date_hint))
+    if @this_case.update(case_params)
       flash[:success] = 'Case was updated!'
       CaseMailer.send_followers_email(users: @this_case.followers,
                                       this_case: @this_case).deliver_now
@@ -104,8 +104,12 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
     return unless typed.is_a?(String)
 
     params[:case][:date] = date_reader.parse(typed)
-    refused = typed.present? && Case.type_for_attribute('date').cast(params[:case][:date]).nil?
-    keep_refused_date(typed) if refused
+    keep_refused_date(typed) if typed.present? && !a_date?(params[:case][:date])
+  end
+
+  # Text that only looks like a date, such as April 31, would be saved as nothing.
+  def a_date?(value)
+    Case.type_for_attribute('date').cast(value).present?
   end
 
   # A refused date goes back into the field as typed, so it can be corrected. The
@@ -153,7 +157,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
                subjects_attributes: %i[name age gender_id ethnicity_id unarmed homeless veteran
                                        mentally_ill id _destroy],
                agency_ids: [] }]
-    )
+    ).merge(refused_date_hint)
   end
 
   # from the tutorial (https://gorails.com/episodes/comments-with-polymorphic-associations)
