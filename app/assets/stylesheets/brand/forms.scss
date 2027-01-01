@@ -1,23 +1,3 @@
-.ebwiki-auth-page {
-  max-width: 32rem;
-
-  h2 {
-    font-family: var(--type-section-family);
-    font-weight: var(--type-section-weight);
-    font-size: var(--type-section-size);
-    margin-bottom: 1rem;
-  }
-}
-
-fieldset.fsStyle {
-  font-family: var(--type-body-family);
-  border: 1px solid var(--color-border);
-}
-
-legend.legendStyle {
-  color: var(--color-text-muted);
-}
-
 .form-control {
   border-color: var(--color-border);
   font-family: var(--type-body-family);
@@ -25,7 +5,244 @@ legend.legendStyle {
 }
 
 .form-control:focus {
-  border-color: var(--color-text);
+  border-color: var(--color-action);
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+}
+
+// Case, agency and organization forms, and the agency and organization lists (GKT-1979).
+.ebwiki-editor,
+.ebwiki-directory {
+  max-width: 53.75rem;
+
+  h1 {
+    margin: 0 0 24px;
+    overflow-wrap: anywhere;
+  }
+
+  h2 {
+    margin: 40px 0 16px;
+  }
+
+  p {
+    overflow-wrap: anywhere;
+  }
+}
+
+.ebwiki-editor {
+  .form-group {
+    margin-bottom: 26px;
+  }
+
+  .control-label {
+    display: block;
+    color: var(--color-text-muted);
+    font-size: var(--type-meta-size);
+    font-weight: 400;
+  }
+
+  input.form-control,
+  textarea,
+  select {
+    display: block;
+    width: 100%;
+  }
+
+  // The date field keeps its calendar button beside it.
+  .input-group input.form-control {
+    display: table-cell;
+  }
+
+  .checkbox label {
+    min-height: var(--atlas-tap);
+    padding-top: 10px;
+  }
+
+  .checkbox-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--atlas-tap);
+
+    input[type="checkbox"] {
+      position: static;
+      margin: 0;
+    }
+  }
+
+  .help-block {
+    color: var(--color-text-muted);
+    font-size: var(--type-meta-size);
+  }
+
+  // Sections are headings on rules, not boxes.
+  fieldset.fsStyle {
+    margin: 0;
+    padding: 28px 0 12px;
+    border: 0;
+    border-top: 1px solid var(--color-rule);
+  }
+
+  legend.legendStyle {
+    float: left;
+    width: 100%;
+    margin: 0 0 20px;
+    padding: 0;
+    border: 0;
+    color: var(--color-text);
+    font-family: var(--type-lead-family);
+    font-size: var(--type-lead-size);
+    font-weight: var(--type-lead-weight);
+  }
+
+  legend.legendStyle + * {
+    clear: both;
+  }
+
+  .input-append {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 26px;
+
+    input {
+      flex: 1 1 auto;
+      width: auto;
+      min-width: 0;
+    }
+  }
+
+  .img-responsive {
+    width: 150px;
+    max-width: 100%;
+    margin-bottom: 12px;
+  }
+
+  .select2-container {
+    max-width: 100%;
+  }
+}
+
+.ebwiki-table {
+  > thead > tr > th,
+  > tbody > tr > td {
+    padding: 8px 12px 8px 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--color-rule);
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+  }
+}
+
+.ebwiki-rows {
+  border-top: 1px solid var(--color-rule);
+}
+
+.ebwiki-rows__row {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--color-rule);
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+  }
+}
+
+.ebwiki-rows__name {
+  font-size: var(--type-lead-size);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+  }
+}
+
+.ebwiki-rows__note {
+  color: var(--color-text-muted);
+  font-size: var(--type-meta-size);
+}
+
+.ebwiki-editor small a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--atlas-tap);
+  min-height: var(--atlas-tap);
+}
+
+// The date picker and the agency picker bring their own blue. "body" outranks the vendor
+// selectors, which load after this file.
+body .bootstrap-datetimepicker-widget table {
+  td.active,
+  td.active:hover,
+  td span.active {
+    background-color: var(--color-action);
+    color: var(--color-paper);
+    text-shadow: none;
+  }
+
+  td.today:before {
+    border-bottom-color: var(--color-action);
+  }
+}
+
+// Calendar days and arrows are pressed by thumb.
+body .bootstrap-datetimepicker-widget {
+  &.dropdown-menu {
+    width: auto;
+  }
+
+  table th,
+  table td,
+  table td.day {
+    width: var(--atlas-tap);
+    min-width: var(--atlas-tap);
+    height: var(--atlas-tap);
+  }
+
+  table td.day {
+    line-height: var(--atlas-tap);
+  }
+
+  a[data-action] {
+    display: inline-block;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+    line-height: var(--atlas-tap);
+  }
+
+  // Month and decade grids show four-digit years by default; each choice is tappable.
+  table td span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+    width: auto;
+    height: auto;
+    margin: 2px;
+    padding: 0 10px;
+    line-height: 1.2;
+  }
+}
+
+// Choices in an open list are tall enough to press.
+body .select2-container--default .select2-results__option[aria-selected] {
+  min-height: var(--atlas-tap);
+  padding: 10px 12px;
+  line-height: 24px;
+}
+
+body .select2-container--default .select2-results__option--highlighted[aria-selected] {
+  background-color: var(--color-action);
+  color: var(--color-paper);
 }

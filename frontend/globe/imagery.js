@@ -8,20 +8,25 @@ export const ESRI_ATTRIBUTION_HTML =
 export const OSM_ATTRIBUTION_HTML =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-export function createOsmImagery() {
-  return new Cesium.OpenStreetMapImageryProvider({
-    url: 'https://tile.openstreetmap.org/',
-    credit: OSM_ATTRIBUTION_HTML,
-  });
-}
-
-export function createEsriImagery() {
+// A pale basemap, so the case pins are the strongest thing on the globe.
+export function createLightGrayImagery() {
   return Cesium.ArcGisMapServerImageryProvider.fromUrl(
-    'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',
+    'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer',
     {
-      credit:
-        'Powered by Esri - Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+      credit: 'Esri, HERE, Garmin, OpenStreetMap contributors and the GIS user community',
       enablePickFeatures: false,
     },
   );
 }
+
+// Cesium ships this picture of the Earth with the viewer, so it needs no map service.
+export function createBundledImagery() {
+  return Cesium.TileMapServiceImageryProvider.fromUrl(
+    Cesium.buildModuleUrl('Assets/Textures/NaturalEarthII'),
+  );
+}
+
+export const LIGHT_GRAY_LOOK = { brightness: 1.06, contrast: 0.92 };
+
+// The bundled picture is full colour, so it is washed out to match.
+export const BUNDLED_LOOK = { saturation: 0.05, brightness: 1.9, contrast: 0.55, gamma: 1.4 };

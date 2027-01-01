@@ -1,0 +1,259 @@
+// Sign-in, account, profile and mailbox pages (GKT-1979).
+
+.ebwiki-auth-page,
+.ebwiki-form-page {
+  max-width: 35rem;
+
+  h1 {
+    margin: 0 0 32px;
+  }
+
+  h2 {
+    margin: 0 0 12px;
+  }
+
+  .form-group {
+    margin-bottom: 26px;
+  }
+
+  .control-label {
+    color: var(--color-text-muted);
+    font-size: var(--type-meta-size);
+    font-weight: 400;
+  }
+
+  .checkbox label {
+    min-height: var(--atlas-tap);
+    padding-top: 10px;
+  }
+
+  .help-block {
+    color: var(--color-text-muted);
+    font-size: var(--type-meta-size);
+  }
+}
+
+.ebwiki-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 32px;
+  margin-top: 24px;
+}
+
+.ebwiki-auth-links {
+  margin: 40px 0 0;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--atlas-tap);
+  }
+}
+
+.ebwiki-account__section {
+  margin-top: 40px;
+  padding-top: 32px;
+  border-top: 1px solid var(--color-rule);
+}
+
+// A long name without spaces wraps in every heading that repeats it.
+.ebwiki-profile {
+  overflow-wrap: anywhere;
+}
+
+.ebwiki-profile__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px 32px;
+
+  h1 {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .ebwiki-actions {
+    margin: 0;
+  }
+}
+
+.ebwiki-profile__photo {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  font-size: 30px;
+}
+
+.ebwiki-profile__seen {
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--type-meta-size);
+}
+
+.ebwiki-profile__columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 32px 64px;
+  margin: 40px 0 48px;
+  padding-top: 28px;
+  border-top: 1px solid var(--color-rule);
+
+  h2 {
+    margin: 0 0 8px;
+    font-family: var(--type-subhead-family);
+    font-size: var(--type-subhead-size);
+    font-weight: var(--type-subhead-weight);
+    letter-spacing: 0;
+  }
+
+  p {
+    max-width: 64ch;
+    overflow-wrap: anywhere;
+  }
+}
+
+.ebwiki-profile__empty {
+  max-width: 64ch;
+}
+
+.ebwiki-mail {
+  max-width: 53.75rem;
+
+  h1 {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  form {
+    margin-top: 32px;
+  }
+
+  .form-group > label {
+    color: var(--color-text-muted);
+    font-size: var(--type-meta-size);
+    font-weight: 400;
+  }
+
+  .select2-container {
+    max-width: 100%;
+  }
+}
+
+.ebwiki-mail__bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 28px;
+  margin: 28px 0 8px;
+}
+
+.ebwiki-mail-folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+  }
+
+  a[aria-current="page"] {
+    font-weight: 600;
+    text-decoration-thickness: 2px;
+  }
+}
+
+.ebwiki-mail-list,
+.ebwiki-mail-thread {
+  margin: 16px 0 0;
+  border-top: 1px solid var(--color-rule);
+
+  > li {
+    border-bottom: 1px solid var(--color-rule);
+  }
+}
+
+.ebwiki-mail-list__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: 4px 24px;
+  align-items: baseline;
+  padding: 18px 0;
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+  }
+}
+
+// The subject is a heading for screen reader navigation, set as row text.
+.ebwiki-mail-list__row .ebwiki-mail-list__subject {
+  margin: 0;
+  font-family: var(--type-body-family);
+  font-weight: var(--type-body-weight);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+  letter-spacing: 0;
+}
+
+// `media`, `media-body` and `panel-body` stay as hooks for the browser tests;
+// these rules undo the Bootstrap layout that comes with them.
+.ebwiki-mail-list__row .media-body {
+  display: block;
+  width: auto;
+  min-width: 0;
+  overflow: visible;
+}
+
+.ebwiki-mail-thread.panel-body {
+  padding: 0;
+}
+
+.ebwiki-mail-thread__message.media {
+  margin-top: 0;
+  overflow: visible;
+}
+
+.ebwiki-mail-list__preview,
+.ebwiki-mail-list__date,
+.ebwiki-mail-thread__meta {
+  color: var(--color-text-muted);
+  font-size: var(--type-meta-size);
+}
+
+@media (max-width: 760px) {
+  .ebwiki-mail-list__row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ebwiki-mail-thread__message {
+  padding: 22px 0;
+}
+
+// The message line is a heading so readers can move from message to message.
+.ebwiki-mail-thread .ebwiki-mail-thread__meta {
+  margin: 0 0 6px;
+  font-family: var(--type-meta-family);
+  font-weight: var(--atlas-weight-regular);
+  font-size: var(--type-meta-size);
+  line-height: 1.5;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.ebwiki-mail-thread__body {
+  max-width: 60ch;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

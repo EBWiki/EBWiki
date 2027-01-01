@@ -5,29 +5,28 @@
   <script type="module" src="/globe/globe.js"></script>
 <% end %>
 
-<div class="row">
-  <div class="col-lg-12">
-    <%= render 'maps/view_toggle', active: :globe %>
-    <h2 class="page-subheader">Explore EBWiki cases on a 3D globe. Click a pin or cluster to open the case.</h2>
-    <div id="globe-no-webgl" class="globe-fallback alert alert-warning" hidden>
-      <p>
-        Your browser does not support WebGL, so the 3D globe cannot run here.
-        Use the <%= link_to 'flat map', maps_path, id: 'globe-flat-map-link' %> or try another browser.
-      </p>
-    </div>
-    <div id="globe-boot-error" class="globe-fallback alert alert-danger" hidden>
-      <p>
-        The 3D globe could not load. Try refreshing the page, or use the <%= link_to 'flat map', maps_path %>.
-      </p>
-    </div>
-    <div id="globe-viewport" class="globe-viewport" aria-label="3D globe of EBWiki cases"></div>
-    <p class="globe-attribution text-muted small">
-      Globe code adapted from
-      <a href="https://github.com/bilawalsidhu/gods-eye-view" rel="noopener">God's Eye View</a>
-      (MIT). Imagery: Esri World Imagery with OpenStreetMap fallback.
-      © OpenStreetMap contributors where OSM is shown.
+<div class="container ebwiki-map">
+  <h1 class="page-header">3D globe</h1>
+  <%= render 'maps/view_toggle', active: :globe %>
+  <p class="ebwiki-map-note">Explore EBWiki cases on a 3D globe. Click a pin or cluster to open the case.</p>
+  <div id="globe-no-webgl" class="globe-fallback alert alert-warning" hidden>
+    <p>
+      Your browser does not support WebGL, so the 3D globe cannot run here.
+      Use the <%= link_to 'flat map', maps_path, id: 'globe-flat-map-link' %> or try another browser.
     </p>
   </div>
+  <div id="globe-boot-error" class="globe-fallback alert alert-danger" hidden>
+    <p>
+      The 3D globe could not load. Try refreshing the page, or use the <%= link_to 'flat map', maps_path %>.
+    </p>
+  </div>
+  <div id="globe-viewport" class="globe-viewport" aria-label="3D globe of EBWiki cases"></div>
+  <%= render "maps/openstreetmap_credit" %>
+  <p class="globe-attribution text-muted small">
+    Globe code adapted from
+    <a href="https://github.com/bilawalsidhu/gods-eye-view" rel="noopener">God's Eye View</a>
+    (MIT). Map: Esri Light Gray Canvas, or Natural Earth when it does not load.
+  </p>
 </div>
 
 <script type="application/json" id="globe-config">

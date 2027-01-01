@@ -1,4 +1,44 @@
 en:
+  activerecord:
+    attributes:
+      agency:
+        state_id: 'State'
+      case:
+        state_id: 'State'
+        'subjects.name': "Subject's name"
+        'links.url': "Link's web address"
+      case/subjects:
+        name: "Subject's name"
+      case/links:
+        url: "Link's web address"
+      mailboxer/notification:
+        body: 'Message'
+    errors:
+      models:
+        link:
+          attributes:
+            url:
+              blank: 'needs to be filled in, or remove the link'
+        mailboxer/conversation:
+          attributes:
+            subject:
+              blank: 'needs to be filled in'
+        mailboxer/notification:
+          attributes:
+            subject:
+              blank: 'needs to be filled in'
+            body:
+              blank: 'needs to be filled in'
+        case:
+          attributes:
+            subjects:
+              invalid: 'need a name. Check each subject below.'
+        user:
+          attributes:
+            email:
+              blank: 'Please enter your email address.'
+            password:
+              blank: 'Please enter a password.'
   agency:
     jurisdiction:
       unknown: 'Unknown'

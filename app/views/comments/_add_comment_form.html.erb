@@ -1,5 +1,5 @@
-<div class="well">
-  <%= form_for [@this_case, @comment], html: { class: 'form-inline', role: 'form' } do |f| %>
+<div class="ebwiki-comment-form">
+  <%= form_for [@this_case, @comment], html: { role: 'form' } do |f| %>
     <% if @comment.errors.any? %>
       <div class="error-messages" role="alert">
         <h2>Please correct the following errors:</h2>
@@ -17,7 +17,7 @@
     </div>
     <div class="form-group">
       <div class="actions">
-        <%= f.submit 'Add comment', class: 'btn btn-default' %>
+        <%= f.submit 'Add comment', class: 'btn ebwiki-case__action' %>
       </div>
     </div>
   <% end %>

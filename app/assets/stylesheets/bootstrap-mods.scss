@@ -1,48 +1,96 @@
-.btn {
-  padding: 0.65rem 1.25rem;
-  border: 2px solid transparent;
+// Atlas buttons are text, underlined, with a 44 px target (GKT-1979).
+// The header search button keeps its box (brand/layout.scss).
+.btn:not(.btn-search) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: var(--atlas-tap);
+  min-height: var(--atlas-tap);
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--atlas-radius);
+  background: transparent !important;
+  box-shadow: none;
+  color: var(--color-text) !important;
   font-family: var(--type-button-family);
   font-weight: var(--type-button-weight);
   font-size: var(--type-button-size);
+  line-height: var(--type-button-leading);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
   text-transform: none;
-  border-radius: 0;
 }
 
-.btn:focus,
+.btn:not(.btn-search):hover {
+  text-decoration-thickness: 2px;
+}
+
+// The one solid button for the main action of a form or page. Other buttons stay
+// as text, so .btn-main-action goes on a single control. A long label wraps inside
+// the button on a narrow screen.
+.btn.btn-main-action:not(.btn-search) {
+  max-width: 100%;
+  padding: 8px 24px;
+  white-space: normal;
+  background: var(--color-action) !important;
+  color: var(--atlas-paper) !important;
+  font-weight: var(--atlas-weight-medium);
+  text-decoration: none;
+}
+
+.btn.btn-main-action:not(.btn-search):hover {
+  background: var(--color-action-hover) !important;
+}
+
+// The agency and organization forms push their button groups sideways, which puts
+// them off a phone screen. On narrow screens they stay in the normal flow.
+@media (max-width: 767px) {
+  .form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+  }
+
+  .form-actions .btn-group.submit,
+  .form-actions .btn-group.back {
+    float: none;
+    left: auto !important;
+  }
+}
+
+// The current choice in a button group reads as selected, not as faded.
+.btn:not(.btn-search).disabled,
+.btn:not(.btn-search)[disabled] {
+  opacity: 1;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.btn-block:not(.btn-search) {
+  display: flex;
+}
+
+// The case actions stay side by side as table cells.
+.btn-group-justified > .btn:not(.btn-search) {
+  display: table-cell;
+  vertical-align: middle;
+}
+
+.btn-search {
+  border-radius: var(--atlas-radius);
+}
+
+.btn:focus:not(:focus-visible),
+.btn:active:focus:not(:focus-visible),
+.btn.active:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.btn:focus-visible,
 .btn:active:focus,
 .btn.active:focus {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.btn-primary {
-  background: var(--color-action) !important;
-  border-color: var(--color-action) !important;
-  color: var(--color-bg) !important;
-}
-
-.btn-primary:hover,
-.btn-primary:focus,
-.btn-primary:active {
-  background: var(--color-text-muted) !important;
-  border-color: var(--color-text-muted) !important;
-  color: var(--color-bg) !important;
-}
-
-.btn-success {
-  background: var(--color-action) !important;
-  border-color: var(--color-action) !important;
-}
-
-.btn-warning {
-  background: var(--color-surface) !important;
-  border-color: var(--color-border) !important;
-  color: var(--color-text) !important;
-}
-
-.btn-default,
-.btn-secondary {
-  background: var(--color-bg) !important;
-  border-color: var(--color-border) !important;
-  color: var(--color-text) !important;
+  outline: var(--atlas-focus-width) solid var(--color-focus);
+  outline-offset: var(--atlas-focus-offset);
 }

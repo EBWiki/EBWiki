@@ -6,7 +6,7 @@
       <h2><%= pluralize(@agency.errors.count, "error") %> prohibited this case from being saved:</h2>
       <ul>
       <% @agency.errors.each do |error| %>
-        <li><%= raw("<strong>#{error.attribute.to_s.capitalize}:</strong> #{error.message}") %></li>
+        <li><strong><%= Agency.human_attribute_name(error.attribute) %>:</strong> <%= error.message %></li>
       <% end %>
       </ul>
     </div>
@@ -25,18 +25,13 @@
   </div>
 
   <div class="form-actions">
-    <div class ="btn-group submit">
-      <%= f.button :submit, class: "btn btn-success" %>
+    <div class="ebwiki-actions">
+      <%= f.button :submit, class: "btn btn-main-action" %>
+      <% if params[:action] == "edit" %>
+        <%= link_to 'Back to Agency', agency_path(@agency), class: 'btn btn-default' %>
+      <% else %>
+        <%= link_to 'Back to Agencies', agencies_path, class: 'btn btn-default' %>
+      <% end %>
     </div>
-
-    <% if params[:action] == "edit" %>
-      <div class="btn-group back">
-        <%= link_to 'Back to Agency', agency_path(@agency), class: 'btn btn-primary' %>
-      </div>
-    <% else %>
-        <div class="btn-group back">
-          <%= link_to 'Back to Agencies', agencies_path, class: 'btn btn-primary' %>
-        </div>
-    <% end %>
   </div>
 <% end %>

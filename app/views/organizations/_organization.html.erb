@@ -1,9 +1,13 @@
-<tr>
-  <td><%= organization.name %></td>
-  <td><%= organization.description %></td>
-  <td><%= organization.website %></td>
-  <td><%= organization.telephone %></td>
-  <td><%= organization.avatar %></td>
-  <td><%= link_to 'Show', organization %></td>
-  <td><%= link_to 'Edit', edit_organization_path(organization) %></td>
-</tr>
+<li class="ebwiki-rows__row">
+  <p class="ebwiki-rows__name"><%= link_to organization.name.presence || "View organization #{organization.id}", organization %></p>
+  <p><%= organization.description %></p>
+  <p class="ebwiki-rows__note"><%= organization.website %></p>
+  <p class="ebwiki-rows__note"><%= organization.telephone %></p>
+  <% if organization.avatar.present? %>
+    <p class="ebwiki-rows__note"><%= organization.avatar %></p>
+  <% end %>
+  <% if user_signed_in? %>
+    <%= link_to 'Edit', edit_organization_path(organization), class: 'btn btn-default',
+                aria: { label: "Edit #{organization.name}" } %>
+  <% end %>
+</li>

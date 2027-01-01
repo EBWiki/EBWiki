@@ -31,7 +31,7 @@ class CaseSearch
   end
 
   def paginate(scope)
-    scope.includes(:state).page(options[:page]).per(PER_PAGE)
+    scope.includes(:state, :subjects).page(options[:page]).per(PER_PAGE)
   end
 
   def normalize_query(value)

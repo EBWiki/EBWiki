@@ -1,14 +1,12 @@
-<div class="media">
-  <div class="media-left">
-    <%= image_tag 'default-user-icon.png', size: "64",  class: "media-object" %>
-  </div>
+<li class="ebwiki-mail-list__row">
+  <span><%= conversation.originator.name %></span>
   <div class="media-body">
-    <h4 class="media-heading">
-      <%= conversation.originator.name %> <br>
-      <small><b>Subject: </b><%= conversation.subject %></small><br>
-      <small><b>Date: </b><%=  conversation.messages.last.created_at.to_formatted_s(:stamp) %></small>
-    </h4>
-    <%= truncate conversation.messages.last.body, length: 145 %>
-    <%= link_to "View", conversation_path(conversation) %>
+    <% subject_id = "conversation-#{conversation.id}-subject" %>
+    <h2 class="ebwiki-mail-list__subject" id="<%= subject_id %>"><%= conversation.subject %></h2>
+    <p class="ebwiki-mail-list__preview">
+      <%= truncate conversation.messages.last.body, length: 145 %>
+      <%= link_to 'View', conversation_path(conversation), aria: { describedby: subject_id } %>
+    </p>
   </div>
-</div>
+  <span class="ebwiki-mail-list__date"><%= conversation.messages.last.created_at.to_formatted_s(:stamp) %></span>
+</li>

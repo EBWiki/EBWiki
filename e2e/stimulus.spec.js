@@ -88,7 +88,7 @@ test('blurb: the counter follows the text and warns near the limit', async ({ pa
 test('links: a long list shows ten, then all, then ten again', async ({ page }) => {
   await page.goto('/cases/sven-svensson')
   await page.waitForFunction(() => Boolean(window.Stimulus))
-  await page.locator('h4.article_subheader').first().evaluate((heading) => {
+  await page.locator('.article_subheader').first().evaluate((heading) => {
     const list = document.createElement('ul')
     list.id = 'link-list'
     list.dataset.controller = 'show-more'
