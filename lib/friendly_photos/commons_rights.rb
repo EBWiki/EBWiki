@@ -1,17 +1,21 @@
 # frozen_string_literal: true
 
+require 'timeout'
 require_relative 'plain_text'
 
 module FriendlyPhotos
-  # Looks up the license and rights link of Commons files. Several files are
-  # asked for in one request, so a slow Commons costs one timeout, not one per
-  # file. Each requested name is matched to its page through the "normalized"
-  # list MediaWiki returns, never by rewriting titles locally, so two files
-  # whose names only differ in ways MediaWiki keeps apart never share rights.
+  # Looks up the license and rights link of Commons files. Each file has its
+  # own request, so a reply can never give one file another's rights, and all
+  # the requests share one time limit, so a slow Commons cannot hold up the
+  # search once per file. A reply that is not clearly about the requested file
+  # leaves that file's license unresolved.
   class CommonsRights
     API = 'https://commons.wikimedia.org/w/api.php'
     PROVIDER = 'wikimedia_commons'
-    MAX_TITLES = 50
+    # Seconds for all the requests of one call together.
+    TIME_LIMIT = 8
+    # Nothing but spaces of any kind and invisible format characters.
+    BLANK = /\A[[:space:]\p{Cf}]*\z/
     SHAPES = {
       empty: lambda { |pages|
         pages.nil? || (pages.respond_to?(:empty?) && pages.empty?)
@@ -20,7 +24,8 @@ module FriendlyPhotos
     }.freeze
     EVENTS = {
       empty: 'commons_rights_empty_response',
-      unexpected: 'commons_rights_unexpected_page'
+      unexpected: 'commons_rights_unexpected_page',
+      failed: 'commons_rights_lookup_failed'
     }.freeze
 
     def initialize(http:, reporter:)
@@ -33,42 +38,47 @@ module FriendlyPhotos
     end
 
     # Returns { requested filename => { license:, license_url: } } for each
-    # file that has rights recorded. Files without rights are left out, and a
-    # malformed record only loses its own file's rights.
+    # file that has rights recorded. A file without rights, or whose request
+    # failed or was not answered within TIME_LIMIT, is left out.
     def call_many(filenames)
-      names = filenames.map { |name| name.to_s.strip }.reject(&:empty?).uniq.first(MAX_TITLES)
-      return {} if names.empty?
-
-      read(@http.get_json(API, query(names)), names)
+      names = filenames.map { |name| name.to_s.strip }.grep_v(BLANK).uniq
+      found = {}
+      Timeout.timeout(TIME_LIMIT) { names.each { |name| look_up(name, found) } }
+      found
+    rescue Timeout::Error => e
+      report(EVENTS[:failed], error: e)
+      found
     end
 
     private
 
-    def query(names)
+    def look_up(name, found)
+      title = "File:#{name}"
+      rights = read(@http.get_json(API, query(title)), title)
+      found[name] = rights if rights
+    rescue StandardError => e
+      report(EVENTS[:failed], error: e)
+    end
+
+    def query(title)
       {
         action: 'query',
         format: 'json',
-        titles: names.map { |name| title_for(name) }.join('|'),
+        titles: title,
         prop: 'imageinfo',
         iiprop: 'extmetadata'
       }
     end
 
-    def title_for(name)
-      "File:#{name}"
-    end
-
-    def read(data, names)
+    def read(data, title)
       pages = data.dig('query', 'pages')
       event = EVENTS[shape_of(pages)]
       return report(event) if event
 
-      by_title = rights_by_title(pages.values)
-      renamed = normalized_titles(data)
-      names.each_with_object({}) do |name, found|
-        rights = by_title[renamed.fetch(title_for(name), title_for(name))]
-        found[name] = rights if rights
-      end
+      page = pages.values.first if pages.size == 1
+      return report(EVENTS[:unexpected]) unless about?(page, title, data.dig('query', 'normalized'))
+
+      rights_for(page)
     end
 
     def shape_of(pages)
@@ -78,33 +88,30 @@ module FriendlyPhotos
       :ready
     end
 
-    def report(event)
-      @reporter.report(event: event, provider: PROVIDER)
-      {}
+    def report(event, **details)
+      @reporter.report(event: event, provider: PROVIDER, **details)
+      nil
     end
 
-    def normalized_titles(data)
-      Array(data.dig('query', 'normalized')).each_with_object({}) do |entry, renamed|
-        from, to = entry.values_at('from', 'to') if entry.is_a?(Hash)
-        renamed[from] = to if present_string?(from) && present_string?(to)
-      end
+    # True when the page is named as requested, or when the reply's only name
+    # mapping leads from the requested name to the page's. Names are never
+    # rewritten locally, and any other mapping is treated as contradictory.
+    def about?(page, requested, mappings)
+      return false unless page.is_a?(Hash) && named_file?(page['title'])
+      return page['title'] == requested if mappings.nil? || mappings == []
+
+      only_mapping?(mappings, requested, page['title'])
     end
 
-    def rights_by_title(pages)
-      pages.each_with_object({}) do |page, by_title|
-        next report(EVENTS[:unexpected]) unless titled?(page)
-
-        rights = rights_for(page)
-        by_title[page['title']] = rights if rights
-      end
+    def only_mapping?(mappings, from, to)
+      mappings.is_a?(Array) && mappings.size == 1 && mappings.first.is_a?(Hash) &&
+        mappings.first.values_at('from', 'to') == [from, to]
     end
 
-    def titled?(page)
-      page.is_a?(Hash) && present_string?(page['title'])
-    end
+    def named_file?(title)
+      return false unless title.is_a?(String) && title.start_with?('File:')
 
-    def present_string?(value)
-      value.is_a?(String) && !value.strip.empty?
+      !title.delete_prefix('File:').match?(BLANK)
     end
 
     def rights_for(page)
@@ -113,7 +120,6 @@ module FriendlyPhotos
       pair(meta) if meta.is_a?(Hash)
     rescue StandardError
       report(EVENTS[:unexpected])
-      nil
     end
 
     def pair(meta)

@@ -53,8 +53,8 @@ module FriendlyPhotos
       image unless image.strip.empty?
     end
 
-    # One Commons request for every file Wikipedia hosts on Commons. A failure
-    # leaves every result listed without rights, as a missing record does.
+    # Rights for the files Wikipedia hosts on Commons. A failure leaves every
+    # result listed without rights, as a missing record does.
     def rights_for(pages)
       names = pages.filter_map { |page| page['pageimage'] if commons_hosted?(page) }
       return {} if names.empty?
