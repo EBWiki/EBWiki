@@ -121,7 +121,9 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
 
   # Tells the case which shape to ask for when a typed date was refused.
   def refused_date_hint
-    @refused_date ? { expected_date_format: date_reader.picker_pattern } : {}
+    return {} unless @refused_date
+
+    { missing_date_message: "Please enter a real date as #{date_reader.picker_pattern}." }
   end
 
   # Uses the order the form was shown in, or the visitor's own.
