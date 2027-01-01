@@ -8,11 +8,11 @@
   <% if @this_case.followers.present? %>
     <h1 class="page-header">This case currently has <%= pluralize(@this_case.followers.count, 'follower') %> tracking it on EBWiki.</h1>
     <ul class="ebwiki-followers__list">
-      <% @this_case.followers.each do |follower| %>
+      <%# Pictures only. This public page does not print who follows a case. %>
+      <% @this_case.followers.each_with_index do |follower, index| %>
         <li>
-          <%= link_to follower do %>
-            <%= image_tag(avatar_url(follower, 200), alt: '', width: 96, height: 96) %>
-            <span><%= follower.name.presence || 'Follower' %></span>
+          <%= link_to follower, 'aria-label': "Profile of follower #{index + 1}" do %>
+            <%= initials_tile(nil, avatar_url(follower, 200), css_class: 'ebwiki-followers__avatar') %>
           <% end %>
         </li>
       <% end %>

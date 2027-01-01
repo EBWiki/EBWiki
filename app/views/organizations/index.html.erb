@@ -7,7 +7,9 @@
     <%= render @organizations %>
   </ul>
 
-  <p class="ebwiki-actions">
-    <%= link_to 'New Organization', new_organization_path, class: 'btn btn-default' %>
-  </p>
+  <% if user_signed_in? %>
+    <p class="ebwiki-actions">
+      <%= link_to 'New Organization', new_organization_path, class: 'btn btn-main-action' %>
+    </p>
+  <% end %>
 </div>

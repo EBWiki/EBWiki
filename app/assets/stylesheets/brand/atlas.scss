@@ -139,6 +139,18 @@ a:focus {
   accent-color: var(--color-action);
 }
 
+// A field that cannot be changed is filled, dashed and muted, so it does not look editable.
+.ebwiki-main .form-control[disabled],
+.ebwiki-main input[disabled],
+.ebwiki-main textarea[disabled],
+.ebwiki-main select[disabled] {
+  padding-left: 8px;
+  border-bottom-style: dashed;
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
 .ebwiki-main .select2-container .select2-selection {
   min-height: var(--atlas-tap);
   border-width: 0 0 1px;
@@ -157,7 +169,14 @@ a:focus {
   }
 }
 
-// A long agency name wraps inside its chip instead of being cut off.
+// A long agency name wraps inside its chip instead of being cut off. The list also grows with
+// its choices: an older header rule holds every picker at 34px on wide screens.
+.ebwiki-main .select2-container--default,
+.ebwiki-main .select2-container--default .selection,
+.ebwiki-main .select2-container .select2-selection--multiple .select2-selection__rendered {
+  height: auto;
+}
+
 .ebwiki-main .select2-container .select2-selection--multiple .select2-selection__rendered {
   white-space: normal;
 }
@@ -175,9 +194,23 @@ a:focus {
   background: var(--color-surface);
   color: var(--color-text);
 
+  // The mark that removes a choice is pressed by thumb.
   .select2-selection__choice__remove {
+    display: inline-block;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+    margin-left: -5px;
     color: var(--color-text);
+    line-height: var(--atlas-tap);
+    text-align: center;
+    vertical-align: middle;
   }
+}
+
+// The box typed into stays wide and tall enough to press.
+.ebwiki-main .select2-container .select2-search--inline .select2-search__field {
+  min-width: var(--atlas-tap);
+  min-height: var(--atlas-tap);
 }
 
 // Messages: words and a mark, on a quiet surface. No red.

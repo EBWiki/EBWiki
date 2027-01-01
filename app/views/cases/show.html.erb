@@ -47,7 +47,7 @@
       <div>
         <dt>Agencies</dt>
         <% @this_case.agencies.each do |agency| %>
-          <dd><%= link_to agency.name, agency_path(agency) %></dd>
+          <dd><%= link_to agency.name, agency_path(agency), class: 'ebwiki-case__agency' %></dd>
         <% end %>
       </div>
     <% end %>
@@ -63,19 +63,17 @@
       <div>
         <dt><%= link_to 'People tracking this case', cases_followers_path(@this_case) %></dt>
         <dd><%= @this_case.followers.size %></dd>
-        <% unless @this_case.followers.include?(current_user) %>
-          <dd>Click here to <%= link_to 'Track this', follows_case_path(@this_case), :method => :post %>.</dd>
-        <% end %>
       </div>
     <% end %>
   </dl>
 
   <% if !current_user || !current_user.following?(@this_case) %>
-    <p class="ebwiki-case__follow">
+    <%# A form, not a link: the iPhone and iPad link handler in select.js would open a link with GET. %>
+    <div class="ebwiki-case__follow">
       <% popover = { toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
       <% popover[:title] = 'Login to Follow this case!' unless current_user %>
-      <%= link_to 'Follow This Case', follows_case_path(@this_case), method: :post, class: "btn btn-default", data: popover %>
-    </p>
+      <%= button_to 'Follow This Case', follows_case_path(@this_case), class: "btn btn-main-action", data: popover %>
+    </div>
   <% end %>
 
   <% pin = case_location_pin(@this_case) %>

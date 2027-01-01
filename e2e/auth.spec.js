@@ -118,7 +118,7 @@ test.describe('password reset', () => {
       el.noValidate = true
     })
     await page.getByRole('button', { name: 'Send me reset password instructions' }).click()
-    await expect(page.locator('.user_email').getByText("can't be blank", { exact: true })).toBeVisible()
+    await expect(page.locator('.user_email').getByText('Please enter your email address.', { exact: true })).toBeVisible()
   })
 
   test('error: a malformed address submitted to the server is rejected', async ({ page }) => {
