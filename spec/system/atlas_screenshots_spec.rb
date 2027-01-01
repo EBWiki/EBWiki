@@ -208,7 +208,13 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
   def open_menu(account:)
     open_page('/')
     header = find('#ebwiki-site-header')
-    header.click_button('Menu') if header.has_button?('Menu', wait: 0)
+    if header.has_button?('Menu', wait: 2)
+      header.click_button('Menu')
+      unless account
+        expect(header).to have_link('Login', visible: true)
+        expect(header).to have_link('Sign Up', visible: true)
+      end
+    end
     return unless account
 
     header.find('.dropdown-toggle').click

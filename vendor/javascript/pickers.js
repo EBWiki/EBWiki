@@ -1,8 +1,14 @@
 // The calendar's arrows are icons only; name them each time the calendar is drawn.
 $(document).on('dp.show', '.datetimepicker', function () {
   var widget = $('.bootstrap-datetimepicker-widget');
-  widget.find('th.prev').attr({ role: 'button', 'aria-label': 'Previous' });
-  widget.find('th.next').attr({ role: 'button', 'aria-label': 'Next' });
+  widget.find('th.prev').attr({ role: 'button', 'aria-label': 'Previous', tabindex: 0 });
+  widget.find('th.next').attr({ role: 'button', 'aria-label': 'Next', tabindex: 0 });
+  widget.find('th.prev, th.next').on('keydown', function (event) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      $(this).click();
+    }
+  });
 });
 
 $(document).on('ready page:change', function() {
