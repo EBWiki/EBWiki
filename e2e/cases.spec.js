@@ -73,9 +73,9 @@ test.describe('create case', () => {
 })
 
 // The typed date, the date picker and the saved case page use the same order.
-for (const { locale, typed, written } of [
-  { locale: 'en-US', typed: '04/03/1990', written: 'April 3, 1990' },
-  { locale: 'en-GB', typed: '03/04/1990', written: '3 April 1990' }
+for (const { locale, typed, written, picked } of [
+  { locale: 'en-US', typed: '04/03/1990', written: 'April 3, 1990', picked: '04/05/1990' },
+  { locale: 'en-GB', typed: '03/04/1990', written: '3 April 1990', picked: '05/04/1990' }
 ]) {
   test.describe(`case dates for ${locale}`, () => {
     test.use({ locale })
@@ -90,6 +90,12 @@ for (const { locale, typed, written } of [
       await expect(page.getByText(written).first()).toBeVisible()
       await page.getByRole('button', { name: 'Edit', exact: true }).click()
       await expect(page.locator('#case_date')).toHaveValue(typed)
+
+      // A day chosen from the calendar, April 5, is written in the same order.
+      await page.getByRole('button', { name: 'Choose a date' }).click()
+      await page.locator('.bootstrap-datetimepicker-widget td.day:not(.old):not(.new)')
+        .getByText('5', { exact: true }).click()
+      await expect(page.locator('#case_date')).toHaveValue(picked)
     })
   })
 }
