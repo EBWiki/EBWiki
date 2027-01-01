@@ -1,5 +1,11 @@
 latest.dump
 codeclimate-test-reporter
+.env
+.env.*
+!.env.example
+config/master.key
+config/credentials/
+config/credentials.yml.enc
 ./.git
 ./log
 ./docs
