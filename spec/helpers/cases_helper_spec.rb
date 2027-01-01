@@ -26,6 +26,12 @@ RSpec.describe CasesHelper, type: :helper do
     end
   end
 
+  describe '#case_subject_initials' do
+    it 'uses up to two initials from the subject name' do
+      expect(helper.case_subject_initials('Sample Person')).to eq('SP')
+    end
+  end
+
   it 'shows a reviewed portrait when an upload is also stored' do
     this_case = build(:case, default_avatar_url: portrait)
     allow(this_case).to receive(:avatar?).and_return(true)
