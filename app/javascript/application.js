@@ -1,4 +1,6 @@
 // Configure your import map in config/importmap.rb. Read more: https://github.com/rails/importmap-rails
+import "controllers"
+
 import "jquery"
 import "jquery_ujs"
 import "bootstrap"
@@ -7,11 +9,7 @@ import "bootstrap-datetimepicker"
 import "pickers"
 import "cocoon"
 import "social-share-button"
-import "underscore"
 import "select2"
-import "cases"
-import "popover"
 import "select"
 import "tooltip"
 import "ebwiki_nav"
-import "case_pages"
