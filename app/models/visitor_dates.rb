@@ -15,8 +15,16 @@ class VisitorDates
   MONTH_FIRST_REGIONS = %w[AS GU MH MP PH PR UM US VI].freeze
   YEAR_FIRST_REGIONS = %w[CA CN HU JP KR LT MN SE TW ZA].freeze
   YEAR_FIRST_LANGUAGES = %w[hu ja ko lt sv zh].freeze
-  # A one-letter first part (x-, i-) marks a private tag, not a language.
-  LANGUAGE_TAG = /\A[a-z]{2,8}(-[a-z0-9]{1,8})*\z/i
+  # A language tag in the order BCP 47 allows: language, script, one region, variants,
+  # extensions and private use. Anything else, such as two regions, is not read.
+  LANGUAGE_TAG = /\A
+    (?<language>[a-z]{2,8})(?:-[a-z]{3}){0,3}
+    (?:-[a-z]{4})?
+    (?:-(?<region>[a-z]{2}|\d{3}))?
+    (?:-(?:[a-z0-9]{5,8}|\d[a-z0-9]{3}))*
+    (?:-[a-wyz0-9](?:-[a-z0-9]{2,8})+)*
+    (?:-x(?:-[a-z0-9]{1,8})+)?
+  \z/ix
   # A language weight from 0 to 1, as HTTP defines it.
   QUALITY = /\Aq=(0(\.\d{0,3})?|1(\.0{0,3})?)\z/i
   # Two numbers and a year. Ruby would always read these day first.
@@ -30,14 +38,11 @@ class VisitorDates
   # The site's readers are mostly in the United States, so a request that names
   # no language gets month first.
   def self.from_header(accept_language)
-    tag = preferred_tag(accept_language)
+    tag = LANGUAGE_TAG.match(preferred_tag(accept_language).to_s)
     return new('mdy') unless tag
+    return new(order_for_region(tag[:region].upcase)) if tag[:region]
 
-    language, *subtags = tag.split('-')
-    # A single letter starts an extension, whose keys are not regions.
-    region = subtags.take_while { |subtag| subtag.length > 1 }
-                    .find { |subtag| subtag.match?(/\A([a-z]{2}|\d{3})\z/i) }
-    new(region ? order_for_region(region.upcase) : order_for_language(language.downcase))
+    new(order_for_language(tag[:language].downcase))
   end
 
   def self.for_order(order)
