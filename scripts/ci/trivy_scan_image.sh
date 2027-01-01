@@ -11,8 +11,7 @@ export PATH="${HOME}/.local/bin:${PATH}"
 
 "${ROOT}/scripts/ci/install_trivy.sh"
 
-GENERATED_IGNORE="$(mktemp)"
-IGNORE_BASENAME="$(basename "${GENERATED_IGNORE}")"
+GENERATED_IGNORE="${ROOT}/.trivyignore.ci"
 trap 'rm -f "${GENERATED_IGNORE}"' EXIT
 python3 - "${ROOT}/.trivyignore.yaml" "${GENERATED_IGNORE}" <<'PY'
 import re
@@ -77,7 +76,7 @@ scan \
   --scanners vuln \
   --severity HIGH,CRITICAL \
   --ignore-unfixed \
-  --ignorefile "${GENERATED_IGNORE}" \
+  --ignorefile .trivyignore.ci \
   --skip-dirs usr/local/lib/ruby/gems/3.4.0/specifications \
   --exit-code 1 \
   --quiet \
