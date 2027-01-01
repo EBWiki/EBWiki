@@ -74,10 +74,8 @@ class VisitorDates
   # The region usually decides. The United States does not decide for every
   # language: es-US writes the day first, as Spanish does.
   def self.order_for(language, region)
-    return order_for_language(language) if region.nil?
-    return order_for_language(language) if region == 'US' && !MONTH_FIRST_LANGUAGES.include?(language)
-
-    order_for_region(region)
+    by_language = region.nil? || (region == 'US' && MONTH_FIRST_LANGUAGES.exclude?(language))
+    by_language ? order_for_language(language) : order_for_region(region)
   end
 
   def self.order_for_region(region)
