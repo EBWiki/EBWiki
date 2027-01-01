@@ -12,8 +12,10 @@ class VisitorDates
   WORDS = {
     'mdy' => { long: '%B %-d, %Y', clock: '%-l:%M %p', seconds: '%-l:%M:%S %p',
                stamp: '%A, %b %-d, %Y at %-l:%M %p' },
-    'dmy' => { long: '%-d %B %Y', clock: '%H:%M', seconds: '%H:%M:%S', stamp: '%A, %-d %b %Y at %H:%M' },
-    'ymd' => { long: '%Y %B %-d', clock: '%H:%M', seconds: '%H:%M:%S', stamp: '%A, %Y %b %-d at %H:%M' }
+    'dmy' => { long: '%-d %B %Y', clock: '%H:%M', seconds: '%H:%M:%S',
+               stamp: '%A, %-d %b %Y at %H:%M' },
+    'ymd' => { long: '%Y %B %-d', clock: '%H:%M', seconds: '%H:%M:%S',
+               stamp: '%A, %Y %b %-d at %H:%M' }
   }.freeze
   LANGUAGE_TAG = /\A
     (?<language>[a-z]{2,8})(?:-[a-z]{3}){0,3}
