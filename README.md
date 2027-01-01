@@ -26,10 +26,13 @@ Instructions on setting up a local development environment can be found in the f
 * [Set Up Locally with Docker](docs/SETUP_LOCALLY.md).
 * [Set Up Locally with All Services (Full Stack)](docs/SETUP_LOCALLY_FULLSTACK.md).
 
+How individual features work:
+* [Case map](docs/MAPPING_CASES.md): how `/maps` shows each case that has usable coordinates, and how to test it.
+
 In general, contributors will use the following languages, frameworks, and technologies:
 
-* [Ruby 3.2.0](https://www.ruby-lang.org/en/downloads/)
-* [Rails 7.0.0](http://rubyonrails.org/)
+* [Ruby 3.4.13](https://www.ruby-lang.org/en/downloads/)
+* [Rails 8.1](http://rubyonrails.org/)
 * [PostgreSQL 17+](https://www.postgresql.org/) (minimum supported; `db/structure.sql` uses server settings such as `transaction_timeout`). CI and Docker use PostgreSQL 17. Case search uses `pg_trgm` and `tsv` GIN indexes—`pg_trgm` is a trusted extension on PostgreSQL 13+, so a database owner with `CREATE` can install it; some managed hosts still require preinstalling the extension.
 * [Redis](https://redis.io/)
 * [AWS S3](https://aws.amazon.com/free/)
