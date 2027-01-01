@@ -192,6 +192,8 @@ RSpec.describe 'Cases', type: :request do
         list = Nokogiri::HTML(response.body).at_css('.ebwiki-followers__list')
 
         expect(list.css('a[aria-label^="Profile of follower"]').size).to eq(users.size)
+        # A plain figure sits behind each picture, so a missing one is not a blank space.
+        expect(list.css('a .ebwiki-followers__avatar img[src*="gravatar.com/avatar/"]').size).to eq(users.size)
         expect(list.text.strip).to be_empty
       end
     end
