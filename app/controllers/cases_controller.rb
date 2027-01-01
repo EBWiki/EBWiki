@@ -104,23 +104,23 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
     return unless typed.is_a?(String)
 
     stripped = typed.strip
-    if VisitorDates::ISO_DATE.match?(stripped)
-      params[:case][:date] = stripped
-      return
-    end
-
-    if action_name == 'create'
-      params[:case][:date] = nil
-      keep_refused_date(stripped) if stripped.present?
-      return
-    end
-
-    params[:case][:date] = if params[:date_order].blank?
-                             legacy_update_date(stripped) || date_reader.parse(stripped)
-                           else
-                             date_reader.parse(stripped)
-                           end
+    params[:case][:date] = assign_parsed_date(stripped)
     keep_refused_date(stripped) if stripped.present? && !a_date?(params[:case][:date])
+  end
+
+  def assign_parsed_date(stripped)
+    return stripped if VisitorDates::ISO_DATE.match?(stripped)
+    return nil if action_name == 'create'
+
+    parsed_update_date(stripped)
+  end
+
+  def parsed_update_date(stripped)
+    if params[:date_order].blank?
+      legacy_update_date(stripped) || date_reader.parse(stripped)
+    else
+      date_reader.parse(stripped)
+    end
   end
 
   # Text that only looks like a date, such as April 31, would be saved as nothing.

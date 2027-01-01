@@ -32,7 +32,8 @@ RSpec.describe VisitorDates do
   end
 
   describe 'writing and reading back' do
-    { 'en-US' => '04/03/2026', 'en-GB' => '03/04/2026', 'ja' => '2026-04-03' }.each do |header, text|
+    { 'en-US' => '04/03/2026', 'en-GB' => '03/04/2026',
+      'ja' => '2026-04-03' }.each do |header, text|
       it "writes April 3 as #{text} for #{header} and reads it back" do
         dates = described_class.from_header(header)
 
