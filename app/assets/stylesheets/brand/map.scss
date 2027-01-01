@@ -76,11 +76,70 @@
     }
   }
 
-  .cesium-widget-credits,
-  .cesium-widget-credits a,
-  .cesium-credit-expand-link {
+  // Named with the viewer, because the map library's own rule for these does.
+  .cesium-viewer .cesium-widget-credits,
+  .cesium-viewer .cesium-widget-credits a,
+  .cesium-viewer .cesium-credit-expand-link {
     color: var(--color-text-muted);
     text-shadow: none;
+  }
+
+  // The closed list of map views hangs below its button and would take presses meant for the case
+  // details under it.
+  .cesium-sceneModePicker-wrapper {
+    pointer-events: none;
+
+    .cesium-button {
+      pointer-events: auto;
+    }
+
+    .cesium-sceneModePicker-hidden {
+      pointer-events: none;
+    }
+  }
+
+  // The case details open below the globe buttons, as a light panel.
+  .cesium-infoBox {
+    top: calc(var(--atlas-space-3) * 2 + 48px);
+    right: var(--atlas-space-3);
+    width: calc(100% - var(--atlas-space-3) * 2);
+    max-width: 320px;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--atlas-radius);
+    background: #fff;
+    color: var(--color-text);
+    box-shadow: none;
+  }
+
+  .cesium-infoBox-title {
+    box-sizing: border-box;
+    height: 44px;
+    padding: 0 48px;
+    background: var(--atlas-mist);
+    line-height: 44px;
+  }
+
+  button.cesium-infoBox-close,
+  button.cesium-infoBox-camera {
+    top: 0;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+
+  button.cesium-infoBox-close {
+    right: 0;
+    color: var(--color-text);
+  }
+
+  button.cesium-infoBox-camera {
+    left: 0;
+
+    // A group of cases has no single place to fly to.
+    &:disabled,
+    &.cesium-button-disabled {
+      display: none;
+    }
   }
 
   // The map library's logo is drawn for a dark map, so it keeps a dark ground to stay legible.

@@ -10,6 +10,11 @@ const CASE_LINK_ATTRS = 'target="_top" rel="noopener noreferrer"';
 const PAGE_COLOR = '#FAFBFC';
 const LAND_COLOR = '#EEF2F6';
 const PIN_FILL = 'rgba(106, 139, 187, 0.85)';
+// Dark enough to stand out from the pale land and sea at 3:1 or better.
+const PIN_RIM = '#3F5F8F';
+// The case details are drawn in the map library's own frame, which the page's styles do not reach.
+const INFO_TEXT_STYLE = 'color:#1F2630;font:14px/1.5 sans-serif';
+const INFO_LINK_STYLE = 'display:block;padding:12px 0;line-height:20px;color:#2F5488';
 // Pins and groups are drawn on a square this size, which is also the area a finger can press.
 const PIN_TARGET = 44;
 
@@ -81,12 +86,12 @@ function locationLabel(point) {
 }
 
 function caseOpenLink(url, label = 'Open case') {
-  return `<a href="${escapeHtml(url)}" ${CASE_LINK_ATTRS}>${escapeHtml(label)}</a>`;
+  return `<a href="${escapeHtml(url)}" ${CASE_LINK_ATTRS} style="${INFO_LINK_STYLE}">${escapeHtml(label)}</a>`;
 }
 
 function caseInfoDescription(point) {
   return `
-    <div class="globe-case-info">
+    <div class="globe-case-info" style="${INFO_TEXT_STYLE}">
       <strong>${escapeHtml(point.name)}</strong><br/>
       ${escapeHtml(formatDate(point.date))}<br/>
       ${escapeHtml(locationLabel(point))}<br/>
@@ -104,7 +109,7 @@ function clusterInfoDescription(entities) {
     })
     .join('');
   return `
-    <div class="globe-case-info">
+    <div class="globe-case-info" style="${INFO_TEXT_STYLE}">
       <p>${entities.length} cases at this location:</p>
       <ul>${items}</ul>
     </div>
@@ -140,8 +145,8 @@ function pinImage(diameter, label = '') {
   };
   disc(middle, 'rgba(106, 139, 187, 0.02)');
   disc(diameter / 2, PIN_FILL);
-  context.lineWidth = 1.5;
-  context.strokeStyle = '#ffffff';
+  context.lineWidth = 2;
+  context.strokeStyle = PIN_RIM;
   context.stroke();
   if (label) {
     context.fillStyle = '#1F2630';
@@ -258,6 +263,8 @@ async function bootGlobe() {
     });
     viewerRef.current = viewer;
     useLightLook(viewer);
+    // The map library's close button is a bare multiplication sign, which names nothing.
+    viewer.infoBox.container.querySelector('.cesium-infoBox-close')?.setAttribute('aria-label', 'Close');
 
     const casesPromise = loadCases(config.casesUrl);
     imageryPromise = applyKeylessImageryStack(viewer, canUseViewer);
