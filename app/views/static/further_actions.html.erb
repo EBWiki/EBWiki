@@ -6,12 +6,13 @@
     <section>
       <h2>Signing up for the newsletter</h2>
       <p>Subscribers get our general updates on these cases and other news.
-        <% if user_signed_in? %>
-          <%= link_to 'Get our newsletter', newsletter_url %>.
-        <% else %>
+        <% unless user_signed_in? %>
           <%= link_to 'Sign up', new_user_registration_path %> and check the newsletter box.
         <% end %>
       </p>
+      <% if user_signed_in? %>
+        <p><%= link_to 'Get our newsletter', newsletter_url, class: 'btn btn-default' %></p>
+      <% end %>
     </section>
   <% end %>
 
