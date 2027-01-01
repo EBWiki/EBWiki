@@ -56,6 +56,14 @@ RSpec.describe 'Dates in the visitor\'s order', type: :request do
     expect(Case.find_by!(title: 'Day first').date).to eq(Date.new(2026, 4, 3))
   end
 
+  it 'keeps a refused date in the field' do
+    patch case_path(this_case), headers: language('en-CA'),
+                                params: { date_order: 'ymd', case: { date: '04/03/1990', summary: 'Moved' } }
+
+    expect(field_value('case_date')).to eq('04/03/1990')
+    expect(this_case.reload.date).to eq(Date.new(2026, 4, 3))
+  end
+
   it 'shows the profile of someone who has never signed in' do
     get user_path(create(:user))
 

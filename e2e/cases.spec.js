@@ -104,6 +104,7 @@ test.describe('case dates for a year-first visitor', () => {
     await expect(page.locator('#case_date')).toHaveValue('04/03/1990')
     await page.getByRole('button', { name: 'Create Case' }).click()
     await expect(page.getByText('Please enter the date of death.').first()).toBeVisible()
+    await expect(page.locator('#case_date')).toHaveValue('04/03/1990')
   })
 })
 

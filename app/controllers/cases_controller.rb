@@ -105,6 +105,8 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
 
     dates = VisitorDates.for_order(params[:date_order]) || helpers.visitor_dates
     params[:case][:date] = dates.parse(typed)
+    # A refused date goes back into the field as typed, so it can be corrected.
+    @refused_date = typed if params[:case][:date].nil?
   end
 
   def case_params # rubocop:todo Metrics/MethodLength

@@ -16,7 +16,8 @@
 			<div>
 				<%= f.input :title %>
 				<%= hidden_field_tag :date_order, visitor_dates.order %>
-				<%= f.input :date, as: :date_picker, :label => 'Date of Death', class: "datetimepicker" %>
+				<%= f.input :date, as: :date_picker, :label => 'Date of Death', class: "datetimepicker",
+					            input_html: { value: @refused_date.presence }.compact %>
 				<% if params[:action] == "new" %>
 				  <%= image_tag('default-user-icon.png', :size => "150x150", :class => "img-responsive") %>
 					<%# <h4>Upload a new image to replace the placeholder:</h4> %>

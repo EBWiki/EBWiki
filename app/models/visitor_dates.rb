@@ -16,6 +16,8 @@ class VisitorDates
   YEAR_FIRST_REGIONS = %w[CA CN HU JP KR LT MN SE TW ZA].freeze
   YEAR_FIRST_LANGUAGES = %w[hu ja ko lt sv zh].freeze
   LANGUAGE_TAG = /\A[a-z]{1,8}(-[a-z0-9]{1,8})*\z/i
+  # A language weight from 0 to 1, as HTTP defines it.
+  QUALITY = /\Aq=(0(\.\d{0,3})?|1(\.0{0,3})?)\z/i
   # Two numbers and a year. Ruby would always read these day first.
   NUMERIC_DATE = %r{\A(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\z}
   # The only other shapes read: year-month-day, or a date with the month in words.
@@ -49,8 +51,10 @@ class VisitorDates
     tag, *params = entry.split(';').map(&:strip)
     return unless LANGUAGE_TAG.match?(tag.to_s)
 
-    given = params.grep(/\Aq=/).first
-    weight = given ? given.delete_prefix('q=').to_f : 1.0
+    given = params.grep(/\Aq=/i).first
+    return if given && !QUALITY.match?(given)
+
+    weight = given ? given[2..].to_f : 1.0
     [tag, weight] if weight.positive?
   end
 
