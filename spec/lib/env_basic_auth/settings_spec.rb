@@ -5,7 +5,8 @@ require_relative '../../../lib/env_basic_auth'
 RSpec.describe EnvBasicAuth::Settings do
   describe '.from_env' do
     it 'is disabled when BASIC_AUTH_ENABLED is missing' do
-      settings = described_class.from_env({ 'BASIC_AUTH_USERNAME' => 'u', 'BASIC_AUTH_PASSWORD' => 'p' })
+      settings = described_class.from_env({ 'BASIC_AUTH_USERNAME' => 'u',
+                                            'BASIC_AUTH_PASSWORD' => 'p' })
 
       expect(settings).not_to be_enabled
     end
@@ -28,11 +29,13 @@ RSpec.describe EnvBasicAuth::Settings do
           'BASIC_AUTH_PASSWORD' => 'secret', 'BASIC_AUTH_REALM' => 'Preview' }
       )
 
-      expect([settings.username, settings.password, settings.realm]).to eq(%w[reviewer secret Preview])
+      expect([settings.username, settings.password,
+              settings.realm]).to eq(%w[reviewer secret Preview])
     end
 
     it 'supports another prefix' do
-      settings = described_class.from_env({ 'PREVIEW_AUTH_ENABLED' => 'on' }, prefix: 'PREVIEW_AUTH')
+      settings = described_class.from_env({ 'PREVIEW_AUTH_ENABLED' => 'on' },
+                                          prefix: 'PREVIEW_AUTH')
 
       expect(settings).to be_enabled
     end
@@ -49,16 +52,29 @@ RSpec.describe EnvBasicAuth::Settings do
   end
 
   it 'treats blank credentials as not configured' do
-    expect(described_class.new(enabled: true, username: ' ', password: 'p')).not_to be_credentials_configured
-    expect(described_class.new(enabled: true, username: 'u', password: '')).not_to be_credentials_configured
-    expect(described_class.new(enabled: true, username: 'u', password: 'p')).to be_credentials_configured
+    expect(described_class.new(enabled: true, username: ' ',
+                               password: 'p')).not_to be_credentials_configured
+    expect(described_class.new(enabled: true, username: 'u',
+                               password: '')).not_to be_credentials_configured
+    expect(described_class.new(enabled: true, username: 'u',
+                               password: 'p')).to be_credentials_configured
   end
 
-  it 'exempts the health check path by default' do
+  it 'exempts only GET and HEAD on the health check path by default' do
     settings = described_class.new(enabled: true)
 
-    expect(settings.exempt?('/up')).to be(true)
-    expect(settings.exempt?('/cases')).to be(false)
+    %w[GET HEAD].each do |method|
+      expect(settings.exempt?('/up', method)).to be(true)
+    end
+  end
+
+  it 'does not exempt other methods or paths' do
+    settings = described_class.new(enabled: true)
+
+    %w[POST PUT DELETE PATCH].each do |method|
+      expect(settings.exempt?('/up', method)).to be(false)
+    end
+    expect(settings.exempt?('/cases', 'GET')).to be(false)
   end
 
   it 'is frozen' do

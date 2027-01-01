@@ -8,7 +8,8 @@ require_relative '../../../lib/env_basic_auth'
 RSpec.describe EnvBasicAuth::Middleware do
   let(:inner_app) { ->(_env) { [200, { 'content-type' => 'text/plain' }, ['OK']] } }
   let(:enabled_settings) do
-    EnvBasicAuth::Settings.new(enabled: true, username: 'reviewer', password: 'secret', realm: 'Preview')
+    EnvBasicAuth::Settings.new(enabled: true, username: 'reviewer', password: 'secret',
+                               realm: 'Preview')
   end
 
   # Real servers set HTTP_HOST from the request line; Rack::MockRequest only
@@ -21,11 +22,12 @@ RSpec.describe EnvBasicAuth::Middleware do
   end
 
   def stack(settings)
-    with_host_header(Rack::Lint.new(described_class.new(Rack::Lint.new(inner_app), settings: settings)))
+    with_host_header(Rack::Lint.new(described_class.new(Rack::Lint.new(inner_app),
+                                                        settings: settings)))
   end
 
   # Requests go over HTTPS unless a full http:// URL is given.
-  def get(app, path, user: nil, password: nil)
+  def rack_get(app, path, user: nil, password: nil)
     headers = {}
     headers['HTTP_AUTHORIZATION'] = "Basic #{Base64.strict_encode64("#{user}:#{password}")}" if user
     url = path.start_with?('http') ? path : "https://example.org#{path}"
@@ -34,7 +36,7 @@ RSpec.describe EnvBasicAuth::Middleware do
 
   context 'when disabled' do
     it 'passes every request through' do
-      response = get(stack(EnvBasicAuth::Settings.disabled), '/cases')
+      response = rack_get(stack(EnvBasicAuth::Settings.disabled), '/cases')
 
       expect(response.status).to eq(200)
     end
@@ -44,7 +46,7 @@ RSpec.describe EnvBasicAuth::Middleware do
     let(:app) { stack(enabled_settings) }
 
     it 'answers 401 with a Basic challenge when no login is sent' do
-      response = get(app, '/')
+      response = rack_get(app, '/')
 
       expect(response.status).to eq(401)
       expect(response.headers['www-authenticate']).to eq('Basic realm="Preview"')
@@ -52,28 +54,30 @@ RSpec.describe EnvBasicAuth::Middleware do
     end
 
     it 'answers 401 for a wrong password' do
-      expect(get(app, '/', user: 'reviewer', password: 'nope').status).to eq(401)
+      expect(rack_get(app, '/', user: 'reviewer', password: 'nope').status).to eq(401)
     end
 
     it 'answers 401 for a non-Basic scheme' do
-      response = Rack::MockRequest.new(app).get('https://example.org/', 'HTTP_AUTHORIZATION' => 'Bearer abc')
+      response = Rack::MockRequest.new(app).get('https://example.org/',
+                                                'HTTP_AUTHORIZATION' => 'Bearer abc')
 
       expect(response.status).to eq(401)
     end
 
     it 'lets the right login through' do
-      response = get(app, '/cases/1', user: 'reviewer', password: 'secret')
+      response = rack_get(app, '/cases/1', user: 'reviewer', password: 'secret')
 
       expect(response.status).to eq(200)
       expect(response.body).to eq('OK')
     end
 
     describe 'shared caches' do
-      def cache_control(downstream, settings: enabled_settings, path: '/cases', name: 'cache-control')
+      def cache_control(downstream, settings: enabled_settings, path: '/cases',
+                        name: 'cache-control')
         answer = downstream ? { name => downstream } : {}
         inner = ->(_env) { [200, answer, ['OK']] }
         app = with_host_header(described_class.new(inner, settings: settings))
-        headers = get(app, path, user: 'reviewer', password: 'secret').headers
+        headers = rack_get(app, path, user: 'reviewer', password: 'secret').headers
         headers.to_h.select { |key, _| key.casecmp?('cache-control') }.values
       end
 
@@ -102,12 +106,33 @@ RSpec.describe EnvBasicAuth::Middleware do
       end
     end
 
-    it 'keeps the health check open' do
-      expect(get(app, '/up').status).to eq(200)
+    it 'keeps GET on the health check open' do
+      expect(rack_get(app, '/up').status).to eq(200)
     end
 
-    it 'keeps the health check open over plain HTTP' do
-      expect(get(app, 'http://example.org/up').status).to eq(200)
+    it 'keeps HEAD on the health check open' do
+      head_app = with_host_header(
+        described_class.new(
+          Rack::Lint.new(lambda { |env|
+            [200, { 'content-type' => 'text/plain' }, env['REQUEST_METHOD'] == 'HEAD' ? [] : ['OK']]
+          }),
+          settings: enabled_settings
+        )
+      )
+      expect(Rack::MockRequest.new(head_app).head('https://example.org/up').status).to eq(200)
+    end
+
+    it 'keeps GET on the health check open over plain HTTP' do
+      expect(rack_get(app, 'http://example.org/up').status).to eq(200)
+    end
+
+    %w[POST PUT DELETE].each do |method|
+      it "challenges #{method} on the health check" do
+        response = Rack::MockRequest.new(app).public_send(method.downcase, 'https://example.org/up')
+
+        expect(response.status).to eq(401)
+        expect(response.headers['www-authenticate']).to eq('Basic realm="Preview"')
+      end
     end
   end
 
@@ -115,7 +140,7 @@ RSpec.describe EnvBasicAuth::Middleware do
     let(:app) { stack(enabled_settings) }
 
     it 'sends a GET to HTTPS before asking for a login' do
-      response = get(app, 'http://example.org/cases?page=2')
+      response = rack_get(app, 'http://example.org/cases?page=2')
 
       expect(response.status).to eq(301)
       expect(response.headers['location']).to eq('https://example.org/cases?page=2')
@@ -130,11 +155,12 @@ RSpec.describe EnvBasicAuth::Middleware do
     end
 
     it 'redirects even when the login is right, so the password is never accepted over HTTP' do
-      expect(get(app, 'http://example.org/', user: 'reviewer', password: 'secret').status).to eq(301)
+      expect(rack_get(app, 'http://example.org/', user: 'reviewer', password: 'secret').status).to eq(301)
     end
 
     it 'trusts X-Forwarded-Proto from a proxy that ended TLS' do
-      response = Rack::MockRequest.new(app).get('http://example.org/', 'HTTP_X_FORWARDED_PROTO' => 'https')
+      response = Rack::MockRequest.new(app).get('http://example.org/',
+                                                'HTTP_X_FORWARDED_PROTO' => 'https')
 
       expect(response.status).to eq(401)
     end
@@ -147,7 +173,8 @@ RSpec.describe EnvBasicAuth::Middleware do
     end
 
     it 'refuses with 400 instead of redirecting when the request has no usable host' do
-      env = Rack::MockRequest.env_for('http://example.org/cases', 'HTTP_HOST' => '', 'SERVER_NAME' => '')
+      env = Rack::MockRequest.env_for('http://example.org/cases', 'HTTP_HOST' => '',
+                                                                  'SERVER_NAME' => '')
       status, headers, = described_class.new(inner_app, settings: enabled_settings).call(env)
 
       expect(status).to eq(400)
@@ -165,7 +192,7 @@ RSpec.describe EnvBasicAuth::Middleware do
     end
 
     it 'drops the port from the redirect host' do
-      response = get(app, 'http://example.org:8080/cases')
+      response = rack_get(app, 'http://example.org:8080/cases')
 
       expect(response.headers['location']).to eq('https://example.org/cases')
     end
@@ -193,7 +220,7 @@ RSpec.describe EnvBasicAuth::Middleware do
     it 'fails closed' do
       settings = EnvBasicAuth::Settings.new(enabled: true, username: '', password: '')
 
-      expect(get(stack(settings), '/', user: '', password: '').status).to eq(401)
+      expect(rack_get(stack(settings), '/', user: '', password: '').status).to eq(401)
     end
   end
 end

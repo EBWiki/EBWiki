@@ -9,7 +9,8 @@ RSpec.describe 'EnvBasicAuth in a Rack stack' do
   include Rack::Test::Methods
 
   let(:env_vars) do
-    { 'BASIC_AUTH_ENABLED' => 'true', 'BASIC_AUTH_USERNAME' => 'reviewer', 'BASIC_AUTH_PASSWORD' => 'secret' }
+    { 'BASIC_AUTH_ENABLED' => 'true', 'BASIC_AUTH_USERNAME' => 'reviewer',
+      'BASIC_AUTH_PASSWORD' => 'secret' }
   end
 
   def app
@@ -43,10 +44,17 @@ RSpec.describe 'EnvBasicAuth in a Rack stack' do
     expect(last_response.headers['location']).to eq('https://example.org/cases')
   end
 
-  it 'keeps the health check reachable for the platform' do
+  it 'keeps GET on the health check reachable for the platform' do
     get '/up'
 
+    expect(last_response.status).to eq(200)
     expect(last_response.body).to eq('healthy')
+  end
+
+  it 'challenges POST on the health check when auth is on' do
+    post 'https://example.org/up'
+
+    expect(last_response.status).to eq(401)
   end
 
   context 'when the switch is off' do

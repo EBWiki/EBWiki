@@ -34,7 +34,7 @@ module EnvBasicAuth
       return @app.call(env) unless @settings.enabled?
 
       request = Rack::Request.new(env)
-      return @app.call(env) if @settings.exempt?(request.path_info)
+      return @app.call(env) if @settings.exempt?(request.path_info, request.request_method)
       return redirect_to_https(request) unless request.ssl?
       return unauthorized(request) unless @settings.credentials_configured? && authorized?(env)
 

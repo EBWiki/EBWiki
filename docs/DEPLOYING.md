@@ -83,8 +83,9 @@ switch it on with environment variables:
 | `BASIC_AUTH_REALM` | Optional name the browser shows. Defaults to `EBWiki`. |
 
 If the login is on but the username or password is blank, every page answers
-401, so a half-finished setup never leaves the site open. `/up` stays open so
-the platform's health check keeps passing.
+401, so a half-finished setup never leaves the site open. Only `GET` and `HEAD`
+on `/up` stay open so the platform's health check keeps passing; other methods
+on `/up` still ask for a login.
 
 On Railway, set the variables on the service and it redeploys by itself:
 
@@ -96,6 +97,14 @@ railway variables --service ebwiki-web \
 ```
 
 To turn the login off again, set `BASIC_AUTH_ENABLED=false`.
+
+If a CDN or shared proxy cache (for example Cloudflare) sits in front of the
+host, purge every cached response for that host right after you turn the login
+on. Partial purges can leave other public pages visible until they expire. Use
+the Cloudflare dashboard (**Caching** then **Configuration** then **Purge
+Cache**), or the [Cloudflare purge cache
+API](https://developers.cloudflare.com/cache/how-to/purge-cache/). Choose
+purge everything for the host, not a URL list.
 
 The login does not ask for a password over plain HTTP. Where Rails forces HTTPS
 (`config.force_ssl`, on in production), Rails' own redirect sends an `http://`
@@ -141,6 +150,6 @@ everyone out.
    `www-authenticate: Basic realm="EBWiki"` header.
 5. `curl -sI -u "<user>" https://<host>/`, with the password typed at curl's
    prompt so it stays out of your shell history, shows `HTTP/2 200`.
-6. `curl -sI https://<host>/up` shows `HTTP/2 200` with no login.
+6. `curl -sI https://<host>/up` shows `HTTP/2 200` with no login. `curl -sI -X POST https://<host>/up` shows `HTTP/2 401`.
 7. `curl -sI http://<host>/cases` shows a `301` with
    `location: https://<host>/cases` and no `www-authenticate` header.
