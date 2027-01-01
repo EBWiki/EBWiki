@@ -11,9 +11,6 @@ require Rails.root.join('spec/support/case_map_tile_stub')
 Rails.application.config.to_prepare do
   next unless EbwikiE2e.maps_stub_enabled?
 
-  if MapsHelper.const_defined?(:CASE_MAP_TILE_URL)
-    MapsHelper.send(:remove_const,
-                    :CASE_MAP_TILE_URL)
-  end
-  MapsHelper.const_set(:CASE_MAP_TILE_URL, CaseMapTileStub::URL_TEMPLATE)
+  # CASE_MAP_TILE_URL only takes https:// addresses, so the local stub replaces the settings here.
+  Maps::TileLayerSettings.define_singleton_method(:from_env_or_default) { |*| CaseMapTileStub.settings }
 end
