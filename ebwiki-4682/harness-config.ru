@@ -15,7 +15,7 @@ page = lambda do |_req_env|
     <!doctype html><html><head><meta charset="utf-8"><title>EBWiki (harness)</title>
     <style>body{font:16px system-ui;margin:40px} .ok{color:#126b2f;font-weight:600}</style></head>
     <body><h1>EBWiki</h1><p class="ok">Signed in: the login let this request through.</p>
-    <p>Stand-in page behind <code>EnvBasicAuth::Middleware</code> at commit 79fb3ad.</p></body></html>
+    <p>Stand-in page behind <code>EnvBasicAuth::Middleware</code> at commit 2d443d3.</p></body></html>
   HTML
   [200, { 'content-type' => 'text/html' }, [html]]
 end

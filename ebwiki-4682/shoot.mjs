@@ -6,12 +6,13 @@ const browser = await pw.launch({ executablePath: await chromium.executablePath(
 const note = async (page, res, label) => {
   const status = res.status();
   const auth = res.headers()['www-authenticate'] || '(none)';
-  await page.evaluate(([label, status, auth]) => {
+  const cc = res.headers()['cache-control'] || '(none)';
+  await page.evaluate(([label, status, auth, cc]) => {
     const d = document.createElement('div');
     d.style.cssText = 'position:fixed;bottom:0;left:0;right:0;padding:10px 16px;background:#222;color:#fff;font:13px monospace';
-    d.textContent = `${label} | HTTP ${status} | WWW-Authenticate: ${auth}`;
+    d.textContent = `${label} | HTTP ${status} | WWW-Authenticate: ${auth} | Cache-Control: ${cc}`;
     document.body.appendChild(d);
-  }, [label, status, auth]);
+  }, [label, status, auth, cc]);
 };
 // 1. No credentials: the browser gets the Basic challenge (a real browser shows its sign-in dialog here).
 let ctx = await browser.newContext({ viewport: { width: 900, height: 420 }, extraHTTPHeaders: { 'X-Forwarded-Proto': 'https' } });
