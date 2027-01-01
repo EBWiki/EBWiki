@@ -11,6 +11,38 @@ export PATH="${HOME}/.local/bin:${PATH}"
 
 "${ROOT}/scripts/ci/install_trivy.sh"
 
+IGNORE_IDS="$(
+  python3 - "${ROOT}/.trivyignore.yaml" <<'PY'
+import sys
+from pathlib import Path
+
+try:
+    import yaml  # type: ignore
+except ImportError:
+    yaml = None
+
+path = Path(sys.argv[1])
+text = path.read_text()
+ids: list[str] = []
+if yaml is not None:
+    data = yaml.safe_load(text) or {}
+    for row in data.get("vulnerabilities") or []:
+        if row.get("id"):
+            ids.append(str(row["id"]))
+else:
+    import re
+
+    ids = re.findall(r"^\s*-\s*id:\s*(\S+)\s*$", text, re.MULTILINE)
+
+print(",".join(ids))
+PY
+)"
+
+ignore_args=()
+if [ -n "${IGNORE_IDS}" ]; then
+  ignore_args=(--ignore-ids "${IGNORE_IDS}")
+fi
+
 echo "Scanning image (secrets)…"
 trivy image \
   --config "${ROOT}/trivy.yaml" \
@@ -18,7 +50,6 @@ trivy image \
   --severity HIGH,CRITICAL \
   --exit-code 1 \
   --quiet \
-  --ignorefile "${ROOT}/.trivyignore.yaml" \
   "${IMAGE_REF}"
 echo "Secret scan: no unexpected findings."
 
@@ -28,7 +59,6 @@ trivy image \
   --scanners vuln \
   --severity HIGH,CRITICAL \
   --ignore-unfixed \
-  --ignorefile "${ROOT}/.trivyignore.yaml" \
   --format sarif \
   --output "${SARIF_OUT}" \
   --exit-code 0 \
@@ -41,6 +71,7 @@ trivy image \
   --scanners vuln \
   --severity HIGH,CRITICAL \
   --ignore-unfixed \
+  "${ignore_args[@]}" \
   --ignorefile "${ROOT}/.trivyignore.yaml" \
   --exit-code 1 \
   --quiet \

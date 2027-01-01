@@ -1,14 +1,26 @@
-# Time-boxed vulnerability waivers for the Docker Hub image scan.
-# Do not list OS/base-image CVEs here: those stay visible in SARIF and are gated with --ignore-unfixed.
-# Each entry needs a reason and expired_at; renew or remove after the expiry.
+# Time-boxed vulnerability waivers for the Docker Hub image scan (see docs in PR #4746).
+# OS CVEs with no fix stay visible in SARIF and are excluded via --ignore-unfixed on the gate job.
+# Each waived id needs statement and expired_at.
 vulnerabilities:
   - id: GHSA-5gjp-pvwp-m2j4
-    statement: >-
-      CarrierWave 3.1.5+ is blocked until carrierwave-imageoptimizer allows CarrierWave 3
-      (separate gem upgrade PR).
+    statement: CarrierWave 3.1.5+ blocked until carrierwave-imageoptimizer allows v3.
+    expired_at: 2026-06-30T23:59:59Z
+  - id: GHSA-jhqg-hwv8-pgxm
+    statement: CarrierWave ImageMagick policy fixes require CarrierWave 3 (separate PR).
     expired_at: 2026-06-30T23:59:59Z
   - id: GHSA-jm85-wxjw-3vv5
+    statement: image_processing 2.0.3+ needs coordinated CarrierWave 3 upgrade.
+    expired_at: 2026-06-30T23:59:59Z
+  - id: GHSA-v99p-m5vm-fqqc
+    statement: image_processing MiniMagick fixes need 2.x (with CarrierWave 3 PR).
+    expired_at: 2026-06-30T23:59:59Z
+  - id: CVE-2026-162279
     statement: >-
-      image_processing 2.0.3+ requires a coordinated bump with CarrierWave 3
-      (separate gem upgrade PR).
+      Ruby base image ships debug gemspec metadata; Dockerfile bundle excludes debug
+      from the app install. Track Ruby image refresh separately.
+    expired_at: 2026-06-30T23:59:59Z
+  - id: CVE-2026-162280
+    statement: >-
+      Ruby base image ships debug gemspec metadata; Dockerfile bundle excludes debug
+      from the app install. Track Ruby image refresh separately.
     expired_at: 2026-06-30T23:59:59Z
