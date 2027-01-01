@@ -106,6 +106,8 @@ quality checks:
 
 - Rails 8 on `main`. Semver-major gems are explicit migrations, not
   weekly Dependabot.
+- Case avatar uploads: CarrierWave 3 with libvips and `image_processing` 2.x
+  (see `docs/adr/0001-carrierwave-vips.md`). No `carrierwave-imageoptimizer`.
 - Case search uses Postgres full-text search (`pg_search` on the generated
   weighted `cases.tsv` GIN index for blurb, city, overview, summary, and title
   tokens) plus title-only `pg_trgm` for common title typos. The trigram GIN index
