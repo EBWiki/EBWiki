@@ -20,7 +20,7 @@ class DatePickerInput < SimpleForm::Inputs::StringInput
 
   def input_button
     template.content_tag :span, class: 'input-group-btn' do
-      template.content_tag :button, class: 'btn btn-default', type: 'button' do
+      template.content_tag :button, class: 'btn btn-default datepickerbutton', type: 'button' do
         template.content_tag :span, '', class: 'glyphicon glyphicon-calendar'
       end
     end

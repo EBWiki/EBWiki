@@ -20,10 +20,12 @@ This rule exists to block mixed landings like a 73-file PR that deleted review b
 
 Deleting a review bot, rewriting CODEOWNERS, restyling archive views, extracting a library, and "while I am here" SCSS are not unlocks for each other.
 
-## Before you open or mark ready
+## Before you open the pull request
 
 1. Name the change in one sentence.
 2. List areas touched (review-path, views, lib, gems, docs).
 3. If more than one area, or the diff is too large to review, split first.
+4. Run the self-review in `AGENTS.md` (linter, tests for touched code, secret scan if available, security self-check, plain-language title and body).
+5. Open the pull request ready for review, not as a draft. Open a draft only when a maintainer asks for one.
 
 Do not polish, squash, or write a longer description to hide a mixed or oversized diff. This is the ship phase of `.cursor/rules/software-development-loop.mdc`. Human copy: `docs/LANDING_PRS.md` and `docs/SOFTWARE_DEVELOPMENT.md`. If the tree is already mixed, use `.cursor/skills/splitting-oversized-prs/SKILL.md`.
