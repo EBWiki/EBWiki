@@ -7,7 +7,7 @@
 # * <name>-keyboard.txt, what Tab reaches on the desktop width, in order
 #
 # Capturing fails on nothing. The files are for a reviewer to read, and a spec can assert on
-# {#overlaps}.
+# {#overlaps} and {#faults}.
 module PageEvidence
   DIRECTORY = 'tmp/screenshots/atlas'
   MEASUREMENTS = File.read(File.join(__dir__, 'page_measurements.js')).freeze
@@ -19,6 +19,13 @@ module PageEvidence
     '1440' => { width: 1440, height: 900, mobile: false }
   }.freeze
   TALLEST = 8000
+  NAMED_ROLES = %w[
+    button checkbox combobox link listbox menuitem menuitemcheckbox menuitemradio radio searchbox
+    slider spinbutton switch tab textbox
+  ].freeze
+  # The map libraries' own credit links, and the tile credit OpenStreetMap requires. They are small
+  # print and stay small.
+  LIBRARY_CREDIT = %r{ https://(www\.)?((leafletjs|esri|cesium)\.com(/[^ "]*)?|openstreetmap\.org/copyright)\z}
 
   # Opens the page once per width with the block, then saves its evidence. A page that does not
   # render is noted in {#broken_pages} so the other pages are still captured.
@@ -33,6 +40,8 @@ module PageEvidence
       wait_for_fonts
       found = page.evaluate_script("(function () {#{MEASUREMENTS}})()")
       found['overlaps'] = find_overlaps(name, suffix)
+      found['unnamed'] = unnamed_controls
+      note_faults("#{name}-#{suffix}", found, size[:width])
       screenshot("#{name}-#{suffix}")
       save_keyboard_pass(name) if suffix == 'desktop'
       [suffix, found]
@@ -54,6 +63,14 @@ module PageEvidence
     @overlaps ||= []
   end
 
+  # Tap targets under 44 px, pictures that did not load, controls with no name and pages wider
+  # than the screen, one line each.
+  #
+  # @return [Array<String>]
+  def faults
+    @faults ||= []
+  end
+
   # Checks an opened menu at one of the {WIDTHS}. The block opens it.
   #
   # @param name [String] file name stem
@@ -64,6 +81,9 @@ module PageEvidence
     cdp('Emulation.setDeviceMetricsOverride', **WIDTHS.fetch(suffix), deviceScaleFactor: 1)
     yield
     wait_for_fonts
+    found = page.evaluate_script("(function () {#{MEASUREMENTS}})()")
+    found['unnamed'] = unnamed_controls
+    note_faults("#{name}-#{suffix}", found, WIDTHS.fetch(suffix)[:width])
     find_overlaps(name, suffix, root)
     screenshot("#{name}-#{suffix}")
   rescue StandardError, RSpec::Expectations::ExpectationNotMetError => e
@@ -73,10 +93,34 @@ module PageEvidence
 
   private
 
+  # Fields, buttons and links that Chrome itself has no name for, so a screen reader cannot
+  # say what they are.
+  def unnamed_controls
+    cdp('Accessibility.getFullAXTree').fetch('nodes').filter_map do |node|
+      next if node['ignored'] || !NAMED_ROLES.include?(node.dig('role', 'value'))
+      # An icon font character or a bare multiplication sign names nothing.
+      next if node.dig('name', 'value').to_s.match?(/[\p{L}\p{N}]/)
+
+      html = cdp('DOM.getOuterHTML', backendNodeId: node.fetch('backendDOMNodeId'))
+      "no accessible name #{html.fetch('outerHTML')[0, 160]}"
+    end
+  end
+
   def find_overlaps(name, suffix, root = nil)
     script = "(function (rootSelector) {#{OVERLAPS}})(arguments[0])"
     page.evaluate_script(script, root).each do |line|
       overlaps << "#{name}-#{suffix}: #{line}"
+    end
+  end
+
+  def note_faults(page_name, found, width)
+    lines = found.values_at('smallTargets', 'brokenUploads', 'brokenImages', 'unnamed').flatten
+    # Any other small link among the map credits fails.
+    lines += found.fetch('creditTargets').grep_v(LIBRARY_CREDIT)
+    scroll_width = found.fetch('scrollWidth')
+    lines << "#{scroll_width} px wide on a #{width} px screen" if scroll_width > width
+    lines.each do |line|
+      faults << "#{page_name}: #{line}"
     end
   end
 

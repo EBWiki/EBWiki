@@ -45,7 +45,7 @@ const label = (element) => {
     (classes ? '.' + classes.split(/\s+/).join('.') : '');
 };
 
-const result = { declaredFonts: {}, fontFailures: [], pairs: {}, smallText: [], smallTargets: [], darkFills: [], overflow: [] };
+const result = { declaredFonts: {}, fontFailures: [], pairs: {}, smallText: [], smallTargets: [], creditTargets: [], darkFills: [], overflow: [] };
 
 const addPair = (element, colour, size, weight, sample) => {
   const under = background(element);
@@ -93,20 +93,40 @@ document.querySelectorAll('body *').forEach((element) => {
   if (box.right > window.innerWidth + 1 && !element.closest('.leaflet-container')) {
     result.overflow.push(`${Math.round(box.right)}px ${label(element)}`);
   }
-  if (element.matches('a[href], button, input:not([type=hidden]), select, textarea, summary')) {
-    const parent = element.parentElement;
-    const inProse = element.tagName === 'A' && style.display === 'inline' &&
-      parent.textContent.trim().length > element.textContent.trim().length;
+  // Custom controls count too: help icons, chosen-item removal marks, calendar cells and arrows.
+  if (element.matches('a[href], button, input:not([type=hidden]), select, textarea, summary, ' +
+      '[role=button], img[data-toggle=popover], [data-action], .select2-selection__choice__remove, ' +
+      '.select2-results__option[aria-selected]') &&
+      !element.matches('.disabled')) {
+    // The map credits are lines of small print that the map libraries draw over the map. They are
+    // listed apart and checked by address, even when words sit beside them.
+    const credit = element.closest(
+      '.leaflet-control-attribution, .cesium-widget-credits, .cesium-viewer-bottom, [class*="cesium-credit"]');
+    // Only a link with words right beside it is part of a sentence. Punctuation alone does not count.
+    const inProse = !credit && element.tagName === 'A' && style.display === 'inline' &&
+      [element.previousSibling, element.nextSibling].some((node) =>
+        node && node.nodeType === Node.TEXT_NODE && /\p{L}{2}/u.test(node.textContent));
     // A checkbox or radio button is also pressed through the label around it.
     const wrapper = element.matches('input[type=checkbox], input[type=radio]') && element.closest('label');
     const target = wrapper ? wrapper.getBoundingClientRect() : box;
     if (!inProse && (target.width < 43.5 || target.height < 43.5)) {
       const name = (element.textContent || element.value || '').trim().slice(0, 30);
-      result.smallTargets.push(`${Math.round(target.width)}x${Math.round(target.height)} ${label(element)} "${name}"`);
+      (credit ? result.creditTargets : result.smallTargets)
+        .push(`${Math.round(target.width)}x${Math.round(target.height)} ${label(element)} "${name}"` +
+          (credit ? ` ${element.getAttribute('href')}` : ''));
     }
   }
 });
 
+// Stored pictures and case photos from any host that did not load.
+result.brokenUploads = Array.from(document.querySelectorAll(
+  'img[src*="/uploads/"], .ebwiki-case-record img, .ebwiki-case__portrait img'))
+  .filter((image) => !image.complete || image.naturalWidth === 0)
+  .map((image) => image.getAttribute('src'));
+// Any picture that did not load and is still drawn, which shows as a broken image mark.
+result.brokenImages = Array.from(document.images)
+  .filter((image) => image.complete && image.naturalWidth === 0 && visible(image))
+  .map((image) => `broken image ${label(image)} ${image.getAttribute('src')}`);
 // Web fonts that failed to load, so a fallback was drawn instead.
 document.fonts.forEach((face) => {
   if (face.status === 'error') result.fontFailures.push(face.family);
