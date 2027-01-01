@@ -15,6 +15,17 @@ const PHOTO = {
 
 let scriptErrors
 
+// Controllers load after the page does, so wait for one before using its element.
+async function connected(page, selector, identifier) {
+  await page.waitForFunction(
+    ([css, name]) => {
+      const element = document.querySelector(css)
+      return Boolean(element && window.Stimulus?.getControllerForElementAndIdentifier(element, name))
+    },
+    [selector, identifier]
+  )
+}
+
 test.beforeEach(async ({ page }) => {
   scriptErrors = []
   page.on('pageerror', (error) => scriptErrors.push(error.message))
@@ -33,6 +44,7 @@ test.afterEach(() => {
 test('photo: Browse opens the file picker and the file name follows the choice', async ({ page }) => {
   await login(page)
   await page.goto('/cases/new')
+  await connected(page, '[data-controller="file-name"]', 'file-name')
 
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Browse' }).click()
@@ -45,7 +57,15 @@ test('photo: Browse opens the file picker and the file name follows the choice',
 
 test('blurb: the counter follows the text and warns near the limit', async ({ page }) => {
   await login(page)
+  // An existing case starts with the count for the text it already has.
+  await page.goto('/cases/sven-svensson/edit')
+  const saved = await page.locator('#case_blurb').inputValue()
+  expect(saved.length).toBeGreaterThan(0)
+  const limit = Number(await page.locator('#counter').getAttribute('data-maximum-length'))
+  await expect(page.locator('#counter')).toHaveText(String(limit - saved.length))
+
   await page.goto('/cases/new')
+  await connected(page, '[data-controller="blurb-counter"]', 'blurb-counter')
   const counter = page.locator('#counter')
   const container = page.locator('#characters-count')
   const maximum = Number(await counter.getAttribute('data-maximum-length'))
@@ -57,6 +77,10 @@ test('blurb: the counter follows the text and warns near the limit', async ({ pa
   await page.locator('#case_blurb').fill('a'.repeat(maximum - 49))
   await expect(counter).toHaveText('49')
   await expect(container).toHaveClass(/danger/)
+
+  await page.locator('#case_blurb').fill('a'.repeat(maximum - 50))
+  await expect(counter).toHaveText('50')
+  await expect(container).not.toHaveClass(/danger/)
 })
 
 // The case form does not save new links yet (saving drops them), so the list
@@ -92,11 +116,13 @@ test('links: a long list shows ten, then all, then ten again', async ({ page }) 
 
 test('popovers: hovering a help icon or case button shows its explanation', async ({ page }) => {
   await page.goto('/cases/sven-svensson')
+  await connected(page, 'button[data-title][data-controller="popover"]', 'popover')
   await page.getByRole('button', { name: 'History' }).hover()
   await expect(page.locator('.popover')).toBeVisible()
 
   await login(page)
   await page.goto('/cases/new')
+  await connected(page, 'img[data-title="Blurb"]', 'popover')
   await page.locator('img[data-title="Blurb"]').hover()
   await expect(page.locator('.popover .popover-title')).toHaveText('Blurb')
 })
