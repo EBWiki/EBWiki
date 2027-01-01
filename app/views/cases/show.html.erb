@@ -70,7 +70,7 @@
   <% if !current_user || !current_user.following?(@this_case) %>
     <%# A form, not a link: the iPhone and iPad link handler in select.js would open a link with GET. %>
     <div class="ebwiki-case__follow">
-      <% popover = { toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
+      <% popover = { controller: 'popover', toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
       <% popover[:title] = 'Login to Follow this case!' unless current_user %>
       <%= button_to 'Follow This Case', follows_case_path(@this_case), class: "btn btn-main-action", data: popover %>
     </div>
@@ -90,7 +90,7 @@
 
       <% if @this_case.links.size > 0 %>
         <h2 class="article_subheader">Additional Resources:</h2>
-        <ul class="background-links" id="link-list">
+        <ul class="background-links" id="link-list" data-controller="show-more" data-show-more-threshold-value="10" data-action="click->show-more#handleToggle">
           <%= render partial: 'case_link', collection: @this_case.links, as: :link %>
         </ul>
       <% end %>
@@ -112,36 +112,4 @@
   </section>
 </div>
 
-<script type="text/javascript">
-  $(document).ready(function(){
-      $('[data-toggle="popover"]').popover();
-  });
-</script>
-<script type="text/javascript">
-  if($('ul#link-list').children().length > 10) {
-    $(document).ready(function(){
-      var more = $('<li class="more btn btn-xs btn-default"><a href="">Show more</a></li>');
-      var less = $('<li class="less btn btn-xs btn-default" ><a href="">Show less</a></li>');
-
-      $('ul#link-list').children('li:gt(10)').hide();
-      $('ul#link-list').append(more);
-
-      $('body').on('click','.more',function(e){
-          e.preventDefault();
-          $(this).remove();
-          $('ul#link-list').children().show();
-          $('ul#link-list').append(less);
-          return false;
-      });
-
-      $('body').on('click','.less',function(e){
-          e.preventDefault();
-          $(this).remove();
-          $('ul#link-list').children('li:gt(10)').hide();
-          $('ul#link-list').append(more);
-          return false;
-      });
-    });
-  }
-</script>
 

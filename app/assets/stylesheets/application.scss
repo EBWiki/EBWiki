@@ -9,10 +9,11 @@
 
 // Vendor/gem stylesheets
 @import "brand/bootstrap_variables";
-@import "bootstrap-sprockets";
+$bootstrap-sass-asset-helper: false;
+$icon-font-path: "bootstrap/";
 @import "bootstrap";
 @import "bootstrap-datetimepicker";
-@import "social-share-button";
+@import "social_share_button";
 @import "select2";
 @import "select2-bootstrap";
 
