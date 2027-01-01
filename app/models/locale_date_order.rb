@@ -63,8 +63,9 @@ module LocaleDateOrder
     }.freeze
   }.freeze
 
-  def self.numeric(language, script, region)
-    SCRIPTS.dig("#{language}-#{script}", :numeric) || find(NUMERIC, language, region)
+  def self.numeric(language, script, region, full_tag: nil)
+    order = SCRIPTS.dig("#{language}-#{script}", :numeric) || find(NUMERIC, language, region)
+    full_tag.to_s.downcase.include?('u-ca-iso8601') ? 'ymd' : order
   end
 
   def self.long(language, script, region)
