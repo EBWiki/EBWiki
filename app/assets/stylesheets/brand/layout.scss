@@ -8,6 +8,7 @@
 
 html {
   height: 100%;
+  scroll-padding-top: var(--ebwiki-header-height);
   font-synthesis: none;
   font-family: var(--atlas-font);
 }
@@ -37,6 +38,9 @@ a {
 }
 
 .ebwiki-site-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
   border-bottom: 1px solid var(--color-rule);
   background: var(--color-atlas-chrome);
   color: var(--color-text);
@@ -472,5 +476,5 @@ a {
 .ebwiki-body .ebwiki-site-footer :focus-visible,
 .ebwiki-body .ebwiki-skip:focus {
   outline: 2px solid var(--color-focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
