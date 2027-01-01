@@ -73,7 +73,8 @@ class VisitorDates
 
     YEAR_FIRST_LANGUAGES.include?(language) ? 'ymd' : 'dmy'
   end
-  private_class_method :preferred_tag, :weighted_tag, :weight_of, :order_for_region, :order_for_language
+  private_class_method :preferred_tag, :weighted_tag, :weight_of,
+                       :order_for_region, :order_for_language
 
   def initialize(order)
     @order = order
