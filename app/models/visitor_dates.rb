@@ -1,9 +1,6 @@
 # frozen_string_literal: true
 
-# Writes and reads dates in the order the visitor's browser language uses:
-# month first, day first or year first. Numbers and long dates can differ, as in
-# Canadian English: 2026-04-03 and April 3, 2026. Only what a person sees and
-# types changes. Stored dates are untouched.
+# Writes and reads dates in the visitor's browser language order. Stored dates are untouched.
 class VisitorDates
   # How a numeric date is written and typed.
   NUMBERS = {
@@ -37,8 +34,6 @@ class VisitorDates
   # The only other shapes read: year-month-day, or a date with the month in words.
   ISO_DATE = /\A\d{4}-\d{1,2}-\d{1,2}\z/
   WRITTEN_DATE = /\A(\d{1,2} )?[a-z]{3,}\.? (\d{1,2},? )?\d{4}\z/i
-  # Month-first long dates before this release.
-  LEGACY_LONG_DATE = '%B %-d, %Y'
 
   attr_reader :order, :long_order
 
@@ -130,11 +125,6 @@ class VisitorDates
     return written if written
 
     text if typed.empty? || ISO_DATE.match?(typed) || WRITTEN_DATE.match?(typed)
-  end
-
-  # A pre-release edit form showed this US long shape regardless of visitor locale.
-  def self.legacy_long(date)
-    date.strftime(LEGACY_LONG_DATE)
   end
 
   private

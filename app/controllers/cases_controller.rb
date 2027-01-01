@@ -150,7 +150,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
   # Forms opened before the release have no date_order and may show a US long date.
   def legacy_update_date(typed)
     return @this_case.date if typed.blank? || @this_case.blank?
-    return typed if typed == VisitorDates.legacy_long(@this_case.date)
+    return typed if typed == @this_case.date.strftime('%B %-d, %Y')
 
     existing = @this_case.date
     %w[mdy dmy ymd].each do |order|

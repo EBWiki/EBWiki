@@ -60,7 +60,7 @@ RSpec.describe 'Dates in the visitor\'s order', type: :request do
   it 'keeps the stored date when a pre-release edit form saves without date_order' do
     this_case.update_columns(date: Date.new(2020, 3, 4))
     patch case_path(this_case), headers: language('en-GB'),
-                                params: { case: { date: VisitorDates.legacy_long(this_case.date),
+                                params: { case: { date: this_case.date.strftime('%B %-d, %Y'),
                                                   summary: 'Same day' } }
 
     expect(this_case.reload.date).to eq(Date.new(2020, 3, 4))
