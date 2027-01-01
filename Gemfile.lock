@@ -175,7 +175,7 @@ GEM
       database_cleaner-core (~> 2.0)
     database_cleaner-core (2.0.1)
     date (3.6.0)
-    debug (1.11.1)
+    debug (1.11.2)
       irb (~> 1.10)
       reline (>= 0.3.8)
     derailed_benchmarks (1.8.1)
