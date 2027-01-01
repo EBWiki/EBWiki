@@ -83,7 +83,7 @@ button.case-btn,
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--color-text);
+  color: var(--color-link);
   font-family: var(--type-button-family);
   font-weight: var(--type-button-weight);
   font-size: var(--type-button-size);
@@ -133,9 +133,11 @@ button.case-btn,
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: var(--atlas-space-5);
-  margin: 0;
-  padding: var(--atlas-space-5) 0 var(--atlas-space-4);
-  border-top: 1px solid var(--color-rule);
+  margin: var(--atlas-space-4) 0 0;
+  padding: var(--atlas-space-5);
+  border: 1px solid var(--color-blue-border);
+  border-radius: var(--atlas-radius);
+  background: var(--color-blue-soft);
 
   dt {
     margin-bottom: var(--atlas-space-1);
