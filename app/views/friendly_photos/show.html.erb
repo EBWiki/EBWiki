@@ -5,8 +5,14 @@
     link when the address is a safe HTTPS link on an allowed site.
   </p>
 
+  <% if (withheld = friendly_photo_case_withheld(@this_case)) %>
+    <p class="text-danger"><%= withheld %></p>
+  <% end %>
+
   <% if @hits.empty? %>
     <p>No openly licensed photos matched this case.</p>
+  <% elsif friendly_photo_all_flagged?(@hits) %>
+    <p>None found: every result looks like a booking or arrest photo, so there is nothing to apply.</p>
   <% end %>
 
   <% @hits.each do |hit| %>
@@ -30,7 +36,7 @@
         <% if (page_url = friendly_photo_page_url(hit)) %>
           <p><%= link_to 'Source page', page_url, rel: 'noopener noreferrer', target: '_blank' %></p>
         <% end %>
-        <% if (reason = friendly_photo_rejection(hit)) %>
+        <% if (reason = friendly_photo_rejection(hit, record: @this_case)) %>
           <p class="text-danger"><%= reason %></p>
         <% else %>
           <%= render 'attach_form', hit: hit %>

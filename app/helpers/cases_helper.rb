@@ -6,7 +6,11 @@ module CasesHelper
     link_to truncate(this_case.title, length: length), this_case
   end
 
+  # The portrait to show on case pages and case cards, or nil for the
+  # placeholder: no photo, or one a reviewer hid or removed.
   def case_portrait_url(this_case)
+    return if this_case.photo_withheld?
+
     reviewed = reviewed_portrait_url(this_case)
     return reviewed if reviewed
     return this_case.avatar.large_avatar.url if this_case.avatar?
@@ -15,8 +19,9 @@ module CasesHelper
   end
 
   # The credit to show under the portrait, or nil when the page shows an
-  # upload or has nothing to credit.
+  # upload or placeholder, or has nothing to credit.
   def case_portrait_attribution(this_case)
+    return if this_case.photo_withheld?
     return unless reviewed_portrait_url(this_case)
 
     attribution = this_case.portrait_attribution

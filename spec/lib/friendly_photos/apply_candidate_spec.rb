@@ -21,6 +21,36 @@ RSpec.describe FriendlyPhotos::ApplyCandidate do
     described_class.new.call(hit: hit(overrides))
   end
 
+  describe 'with the case the portrait would go on' do
+    def case_with_status(status)
+      Case.new(photo_status: status)
+    end
+
+    %w[hidden removed].each do |status|
+      it "refuses any candidate when the case's reviewed photo is #{status}" do
+        result = described_class.new.call(hit: hit, record: case_with_status(status))
+
+        expect(result.success).to be(false)
+        expect(result.error).to eq(described_class::CASE_PHOTO_WITHHELD_ERROR)
+      end
+    end
+
+    it 'allows a good candidate when the case photo is shown or was never reviewed' do
+      expect(described_class.new.call(hit: hit, record: case_with_status('shown')).success).to be(true)
+      expect(described_class.new.call(hit: hit, record: case_with_status(nil)).success).to be(true)
+    end
+
+    it 'puts the case review decision ahead of the candidate checks' do
+      result = described_class.new.call(hit: hit(likely_mugshot: true), record: case_with_status('removed'))
+
+      expect(result.error).to eq(described_class::CASE_PHOTO_WITHHELD_ERROR)
+    end
+
+    it 'ignores a record that has no reviewed photo status' do
+      expect(described_class.new.call(hit: hit, record: Object.new).success).to be(true)
+    end
+  end
+
   it 'refuses a photo with no license label or rights link' do
     result = outcome(license: '', license_url: '')
 

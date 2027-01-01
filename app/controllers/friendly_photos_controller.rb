@@ -16,6 +16,8 @@ class FriendlyPhotosController < ApplicationController
 
     FriendlyPhotoAttacher.new(record: @this_case, hit: hit).call
     redirect_to @this_case, flash: { success: applied_message }
+  rescue FriendlyPhotoAttacher::Rejected => e
+    refuse(e.message)
   rescue ActiveRecord::RecordInvalid => e
     refuse(e.record.errors.full_messages.to_sentence)
   end
@@ -38,7 +40,7 @@ class FriendlyPhotosController < ApplicationController
   def rejection(hit)
     return unverified_message if hit.nil?
 
-    FriendlyPhotos::ApplyCandidate.new.call(hit: hit).error
+    FriendlyPhotos::ApplyCandidate.new.call(hit: hit, record: @this_case).error
   end
 
   def unverified_message

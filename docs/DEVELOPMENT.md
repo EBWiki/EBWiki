@@ -53,6 +53,7 @@ The EBWiki repo has a `db/seeds.rb` file that you can use to add some basic data
 * PostgreSQL 17+ (CI and Docker run 17; `db/structure.sql` requires 17+). `pg_trgm` is trusted on PostgreSQL 13+, so a database owner with `CREATE` can run `CREATE EXTENSION pg_trgm`; some managed hosts require preinstalling it.
 * Redis
 * Sumologic
+* Photo finder (`/cases/:id/friendly_photo`, `FriendlyPhotoFinder`): searches the Wikipedia, Wikimedia Commons and Openverse public APIs live, with no API key. Specs never reach them: WebMock stubs every request (see `spec/requests/friendly_photos_spec.rb` and the fixtures in `spec/fixtures/friendly_photos/`). When a source fails, the finder still lists results from the others and reports the failure to Rollbar through `FriendlyPhotos::ErrorReporter` and `FriendlyPhotoRollbar`. The finder only suggests photos; an editor applies one, and it is refused when the case's reviewed photo is hidden or removed.
 
 ## Recaptcha & Local Development
 

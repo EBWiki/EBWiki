@@ -379,4 +379,21 @@ describe '#portrait_attribution' do
 
     expect(this_case.reload.portrait_attribution).to be_empty
   end
+
+  it 'clears the portrait credit when a real file upload replaces the portrait' do
+    this_case = FactoryBot.create(
+      :case, portrait_creator: 'Jane Photographer', portrait_license: 'CC BY 4.0',
+             portrait_source_url: 'https://en.wikipedia.org/wiki/Jane_Doe',
+             default_avatar_url: 'https://upload.wikimedia.org/wikipedia/commons/1/1a/Jane_Doe_portrait.jpg'
+    )
+    expect(this_case.reload.portrait_attribution).not_to be_empty
+
+    this_case.update!(avatar: Rack::Test::UploadedFile.new(
+      Rails.root.join('spec/fixtures/files/portrait.png'), 'image/png'
+    ))
+    this_case.reload
+
+    expect(this_case.portrait_attribution).to be_empty
+    expect(this_case.default_avatar_url).to end_with('portrait.png')
+  end
 end
