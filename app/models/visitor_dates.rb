@@ -51,10 +51,10 @@ class VisitorDates
     tag, *params = entry.split(';').map(&:strip)
     return unless LANGUAGE_TAG.match?(tag.to_s)
 
-    given = params.grep(/\Aq=/i).first
-    return if given && !QUALITY.match?(given)
+    # The only thing that may follow a tag is one well formed weight.
+    return unless params.empty? || (params.one? && QUALITY.match?(params.first))
 
-    weight = given ? given[2..].to_f : 1.0
+    weight = params.empty? ? 1.0 : params.first[2..].to_f
     [tag, weight] if weight.positive?
   end
 

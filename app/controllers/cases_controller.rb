@@ -104,8 +104,14 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
     return unless typed.is_a?(String)
 
     params[:case][:date] = date_reader.parse(typed)
-    # A refused date goes back into the field as typed, so it can be corrected.
-    @refused_date = typed if params[:case][:date].nil?
+    keep_refused_date(typed) if params[:case][:date].nil?
+  end
+
+  # A refused date goes back into the field as typed, so it can be corrected. The
+  # form keeps the order it was typed in, so saving again cannot change its meaning.
+  def keep_refused_date(typed)
+    @refused_date = typed
+    @visitor_dates = date_reader
   end
 
   # Uses the order the form was shown in, or the visitor's own.
