@@ -6,7 +6,7 @@
       <h2><%= pluralize(@agency.errors.count, "error") %> prohibited this case from being saved:</h2>
       <ul>
       <% @agency.errors.each do |error| %>
-        <li><%= raw("<strong>#{error.attribute.to_s.capitalize}:</strong> #{error.message}") %></li>
+        <li><strong><%= Agency.human_attribute_name(error.attribute) %>:</strong> <%= error.message %></li>
       <% end %>
       </ul>
     </div>

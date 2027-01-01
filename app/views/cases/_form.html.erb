@@ -4,7 +4,7 @@
       <h2><%= pluralize(@this_case.errors.count, "error") %> prohibited this case from being saved:</h2>
       <ul>
       <% @this_case.errors.each do |error| %>
-        	<li><strong><%= "#{error.attribute.to_s.capitalize}:" %></strong> <%= error.message %></li>
+        	<li><strong><%= Case.human_attribute_name(error.attribute) %>:</strong> <%= error.message %></li>
       <% end %>
       </ul>
     </div>
@@ -35,7 +35,7 @@
 			    <button type="button" id="avatar_browse" class="btn btn-default" aria-label="Browse for a photo">Browse</button>
 			  </div>
 				<%= f.input :video_url, label: 'Add a YouTube or Vimeo video url relating to the case' %>
-				<%= f.input :cause_of_death, collection: [:choking, :shooting, :beating, :taser, :vehicular, :medical_neglect, :response_to_medical_emergency, :suicide, :chemical_agents_or_weapons, :stabbing, :drowning], label: 'Cause of death', required: true %>
+				<%= f.input :cause_of_death, collection: [:choking, :shooting, :beating, :taser, :vehicular, :medical_neglect, :response_to_medical_emergency, :suicide, :chemical_agents_or_weapons, :stabbing, :drowning], label: 'Cause of death', required: false, include_blank: 'Not yet known' %>
 	    </div>
 		</fieldset>
 	</div>
@@ -146,6 +146,11 @@
   }
 
   $(document).ready(function() {
+    $('.datetimepicker').on('dp.show', function () {
+      var widget = $('.bootstrap-datetimepicker-widget');
+      widget.find('th.prev').attr({ role: 'button', 'aria-label': 'Previous' });
+      widget.find('th.next').attr({ role: 'button', 'aria-label': 'Next' });
+    });
     $('.datetimepicker').datetimepicker();
     $('input[id=lefile_article]').change(function() {
       $('#photoCover_article').val(_.last($(this).val().split("\\")));

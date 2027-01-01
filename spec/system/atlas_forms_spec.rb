@@ -29,4 +29,30 @@ RSpec.describe 'Multiple choice fields', type: :system do
     JS
     expect(hidden).to eq(0)
   end
+
+  it 'names the field and the next step in each case error' do
+    login_as(create(:user), scope: :user)
+    visit new_case_path
+    page.execute_script("document.querySelector('#new_case').noValidate = true")
+    find('#new_case input[type=submit]').click
+
+    within('#error_explanation') do
+      expect(page).to have_text('State: Please specify the state')
+      expect(page).to have_text('Date: Please enter the date of death.')
+      expect(page).to have_no_text('State_id')
+    end
+  end
+
+  it 'offers no editing of the directory to a visitor' do
+    organization = create(:organization)
+    agency = create(:agency)
+
+    [organizations_path, organization_path(organization), agencies_path,
+     agency_path(agency)].each do |path|
+      visit path
+      expect(page).to have_css('.ebwiki-directory h1')
+      expect(page).to have_no_link('Edit')
+      expect(page).to have_no_link('New Organization')
+    end
+  end
 end

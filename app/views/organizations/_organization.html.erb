@@ -6,6 +6,8 @@
   <% if organization.avatar.present? %>
     <p class="ebwiki-rows__note"><%= organization.avatar %></p>
   <% end %>
-  <%= link_to 'Edit', edit_organization_path(organization), class: 'btn btn-default',
-              aria: { label: "Edit #{organization.name}" } %>
+  <% if user_signed_in? %>
+    <%= link_to 'Edit', edit_organization_path(organization), class: 'btn btn-default',
+                aria: { label: "Edit #{organization.name}" } %>
+  <% end %>
 </li>

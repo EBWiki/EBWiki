@@ -219,6 +219,13 @@ body .bootstrap-datetimepicker-widget {
   }
 }
 
+// Choices in an open list are tall enough to press.
+body .select2-container--default .select2-results__option[aria-selected] {
+  min-height: var(--atlas-tap);
+  padding: 10px 12px;
+  line-height: 24px;
+}
+
 body .select2-container--default .select2-results__option--highlighted[aria-selected] {
   background-color: var(--color-text);
   color: var(--color-bg);

@@ -22,13 +22,17 @@
     <%= @organization.telephone %>
   </p>
 
-  <p>
-    <strong>Avatar:</strong>
-    <%= @organization.avatar %>
-  </p>
+  <% if @organization.avatar.present? %>
+    <p>
+      <strong>Avatar:</strong>
+      <%= @organization.avatar %>
+    </p>
+  <% end %>
 
   <div class="ebwiki-actions">
-    <%= link_to 'Edit', edit_organization_path(@organization), class: 'btn btn-default' %>
+    <% if user_signed_in? %>
+      <%= link_to 'Edit', edit_organization_path(@organization), class: 'btn btn-default' %>
+    <% end %>
     <%= link_to 'Back', organizations_path, class: 'btn btn-default' %>
   </div>
 </div>

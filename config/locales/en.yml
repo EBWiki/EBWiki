@@ -1,4 +1,25 @@
 en:
+  activerecord:
+    attributes:
+      agency:
+        state_id: 'State'
+      case:
+        state_id: 'State'
+        'subjects.name': "Subject's name"
+      case/subjects:
+        name: "Subject's name"
+    errors:
+      models:
+        case:
+          attributes:
+            subjects:
+              invalid: 'need a name. Check each subject below.'
+        user:
+          attributes:
+            email:
+              blank: 'Please enter your email address.'
+            password:
+              blank: 'Please enter a password.'
   agency:
     jurisdiction:
       unknown: 'Unknown'
