@@ -87,6 +87,7 @@ RSpec.describe 'Date picker placement', type: :system do
     end
     expect(broken_pages).to be_empty
     expect(overlaps).to be_empty
+    expect(faults).to be_empty
   end
 
   %w[390 1440].each do |size|
@@ -99,10 +100,11 @@ RSpec.describe 'Date picker placement', type: :system do
         { prev: 'Previous', next: 'Next' }.each do |side, name|
           expect(page).to have_css(".bootstrap-datetimepicker-widget th.#{side}[role=button][aria-label=#{name}]")
         end
-        expect(chosen_day_color).to eq('rgb(31, 38, 48)')
+        expect(chosen_day_color).to eq('rgb(35, 75, 130)')
       end
       expect(broken_pages).to be_empty
       expect(overlaps).to be_empty
+      expect(faults).to be_empty
     end
   end
 end
