@@ -18,7 +18,7 @@ RSpec.describe CasesHelper, type: :helper do
     end
 
     it 'reads as died on the date in the city and state' do
-      expect(helper.case_died_subtitle(this_case)).to eq('Died March 14, 2024, in Albany, NY')
+      expect(helper.case_died_subtitle(this_case)).to eq('Died March 14, 2024, in Albany, New York')
     end
   end
 
