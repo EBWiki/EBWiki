@@ -34,7 +34,8 @@ class ApplicationController < ActionController::Base
 
   # Dates are written in the visitor's order, so say the page depends on it.
   def vary_by_language
-    response.headers['Vary'] = [response.headers['Vary'], 'Accept-Language'].compact_blank.join(', ')
+    varies = [response.headers['Vary'], 'Accept-Language'].compact_blank
+    response.headers['Vary'] = varies.join(', ')
   end
 
   def set_state_objects
