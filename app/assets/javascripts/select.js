@@ -8,6 +8,10 @@ $(document).ready(function() {
     label.id = label.id || this.id + "_label";
     $(this).next(".select2-container").find(".select2-selection, .select2-search__field")
       .attr("aria-labelledby", label.id);
+    // The list of choices is drawn only when it opens.
+    $(this).on("select2:open", function() {
+      $("#select2-" + this.id + "-results").attr("aria-labelledby", label.id);
+    });
   });
 
     var IS_IPAD = navigator.userAgent.match(/iPad/i) !== null;
