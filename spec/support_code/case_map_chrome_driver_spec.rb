@@ -5,6 +5,11 @@ require 'rails_helper'
 RSpec.describe CaseMapChromeDriver do
   let(:app) { ->(_env) { [200, {}, []] } }
 
+  before do
+    allow(ENV).to receive(:fetch).and_call_original
+    allow(ENV).to receive(:fetch).with('MAP_EVIDENCE_HOSTS', '').and_return('')
+  end
+
   def chrome_options(path)
     described_class.build(app, locator: instance_double(ChromeLocator, path:)).options[:options]
   end
@@ -29,6 +34,13 @@ RSpec.describe CaseMapChromeDriver do
     it 'resolves no host but localhost and the Capybara server, so pages cannot load from other sites' do
       expect(chrome_options(nil).args)
         .to include("--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE #{Capybara.server_host}")
+    end
+
+    it 'passes the map hosts named in MAP_EVIDENCE_HOSTS on to Chrome' do
+      allow(ENV).to receive(:fetch).with('MAP_EVIDENCE_HOSTS', '').and_return('a.example,b.example')
+
+      expect(chrome_options(nil).args.grep(/host-resolver-rules/).first)
+        .to end_with('EXCLUDE a.example, EXCLUDE b.example')
     end
   end
 

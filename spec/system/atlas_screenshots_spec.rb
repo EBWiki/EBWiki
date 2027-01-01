@@ -142,6 +142,58 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     JAVASCRIPT
   end
 
+  # Whether at least one tile on screen has map imagery. An empty load queue alone would also
+  # pass for a globe whose tiles all failed.
+  def globe_map_drawn?
+    page.evaluate_script(<<~JAVASCRIPT)
+      window.__ebwikiGlobeViewer.scene.globe._surface._tilesToRender.some((tile) =>
+        tile.data.imagery.some((part) => Boolean(part.readyImagery)))
+    JAVASCRIPT
+  end
+
+  # Presses the pin group where the cases are, as a reader would.
+  def press_globe_group
+    x, y = page.evaluate_script(<<~JAVASCRIPT)
+      (function () {
+        const viewer = window.__ebwikiGlobeViewer;
+        const entity = viewer.dataSources.get(0).entities.values[0];
+        const at = Cesium.SceneTransforms.worldToWindowCoordinates(
+          viewer.scene, entity.position.getValue(viewer.clock.currentTime));
+        const box = viewer.scene.canvas.getBoundingClientRect();
+        return [box.left + at.x, box.top + at.y];
+      })()
+    JAVASCRIPT
+    page.driver.browser.action.move_to_location(x.round, y.round).click.perform
+  end
+
+  # The panel slides in, so its picture waits for the slide to end.
+  def wait_for_info_box
+    page.evaluate_async_script(<<~JAVASCRIPT)
+      const done = arguments[arguments.length - 1];
+      const panel = document.querySelector('.cesium-infoBox');
+      Promise.allSettled(panel.getAnimations().map((slide) => slide.finished)).then(() => done(true));
+    JAVASCRIPT
+  end
+
+  def info_box_below_buttons?
+    page.evaluate_script(<<~JAVASCRIPT)
+      document.querySelector('.cesium-infoBox').getBoundingClientRect().top >=
+        document.querySelector('.cesium-viewer-toolbar .cesium-home-button').getBoundingClientRect().bottom
+    JAVASCRIPT
+  end
+
+  # Brings the last map credit into view, as the keyboard does, and reports how far the frame
+  # moved. A frame that moves pushes the globe buttons against its top edge.
+  def globe_frame_scroll
+    page.evaluate_script(<<~JAVASCRIPT)
+      (function () {
+        const frame = document.getElementById('globe-viewport');
+        frame.querySelector('.cesium-credit-expand-link').scrollIntoView({ block: 'center' });
+        return frame.scrollTop + frame.querySelector('.cesium-viewer').scrollTop;
+      })()
+    JAVASCRIPT
+  end
+
   # The globe draws its map after the page is ready, so its picture waits until the tiles in
   # view have stayed loaded for a few seconds.
   def wait_for_globe_tiles
@@ -177,6 +229,16 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
       expect(globe_on_screen?).to be(true)
       wait_for_globe_tiles
+      expect(globe_map_drawn?).to be(true), 'no map tile was drawn on the globe'
+      expect(globe_frame_scroll).to eq(0), 'something overflows the globe frame, so it can scroll'
+    end
+    capture('globe-selected') do
+      open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
+      wait_for_globe_tiles
+      press_globe_group
+      expect(page).to have_css('.cesium-infoBox-visible .cesium-infoBox-title', text: '3 cases')
+      wait_for_info_box
+      expect(info_box_below_buttons?).to be(true), 'the case panel covers the globe buttons'
     end
     capture_paths(
       'case-history' => "/cases/#{main_case.slug}/history",
