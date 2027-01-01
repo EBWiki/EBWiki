@@ -1,13 +1,15 @@
 // Case page and its history, followers, comments and photo pages (GKT-1979).
 
 .ebwiki-case__header {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--atlas-space-5);
   padding: var(--atlas-section-gap) 0 var(--atlas-space-6);
   // A long city or photo credit has no break points of its own.
   overflow-wrap: anywhere;
 
   @media (min-width: 768px) {
+    display: grid;
     grid-template-columns: minmax(0, 1fr) 200px;
     gap: var(--atlas-gutter);
     // The photograph sits in the second column, level with the name.

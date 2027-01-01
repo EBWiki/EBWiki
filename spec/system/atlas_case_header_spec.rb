@@ -52,11 +52,12 @@ RSpec.describe 'Case page header', type: :system do
         const nameBox = name.getBoundingClientRect();
         const shareBox = share.getBoundingClientRect();
         const editorsBox = editors.getBoundingClientRect();
+        const headingBox = heading.getBoundingClientRect();
         return {
           headingBeforePortrait: heading.compareDocumentPosition(portrait) & Node.DOCUMENT_POSITION_FOLLOWING,
           shareBeforeEditors: share.compareDocumentPosition(editors) & Node.DOCUMENT_POSITION_FOLLOWING,
-          portraitBelowShareAndEditors: portraitBox.top >= shareBox.bottom - 1 && portraitBox.top >= editorsBox.bottom - 1,
-          portraitRightOfName: portraitBox.left > nameBox.left,
+          portraitBelowHeading: portraitBox.top >= headingBox.bottom - 2,
+          portraitRightOfName: portraitBox.left > nameBox.left + 40,
           copyButtonHeight: copyButton.getBoundingClientRect().height,
           hasTumblr: Boolean(tumblr),
           hasCopyLabel: copyButton && copyButton.textContent.trim() === 'Copy link',
@@ -81,10 +82,12 @@ RSpec.describe 'Case page header', type: :system do
       expect(order['shareHasAriaLive']).to be(true)
       expect(order['copyButtonHeight']).to be >= 44
 
+      expect(page).to have_css('.ebwiki-case__heading + .ebwiki-case__portrait')
+
       if desktop
         expect(order['portraitRightOfName']).to be(true)
       else
-        expect(order['portraitBelowShareAndEditors']).to be(true)
+        expect(order['portraitBelowHeading']).to be(true)
       end
     end
   end
