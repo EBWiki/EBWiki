@@ -62,7 +62,7 @@ small,
   padding-bottom: 0;
 }
 
-// Links are ink and underlined. Blue is kept for outcomes.
+// Links use Atlas blue and stay underlined.
 a {
   color: var(--color-link);
   text-decoration: underline;
@@ -72,7 +72,7 @@ a {
 
 a:hover,
 a:focus {
-  color: var(--color-link);
+  color: var(--color-action-hover);
   text-decoration: underline;
   text-decoration-thickness: 2px;
 }
