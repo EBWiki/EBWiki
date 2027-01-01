@@ -62,8 +62,10 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: var(--atlas-mist);
-  color: var(--color-text-muted);
+  box-sizing: border-box;
+  border: 1px solid var(--color-blue-border);
+  background: var(--color-surface);
+  color: var(--color-action);
   font-family: var(--type-body-family);
   font-weight: 300;
   line-height: 1;
