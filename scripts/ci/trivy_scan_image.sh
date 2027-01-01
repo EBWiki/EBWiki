@@ -6,43 +6,17 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 IMAGE_REF="${1:?image ref required}"
 SARIF_OUT="${2:-${RUNNER_TEMP:-/tmp}/trivy-vuln.sarif}"
+IGNORE_YAML="${ROOT}/.trivyignore.yaml"
 
 export PATH="${HOME}/.local/bin:${PATH}"
 
 "${ROOT}/scripts/ci/install_trivy.sh"
+"${ROOT}/scripts/ci/validate_trivyignore.sh"
 
-GENERATED_IGNORE="${ROOT}/.trivyignore.ci"
-trap 'rm -f "${GENERATED_IGNORE}"' EXIT
-python3 - "${ROOT}/.trivyignore.yaml" "${GENERATED_IGNORE}" <<'PY'
-import re
-import sys
-from pathlib import Path
-
-src = Path(sys.argv[1])
-dst = Path(sys.argv[2])
-text = src.read_text()
-blocks = re.split(r"\n\s*-\s*id:\s*", text)
-lines: list[str] = ["# Generated from .trivyignore.yaml; do not edit."]
-if len(blocks) > 1:
-    for block in blocks[1:]:
-        vuln_id, rest = block.split("\n", 1)
-        vuln_id = vuln_id.strip()
-        statement = ""
-        expiry = ""
-        for row in rest.splitlines():
-            row = row.strip()
-            if row.startswith("statement:"):
-                statement = row.split(":", 1)[1].strip()
-            elif row.startswith("expired_at:"):
-                expiry = row.split(":", 1)[1].strip()[:10]
-        comment_parts = [p for p in (f"exp:{expiry}" if expiry else "", statement) if p]
-        if comment_parts:
-            lines.append(f"# {'; '.join(comment_parts)}")
-        lines.append(vuln_id)
-dst.write_text("\n".join(lines) + "\n")
-PY
-
-echo "trivy_waiver_ids (count only): $(grep -cve '^\s*#' "${GENERATED_IGNORE}" || true)"
+IGNORE_ARGS=()
+if [[ -f "${IGNORE_YAML}" ]]; then
+  IGNORE_ARGS=(--ignorefile "${IGNORE_YAML}")
+fi
 
 scan() {
   (cd "${ROOT}" && trivy image "$@")
@@ -72,11 +46,11 @@ scan \
 
 echo "Scanning image (vulnerabilities, gate on fixable HIGH/CRITICAL)…"
 scan \
-  --config trivy.yaml \
+  --config "${ROOT}/trivy.yaml" \
   --scanners vuln \
   --severity HIGH,CRITICAL \
   --ignore-unfixed \
-  --ignorefile .trivyignore.ci \
+  "${IGNORE_ARGS[@]}" \
   --skip-dirs usr/local/lib/ruby/gems/3.4.0/specifications \
   --exit-code 1 \
   --quiet \
@@ -84,7 +58,7 @@ scan \
 
 report_json="$(mktemp)"
 scan \
-  --config trivy.yaml \
+  --config "${ROOT}/trivy.yaml" \
   --scanners vuln \
   --severity HIGH,CRITICAL,MEDIUM,LOW \
   --format json \

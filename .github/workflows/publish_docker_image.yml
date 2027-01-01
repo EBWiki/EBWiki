@@ -21,6 +21,7 @@ on:
       - trivy-secret.config.yaml
       - scripts/ci/**
       - scripts/test/docker_publish_tag_policy_test.sh
+      - scripts/test/validate_trivyignore_test.sh
 
 permissions:
   contents: read
@@ -54,8 +55,16 @@ jobs:
       - name: actionlint
         run: actionlint -color .github/workflows/publish_docker_image.yml
 
-      - name: Tag policy unit test
-        run: ./scripts/test/docker_publish_tag_policy_test.sh
+      - name: Tag policy and waiver tests
+        run: |
+          chmod +x scripts/test/docker_publish_tag_policy_test.sh scripts/test/validate_trivyignore_test.sh
+          ./scripts/test/docker_publish_tag_policy_test.sh
+          ./scripts/test/validate_trivyignore_test.sh
+
+      - name: Validate Trivy waiver file
+        run: |
+          chmod +x scripts/ci/validate_trivyignore.sh
+          ./scripts/ci/validate_trivyignore.sh
 
       - name: Docker meta (main merge policy, push false)
         id: meta_main

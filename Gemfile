@@ -72,7 +72,7 @@ gem 'stimulus-rails', '~> 1.3'
 gem 'twitter', '~> 7.0'
 
 group :development, :test do
-  gem 'debug', '>= 1.0.0'
+  gem 'debug', '>= 1.11.2'
   gem 'factory_bot_rails', '~> 6.2'
   gem 'faker'
   gem 'mock_redis', '~> 0.56'
