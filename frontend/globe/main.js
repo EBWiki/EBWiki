@@ -7,14 +7,14 @@ import { useOpeningView } from './openingView.js';
 import { awaitParallelBootStep, createCanUseViewer } from './viewerGuard.js';
 
 const CASE_LINK_ATTRS = 'target="_top" rel="noopener noreferrer"';
-const PAGE_COLOR = '#FAFBFC';
-const LAND_COLOR = '#EEF2F6';
+const PAGE_COLOR = '#F7F9FC';
+const LAND_COLOR = '#E4E9F0';
 const PIN_FILL = 'rgba(106, 139, 187, 0.85)';
 // Dark enough to stand out from the pale land and sea at 3:1 or better.
 const PIN_RIM = '#3F5F8F';
 // The case details are drawn in the map library's own frame, which the page's styles do not reach.
-const INFO_TEXT_STYLE = 'color:#1F2630;font:14px/1.5 sans-serif';
-const INFO_LINK_STYLE = 'display:block;padding:12px 0;line-height:20px;color:#2F5488';
+const INFO_TEXT_STYLE = 'color:#141D2B;font:14px/1.5 sans-serif';
+const INFO_LINK_STYLE = 'display:block;padding:12px 0;line-height:20px;color:#2B5694';
 // Pins and groups are drawn on a square this size, which is also the area a finger can press.
 const PIN_TARGET = 44;
 
@@ -149,7 +149,7 @@ function pinImage(diameter, label = '') {
   context.strokeStyle = PIN_RIM;
   context.stroke();
   if (label) {
-    context.fillStyle = '#1F2630';
+    context.fillStyle = '#141D2B';
     context.font = '600 14px sans-serif';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
