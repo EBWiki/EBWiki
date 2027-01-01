@@ -279,6 +279,10 @@ body > .ebwiki-main > .alert-notice::before {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--atlas-radius);
+  background: var(--color-error-surface);
   font-weight: 500;
 }
 
