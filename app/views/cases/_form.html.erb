@@ -35,7 +35,7 @@
 			    <button type="button" id="avatar_browse" class="btn btn-default" aria-label="Browse for a photo">Browse</button>
 			  </div>
 				<%= f.input :video_url, label: 'Add a YouTube or Vimeo video url relating to the case' %>
-				<%= f.input :cause_of_death, collection: [:choking, :shooting, :beating, :taser, :vehicular, :medical_neglect, :response_to_medical_emergency, :suicide, :chemical_agents_or_weapons, :stabbing, :drowning], label: 'Cause of death', required: false, include_blank: 'Not yet known' %>
+				<%= f.input :cause_of_death, collection: [:choking, :shooting, :beating, :bombing, :taser, :vehicular, :medical_neglect, :response_to_medical_emergency, :suicide, :chemical_agents_or_weapons, :stabbing, :drowning], label: 'Cause of death', required: false, include_blank: 'Not yet known' %>
 	    </div>
 		</fieldset>
 	</div>
