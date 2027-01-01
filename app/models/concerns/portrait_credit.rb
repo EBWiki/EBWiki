@@ -8,8 +8,6 @@ require 'json'
 module PortraitCredit
   extend ActiveSupport::Concern
 
-  REVIEWED_PORTRAIT_HISTORY_PREFIX = 'Applied reviewed profile picture '
-
   included do
     before_save :guard_stale_portrait_removals
     before_save :drop_reviewed_portrait, if: :clear_reviewed_portrait
@@ -81,29 +79,27 @@ module PortraitCredit
     ]
   end
 
-  def removing_uploaded_avatar?
-    ActiveModel::Type::Boolean.new.cast(remove_avatar) && !avatar.cached?
-  end
-
+  # Whether a save removes the upload is CarrierWave's own answer, everywhere.
+  # It reads values such as "off" as true, and removes even when a new file
+  # was picked too.
   def removing_avatar_under_reviewed_portrait?
-    removing_uploaded_avatar? &&
+    remove_avatar? &&
       !clear_reviewed_portrait &&
       FriendlyPhotos::SourcePolicy.reviewed_portrait_url(default_avatar_url).present?
   end
 
   def guard_stale_portrait_removals
-    stale_portrait = stale_removal_rejected?(
+    stale_portrait = clear_reviewed_portrait && stale_removal_rejected?(
       :clear_reviewed_portrait, reviewed_portrait_seen,
       :reviewed_portrait_token, STALE_PORTRAIT_ERROR
     )
-    stale_avatar = removing_uploaded_avatar? && stale_removal_rejected?(
+    stale_avatar = remove_avatar? && stale_removal_rejected?(
       :remove_avatar, avatar_seen, :avatar_token, STALE_AVATAR_ERROR
     )
     throw :abort if stale_portrait || stale_avatar
   end
 
   def stale_removal_rejected?(flag_attr, seen_value, token_method, error_message)
-    return false unless ActiveModel::Type::Boolean.new.cast(public_send(flag_attr))
     return false if stored_token_matches_seen?(seen_value, token_method)
 
     public_send(:"#{flag_attr}=", false)
@@ -129,6 +125,6 @@ module PortraitCredit
   end
 
   def latest_reviewed_portrait_version_id
-    versions.where('comment LIKE ?', "#{REVIEWED_PORTRAIT_HISTORY_PREFIX}%").maximum(:id).to_i
+    versions.photo_choices.maximum(:id).to_i
   end
 end

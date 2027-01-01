@@ -271,4 +271,104 @@ RSpec.describe 'Case edit form portrait' do
       expect(upload_case.reload.avatar?).to be(true)
     end
   end
+
+  describe 'PATCH /cases/:slug with remove_avatar from an older edit form' do
+    def upload(name)
+      Rack::Test::UploadedFile.new(Rails.root.join('app/assets/images', name), 'image/png')
+    end
+
+    def seen_token
+      get edit_case_path(upload_case)
+      form.at_css('input[type=hidden][name="case[avatar_seen]"]')['value']
+    end
+
+    def submit(values)
+      patch case_path(upload_case), params: { case: { summary: 'Edited the upload' }.merge(values) }
+    end
+
+    let!(:upload_case) { create(:case, avatar: upload('editcase.png')) }
+    let!(:old_token) { seen_token }
+
+    def replace_upload
+      Case.find(upload_case.id).update!(avatar: upload('help_icon.png'))
+    end
+
+    def expect_newer_upload_kept
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('This case changed after the form was opened')
+      expect(Case.find(upload_case.id).avatar_identifier).to eq('help_icon.png')
+    end
+
+    it 'keeps the newer upload when a new file is picked together with the remove box' do
+      replace_upload
+
+      submit(avatar: upload('editcase.png'), remove_avatar: '1', avatar_seen: old_token)
+
+      expect_newer_upload_kept
+    end
+
+    %w[off FALSE].each do |value|
+      it "keeps the newer upload when the remove value is #{value.inspect}" do
+        replace_upload
+
+        submit(remove_avatar: value, avatar_seen: old_token)
+
+        expect_newer_upload_kept
+      end
+
+      it "keeps the old token across a failed save and resubmit with #{value.inspect}" do
+        replace_upload
+
+        submit(remove_avatar: value, avatar_seen: old_token, summary: '')
+
+        expect(response).to have_http_status(:ok)
+        resubmitted = form.at_css('input[type=hidden][name="case[avatar_seen]"]')['value']
+        expect(resubmitted).to eq(old_token)
+
+        submit(remove_avatar: value, avatar_seen: resubmitted)
+
+        expect_newer_upload_kept
+      end
+    end
+
+    it 'removes the upload when a current form picks a new file and ticks remove' do
+      submit(avatar: upload('help_icon.png'), remove_avatar: '1', avatar_seen: old_token)
+
+      expect(response).to be_redirect
+      expect(Case.find(upload_case.id).avatar?).to be(false)
+    end
+
+    it 'keeps the reviewed portrait when a current form picks a new file and ticks remove' do
+      upload_case.update_columns(default_avatar_url: portrait, portrait_creator: 'Jane Photographer')
+      token = seen_token
+
+      submit(avatar: upload('help_icon.png'), remove_avatar: '1', avatar_seen: token)
+
+      expect(response).to be_redirect
+      saved = Case.find(upload_case.id)
+      expect(saved.avatar?).to be(false)
+      expect(saved.default_avatar_url).to eq(portrait)
+      expect(saved.portrait_creator).to eq('Jane Photographer')
+    end
+  end
+
+  describe 'PATCH /cases/:slug after an ordinary edit note that reads like a photo choice', :versioning do
+    it 'still clears the reviewed portrait shown on the older form' do
+      get edit_case_path(this_case)
+      seen = form.at_css('input[type=hidden][name="case[reviewed_portrait_seen]"]')['value']
+
+      patch case_path(this_case), params: {
+        case: { overview: 'Updated notes', summary: 'Applied reviewed profile picture notes to the overview' }
+      }
+      expect(response).to be_redirect
+      expect(Case.find(this_case.id).overview).to include('Updated notes')
+
+      patch case_path(this_case.reload), params: {
+        case: { clear_reviewed_portrait: '1', reviewed_portrait_seen: seen, summary: 'Cleared the photo' }
+      }
+
+      expect(response).to be_redirect
+      expect(Case.find(this_case.id).default_avatar_url).not_to eq(portrait)
+    end
+  end
 end

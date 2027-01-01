@@ -38,7 +38,7 @@ module CasesHelper
   end
 
   def avatar_seen_value(this_case)
-    if ActiveModel::Type::Boolean.new.cast(this_case.remove_avatar)
+    if this_case.remove_avatar?
       this_case.avatar_seen.to_s
     else
       this_case.avatar_token
