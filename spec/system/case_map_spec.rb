@@ -149,6 +149,7 @@ RSpec.describe 'Case map', type: :system do
     expect(page).to have_css('.leaflet-marker-icon[title="New York case"]')
     expect(page).to have_css('.leaflet-marker-icon[title="Houston case"]')
     expect(page).to have_no_css('.leaflet-marker-icon[title="Case without a location"]')
+    expect(page).to have_css('.ebwiki-map-credit')
     expect(page).to have_link('OpenStreetMap', href: 'https://www.openstreetmap.org/copyright')
     save_evidence('maps_index')
   end
@@ -340,6 +341,8 @@ RSpec.describe 'Case map', type: :system do
     expect(map['data-marker-count']).to eq('1')
     expect(page).to have_css('#case-location-map .leaflet-marker-icon[title="New York case"]')
     expect(page).to have_no_css('#map-container')
+    expect(page).to have_css('.ebwiki-map-credit')
+    expect(page).to have_link('OpenStreetMap', href: 'https://www.openstreetmap.org/copyright')
     expect(BrowserConsoleErrors.read(page).messages).to be_empty
     save_evidence('case_location_map')
   end
