@@ -122,6 +122,7 @@ browser tests replace `MapsHelper::CASE_MAP_TILE_URL` with a local stub.
 Run them with:
 
 ```sh
+bin/rails dartsass:build
 bundle exec rspec spec/services/maps spec/helpers/maps_helper_spec.rb spec/views/maps spec/requests/maps_spec.rb spec/system/case_map_spec.rb
 node --test spec/javascript/*.test.js
 ```
