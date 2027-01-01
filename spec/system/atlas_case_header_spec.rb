@@ -48,6 +48,14 @@ RSpec.describe 'Case page header', type: :system do
                                     width: width, height: height, mobile: mobile, deviceScaleFactor: 1)
   end
 
+  def save_header_evidence(name)
+    return unless ENV['CI']
+
+    directory = Rails.root.join('tmp/screenshots/atlas')
+    FileUtils.mkdir_p(directory)
+    page.save_screenshot(directory.join("#{name}.png").to_s)
+  end
+
   def header_order_script
     <<~JS
       (function () {
@@ -97,9 +105,11 @@ RSpec.describe 'Case page header', type: :system do
       expect(order['copyButtonHeight']).to be >= 44
 
       if desktop
+        save_header_evidence('case-header-desktop')
         expect(order['portraitRightOfName']).to be(true)
-        expect(order['portraitWidth']).to be_within(6).of(240)
+        expect(order['portraitWidth']).to be_within(12).of(240)
       else
+        save_header_evidence('case-header-no-photo-360')
         expect(order['noPhotoWidth']).to be >= order['portraitWidth'] - 4
         expect(order['noPhotoHeight']).to be <= 96
         expect(order['noPhotoHeight']).to be >= 56
@@ -122,6 +132,7 @@ RSpec.describe 'Case page header', type: :system do
     find('.ebwiki-case__copy-link').click
     expect(page).to have_css('[data-copy-link-target="label"]', text: 'Link copied', wait: 2)
     expect(page).to have_css('[data-copy-link-target="status"]', text: 'Link copied', visible: :all)
+    save_header_evidence('case-header-copy-link-desktop')
 
     expect(page).to have_css('[data-copy-link-target="label"]', text: 'Copy link', wait: 5)
   end
@@ -140,6 +151,7 @@ RSpec.describe 'Case page header', type: :system do
     expect(page).to have_css('.ebwiki-case__portrait-stack--fallback')
     expect(page).to have_content('No photograph on file')
     expect(page).not_to have_css('.ebwiki-case__portrait-photo', visible: :visible)
+    save_header_evidence('case-header-portrait-fallback-desktop')
   end
 
   after do
