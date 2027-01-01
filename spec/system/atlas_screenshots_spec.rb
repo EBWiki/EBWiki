@@ -1,12 +1,15 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'support/made_up_portrait'
 
 # Phone and desktop evidence for every page that shares the site layout, using made-up records
 # only. An example fails when a page does not render, and when something on the home page or in
 # an opened menu is drawn over something else. See PageEvidence for the files.
 RSpec.describe 'Page evidence', type: :system, versioning: true do
   include PageEvidence
+
+  PHOTO_NAME = 'atlas-evidence-made-up.png'
 
   around do |example|
     original_app = Capybara.app
@@ -70,9 +73,28 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     end
   end
 
+  # A stored upload so case lists and the case page show a filled photo slot. The
+  # file is written straight to disk, so no image tool is needed.
+  def give_made_up_photo(record)
+    record.update_columns(avatar: PHOTO_NAME)
+    directory = Rails.public_path.join("uploads/case/avatar/#{record.id}")
+    FileUtils.mkdir_p(directory)
+    ['', 'large_avatar_', 'medium_avatar_'].each do |prefix|
+      file = directory.join("#{prefix}#{PHOTO_NAME}")
+      File.binwrite(file, MadeUpPortrait.png)
+      made_up_files << file
+    end
+  end
+
+  let(:made_up_files) { [] }
+
+  after { made_up_files.each { |file| FileUtils.rm_f(file) } }
+
   before do
-    made_up_case('Another Example of Albany', 'Another Example',
-                 latitude: 42.6601, longitude: -73.7701, date: Date.new(2018, 7, 9))
+    give_made_up_photo(
+      made_up_case('Another Example of Albany', 'Another Example',
+                   latitude: 42.6601, longitude: -73.7701, date: Date.new(2018, 7, 9))
+    )
     made_up_case('Third Example With A Much Longer Name To Wrap', 'Third Example',
                  latitude: 42.6401, longitude: -73.7401, date: Date.new(2015, 1, 2))
     organization
