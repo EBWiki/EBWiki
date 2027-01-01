@@ -15,14 +15,17 @@ on:
     paths:
       - .github/workflows/publish_docker_image.yml
       - .dockerignore
+      - .trivyignore.yaml
       - Dockerfile
+      - trivy.yaml
+      - scripts/ci/**
       - scripts/test/docker_publish_tag_policy_test.sh
 
 permissions:
   contents: read
 
 concurrency:
-  group: publish-docker-${{ github.event_name }}-${{ github.ref }}
+  group: publish-docker-${{ github.event_name }}-${{ github.ref }}-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -35,8 +38,20 @@ jobs:
 
       - name: Install actionlint
         run: |
-          bash <(curl -s https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
-          ./actionlint -color .github/workflows/publish_docker_image.yml
+          set -euo pipefail
+          version=1.7.12
+          checksum=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          tmp="$(mktemp -d)"
+          archive="actionlint_${version}_linux_amd64.tar.gz"
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${version}/${archive}" -o "${tmp}/${archive}"
+          (
+            cd "${tmp}"
+            echo "${checksum}  ${archive}" | sha256sum -c -
+          )
+          tar -xzf "${tmp}/${archive}" -C /usr/local/bin actionlint
+
+      - name: actionlint
+        run: actionlint -color .github/workflows/publish_docker_image.yml
 
       - name: Tag policy unit test
         run: ./scripts/test/docker_publish_tag_policy_test.sh
@@ -65,7 +80,7 @@ jobs:
             exit 1
           fi
 
-      - name: Docker meta (release policy, push false)
+      - name: Docker meta (stable release policy, push false)
         id: meta_release
         uses: docker/metadata-action@369eb591f429131d6889c46b94e711f089e6ca96 # v5.6.1
         with:
@@ -76,20 +91,81 @@ jobs:
             type=raw,value=latest
             type=semver,pattern={{major}}.{{minor}}.{{patch}},value=1.2.3
 
-      - name: Assert release tags include latest and semver
+      - name: Assert stable release tags include latest and semver
         run: |
           tags="${{ steps.meta_release.outputs.tags }}"
           echo "$tags"
           echo "$tags" | grep -q 'ebwiki/ebwiki:latest'
           echo "$tags" | grep -q 'ebwiki/ebwiki:1.2.3'
           if echo "$tags" | grep -q 'sha-'; then
-            echo "release policy must not publish sha- tags" >&2
+            echo "stable release policy must not publish sha- tags" >&2
             exit 1
           fi
+
+      - name: Docker meta (prerelease policy, push false)
+        id: meta_prerelease
+        uses: docker/metadata-action@369eb591f429131d6889c46b94e711f089e6ca96 # v5.6.1
+        with:
+          images: ebwiki/ebwiki
+          flavor: |
+            latest=false
+          tags: |
+            type=raw,value=latest,enable=false
+            type=semver,pattern={{version}},value=1.2.3-rc.1
+
+      - name: Assert prerelease tags omit latest
+        run: |
+          tags="${{ steps.meta_prerelease.outputs.tags }}"
+          echo "$tags"
+          echo "$tags" | grep -q 'ebwiki/ebwiki:1.2.3-rc.1'
+          if echo "$tags" | grep -q ':latest'; then
+            echo "prerelease policy must not publish :latest" >&2
+            exit 1
+          fi
+
+  scan_image:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f7ce87c1d6bead3e36075b2ce75da1f6cc28aaca # v3.9.0
+
+      - name: Build image (load locally, no push)
+        id: docker_build
+        uses: docker/build-push-action@ca877d9245402d1537745e0e356eab47c3520991 # v6.13.0
+        with:
+          context: .
+          file: Dockerfile
+          push: false
+          load: true
+          tags: ebwiki/ebwiki:pr-scan-${{ github.sha }}
+
+      - name: Trivy scan
+        id: trivy
+        run: |
+          chmod +x scripts/ci/install_trivy.sh scripts/ci/trivy_scan_image.sh
+          sarif="${RUNNER_TEMP}/trivy-vuln.sarif"
+          ./scripts/ci/trivy_scan_image.sh "ebwiki/ebwiki:pr-scan-${{ github.sha }}" "${sarif}"
+          echo "sarif=${sarif}" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload Trivy results to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@ae9ef3a1d2e3413523c3741725c30064970cc0d4 # v3.32.5
+        with:
+          sarif_file: ${{ steps.trivy.outputs.sarif }}
+          category: trivy-docker-${{ github.workflow }}
 
   publish_docker_image:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -106,18 +182,14 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Validate semver release tag
-        if: github.event_name == 'release' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+      - name: Publish profile
+        id: profile
+        env:
+          RELEASE_TAG_NAME: ${{ github.event.release.tag_name }}
+          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
-          if [ -n "${{ github.event.release.tag_name }}" ]; then
-            tag="${{ github.event.release.tag_name }}"
-          else
-            tag="${GITHUB_REF#refs/tags/}"
-          fi
-          if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
-            echo "Refusing to publish :latest for non-semver tag: ${tag}" >&2
-            exit 1
-          fi
+          chmod +x scripts/ci/docker_publish_profile.sh
+          ./scripts/ci/docker_publish_profile.sh
 
       - name: Docker meta
         id: meta
@@ -127,10 +199,10 @@ jobs:
           flavor: |
             latest=false
           tags: |
-            type=raw,value=latest,enable=${{ github.event_name == 'release' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
-            type=semver,pattern={{version}},enable=${{ github.event_name == 'release' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
-            type=sha,prefix=sha-,format=short,enable=${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
-            type=raw,value=${{ github.run_number }},enable=${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
+            type=raw,value=latest,enable=${{ steps.profile.outputs.latest == 'true' }}
+            type=semver,pattern={{version}},enable=${{ steps.profile.outputs.semver == 'true' }}
+            type=sha,prefix=sha-,format=short,enable=${{ steps.profile.outputs.main == 'true' }}
+            type=raw,value=${{ github.run_number }},enable=${{ steps.profile.outputs.main == 'true' }}
 
       - name: Build image (load locally)
         id: docker_build
@@ -149,20 +221,19 @@ jobs:
           tag=$(printf '%s\n' "${{ steps.meta.outputs.tags }}" | head -n1)
           echo "ref=${tag}" >> "${GITHUB_OUTPUT}"
 
-      - name: Trivy secret scan
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
-        with:
-          image-ref: ${{ steps.scan_ref.outputs.ref }}
-          scanners: secret
-          exit-code: '1'
+      - name: Trivy scan
+        id: trivy
+        run: |
+          chmod +x scripts/ci/install_trivy.sh scripts/ci/trivy_scan_image.sh
+          sarif="${RUNNER_TEMP}/trivy-vuln.sarif"
+          ./scripts/ci/trivy_scan_image.sh "${{ steps.scan_ref.outputs.ref }}" "${sarif}"
+          echo "sarif=${sarif}" >> "${GITHUB_OUTPUT}"
 
-      - name: Trivy vulnerability scan
-        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8 # v0.33.1
+      - name: Upload Trivy results to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@ae9ef3a1d2e3413523c3741725c30064970cc0d4 # v3.32.5
         with:
-          image-ref: ${{ steps.scan_ref.outputs.ref }}
-          scanners: vuln
-          severity: CRITICAL,HIGH
-          exit-code: '1'
+          sarif_file: ${{ steps.trivy.outputs.sarif }}
+          category: trivy-docker-${{ github.workflow }}
 
       - name: Push image tags
         run: |

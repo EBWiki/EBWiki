@@ -2,6 +2,8 @@ latest.dump
 codeclimate-test-reporter
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
 config/master.key
 config/credentials/

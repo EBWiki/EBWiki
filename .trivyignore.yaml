@@ -1,0 +1,14 @@
+# Time-boxed vulnerability waivers for the Docker Hub image scan.
+# Do not list OS/base-image CVEs here: those stay visible in SARIF and are gated with --ignore-unfixed.
+# Each entry needs a reason and expired_at; renew or remove after the expiry.
+vulnerabilities:
+  - id: GHSA-5gjp-pvwp-m2j4
+    statement: >-
+      CarrierWave 3.1.5+ is blocked until carrierwave-imageoptimizer allows CarrierWave 3
+      (separate gem upgrade PR).
+    expired_at: 2026-06-30T23:59:59Z
+  - id: GHSA-jm85-wxjw-3vv5
+    statement: >-
+      image_processing 2.0.3+ requires a coordinated bump with CarrierWave 3
+      (separate gem upgrade PR).
+    expired_at: 2026-06-30T23:59:59Z
