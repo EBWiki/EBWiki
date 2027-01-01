@@ -48,11 +48,8 @@ class VisitorDates
     script = tag[:script]&.capitalize
     region = tag[:region]&.upcase
     numeric = LocaleDateOrder.numeric(language, script, region)
-    new(iso8601_numeric_order(full_tag) || numeric, LocaleDateOrder.long(language, script, region))
-  end
-
-  def self.iso8601_numeric_order(tag)
-    'ymd' if tag.to_s.downcase.include?('u-ca-iso8601')
+    numeric = 'ymd' if full_tag.downcase.include?('u-ca-iso8601')
+    new(numeric, LocaleDateOrder.long(language, script, region))
   end
 
   # The well formed language tag with the highest weight; the first one wins a tie.
