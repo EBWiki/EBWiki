@@ -151,8 +151,20 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     JAVASCRIPT
   end
 
-  # Presses the pin group where the cases are, as a reader would.
-  def press_globe_group
+  # Whether every map credit link sits wholly inside the globe, so none of its press area is cut off.
+  def globe_credits_inside?
+    page.evaluate_script(<<~JAVASCRIPT)
+      (function () {
+        const viewer = document.querySelector('#globe-viewport .cesium-viewer').getBoundingClientRect();
+        return Array.from(document.querySelectorAll('#globe-viewport .cesium-viewer-bottom a'))
+          .flatMap((link) => Array.from(link.getClientRects()))
+          .every((box) => box.bottom <= viewer.bottom && box.left >= viewer.left);
+      })()
+    JAVASCRIPT
+  end
+
+  # Presses where the first case is, as a reader would: its group, or its own pin.
+  def press_globe_pin
     x, y = page.evaluate_script(<<~JAVASCRIPT)
       (function () {
         const viewer = window.__ebwikiGlobeViewer;
@@ -164,6 +176,15 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       })()
     JAVASCRIPT
     page.driver.browser.action.move_to_location(x.round, y.round).click.perform
+  end
+
+  # Draws every case as its own pin, as when a reader has zoomed far enough in.
+  def show_single_pins
+    page.evaluate_async_script(<<~JAVASCRIPT)
+      const done = arguments[arguments.length - 1];
+      window.__ebwikiGlobeViewer.dataSources.get(0).clustering.enabled = false;
+      setTimeout(() => done(true), 1000);
+    JAVASCRIPT
   end
 
   # The panel slides in, so its picture waits for the slide to end.
@@ -231,14 +252,24 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       wait_for_globe_tiles
       expect(globe_map_drawn?).to be(true), 'no map tile was drawn on the globe'
       expect(globe_frame_scroll).to eq(0), 'something overflows the globe frame, so it can scroll'
+      expect(globe_credits_inside?).to be(true), 'a map credit link is cut off by the globe frame'
     end
     capture('globe-selected') do
       open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
       wait_for_globe_tiles
-      press_globe_group
+      press_globe_pin
       expect(page).to have_css('.cesium-infoBox-visible .cesium-infoBox-title', text: '3 cases')
       wait_for_info_box
       expect(info_box_below_buttons?).to be(true), 'the case panel covers the globe buttons'
+      within_frame(find('.cesium-infoBox-iframe')) { expect(page).to have_css("a[href*='/cases/']", count: 3) }
+    end
+    # A single pin opens its own case.
+    open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
+    wait_for_globe_tiles
+    show_single_pins
+    press_globe_pin
+    within_frame(find('.cesium-infoBox-visible .cesium-infoBox-iframe')) do
+      expect(page).to have_link('Open case', href: %r{/cases/})
     end
     capture_paths(
       'case-history' => "/cases/#{main_case.slug}/history",
