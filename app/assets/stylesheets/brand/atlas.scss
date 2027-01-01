@@ -175,6 +175,11 @@ a:focus {
   min-height: var(--atlas-tap);
 }
 
+// A message sits close to the page it is about: the page brings its own space.
+body > div.ebwiki-main {
+  padding-bottom: 0;
+}
+
 // Messages: words and a mark, on a quiet surface. No red.
 body > .ebwiki-main > .alert {
   display: flex;
@@ -197,7 +202,7 @@ body > .ebwiki-main > .alert {
 }
 
 body > .ebwiki-main > .alert::before,
-.has-error .help-block::before {
+.has-error span.help-block::before {
   content: "!";
   display: inline-flex;
   flex: 0 0 auto;
@@ -224,7 +229,8 @@ body > .ebwiki-main > .alert-notice::before {
   color: var(--color-text);
 }
 
-.has-error .help-block {
+// Errors are spans and hints are paragraphs, so a hint never reads as a second error.
+.has-error span.help-block {
   display: flex;
   align-items: center;
   gap: 8px;
