@@ -49,6 +49,23 @@ RSpec.describe 'Date picker placement', type: :system do
     JAVASCRIPT
   end
 
+  # The arrows are for pointers and touch screen readers. The calendar closes when focus leaves the
+  # field, so a keyboard opens it and changes month from the field itself.
+  it 'opens and changes month from the keyboard' do
+    visit new_case_path
+    field = find_by_id('case_date')
+    heading = '.bootstrap-datetimepicker-widget th.picker-switch'
+
+    field.send_keys(:down)
+    shown = Date.strptime(find(heading).text, '%B %Y')
+
+    field.send_keys(:page_down)
+    expect(page).to have_css(heading, text: shown.next_month.strftime('%B %Y'))
+
+    field.send_keys(:page_up)
+    expect(page).to have_css(heading, text: shown.strftime('%B %Y'))
+  end
+
   %w[390 1440].each do |size|
     it "opens next to the date field at #{size} wide" do
       capture_menu('date-picker', size, '.bootstrap-datetimepicker-widget') do
@@ -56,8 +73,8 @@ RSpec.describe 'Date picker placement', type: :system do
         gap, inside = placement
         expect(gap).to be <= 16
         expect(inside).to be(true)
-        %w[Previous Next].each do |name|
-          expect(page).to have_css(".bootstrap-datetimepicker-widget th[role=button][aria-label=#{name}]")
+        { prev: 'Previous', next: 'Next' }.each do |side, name|
+          expect(page).to have_css(".bootstrap-datetimepicker-widget th.#{side}[role=button][aria-label=#{name}]")
         end
         expect(chosen_day_color).to eq('rgb(31, 38, 48)')
       end

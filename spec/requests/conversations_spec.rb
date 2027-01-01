@@ -155,12 +155,12 @@ RSpec.describe 'Conversations', type: :request do
         post "/conversations/#{conversation.id}/reply", params: { message: { body: '' } }
 
         expect(response).to redirect_to(conversation_path(conversation))
-        expect(flash[:alert]).to eq 'Reply cannot be blank.'
+        expect(flash[:alert]).to eq 'Enter a reply before sending.'
         expect(flash[:notice]).to be_nil
         expect(conversation.reload.count_messages).to eq 1
 
         follow_redirect!
-        expect(response.body).to include('Reply cannot be blank.')
+        expect(response.body).to include('Enter a reply before sending.')
         expect(response.body).not_to include('Your reply message was successfully sent!')
       end
 
