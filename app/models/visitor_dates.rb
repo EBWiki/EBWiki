@@ -1,21 +1,25 @@
 # frozen_string_literal: true
 
 # Writes and reads dates in the order the visitor's browser language uses:
-# month first, day first or year first. Only what a person sees and types
-# changes. Stored dates are untouched.
+# month first, day first or year first. Numbers and long dates can differ, as in
+# Canadian English: 2026-04-03 and April 3, 2026. Only what a person sees and
+# types changes. Stored dates are untouched.
 class VisitorDates
-  FORMATS = {
-    'mdy' => { date: '%m/%d/%Y', picker: 'MM/DD/YYYY', long: '%B %-d, %Y', clock: '%-l:%M %p',
-               seconds: '%-l:%M:%S %p', stamp: '%A, %b %-d, %Y at %-l:%M %p' },
-    'dmy' => { date: '%d/%m/%Y', picker: 'DD/MM/YYYY', long: '%-d %B %Y', clock: '%H:%M',
-               seconds: '%H:%M:%S', stamp: '%A, %-d %b %Y at %H:%M' },
-    'ymd' => { date: '%Y-%m-%d', picker: 'YYYY-MM-DD', long: '%Y %B %-d', clock: '%H:%M',
-               seconds: '%H:%M:%S', stamp: '%A, %Y %b %-d at %H:%M' }
+  # How a numeric date is written and typed.
+  NUMBERS = {
+    'mdy' => { date: '%m/%d/%Y', picker: 'MM/DD/YYYY' },
+    'dmy' => { date: '%d/%m/%Y', picker: 'DD/MM/YYYY' },
+    'ymd' => { date: '%Y-%m-%d', picker: 'YYYY-MM-DD' }
   }.freeze
-  MONTH_FIRST_REGIONS = %w[AS GU MH MP PA PH PR UM US VI].freeze
-  YEAR_FIRST_REGIONS = %w[CA CN HU IR JP KR LT MN SE TW ZA].freeze
-  MONTH_FIRST_LANGUAGES = %w[chr en fil tl].freeze
-  YEAR_FIRST_LANGUAGES = %w[fa hu ja ko lt sv zh].freeze
+  # How a long date and the time beside it are written.
+  WORDS = {
+    'mdy' => { long: '%B %-d, %Y', clock: '%-l:%M %p', seconds: '%-l:%M:%S %p',
+               stamp: '%A, %b %-d, %Y at %-l:%M %p' },
+    'dmy' => { long: '%-d %B %Y', clock: '%H:%M', seconds: '%H:%M:%S',
+               stamp: '%A, %-d %b %Y at %H:%M' },
+    'ymd' => { long: '%Y %B %-d', clock: '%H:%M', seconds: '%H:%M:%S',
+               stamp: '%A, %Y %b %-d at %H:%M' }
+  }.freeze
   # A language tag in the order BCP 47 allows: language, script, one region, variants,
   # extensions and private use. Anything else, such as two regions, is not read.
   LANGUAGE_TAG = /\A
@@ -34,7 +38,7 @@ class VisitorDates
   ISO_DATE = /\A\d{4}-\d{1,2}-\d{1,2}\z/
   WRITTEN_DATE = /\A(\d{1,2} )?[a-z]{3,}\.? (\d{1,2},? )?\d{4}\z/i
 
-  attr_reader :order
+  attr_reader :order, :long_order
 
   # The site's readers are mostly in the United States, so a request that names
   # no language gets month first.
@@ -42,11 +46,9 @@ class VisitorDates
     tag = LANGUAGE_TAG.match(preferred_tag(accept_language).to_s)
     return new('mdy') unless tag
 
-    new(order_for(tag[:language].downcase, tag[:region]&.upcase))
-  end
-
-  def self.for_order(order)
-    new(order) if FORMATS.key?(order)
+    language = tag[:language].downcase
+    region = tag[:region]&.upcase
+    new(LocaleDateOrder.numeric(language, region), LocaleDateOrder.long(language, region))
   end
 
   # The well formed language tag with the highest weight; the first one wins a tie.
@@ -71,53 +73,40 @@ class VisitorDates
     params.first[2..].to_f if params.one? && QUALITY.match?(params.first)
   end
 
-  # The region usually decides. The United States does not decide for every
-  # language: es-US writes the day first, as Spanish does.
-  def self.order_for(language, region)
-    by_language = region.nil? || (region == 'US' && MONTH_FIRST_LANGUAGES.exclude?(language))
-    by_language ? order_for_language(language) : order_for_region(region)
-  end
+  private_class_method :preferred_tag, :weighted_tag, :weight_of
 
-  def self.order_for_region(region)
-    return 'mdy' if MONTH_FIRST_REGIONS.include?(region)
-
-    YEAR_FIRST_REGIONS.include?(region) ? 'ymd' : 'dmy'
-  end
-
-  def self.order_for_language(language)
-    return 'mdy' if MONTH_FIRST_LANGUAGES.include?(language)
-
-    YEAR_FIRST_LANGUAGES.include?(language) ? 'ymd' : 'dmy'
-  end
-  private_class_method :preferred_tag, :weighted_tag, :weight_of,
-                       :order_for, :order_for_region, :order_for_language
-
-  def initialize(order)
+  def initialize(order, long_order = order)
     @order = order
+    @long_order = long_order
+  end
+
+  # The same visitor reading a form that was shown in this numeric order.
+  def typed_in(form_order)
+    NUMBERS.key?(form_order) ? self.class.new(form_order, long_order) : self
   end
 
   def date(value)
-    value.strftime(format_for(:date))
+    value.strftime(numbers(:date))
   end
 
   def long(value)
-    value.strftime(format_for(:long))
+    value.strftime(words(:long))
   end
 
   def long_time(value)
-    value.strftime("#{format_for(:long)} #{format_for(:clock)}")
+    value.strftime("#{words(:long)} #{words(:clock)}")
   end
 
   def stamp(value)
-    value.strftime(format_for(:stamp))
+    value.strftime(words(:stamp))
   end
 
   def timestamp(value)
-    value.strftime("#{format_for(:date)} #{format_for(:seconds)}")
+    value.strftime("#{numbers(:date)} #{words(:seconds)}")
   end
 
   def picker_pattern
-    format_for(:picker)
+    numbers(:picker)
   end
 
   # Turns a typed numeric date into a Date using this order, or nil when it is
@@ -143,7 +132,11 @@ class VisitorDates
     Date.new(year, month, day) if Date.valid_date?(year, month, day)
   end
 
-  def format_for(name)
-    FORMATS.fetch(order).fetch(name)
+  def numbers(name)
+    NUMBERS.fetch(order).fetch(name)
+  end
+
+  def words(name)
+    WORDS.fetch(long_order).fetch(name)
   end
 end

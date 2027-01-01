@@ -20,7 +20,9 @@ RSpec.describe VisitorDates do
       'en-GB-US, en-US;q=0.9' => 'mdy', 'zh-yue-HK' => 'dmy', 'en-x-GB' => 'mdy',
       'sr-Latn-RS' => 'dmy', 'ca-ES-valencia' => 'dmy',
       'es-PR' => 'mdy', 'es-PA' => 'mdy', 'es-MX' => 'dmy', 'fr-US' => 'dmy', 'zh-US' => 'ymd',
-      'fil-US' => 'mdy', 'chr-US' => 'mdy', 'fa-IR' => 'ymd', 'fa' => 'ymd'
+      'fil-US' => 'mdy', 'chr-US' => 'mdy', 'fa-IR' => 'ymd', 'fa' => 'ymd',
+      'eu-ES' => 'ymd', 'ne-NP' => 'ymd', 'si-LK' => 'ymd', 'af' => 'ymd', 'en-ZA' => 'ymd',
+      'zh-HK' => 'dmy', 'fa-AF' => 'mdy', 'tl-PH' => 'mdy', 'ky' => 'dmy', 'zz-CN' => 'dmy'
     }.each do |header, order|
       it "reads #{header.inspect} as #{order}" do
         expect(described_class.from_header(header).order).to eq(order)
@@ -38,7 +40,25 @@ RSpec.describe VisitorDates do
       end
     end
 
-    it 'writes long dates in the same order' do
+    {
+      'en-US' => 'April 3, 2026', 'en-CA' => 'April 3, 2026', 'en-GB' => '3 April 2026',
+      'en-ZA' => '3 April 2026', 'eu-ES' => '2026 April 3', 'ja' => '2026 April 3',
+      'zh-HK' => '2026 April 3', 'lv' => '3 April 2026'
+    }.each do |header, text|
+      it "writes the long date as #{text} for #{header}" do
+        expect(described_class.from_header(header).long(april_third)).to eq(text)
+      end
+    end
+
+    it 'keeps the long date order when a form was typed in another numeric order' do
+      dates = described_class.from_header('en-CA').typed_in('dmy')
+
+      expect(dates.date(april_third)).to eq('03/04/2026')
+      expect(dates.long(april_third)).to eq('April 3, 2026')
+      expect(described_class.from_header('en-CA').typed_in('ydm').order).to eq('ymd')
+    end
+
+    it 'writes each long date order' do
       expect(described_class.new('mdy').long(april_third)).to eq('April 3, 2026')
       expect(described_class.new('dmy').long(april_third)).to eq('3 April 2026')
       expect(described_class.new('ymd').long(april_third)).to eq('2026 April 3')

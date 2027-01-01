@@ -128,7 +128,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
 
   # Uses the order the form was shown in, or the visitor's own.
   def date_reader
-    VisitorDates.for_order(params[:date_order]) || helpers.visitor_dates
+    helpers.visitor_dates.typed_in(params[:date_order])
   end
 
   def case_params # rubocop:todo Metrics/MethodLength
