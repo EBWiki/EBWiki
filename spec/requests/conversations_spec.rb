@@ -64,7 +64,8 @@ RSpec.describe 'Conversations', type: :request do
       before do
         sign_in user
         post '/conversations',
-             params: { conversation: { subject: '', body: 'Typed message body', recipients: [another_user.id] } }
+             params: { conversation: { subject: '', body: 'Typed message body',
+                                       recipients: [another_user.id] } }
       end
 
       it 'shows the form again with the error instead of failing' do
@@ -86,7 +87,8 @@ RSpec.describe 'Conversations', type: :request do
       before do
         sign_in user
         post '/conversations',
-             params: { conversation: { subject: 'Typed subject', body: '', recipients: [another_user.id] } }
+             params: { conversation: { subject: 'Typed subject', body: '',
+                                       recipients: [another_user.id] } }
       end
 
       it 'shows the form again with the error instead of failing' do
@@ -143,6 +145,31 @@ RSpec.describe 'Conversations', type: :request do
 
       it 'will return a redirect to the conversation page' do
         expect(response).to redirect_to conversation_path(conversation)
+      end
+    end
+
+    context 'when the reply cannot be saved' do
+      before { sign_in user }
+
+      it 'says a blank reply cannot be sent' do
+        post "/conversations/#{conversation.id}/reply", params: { message: { body: '' } }
+
+        expect(response).to redirect_to(conversation_path(conversation))
+        expect(flash[:alert]).to eq 'Reply cannot be blank.'
+        expect(flash[:notice]).to be_nil
+        expect(conversation.reload.count_messages).to eq 1
+
+        follow_redirect!
+        expect(response.body).to include('Reply cannot be blank.')
+        expect(response.body).not_to include('Your reply message was successfully sent!')
+      end
+
+      it 'does not claim success for a reply that is too long' do
+        post "/conversations/#{conversation.id}/reply", params: { message: { body: 'a' * 32_001 } }
+
+        expect(flash[:alert]).to include('too long')
+        expect(flash[:notice]).to be_nil
+        expect(conversation.count_messages).to eq 1
       end
     end
 

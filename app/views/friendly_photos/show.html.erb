@@ -13,8 +13,8 @@
     <div class="thumbnail">
       <% if hit.likely_mugshot %>
         <p class="text-muted">Image hidden: this looks like a booking or arrest photo.</p>
-      <% elsif (image_url = friendly_photo_image_url(hit)) %>
-        <%= image_tag image_url, alt: hit.title, class: 'img-responsive' %>
+      <% elsif (preview_url = friendly_photo_preview_url(hit)) %>
+        <%= image_tag preview_url, alt: hit.title, class: 'img-responsive' %>
       <% end %>
       <div class="caption">
         <h3><%= hit.title %></h3>

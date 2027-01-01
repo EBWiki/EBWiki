@@ -1,14 +1,14 @@
 <header class="ebwiki-site-header" id="ebwiki-site-header">
   <div class="ebwiki-header-inner">
     <%= link_to root_path, class: "ebwiki-wordmark-link" do %>
-      <%= ebwiki_wordmark(variant: :on_dark) %>
+      <%= ebwiki_wordmark(variant: :on_light) %>
     <% end %>
 
     <button type="button" class="ebwiki-nav-toggle" aria-expanded="false" aria-controls="ebwiki-header-menu" data-ebwiki-nav-toggle>
       Menu
     </button>
 
-    <div class="ebwiki-header-menu" id="ebwiki-header-menu">
+    <nav aria-label="Primary" class="ebwiki-header-menu" id="ebwiki-header-menu">
       <div class="ebwiki-header-search">
         <%= render "search/bar" %>
       </div>
@@ -33,9 +33,9 @@
           </li>
         <% else %>
           <li><%= link_to "Login", new_user_session_path %></li>
-          <li class="ebwiki-cta"><%= link_to "Sign Up", new_user_registration_path, class: "btn" %></li>
+          <li><%= link_to "Sign Up", new_user_registration_path %></li>
         <% end %>
       </ul>
-    </div>
+    </nav>
   </div>
 </header>
