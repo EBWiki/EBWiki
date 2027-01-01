@@ -55,3 +55,14 @@
   descent-override: 20.9%;
   line-gap-override: 0%;
 }
+
+// @fontsource-variable/public-sans 5.3.1, Latin variable faces.
+@each $style in normal, italic {
+  @font-face {
+    font-family: "Public Sans";
+    font-style: $style;
+    font-weight: 100 900;
+    font-display: swap;
+    src: font-url("public-sans/#{$style}.woff2") format("woff2");
+  }
+}

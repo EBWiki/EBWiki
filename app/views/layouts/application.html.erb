@@ -45,6 +45,7 @@
     <meta name="cf-2fa-verify" content="2y1jaIA9tjJ9xyHE">
   </head>
   <body class="ebwiki-body">
+    <a class="ebwiki-skip" href="#main">Skip to content</a>
     <% flash.to_hash.except(:undo, :redo).each do |key, value| %>
       <div class="ebwiki-main">
         <div class="alert alert-<%= key %>">
@@ -54,7 +55,7 @@
       </div>
     <% end %>
     <%= render "layouts/header" %>
-    <main class="ebwiki-main">
+    <main id="main" class="ebwiki-main" tabindex="-1">
       <%= yield %>
     </main>
     <%= render "layouts/footer" %>
