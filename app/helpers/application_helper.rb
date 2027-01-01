@@ -8,7 +8,17 @@ module ApplicationHelper
 
   def avatar_url(user, size)
     gravatar_id = Digest::SHA256.hexdigest(user.email.strip.downcase)
-    "https://gravatar.com/avatar/#{gravatar_id}?s=#{size}"
+    "https://gravatar.com/avatar/#{gravatar_id}?s=#{size}&d=blank"
+  end
+
+  # A name's initials with the photo laid over them. The photo has empty alt
+  # text, so one that is missing or fails to load leaves the initials showing
+  # and no broken image. Without a name the tile carries no initials.
+  def initials_tile(name, photo_url, css_class:)
+    initials = name.to_s.split.first(2).pluck(0).join.upcase
+    content_tag(:span, class: ['ebwiki-initials-tile', css_class], 'aria-hidden': 'true') do
+      safe_join([initials, (photo_layer(photo_url) if photo_url.present?)])
+    end
   end
 
   def active_page_link(page, remote)
@@ -32,5 +42,11 @@ module ApplicationHelper
 
   def link_to_case_title(this_case, length)
     link_to truncate(this_case.title, length: length), this_case
+  end
+
+  private
+
+  def photo_layer(url)
+    tag.img(src: url.to_s, alt: '', class: 'ebwiki-initials-tile__photo')
   end
 end

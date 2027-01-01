@@ -14,6 +14,14 @@ module CasesHelper
     nil
   end
 
+  # The small photo for a case row. A hidden or removed photo stays off lists.
+  # The row links to the case page, which carries the photo's credit.
+  def case_list_photo_url(this_case)
+    return if this_case.photo_hidden? || this_case.photo_removed?
+
+    reviewed_portrait_url(this_case) || (this_case.avatar.medium_avatar.url if this_case.avatar?)
+  end
+
   # The credit to show under the portrait, or nil when the page shows an
   # upload or has nothing to credit.
   def case_portrait_attribution(this_case)
