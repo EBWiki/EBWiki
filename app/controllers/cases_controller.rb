@@ -87,7 +87,8 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
 
   def history
     @this_case = Case.friendly.find(params[:case_slug])
-    @case_history = @this_case.versions.order(created_at: :desc)
+    # reorder: the association already sorts oldest first, which would win over order.
+    @case_history = @this_case.versions.reorder(created_at: :desc, id: :desc)
   rescue ActiveRecord::RecordNotFound # rubocop:todo Lint/SuppressedException
   end
 

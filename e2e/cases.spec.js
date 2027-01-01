@@ -34,7 +34,7 @@ test.describe('view case', () => {
     await page.goto('/cases/sven-svensson')
     await expect(page).toHaveTitle(/Sven Svensson/)
     await expect(page.getByText(/Cause of death/)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Follow This Case' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'History' })).toBeVisible()
   })
 
@@ -142,7 +142,7 @@ test.describe('case followers', () => {
       page.once('dialog', (dialog) => dialog.accept())
       await page.getByRole('button', { name: 'Unfollow' }).click()
     }
-    await page.getByRole('button', { name: 'Follow', exact: true }).click()
+    await page.getByRole('button', { name: 'Follow This Case' }).click()
     await expect(page.getByRole('button', { name: 'Unfollow' })).toBeVisible()
 
     await page.goto('/cases/janez-novak/followers')
@@ -158,7 +158,7 @@ test.describe('case followers', () => {
     await page.goto('/cases/janez-novak')
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Unfollow' }).click()
-    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Follow This Case' })).toBeVisible()
   })
 
   test('error: unknown case has no followers page', async ({ page }) => {
@@ -174,16 +174,16 @@ test.describe('follow case', () => {
       page.once('dialog', (dialog) => dialog.accept())
       await page.getByRole('button', { name: 'Unfollow' }).click()
     }
-    await page.getByRole('button', { name: 'Follow', exact: true }).click()
+    await page.getByRole('button', { name: 'Follow This Case' }).click()
     await expect(page.getByRole('button', { name: 'Unfollow' })).toBeVisible()
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Unfollow' }).click()
-    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Follow This Case' })).toBeVisible()
   })
 
   test('error: guest follow is sent to sign in', async ({ page }) => {
     await page.goto('/cases/sven-svensson')
-    await page.getByRole('button', { name: 'Follow', exact: true }).click()
+    await page.getByRole('button', { name: 'Follow This Case' }).click()
     await expect(page).toHaveURL(/\/users\/sign_in/)
   })
 

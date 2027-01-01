@@ -139,6 +139,18 @@ a:focus {
   accent-color: var(--color-action);
 }
 
+// A field that cannot be changed is filled, dashed and muted, so it does not look editable.
+.ebwiki-main .form-control[disabled],
+.ebwiki-main input[disabled],
+.ebwiki-main textarea[disabled],
+.ebwiki-main select[disabled] {
+  padding-left: 8px;
+  border-bottom-style: dashed;
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
 .ebwiki-main .select2-container .select2-selection {
   min-height: var(--atlas-tap);
   border-width: 0 0 1px;
