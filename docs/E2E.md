@@ -20,12 +20,14 @@ Each use case has a happy path plus two primary errors (auth, validation, empty 
 | Profile show / edit | `e2e/users.spec.js` |
 | Mailbox, compose, reply, trash | `e2e/mailbox.spec.js` |
 | Static pages | `e2e/static.spec.js` |
+| Photo file name, blurb counter, Show more, popovers, search pickers | `e2e/stimulus.spec.js` |
 | Atlas header menu (narrow and desktop) | `e2e/atlas_navigation.spec.js` |
 | Admin dashboard and agency create | `e2e/admin.spec.js` |
 
 ## What it expects
 
 - A running EBWiki server at `BASE_URL` (default `http://127.0.0.1:3000`)
+- A compiled stylesheet: run `bin/rails dartsass:build` before starting the server. Without it every page fails with `The asset 'application.css' was not found in the load path`
 - Seeded development data from `db/seeds.rb`
   - Admin: `jdoe@example.com` / `password`
   - Member: `jsmith@example.com` / `password`
