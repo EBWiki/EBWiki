@@ -236,6 +236,9 @@ jobs:
           cp config/database.ci.yml config/database.yml
           bundle exec ruby e2e/rails.rb db:reset
 
+      - name: Build Dart Sass assets
+        run: bundle exec bin/rails dartsass:build
+
       - name: Start Rails
         run: |
           bundle exec ruby e2e/rails.rb server -b 127.0.0.1 -p 3000 --pid tmp/pids/e2e-server.pid > log/e2e-server.log 2>&1 &

@@ -8,7 +8,7 @@ Run the focused PostgreSQL tests with `bundle exec rspec spec/db/schema_change_i
 
 ## Shared layout and fonts
 
-The page frame is in `app/views/layouts/` (`application`, `_header`, `_footer`) and `app/assets/stylesheets/brand/layout.scss`. Public Sans is self-hosted from `app/assets/fonts/public-sans/` (license in `OFL.txt`), declared in `brand/fonts.scss` and linked in `app/assets/config/manifest.js`. The layout adds no settings, secrets or database changes. To roll it back, revert its commits and redeploy.
+The page frame is in `app/views/layouts/` (`application`, `_header`, `_footer`) and `app/assets/stylesheets/brand/layout.scss`. Public Sans is self-hosted from `app/assets/fonts/public-sans/` (license in `OFL.txt`), declared in `brand/fonts.scss` and served by Propshaft. The layout adds no settings, secrets or database changes. To roll it back, revert its commits and redeploy.
 
 **Theme:** light Atlas (decided by Mark Nyon, Dec 31, 2026). The shared header and footer use light chrome only. There is no dark Atlas chrome variant, theme toggle, or `prefers-color-scheme` switch for navigation. See `brand/ebwiki/BRAND_SHEET.md`.
 
