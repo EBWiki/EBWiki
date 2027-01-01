@@ -13,7 +13,13 @@ RSpec.describe 'Case text on a phone', type: :system do
 
     driven_by CaseMapChromeDriver::NAME
     page.driver.browser.execute_cdp('Emulation.setDeviceMetricsOverride',
-                                    width: 390, height: 844, mobile: true, deviceScaleFactor: 1)
+                                    width: 360, height: 780, mobile: true, deviceScaleFactor: 1)
+  end
+
+  after do
+    page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
+  rescue StandardError
+    nil
   end
 
   it 'shrinks a wide picture to the column' do
@@ -31,5 +37,8 @@ RSpec.describe 'Case text on a phone', type: :system do
     JS
 
     expect(widths.first).to be <= widths.last
+
+    overflow = page.evaluate_script('document.documentElement.scrollWidth')
+    expect(overflow).to be <= 360
   end
 end
