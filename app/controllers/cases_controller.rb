@@ -110,9 +110,9 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
 
   def assign_parsed_date(stripped)
     return stripped if VisitorDates::ISO_DATE.match?(stripped)
-    return nil if action_name == 'create'
+    return parsed_update_date(stripped) if action_name == 'update'
 
-    parsed_update_date(stripped)
+    date_reader.parse(stripped)
   end
 
   def parsed_update_date(stripped)
@@ -148,16 +148,21 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
   end
 
   # Forms opened before the release have no date_order; numeric dates on them are day-first.
+  # Keep the stored date only when the submitted text exactly matches a long date the old form
+  # could have shown, not when digits merely match the stored day in another order.
   def legacy_update_date(typed)
-    return @this_case.date if typed.blank? || @this_case.blank?
-    return typed if typed == @this_case.date.strftime('%B %-d, %Y')
+    return nil if typed.blank? || @this_case.blank?
 
     existing = @this_case.date
-    %w[mdy dmy ymd].each do |order|
-      return existing if VisitorDates.new(order).parse(typed) == existing
-    end
+    return existing if legacy_long_date_unchanged?(typed, existing)
 
     nil
+  end
+
+  def legacy_long_date_unchanged?(typed, existing)
+    shown = VisitorDates::WORDS.keys.map { |order| VisitorDates.new(order).long(existing) }
+    shown << existing.strftime('%B %-d, %Y')
+    shown.uniq.include?(typed)
   end
 
   def case_params # rubocop:todo Metrics/MethodLength

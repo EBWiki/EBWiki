@@ -82,6 +82,48 @@ RSpec.describe 'Dates in the visitor\'s order', type: :request do
     expect(this_case.reload.date).to eq(Date.new(2026, 3, 5))
   end
 
+  it 'saves a day-first correction when digits would match stored April 3 as month-first' do
+    this_case.update_columns(date: Date.new(2026, 4, 3))
+    patch case_path(this_case), headers: language('en-US'),
+                                params: { case: { date: '04/03/2026', summary: 'Moved to March 4' } }
+
+    expect(this_case.reload.date).to eq(Date.new(2026, 3, 4))
+  end
+
+  it 'does not keep the stored date when a pre-release form clears the date field' do
+    patch case_path(this_case), headers: language('en-US'),
+                                params: { case: { date: '', summary: 'Moved' } }
+
+    expect(response).not_to be_redirect
+    expect(response.body).to include('Please enter the date of death.')
+    expect(this_case.reload.date).to eq(Date.new(2026, 4, 3))
+  end
+
+  it 'creates a new case from the visible numeric date without ISO conversion' do
+    state = create(:state)
+
+    post cases_path, headers: language('en-GB'),
+                     params: { date_order: 'dmy',
+                               case: { title: 'Numeric day', date: '03/04/2026', city: 'Albany',
+                                       state_id: state.id, overview: 'Overview', summary: 'Added',
+                                       blurb: 'Blurb' } }
+
+    expect(Case.find_by!(title: 'Numeric day').date).to eq(Date.new(2026, 4, 3))
+  end
+
+  it 'does not raise when a written year-month-day is impossible' do
+    expect do
+      patch case_path(this_case), headers: language('en-CA'),
+                                  params: { date_order: 'ymd', case: { date: '2026 April 31',
+                                                                       summary: 'Moved' } }
+    end.not_to raise_error
+
+    expect(response).to have_http_status(:ok)
+    expect(field_value('case_date')).to eq('2026 April 31')
+    expect(response.body).to include('Please enter a real date as YYYY-MM-DD.')
+    expect(this_case.reload.date).to eq(Date.new(2026, 4, 3))
+  end
+
   { 'en-US' => 'MM/DD/YYYY', 'en-GB' => 'DD/MM/YYYY' }.each do |tag, pattern|
     it "says beside a blank date field which order to type for #{tag}" do
       get new_case_path, headers: language(tag)

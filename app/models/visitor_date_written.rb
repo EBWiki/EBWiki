@@ -14,8 +14,11 @@ module VisitorDateWritten
     month = month_index(month_name)
     return unless month
 
-    built = Date.new(year.to_i, month, day.to_i)
-    built if Date.valid_date?(year.to_i, month, day.to_i)
+    year_i = year.to_i
+    day_i = day.to_i
+    return unless Date.valid_date?(year_i, month, day_i)
+
+    Date.new(year_i, month, day_i)
   end
 
   def month_index(name)
