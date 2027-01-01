@@ -286,6 +286,12 @@ button.case-btn,
     }
   }
 
+  // A long name with no spaces must not widen the page.
+  li > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   p {
     margin: 0 0 var(--atlas-space-1);
   }
