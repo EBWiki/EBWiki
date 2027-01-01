@@ -161,6 +161,7 @@
   a {
     display: inline-flex;
     align-items: center;
+    min-width: var(--atlas-tap);
     min-height: var(--atlas-tap);
   }
 }
@@ -173,6 +174,7 @@
 .ebwiki-editor small a {
   display: inline-flex;
   align-items: center;
+  min-width: var(--atlas-tap);
   min-height: var(--atlas-tap);
 }
 
