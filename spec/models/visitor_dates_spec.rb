@@ -8,7 +8,7 @@ RSpec.describe VisitorDates do
   describe '.from_header' do
     {
       nil => 'mdy', '' => 'mdy', '*' => 'mdy', 'en' => 'mdy', 'en-US,en;q=0.9' => 'mdy',
-      'es-US' => 'mdy', 'en-GB,en;q=0.9' => 'dmy', 'fr' => 'dmy', 'es-419' => 'dmy',
+      'es-US' => 'dmy', 'en-GB,en;q=0.9' => 'dmy', 'fr' => 'dmy', 'es-419' => 'dmy',
       'zh-Hant-HK' => 'dmy', 'zh-CN' => 'ymd', 'ja' => 'ymd', 'en-CA' => 'ymd',
       'fr;q=0.5, en-US;q=0.8' => 'mdy', 'en-US;q=0, en-GB' => 'dmy', '-' => 'mdy', '--, ;q=1' => 'mdy',
       '-, en-GB' => 'dmy', 'en-GB;Q=0, en-US' => 'mdy', 'en-GB;q=2, en-US' => 'mdy',
@@ -18,7 +18,9 @@ RSpec.describe VisitorDates do
       'en-GB-u-ca-gregory' => 'dmy',
       'x-GB, en-US;q=0.9' => 'mdy', 'i-default, en-GB;q=0.9' => 'dmy',
       'en-GB-US, en-US;q=0.9' => 'mdy', 'zh-yue-HK' => 'dmy', 'en-x-GB' => 'mdy',
-      'sr-Latn-RS' => 'dmy', 'ca-ES-valencia' => 'dmy'
+      'sr-Latn-RS' => 'dmy', 'ca-ES-valencia' => 'dmy',
+      'es-PR' => 'mdy', 'es-PA' => 'mdy', 'es-MX' => 'dmy', 'fr-US' => 'dmy', 'zh-US' => 'ymd',
+      'fil-US' => 'mdy', 'chr-US' => 'mdy', 'fa-IR' => 'ymd', 'fa' => 'ymd'
     }.each do |header, order|
       it "reads #{header.inspect} as #{order}" do
         expect(described_class.from_header(header).order).to eq(order)

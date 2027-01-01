@@ -12,9 +12,10 @@ class VisitorDates
     'ymd' => { date: '%Y-%m-%d', picker: 'YYYY-MM-DD', long: '%Y %B %-d', clock: '%H:%M',
                seconds: '%H:%M:%S', stamp: '%A, %Y %b %-d at %H:%M' }
   }.freeze
-  MONTH_FIRST_REGIONS = %w[AS GU MH MP PH PR UM US VI].freeze
-  YEAR_FIRST_REGIONS = %w[CA CN HU JP KR LT MN SE TW ZA].freeze
-  YEAR_FIRST_LANGUAGES = %w[hu ja ko lt sv zh].freeze
+  MONTH_FIRST_REGIONS = %w[AS GU MH MP PA PH PR UM US VI].freeze
+  YEAR_FIRST_REGIONS = %w[CA CN HU IR JP KR LT MN SE TW ZA].freeze
+  MONTH_FIRST_LANGUAGES = %w[chr en fil tl].freeze
+  YEAR_FIRST_LANGUAGES = %w[fa hu ja ko lt sv zh].freeze
   # A language tag in the order BCP 47 allows: language, script, one region, variants,
   # extensions and private use. Anything else, such as two regions, is not read.
   LANGUAGE_TAG = /\A
@@ -40,9 +41,8 @@ class VisitorDates
   def self.from_header(accept_language)
     tag = LANGUAGE_TAG.match(preferred_tag(accept_language).to_s)
     return new('mdy') unless tag
-    return new(order_for_region(tag[:region].upcase)) if tag[:region]
 
-    new(order_for_language(tag[:language].downcase))
+    new(order_for(tag[:language].downcase, tag[:region]&.upcase))
   end
 
   def self.for_order(order)
@@ -71,6 +71,15 @@ class VisitorDates
     params.first[2..].to_f if params.one? && QUALITY.match?(params.first)
   end
 
+  # The region usually decides. The United States does not decide for every
+  # language: es-US writes the day first, as Spanish does.
+  def self.order_for(language, region)
+    return order_for_language(language) if region.nil?
+    return order_for_language(language) if region == 'US' && !MONTH_FIRST_LANGUAGES.include?(language)
+
+    order_for_region(region)
+  end
+
   def self.order_for_region(region)
     return 'mdy' if MONTH_FIRST_REGIONS.include?(region)
 
@@ -78,12 +87,12 @@ class VisitorDates
   end
 
   def self.order_for_language(language)
-    return 'mdy' if language == 'en'
+    return 'mdy' if MONTH_FIRST_LANGUAGES.include?(language)
 
     YEAR_FIRST_LANGUAGES.include?(language) ? 'ymd' : 'dmy'
   end
   private_class_method :preferred_tag, :weighted_tag, :weight_of,
-                       :order_for_region, :order_for_language
+                       :order_for, :order_for_region, :order_for_language
 
   def initialize(order)
     @order = order

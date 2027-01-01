@@ -17,7 +17,8 @@ RSpec.describe 'Dates in the visitor\'s order', type: :request do
 
   before { sign_in user }
 
-  { 'en-US' => ['04/03/2026', 'April 3, 2026'], 'en-GB' => ['03/04/2026', '3 April 2026'] }
+  { 'en-US' => ['04/03/2026', 'April 3, 2026'], 'en-GB' => ['03/04/2026', '3 April 2026'],
+    'es-US' => ['03/04/2026', '3 April 2026'] }
     .each do |tag, (typed, long)|
       it "shows, saves and reads back April 3 for #{tag}" do
         get edit_case_path(this_case), headers: language(tag)
