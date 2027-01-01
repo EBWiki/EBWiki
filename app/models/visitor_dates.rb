@@ -15,7 +15,8 @@ class VisitorDates
   MONTH_FIRST_REGIONS = %w[AS GU MH MP PH PR UM US VI].freeze
   YEAR_FIRST_REGIONS = %w[CA CN HU JP KR LT MN SE TW ZA].freeze
   YEAR_FIRST_LANGUAGES = %w[hu ja ko lt sv zh].freeze
-  LANGUAGE_TAG = /\A[a-z]{1,8}(-[a-z0-9]{1,8})*\z/i
+  # A one-letter first part (x-, i-) marks a private tag, not a language.
+  LANGUAGE_TAG = /\A[a-z]{2,8}(-[a-z0-9]{1,8})*\z/i
   # A language weight from 0 to 1, as HTTP defines it.
   QUALITY = /\Aq=(0(\.\d{0,3})?|1(\.0{0,3})?)\z/i
   # Two numbers and a year. Ruby would always read these day first.
