@@ -85,10 +85,15 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     record.update_columns(avatar: PHOTO_NAME)
     directory = Rails.public_path.join("uploads/case/avatar/#{record.id}")
     FileUtils.mkdir_p(directory)
-    ['', 'large_avatar_', 'medium_avatar_'].each do |prefix|
-      file = directory.join("#{prefix}#{PHOTO_NAME}")
-      File.binwrite(file, MadeUpPortrait.png)
-      made_up_files << file
+    MadeUpPortrait.png.tap do |bytes|
+      %w[large_avatar_ medium_avatar_ small_avatar_ thumb_].each do |prefix|
+        file = directory.join("#{prefix}#{PHOTO_NAME}")
+        File.binwrite(file, bytes)
+        made_up_files << file
+      end
+      original = directory.join(PHOTO_NAME)
+      File.binwrite(original, bytes)
+      made_up_files << original
     end
   end
 

@@ -66,14 +66,28 @@ Once your tools are in place, follow these steps to download and run the EBWiki 
     git clone git@github.com:EBWiki/EBWiki.git
     cd EBWiki
     ```
-1. Download the latest `ebwiki` docker image:
+1. Download the published `ebwiki` Docker Hub image.
+
+    **`ebwiki/ebwiki:latest`** moves only when someone publishes a [GitHub Release](https://github.com/EBWiki/EBWiki/releases) (or pushes a `v*` tag). Each merge to `main` publishes an immutable **`sha-<short git sha>`** tag and a numeric tag equal to the GitHub Actions run number (same style as historical Hub builds such as `:184`). Staging on Railway builds `Dockerfile.railway` from the repo and does not pull these Hub tags.
+
+    For the current release-track image:
     ```
-    docker pull ebwiki/ebwiki
+    docker pull ebwiki/ebwiki:latest
     ```
+
+    For a specific `main` merge (replace the example short SHA with the one from the merge commit or from Docker Hub):
+    ```
+    docker pull ebwiki/ebwiki:sha-abc1234
+    docker tag ebwiki/ebwiki:sha-abc1234 ebwiki/ebwiki
+    ```
+
+    `make run` starts the local image name `ebwiki/ebwiki` (which defaults to `:latest` if present). After a release-track pull, `ebwiki/ebwiki:latest` is already correct. After a `sha-` pull, run `docker tag` as above so `make run` uses that image.
 1. Start a locally running application with the following command:
     ```
     make run
     ```
+
+    To build and run from your checkout instead of Docker Hub, use `make all` (clean, build, run).
 
 Note that it will take about 3-5 minutes for the server to boot up.  This is normal.
 

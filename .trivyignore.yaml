@@ -1,0 +1,5 @@
+# Time-boxed vulnerability waivers for the Docker Hub image scan.
+# OS CVEs with no fix stay visible in SARIF and are excluded via --ignore-unfixed on the gate job.
+# Trivy reads this file directly (expired_at is enforced). CI validate_trivyignore.sh rejects
+# missing reasons or expired rows before any scan runs.
+vulnerabilities: []

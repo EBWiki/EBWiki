@@ -44,7 +44,10 @@ serves the same digests as the current container build.
 
 The root **`Dockerfile`** is unchanged for the Docker Hub workflow
 (`.github/workflows/publish_docker_image.yml`). Only Railway uses
-`Dockerfile.railway`.
+`Dockerfile.railway`. Merges to `main` publish **`ebwiki/ebwiki:sha-<short>`**
+and the workflow run number on Docker Hub; they do **not** move
+**`ebwiki/ebwiki:latest`**. The `latest` tag and a semver tag are published only
+from a GitHub Release or a `v*` tag (see [SETUP_LOCALLY.md](SETUP_LOCALLY.md)).
 
 Database config is **not** committed: the image copies
 `config/database.railway.yml` to `config/database.yml` at build time so staging

@@ -13,6 +13,8 @@ ENV RAILS_LOG_TO_STDOUT=true
 RUN apt-get update -qq && apt-get install -y \
     build-essential \
     libpq-dev \
+    libvips42 \
+    libvips-dev \
     curl \
     ca-certificates \
     gnupg \

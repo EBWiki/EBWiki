@@ -25,6 +25,7 @@ config/secrets.yml
 ## Environment normalisation:
 /.bundle
 /vendor/bundle
+/.trivyignore.ci
 /.env
 
 # these should all be checked in to normalise the environment:

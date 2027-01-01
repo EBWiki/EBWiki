@@ -128,7 +128,7 @@ Finally, seed the database using:
 `rails db:seed`
 
 ## AWS Configuration
-In production, EBWiki currently uses the S3 Service of AWS to store images uploaded to the site, via the carrierwave and fog gems.  However, in the test environment, the app is currently configured to use Fog::Mock to stub any calls to S3.  In development, the app is currently configured to save any uploaded photos to your local filesystem rather than S3.
+In production, EBWiki currently uses the S3 Service of AWS to store images uploaded to the site, via CarrierWave (libvips) and fog gems.  However, in the test environment, the app is currently configured to use Fog::Mock to stub any calls to S3.  In development, the app is currently configured to save any uploaded photos to your local filesystem rather than S3.
 
 If for some reason you need the ability to upload photos and store them in S3 in development or testing, you will need to update `avatar_uploader.rb` and/or `config/initializers/carrierwave.rb` according to your needs.  Then you will need to follow the AWS documentation to generate and retrieve an access key/secret key pair and S3 bucket, which you will add as environment variables in your `.env` file.
 

@@ -1,0 +1,6 @@
+# Trivy config for Docker Hub image scans (.github/workflows/publish_docker_image.yml).
+# Vulnerability policy: fail on fixable HIGH/CRITICAL (--ignore-unfixed); see .trivyignore.yaml
+# for time-boxed exceptions. Secret policy: fail on real secrets; skip known fixture paths below.
+
+secret:
+  config: trivy-secret.config.yaml
