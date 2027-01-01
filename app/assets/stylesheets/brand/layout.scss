@@ -359,18 +359,32 @@ a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: var(--atlas-tap);
+    box-sizing: border-box;
     min-height: var(--atlas-tap);
-    padding: 0 4px;
+    padding: 10px 6px;
+    line-height: 1.2;
   }
 }
 
 // On a narrow phone the four footer links share one line.
 @media (max-width: 479px) {
   .ebwiki-footer-nav {
+    flex-wrap: nowrap;
     justify-content: space-between;
     width: 100%;
-    gap: 8px 12px;
+    gap: 4px;
+
+    a {
+      min-width: 0;
+      padding: 10px 2px;
+      font-size: 13px;
+    }
+
+    a:last-child {
+      min-width: var(--atlas-tap);
+      padding-left: 6px;
+      padding-right: 6px;
+    }
   }
 }
 
