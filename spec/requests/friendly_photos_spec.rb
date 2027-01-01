@@ -58,6 +58,22 @@ RSpec.describe 'Friendly photos', type: :request do
       expect(response.body).not_to include('name="license_url"')
     end
 
+    it 'says which photos match the case and which only share the name' do
+      sign_in user
+      wikipedia = fixture('wikipedia_pageimages.json')
+      wikipedia['query']['pages']['42']['extract'] =
+        "Jane Doe died in #{this_case.city} in #{this_case.date.year}."
+      stub_sources(wikipedia: wikipedia, commons: fixture('commons_search_public_domain.json'))
+
+      get case_friendly_photo_path(this_case)
+
+      cards = Nokogiri::HTML(response.body).css('.thumbnail')
+      expect(cards.map { |card| [card.at_css('h3').text, card.at_css('strong').text] }).to eq(
+        [['Jane Doe', 'Name, place and year match'],
+         ['File:Jane_Doe_archive.jpg', 'Name only, not confirmed']]
+      )
+    end
+
     it 'hides the image of a likely booking photo and lists it last' do
       sign_in user
       wikipedia = fixture('wikipedia_pageimages.json')

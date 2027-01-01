@@ -28,7 +28,7 @@ class FriendlyPhotoReviewList
   # no uploaded photo and no reviewed portrait URL.
   # A leftover upload URL or placeholder in default_avatar_url doesn't count.
   def self.missing_photo_cases(limit)
-    without_upload = Case.where(avatar: [nil, '']).find_each.lazy
+    without_upload = Case.where(avatar: [nil, '']).includes(:state).find_each.lazy
     without_upload.reject do |this_case|
       FriendlyPhotos::SourcePolicy.reviewed_portrait_url(this_case.default_avatar_url)
     end.first(limit)
@@ -58,14 +58,22 @@ class FriendlyPhotoReviewList
   private
 
   def entries(host)
-    routes = Rails.application.routes.url_helpers
-    self.class.missing_photo_cases(@limit).map do |this_case|
-      FriendlyPhotos::ReviewList::Entry.new(
-        title: this_case.title,
-        url: routes.case_friendly_photo_url(this_case, host: host, protocol: 'https'),
-        name: self.class.search_name(this_case),
-        city: this_case.city.to_s
-      )
-    end
+    self.class.missing_photo_cases(@limit).map { |this_case| entry(this_case, host) }
+  end
+
+  def entry(this_case, host)
+    FriendlyPhotos::ReviewList::Entry.new(
+      title: this_case.title,
+      url: photo_page_url(this_case, host),
+      name: self.class.search_name(this_case),
+      city: this_case.city.to_s,
+      state: this_case.state&.name,
+      year: this_case.date&.year
+    )
+  end
+
+  def photo_page_url(this_case, host)
+    Rails.application.routes.url_helpers
+         .case_friendly_photo_url(this_case, host: host, protocol: 'https')
   end
 end

@@ -6,7 +6,12 @@ class FriendlyPhotosController < ApplicationController
 
   def show
     @search_name = search_name
-    @hits = FriendlyPhotoFinder.call(name: @search_name, city: @this_case.city.to_s)
+    @hits = FriendlyPhotoFinder.call(
+      name: @search_name,
+      city: @this_case.city.to_s,
+      state: @this_case.state&.name,
+      year: @this_case.date&.year
+    )
   end
 
   def create

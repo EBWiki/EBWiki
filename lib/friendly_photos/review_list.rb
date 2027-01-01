@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'case_match'
 require_relative 'person_name'
 require_relative 'plain_text'
 require_relative 'rights_path'
@@ -8,13 +9,13 @@ module FriendlyPhotos
   # Turns photo search results for a batch of cases into a Markdown list that a
   # person reviews. It only formats: it never attaches or saves a photo.
   #
-  #   list = ReviewList.new(search: ->(name:, city:) { [hit, ...] })
-  #   list.call([ReviewList::Entry.new(title:, url:, name:, city:)])
+  #   list = ReviewList.new(search: ->(name:, city:, state:, year:) { [hit, ...] })
+  #   list.call([ReviewList::Entry.new(title:, url:, name:, city:, state:, year:)])
   #
   # The search calls its block with each provider that failed. A case with a
   # failed search and no usable photo is listed as failed, not as none found.
   class ReviewList
-    Entry = Struct.new(:title, :url, :name, :city, keyword_init: true)
+    Entry = Struct.new(:title, :url, :name, :city, :state, :year, keyword_init: true)
     Section = Struct.new(:title, :text, :status, :failed, keyword_init: true)
     private_constant :Section
     DEFAULT_PER_CASE = 3
@@ -78,7 +79,7 @@ module FriendlyPhotos
     end
 
     def candidates_for(entry, &)
-      @search.call(name: entry.name, city: entry.city, &).first(@per_case)
+      @search.call(**entry.to_h.slice(:name, :city, :state, :year), &).first(@per_case)
     end
 
     def status_for(hits, failed, searchable)
@@ -109,7 +110,7 @@ module FriendlyPhotos
     end
 
     def hit_line(hit, number)
-      parts = [source_link(hit), clean(hit.source), rights(hit)]
+      parts = [source_link(hit), clean(hit.source), rights(hit), CaseMatch.label(hit)]
       parts << 'FLAGGED: likely booking photo, do not use' if hit.likely_mugshot
       "#{number}. #{parts.reject(&:empty?).join(' · ')}"
     end

@@ -1,4 +1,4 @@
-<div class="container">
+<div class="container friendly-photos">
   <h1>Photos for <%= @search_name %></h1>
   <p>
     Choose an openly licensed portrait. Each card shows the license and a rights
@@ -18,6 +18,7 @@
       <% end %>
       <div class="caption">
         <h3><%= hit.title %></h3>
+        <p><strong><%= friendly_photo_match(hit) %></strong></p>
         <p>
           <%= friendly_photo_source(hit) %>
           <% if hit.license.to_s.strip != '' %>

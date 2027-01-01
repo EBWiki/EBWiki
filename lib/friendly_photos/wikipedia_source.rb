@@ -13,6 +13,19 @@ module FriendlyPhotos
     PROVIDER = 'wikipedia'
     PAGE_IMAGE_PROPS = 'original|name'
     PAGE_IMAGE_LICENSE = RightsPath::UNRESOLVED_LABEL
+    SEARCH_PARAMS = {
+      action: 'query',
+      format: 'json',
+      generator: 'search',
+      gsrlimit: '5',
+      prop: 'pageimages|info|extracts',
+      piprop: PAGE_IMAGE_PROPS,
+      inprop: 'url',
+      # The plain text introduction of each page, to check place and year.
+      exintro: '1',
+      explaintext: '1',
+      exlimit: 'max'
+    }.freeze
 
     def self.provider_name
       PROVIDER
@@ -32,16 +45,7 @@ module FriendlyPhotos
     private
 
     def search_params(query)
-      {
-        action: 'query',
-        format: 'json',
-        generator: 'search',
-        gsrsearch: query,
-        gsrlimit: '5',
-        prop: 'pageimages|info',
-        piprop: PAGE_IMAGE_PROPS,
-        inprop: 'url'
-      }
+      SEARCH_PARAMS.merge(gsrsearch: query)
     end
 
     def hit_for(page)
@@ -72,7 +76,8 @@ module FriendlyPhotos
         source: PROVIDER, title: page['title'].to_s, image_url: image,
         page_url: page_url(page), license: license_label(rights),
         license_url: rights&.dig(:license_url), author: nil,
-        description: page['title'].to_s, likely_mugshot: false
+        description: page['title'].to_s, likely_mugshot: false,
+        page_text: page['extract'].to_s
       )
     end
 

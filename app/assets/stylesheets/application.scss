@@ -106,6 +106,18 @@ ul {
   padding: 0;
 }
 
+// Photo finder cards. The text under each photo, including whether it matches
+// the case, sits below the picture. The site's overlay caption would stack the
+// text of every card in one place.
+.friendly-photos .thumbnail {
+  margin-bottom: 30px;
+}
+
+.friendly-photos .caption {
+  position: static;
+  background: none;
+}
+
 .caption h4 {
   color: #fff;
   text-transform: uppercase;

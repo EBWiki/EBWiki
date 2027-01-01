@@ -24,7 +24,7 @@ RSpec.describe FriendlyPhotos::ReviewList do
 
   def list_for(results, per_case: described_class::DEFAULT_PER_CASE)
     searches = []
-    search = lambda do |name:, city:|
+    search = lambda do |name:, city:, **|
       searches << [name, city]
       results.fetch(name, [])
     end
@@ -50,6 +50,14 @@ RSpec.describe FriendlyPhotos::ReviewList do
     )
   end
 
+  it 'marks each candidate as a match or as name only' do
+    list, = list_for({ 'Jane Roe' => [hit(case_match: true), hit(title: 'Jane Roe violinist')] })
+    text = list.call([entry])
+
+    expect(text).to match(/1\. \[Jane Roe family portrait\].* · name, place and year match$/)
+    expect(text).to match(/2\. \[Jane Roe violinist\].* · name only, not confirmed$/)
+  end
+
   it 'says none found for a case with no candidates' do
     list, = list_for({})
 
@@ -73,7 +81,7 @@ RSpec.describe FriendlyPhotos::ReviewList do
   end
 
   def failing_list(results, failures)
-    search = lambda do |name:, city:, &on_failure|
+    search = lambda do |name:, city:, **, &on_failure|
       failures.fetch(name, []).each { |provider| on_failure.call(provider) }
       results.fetch(name, [])
     end

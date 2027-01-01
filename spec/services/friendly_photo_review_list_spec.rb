@@ -6,14 +6,16 @@ RSpec.describe FriendlyPhotoReviewList do
   # Stands in for FriendlyPhotoFinder: no network, records each search.
   let(:finder) do
     Class.new do
-      attr_reader :searches
+      attr_reader :searches, :facts
 
       def initialize
         @searches = []
+        @facts = []
       end
 
-      def call(name:, city:)
+      def call(name:, city:, **facts)
         @searches << [name, city]
+        @facts << facts
         []
       end
     end.new
@@ -56,6 +58,12 @@ RSpec.describe FriendlyPhotoReviewList do
                             "(<https://staging.example.org/cases/#{no_photo.slug}/friendly_photo>)")
   end
 
+  it 'passes the case state and the year of the case date to the search' do
+    described_class.call(limit: 1, finder: finder)
+
+    expect(finder.facts).to eq([{ state: no_photo.state.name, year: no_photo.date.year }])
+  end
+
   it 'uses the Railway hostname when the custom host is malformed' do
     allow(ENV).to receive(:fetch).with('HOST', nil).and_return('not a domain')
     allow(ENV).to receive(:fetch).with('RAILWAY_PUBLIC_DOMAIN', nil).and_return('app.up.railway.app')
@@ -79,7 +87,7 @@ RSpec.describe FriendlyPhotoReviewList do
   it 'reports a search failure from the finder through to the list' do
     create(:subject, case: no_photo, name: 'Jane Roe')
     failing = Class.new do
-      def call(name:, city:)
+      def call(name:, city:, **)
         yield 'wikimedia_commons' if name && city
         []
       end
@@ -117,7 +125,7 @@ RSpec.describe FriendlyPhotoReviewList do
 
   it 'rejects an Active Record update while the list is built' do
     writer = Class.new do
-      def call(name:, city:)
+      def call(name:, city:, **)
         Case.first.update!(summary: "#{name} #{city}")
       end
     end.new

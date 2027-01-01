@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'case_match'
 require_relative 'commons_rights'
 require_relative 'commons_source'
 require_relative 'mugshot'
@@ -13,10 +14,13 @@ module FriendlyPhotos
   class CandidateSearch
     WIKIMEDIA_UPLOAD_HOST = 'upload.wikimedia.org'
 
-    def initialize(name:, http:, reporter:, city: nil, sleeper: Kernel.method(:sleep))
+    # facts may hold the case's city, state and year. The city is also part of
+    # the search words. All three are used to check what comes back.
+    def initialize(name:, http:, reporter:, sleeper: Kernel.method(:sleep), **facts)
       @name = name.to_s.strip
       @person = PersonName.new(@name)
-      @city = city.to_s.strip
+      @city = facts[:city].to_s.strip
+      @case_match = CaseMatch.new(person: @person, **facts)
       @http = http
       @reporter = reporter
       @sleeper = sleeper
@@ -67,7 +71,12 @@ module FriendlyPhotos
       combined = hits.group_by { |hit| file_identity(hit.image_url) }
                      .filter_map { |_, group| combine(group) if names_person?(group) }
       portraits, flagged = combined.partition { |hit| !hit.likely_mugshot }
-      cap_openverse(portraits + flagged)
+      cap_openverse(matches_first(portraits) + matches_first(flagged))
+    end
+
+    # So that a list cut short keeps the results that match the case.
+    def matches_first(hits)
+      hits.partition(&:case_match).flatten(1)
     end
 
     # Applied after the name check, so unrelated results do not use up the
@@ -123,6 +132,8 @@ module FriendlyPhotos
 
       chosen = group.max_by { |hit| rights_rank(hit) }
       chosen.likely_mugshot = group.any? { |hit| hit.likely_mugshot || Mugshot.marked?(hit) }
+      # One copy has to give all of it. Words are not pieced together across copies.
+      chosen.case_match = group.any? { |hit| @case_match.match?(hit) }
       chosen
     end
 
