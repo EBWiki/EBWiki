@@ -78,8 +78,9 @@
   padding-left: 0;
 }
 
-// A pin's card has a close button and a case link that a finger can hit.
-.leaflet-container a.leaflet-popup-close-button {
+// A pin's card has a close button and a case link that a finger can hit. The extra class
+// outweighs Leaflet's own rule, which loads after this file.
+.leaflet-container .leaflet-popup a.leaflet-popup-close-button {
   width: var(--atlas-tap);
   height: var(--atlas-tap);
   font-size: 24px !important;
