@@ -80,7 +80,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
       CaseMailer.send_deletion_email(users: @this_case.followers,
                                      this_case: @this_case).deliver_now
     rescue ActiveRecord::RecordNotFound
-      flash[:notice] = I18n.t('cases_controller.case_not_found_message')
+      flash[:alert] = I18n.t('cases_controller.case_not_found_message')
     end
     redirect_to root_path
   end

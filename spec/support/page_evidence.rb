@@ -39,8 +39,10 @@ module PageEvidence
     end
     write("#{name}.json", JSON.pretty_generate(measurements))
   rescue StandardError, RSpec::Expectations::ExpectationNotMetError => e
-    broken_pages << "#{name}: #{e.class}: #{e.message.lines.first&.strip}"
+    broken_pages << "#{name}: #{e.class}: #{e.message.strip}"
     Capybara.current_session.server&.reset_error!
+  ensure
+    reset_viewport
   end
 
   def broken_pages
@@ -67,11 +69,19 @@ module PageEvidence
     find_overlaps(name, suffix, root)
     screenshot("#{name}-#{suffix}")
   rescue StandardError, RSpec::Expectations::ExpectationNotMetError => e
-    broken_pages << "#{name}: #{e.class}: #{e.message.lines.first&.strip}"
+    broken_pages << "#{name}: #{e.class}: #{e.message.strip}"
     Capybara.current_session.server&.reset_error!
+  ensure
+    reset_viewport
   end
 
   private
+
+  def reset_viewport
+    cdp('Emulation.clearDeviceMetricsOverride')
+  rescue StandardError
+    cdp('Emulation.setDeviceMetricsOverride', **WIDTHS.fetch('desktop'), deviceScaleFactor: 1)
+  end
 
   def find_overlaps(name, suffix, root = nil)
     script = "(function (rootSelector) {#{OVERLAPS}})(arguments[0])"
