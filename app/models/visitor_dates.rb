@@ -51,11 +51,15 @@ class VisitorDates
     tag, *params = entry.split(';').map(&:strip)
     return unless LANGUAGE_TAG.match?(tag.to_s)
 
-    # The only thing that may follow a tag is one well formed weight.
-    return unless params.empty? || (params.one? && QUALITY.match?(params.first))
+    weight = weight_of(params)
+    [tag, weight] if weight&.positive?
+  end
 
-    weight = params.empty? ? 1.0 : params.first[2..].to_f
-    [tag, weight] if weight.positive?
+  # 1 when nothing follows the tag, and nil unless what follows is one good weight.
+  def self.weight_of(params)
+    return 1.0 if params.empty?
+
+    params.first[2..].to_f if params.one? && QUALITY.match?(params.first)
   end
 
   def self.order_for_region(region)
@@ -69,7 +73,7 @@ class VisitorDates
 
     YEAR_FIRST_LANGUAGES.include?(language) ? 'ymd' : 'dmy'
   end
-  private_class_method :preferred_tag, :weighted_tag, :order_for_region, :order_for_language
+  private_class_method :preferred_tag, :weighted_tag, :weight_of, :order_for_region, :order_for_language
 
   def initialize(order)
     @order = order
