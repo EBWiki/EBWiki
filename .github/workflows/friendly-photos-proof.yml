@@ -1,0 +1,56 @@
+name: Friendly photo proof
+
+# Contact sheets of the photos the two reports picked, each beside the
+# person's name, case and source, so a reviewer can see them without
+# opening every link. Booking photos and scene or camera stills are named
+# but never drawn. Runs after the reports, on changes to the proof code,
+# or by hand.
+on:
+  push:
+    branches:
+      - claude/gkt-1404-people-image-report
+    paths:
+      - lib/friendly_photos/proof/**
+      - lib/friendly_photos/proof.rb
+      - bin/friendly_photos_proof
+      - .github/workflows/friendly-photos-proof.yml
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: friendly-photos-proof-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contact-sheets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - name: Pick up report commits made earlier in this run
+        run: git pull --rebase origin "${{ github.ref_name }}"
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: 3.4.13
+
+      - name: Install csv gem
+        run: gem install csv --no-document
+
+      - name: Build the contact sheets
+        run: |
+          bin/friendly_photos_proof \
+            --news data/friendly_photos/news_photos.csv \
+            --images data/friendly_photos/people_images.csv \
+            --work tmp/friendly_photos_proof \
+            --out data/friendly_photos/proof
+
+      - name: Commit the contact sheets
+        run: bin/friendly_photos_commit_report "Update photo contact sheets (GKT-1404)" "${{ github.ref_name }}" proof

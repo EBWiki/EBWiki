@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Builds PNG contact sheets from the photo report CSVs so a reviewer can see
+# every picked photo beside the person's name and case. Plain Ruby plus
+# headless Chrome. See FriendlyPhotos::Proof::Cli.
+require_relative '../lib/friendly_photos/proof'
+
+exit FriendlyPhotos::Proof::Cli.call(ARGV)

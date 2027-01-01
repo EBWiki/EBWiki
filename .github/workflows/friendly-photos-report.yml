@@ -1,0 +1,93 @@
+name: Friendly photo report
+
+on:
+  push:
+    branches:
+      - claude/gkt-1404-people-image-report
+    paths:
+      - data/friendly_photos/cases_*.log
+      - lib/friendly_photos/**
+      - '!lib/friendly_photos/proof/**'
+      - '!lib/friendly_photos/proof.rb'
+      - bin/friendly_photos_*
+      - '!bin/friendly_photos_proof'
+      - .github/workflows/friendly-photos-report.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: friendly-photos-report-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Free and open-licensed portraits from Wikipedia, Commons and Openverse.
+  # EBWiki isn't commercial, so non-commercial licenses count as free.
+  image-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: 3.4.13
+
+      - name: Install csv gem
+        run: gem install csv --no-document
+
+      - name: Build the people image report
+        run: |
+          bin/friendly_photos_image_report \
+            --export repo_dump_2020=data/friendly_photos/cases_repo_dump_2020.log \
+            --base-url repo_dump_2020=https://staging.ebwiki.org \
+            --non-commercial-ok \
+            --workers 4 \
+            --out data/friendly_photos/people_images.csv \
+            --summary data/friendly_photos/people_images_summary.json
+          cat data/friendly_photos/people_images_summary.json
+
+      - name: Commit the report
+        run: bin/friendly_photos_commit_report "Update people image report (GKT-1404)" "${{ github.ref_name }}" people_images.csv people_images_summary.json
+
+  # Lead photos from the news and memorial pages each case already links to.
+  # These are copyrighted: each needs permission or a fair-use call.
+  news-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: 3.4.13
+
+      - name: Install csv and nokogiri gems
+        run: gem install csv nokogiri --no-document
+
+      - name: Build the news and memorial photo report
+        run: |
+          bin/friendly_photos_news_report \
+            --export repo_dump_2020=data/friendly_photos/cases_repo_dump_2020.log \
+            --base-url repo_dump_2020=https://staging.ebwiki.org \
+            --workers 6 \
+            --out data/friendly_photos/news_photos.csv \
+            --summary data/friendly_photos/news_photos_summary.json
+          cat data/friendly_photos/news_photos_summary.json
+
+      - name: Commit the report
+        run: bin/friendly_photos_commit_report "Update news photo report (GKT-1404)" "${{ github.ref_name }}" news_photos.csv news_photos_summary.json
+
+  # Contact sheets of what the two reports picked, from the fresh CSVs.
+  proof:
+    needs: [image-report, news-report]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/friendly-photos-proof.yml
