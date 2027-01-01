@@ -9,8 +9,10 @@ RSpec.describe ApplicationHelper, type: :helper do
     end
 
     it 'shows the first two initials and no photo layer without a photo' do
-      expect(tile('sample middle person', nil).text).to eq('SM')
-      expect(tile('Sample', '').css('.ebwiki-initials-tile__photo')).to be_empty
+      found = tile('sample middle person', nil)
+      expect(found.text).to eq('SM')
+      expect(found.css('.ebwiki-initials-tile__photo')).to be_empty
+      expect(found['aria-label']).to eq('sample middle person, no photograph on file')
     end
 
     it 'lays the photo over the initials as a decorative image' do
