@@ -14,8 +14,9 @@
           <%= render 'portrait_credit', credit: credit %>
         <% end %>
       <% else %>
-        <div class="ebwiki-case__no-photo" role="img" aria-label="No photograph has been shared">
-          <%= @subjects.first&.name.to_s.split.map { |word| word[0] }.first(2).join.upcase %>
+        <% subject_name = @subjects.first&.name %>
+        <div class="ebwiki-case__no-photo" role="img" aria-label="<%= case_no_photo_label(subject_name) %>">
+          <%= subject_name.to_s.split.first(2).map { |word| word[0] }.join.upcase %>
         </div>
       <% end %>
     </div>
@@ -24,17 +25,21 @@
       <h1 class="ebwiki-case-name case-title">
         <%= @subjects.first&.name %><%= @subjects.first&.age ? ", #{@subjects.first.age}" : "" %>
       </h1>
-      <p class="ebwiki-case-meta">
-        <%= @this_case.city %>, <%= @this_case.state.name %>
-        <br />
-        <%= @this_case.date.to_formatted_s(:long) %>
-      </p>
+      <p class="ebwiki-case-meta"><%= case_died_subtitle(@this_case) %></p>
       <div class="ebwiki-case__actions">
+        <% if !current_user || !current_user.following?(@this_case) %>
+          <% popover = { controller: 'popover', toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
+          <% popover[:title] = 'Login to Follow this case!' unless current_user %>
+          <%= button_to 'Follow This Case', follows_case_path(@this_case), class: 'btn btn-main-action', data: popover %>
+        <% end %>
+      </div>
+      <p class="ebwiki-case__editors">
+        <span class="ebwiki-case__editors-label">For editors</span>
         <%= render 'button_group' %>
         <% if user_signed_in? %>
           <%= link_to 'Find a photo', case_friendly_photo_path(@this_case), class: 'ebwiki-case__action' %>
         <% end %>
-      </div>
+      </p>
       <div class="ebwiki-case__share">
         <span>Share</span>
         <%= social_share_button_tag("Take a look at what I just found on EBWiki:") %>
@@ -42,39 +47,37 @@
     </div>
   </header>
 
-  <dl class="ebwiki-case__facts">
-    <% if @this_case.agencies.present? %>
+  <section class="ebwiki-case__facts-block" aria-labelledby="case-key-facts-heading">
+    <h2 id="case-key-facts-heading" class="ebwiki-case__facts-heading">Key facts</h2>
+    <dl class="ebwiki-case__facts">
       <div>
-        <dt>Agencies</dt>
-        <% @this_case.agencies.each do |agency| %>
-          <dd><%= link_to agency.name, agency_path(agency), class: 'ebwiki-case__agency' %></dd>
-        <% end %>
+        <dt>Date</dt>
+        <dd>
+          <% if @this_case.date.present? %>
+            <time datetime="<%= @this_case.date.iso8601 %>"><%= visitor_dates.long(@this_case.date) %></time>
+          <% else %>
+            Not yet known
+          <% end %>
+        </dd>
       </div>
-    <% end %>
-    <div>
-      <dt>Cause of death</dt>
-      <dd><%= @this_case.cause_of_death ? t("case.cause_of_death.#{@this_case.cause_of_death}") : "Not Yet Known" %></dd>
-    </div>
-    <div>
-      <dt>Last updated</dt>
-      <dd><%= time_ago_in_words(@this_case.updated_at) %> ago</dd>
-    </div>
-    <% if @this_case.followers.present? %>
       <div>
-        <dt><%= link_to 'People tracking this case', cases_followers_path(@this_case) %></dt>
-        <dd><%= @this_case.followers.size %></dd>
+        <dt>Location</dt>
+        <dd><%= @this_case.city %>, <%= @this_case.state.name %></dd>
       </div>
-    <% end %>
-  </dl>
-
-  <% if !current_user || !current_user.following?(@this_case) %>
-    <%# A form, not a link: the iPhone and iPad link handler in select.js would open a link with GET. %>
-    <div class="ebwiki-case__follow">
-      <% popover = { controller: 'popover', toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
-      <% popover[:title] = 'Login to Follow this case!' unless current_user %>
-      <%= button_to 'Follow This Case', follows_case_path(@this_case), class: "btn btn-main-action", data: popover %>
-    </div>
-  <% end %>
+      <% if @this_case.agencies.present? %>
+        <div>
+          <dt>Agencies</dt>
+          <% @this_case.agencies.each do |agency| %>
+            <dd><%= link_to agency.name, agency_path(agency), class: 'ebwiki-case__agency' %></dd>
+          <% end %>
+        </div>
+      <% end %>
+      <div>
+        <dt>Cause of death</dt>
+        <dd><%= @this_case.cause_of_death ? t("case.cause_of_death.#{@this_case.cause_of_death}") : "Not Yet Known" %></dd>
+      </div>
+    </dl>
+  </section>
 
   <% pin = case_location_pin(@this_case) %>
   <div class="ebwiki-case__body<%= ' ebwiki-case__body--mapped' if pin %>">
@@ -111,5 +114,3 @@
     </div>
   </section>
 </div>
-
-
