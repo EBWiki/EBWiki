@@ -62,9 +62,13 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     record
   end
 
+  # Made by one made-up person and edited by another, so the history page names both.
   let!(:main_case) do
-    made_up_case('Sample Person of Albany', 'Sample Person',
-                 latitude: 42.6526, longitude: -73.7562, date: Date.new(2020, 3, 4)).tap do |record|
+    record = PaperTrail.request(whodunnit: admin.id) do
+      made_up_case('Sample Person of Albany', 'Sample Person',
+                   latitude: 42.6526, longitude: -73.7562, date: Date.new(2020, 3, 4))
+    end
+    PaperTrail.request(whodunnit: reader.id) do
       create(:link, linkable: record, url: 'https://example.com/a-made-up-report',
                     title: 'A made-up news report about this case')
       create(:comment, user: reader, commentable: record, content: 'A made-up comment.')
@@ -72,6 +76,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       record.update!(overview: "#{record.overview} Edited.", summary: 'Added a made-up detail')
       reader.follow(record)
     end
+    record
   end
 
   # A stored upload so case lists and the case page show a filled photo slot. The
@@ -117,6 +122,14 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     paths.each { |name, path| capture(name) { open_page(path) } }
   end
 
+  # How many lines the footer links take.
+  def footer_link_lines
+    page.evaluate_script(<<~JAVASCRIPT)
+      new Set(Array.from(document.querySelectorAll('.ebwiki-footer-nav a'),
+                         link => Math.round(link.getBoundingClientRect().top))).size
+    JAVASCRIPT
+  end
+
   def case_map_ready
     '#case-location-map[data-case-map-state="ready"]'
   end
@@ -126,6 +139,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       open_page('/')
       # The load check in PageEvidence needs the picture to be there at all.
       expect(page).to have_css(".ebwiki-case-record img[src*='#{PHOTO_NAME}']")
+      expect(footer_link_lines).to eq(1)
     end
     capture('case') { open_page("/cases/#{main_case.slug}", ready: case_map_ready) }
     capture('map') { open_page('/maps', ready: '#map-container[data-case-map-state="ready"]') }

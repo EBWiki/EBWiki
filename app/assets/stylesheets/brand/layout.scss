@@ -353,6 +353,15 @@ a {
   row-gap: 0.35rem;
 }
 
+// On a narrow phone the four footer links share one line.
+@media (max-width: 479px) {
+  .ebwiki-footer-nav {
+    justify-content: space-between;
+    width: 100%;
+    column-gap: 8px;
+  }
+}
+
 .ebwiki-main {
   max-width: var(--atlas-frame);
   margin: 0 auto;
