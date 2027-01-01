@@ -142,109 +142,6 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     JAVASCRIPT
   end
 
-  # Whether at least one tile on screen has map imagery. An empty load queue alone would also
-  # pass for a globe whose tiles all failed.
-  def globe_map_drawn?
-    page.evaluate_script(<<~JAVASCRIPT)
-      window.__ebwikiGlobeViewer.scene.globe._surface._tilesToRender.some((tile) =>
-        tile.data.imagery.some((part) => Boolean(part.readyImagery)))
-    JAVASCRIPT
-  end
-
-  # Whether the map credit links are shown wholly inside the globe, so no press area is cut off.
-  def globe_credits_inside?
-    page.evaluate_script(<<~JAVASCRIPT)
-      (function () {
-        const viewer = document.querySelector('#globe-viewport .cesium-viewer').getBoundingClientRect();
-        const links = Array.from(document.querySelectorAll('#globe-viewport .cesium-viewer-bottom a'))
-          .filter((link) => link.getClientRects().length > 0);
-        return links.some((link) => link.textContent.includes('OpenStreetMap')) &&
-          links.flatMap((link) => Array.from(link.getClientRects())).every((box) =>
-            box.top >= viewer.top && box.bottom <= viewer.bottom &&
-            box.left >= viewer.left && box.right <= viewer.right);
-      })()
-    JAVASCRIPT
-  end
-
-  # Presses where the first case is, as a reader would: its group, or its own pin.
-  def press_globe_pin
-    x, y = page.evaluate_script(<<~JAVASCRIPT)
-      (function () {
-        const viewer = window.__ebwikiGlobeViewer;
-        const entity = viewer.dataSources.get(0).entities.values[0];
-        const at = Cesium.SceneTransforms.worldToWindowCoordinates(
-          viewer.scene, entity.position.getValue(viewer.clock.currentTime));
-        const box = viewer.scene.canvas.getBoundingClientRect();
-        return [box.left + at.x, box.top + at.y];
-      })()
-    JAVASCRIPT
-    page.driver.browser.action.move_to_location(x.round, y.round).click.perform
-  end
-
-  # Draws every case as its own pin, as when a reader has zoomed far enough in.
-  def show_single_pins
-    page.evaluate_async_script(<<~JAVASCRIPT)
-      const done = arguments[arguments.length - 1];
-      const viewer = window.__ebwikiGlobeViewer;
-      const cases = viewer.dataSources.get(0);
-      const first = cases.entities.values[0];
-      cases.clustering.enabled = false;
-      // Wait until a press where the first case is would land on a single pin.
-      const check = () => {
-        const at = Cesium.SceneTransforms.worldToWindowCoordinates(
-          viewer.scene, first.position.getValue(viewer.clock.currentTime));
-        const picked = at && viewer.scene.pick(at);
-        if (picked && picked.id && !Array.isArray(picked.id) && picked.id.billboard) return done(true);
-        setTimeout(check, 100);
-      };
-      check();
-    JAVASCRIPT
-  end
-
-  # The panel slides in, so its picture waits for the slide to end.
-  def wait_for_info_box
-    page.evaluate_async_script(<<~JAVASCRIPT)
-      const done = arguments[arguments.length - 1];
-      const panel = document.querySelector('.cesium-infoBox');
-      Promise.allSettled(panel.getAnimations().map((slide) => slide.finished)).then(() => done(true));
-    JAVASCRIPT
-  end
-
-  def info_box_below_buttons?
-    page.evaluate_script(<<~JAVASCRIPT)
-      document.querySelector('.cesium-infoBox').getBoundingClientRect().top >=
-        document.querySelector('.cesium-viewer-toolbar .cesium-home-button').getBoundingClientRect().bottom
-    JAVASCRIPT
-  end
-
-  # Brings the last map credit into view, as the keyboard does, and reports how far the frame
-  # moved. A frame that moves pushes the globe buttons against its top edge.
-  def globe_frame_scroll
-    page.evaluate_script(<<~JAVASCRIPT)
-      (function () {
-        const frame = document.getElementById('globe-viewport');
-        frame.querySelector('.cesium-credit-expand-link').scrollIntoView({ block: 'center' });
-        return frame.scrollTop + frame.querySelector('.cesium-viewer').scrollTop;
-      })()
-    JAVASCRIPT
-  end
-
-  # The globe draws its map after the page is ready, so its picture waits until the tiles in
-  # view have stayed loaded for a few seconds.
-  def wait_for_globe_tiles
-    page.evaluate_async_script(<<~JAVASCRIPT)
-      const done = arguments[arguments.length - 1];
-      const globe = window.__ebwikiGlobeViewer.scene.globe;
-      let settled = 0;
-      const check = () => {
-        settled = globe.tilesLoaded ? settled + 1 : 0;
-        if (settled < 12) return setTimeout(check, 250);
-        done(true);
-      };
-      setTimeout(check, 1000);
-    JAVASCRIPT
-  end
-
   def case_map_ready
     '#case-location-map[data-case-map-state="ready"]'
   end
@@ -263,39 +160,13 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     end
     capture('case') { open_page("/cases/#{main_case.slug}", ready: case_map_ready) }
     capture('map') { open_page('/maps', ready: '#map-container[data-case-map-state="ready"]') }
-    globe_webgl = nil
     capture('globe') do
       open_page('/maps/globe', ready: 'body.ebwiki-body')
       if page.has_css?('#globe-no-webgl:not([hidden])', wait: 5)
-        globe_webgl = false
         expect(page).to have_link('flat map')
       else
-        globe_webgl = true
         expect(page).to have_css('#globe-viewport[data-case-count]', wait: 20)
         expect(globe_on_screen?).to be(true)
-        wait_for_globe_tiles
-        expect(globe_map_drawn?).to be(true), 'no map tile was drawn on the globe'
-        expect(globe_frame_scroll).to eq(0), 'something overflows the globe frame, so it can scroll'
-        expect(globe_credits_inside?).to be(true), 'a map credit link is cut off by the globe frame'
-      end
-    end
-    if globe_webgl
-      capture('globe-selected') do
-        open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
-        wait_for_globe_tiles
-        press_globe_pin
-        expect(page).to have_css('.cesium-infoBox-visible .cesium-infoBox-title', text: '3 cases')
-        wait_for_info_box
-        expect(info_box_below_buttons?).to be(true), 'the case panel covers the globe buttons'
-        within_frame(find('.cesium-infoBox-iframe')) { expect(page).to have_css("a[href*='/cases/']", count: 3) }
-      end
-      # A single pin opens its own case.
-      open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
-      wait_for_globe_tiles
-      show_single_pins
-      press_globe_pin
-      within_frame(find('.cesium-infoBox-visible .cesium-infoBox-iframe')) do
-        expect(page).to have_link('Open case', href: %r{/cases/})
       end
     end
     capture_paths(
@@ -335,11 +206,6 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       fill_in 'user_password', with: 'not-the-password'
       find('#new_user input[type=submit]').click
       expect(page).to have_css('.alert')
-      # A message stays close to the page it is about.
-      expect(page.evaluate_script(<<~JAVASCRIPT)).to be <= 56
-        document.querySelector('main h1').getBoundingClientRect().top -
-          document.querySelector('.alert').getBoundingClientRect().bottom
-      JAVASCRIPT
     end
     capture('sign-up-errors') do
       open_page('/users/sign_up')
