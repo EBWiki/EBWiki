@@ -10,7 +10,8 @@
   @media (min-width: 768px) {
     grid-template-columns: 200px minmax(0, 1fr);
     gap: var(--atlas-gutter);
-    align-items: end;
+    // The photograph starts level with the name.
+    align-items: start;
   }
 }
 
