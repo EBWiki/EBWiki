@@ -8,16 +8,12 @@
 
 html {
   height: 100%;
+  scroll-padding-top: var(--ebwiki-header-height);
   font-synthesis: none;
-  --atlas-font: "Public Sans", Arial, sans-serif;
   font-family: var(--atlas-font);
 }
 
 body.ebwiki-body {
-  @each $role in finding, name, section, subhead, lead, body, table, label, meta, button {
-    --type-#{$role}-family: var(--atlas-font);
-  }
-
   margin: 0;
   min-height: 100%;
   padding-top: 0;
@@ -42,6 +38,9 @@ a {
 }
 
 .ebwiki-site-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
   border-bottom: 1px solid var(--color-rule);
   background: var(--color-atlas-chrome);
   color: var(--color-text);
@@ -49,9 +48,9 @@ a {
 }
 
 .ebwiki-header-inner {
-  max-width: 1440px;
+  max-width: var(--atlas-frame);
   margin: 0 auto;
-  padding: 0.75rem 1.25rem;
+  padding: 8px var(--atlas-gutter);
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -111,7 +110,7 @@ a {
   overflow-wrap: anywhere;
 
   a {
-    color: var(--color-text);
+    color: var(--color-text-secondary);
     text-decoration: underline;
     font-family: var(--type-label-family);
     font-weight: var(--type-label-weight);
@@ -119,8 +118,14 @@ a {
 
     &:hover,
     &:focus-visible {
-      color: var(--color-text-muted);
+      color: var(--color-link);
     }
+  }
+
+  // Short words such as Login are narrower than a 44 px touch target.
+  > li > a {
+    justify-content: center;
+    min-width: var(--atlas-tap);
   }
 }
 
@@ -173,6 +178,7 @@ a {
   }
 
   .form-control {
+    margin: 0;
     background: var(--color-bg);
     color: var(--color-text);
     width: 100%;
@@ -209,6 +215,17 @@ a {
     border-bottom-right-radius: var(--ebwiki-search-control-radius);
     white-space: nowrap;
     text-transform: none;
+    // The button also has .btn-primary. Atlas keeps the header light: paper, ink text, same edge as the fields.
+    background: var(--color-bg) !important;
+    border-color: var(--color-border) !important;
+    color: var(--color-text) !important;
+    font-family: var(--type-button-family);
+    font-weight: var(--type-button-weight);
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 6px;
+    }
 
     &:focus-visible {
       z-index: 2;
@@ -231,7 +248,8 @@ a {
 .ebwiki-nav-toggle {
   display: none;
   background: transparent;
-  border: 1px solid var(--color-text-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--atlas-radius);
   color: var(--color-text);
   padding: 0.35rem 0.6rem;
   margin-left: auto;
@@ -305,12 +323,12 @@ a {
   background: var(--color-atlas-chrome);
   color: var(--color-text-muted);
   margin-top: 3rem;
-  padding: 1.5rem 1.25rem;
+  padding: 24px var(--atlas-gutter);
   width: 100%;
 }
 
 .ebwiki-footer-inner {
-  max-width: 1440px;
+  max-width: var(--atlas-frame);
   margin: 0 auto;
   display: flex;
   flex-wrap: wrap;
@@ -321,12 +339,12 @@ a {
 }
 
 .ebwiki-footer-inner a {
-  color: var(--color-text);
+  color: var(--color-link);
   text-decoration: underline;
 
   &:hover,
   &:focus-visible {
-    color: var(--color-text-muted);
+    color: var(--color-action-hover);
     text-decoration: underline;
   }
 }
@@ -335,34 +353,46 @@ a {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 0;
-  row-gap: 0.35rem;
+  gap: 1rem 1.5rem;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+    padding: 10px 6px;
+    line-height: 1.2;
+  }
 }
 
-.ebwiki-footer-nav a {
-  position: relative;
-  padding: 0 0.75rem;
+// On a narrow phone the four footer links share one line.
+@media (max-width: 479px) {
+  .ebwiki-footer-nav {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    width: 100%;
+    gap: 4px;
 
-  &:first-child {
-    padding-left: 0;
-  }
+    a {
+      min-width: 0;
+      padding: 10px 2px;
+      font-size: 13px;
+    }
 
-  &:not(:first-child)::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 1px;
-    height: 0.85em;
-    background: var(--color-text-muted);
+    a:last-child {
+      min-width: var(--atlas-tap);
+      padding-left: 6px;
+      padding-right: 6px;
+    }
   }
 }
 
 .ebwiki-main {
-  max-width: 1440px;
+  max-width: var(--atlas-frame);
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 2rem;
+  padding: 32px var(--atlas-gutter) 64px;
   width: 100%;
 }
 
@@ -391,16 +421,37 @@ a {
 }
 
 .ebwiki-site-header .dropdown-menu {
-  background: var(--color-bg);
-  border: 1px solid var(--color-text-muted);
+  left: auto;
+  right: 0;
+  background: var(--color-paper);
+  border: 1px solid var(--color-border);
+
+  // Bootstrap's own link rule is more specific than `.ebwiki-site-header a`.
+  > li > a {
+    display: flex;
+  }
 
   a {
     color: var(--color-text);
 
     &:hover {
-      background: var(--color-atlas-chrome);
+      background: var(--color-surface);
       color: var(--color-text);
     }
+  }
+}
+
+// Where the links are stacked, the account menu opens between them and covers nothing.
+// It stays positioned so its links are above the backdrop Bootstrap adds on touch screens.
+@media (max-width: 1199px) {
+  .ebwiki-site-header .open > .dropdown-menu {
+    position: relative;
+    top: auto;
+    right: auto;
+    left: auto;
+    float: none;
+    width: 100%;
+    box-shadow: none;
   }
 }
 
@@ -418,7 +469,6 @@ a {
     transform: translateY(4px);
   }
 
-  // scaffolds.scss turns hovered links white, which would be invisible here.
   &:hover,
   &:focus,
   &:visited {
@@ -450,5 +500,5 @@ a {
 .ebwiki-body .ebwiki-site-footer :focus-visible,
 .ebwiki-body .ebwiki-skip:focus {
   outline: 2px solid var(--color-focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }

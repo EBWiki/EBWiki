@@ -149,6 +149,7 @@ RSpec.describe 'Case map', type: :system do
     expect(page).to have_css('.leaflet-marker-icon[title="New York case"]')
     expect(page).to have_css('.leaflet-marker-icon[title="Houston case"]')
     expect(page).to have_no_css('.leaflet-marker-icon[title="Case without a location"]')
+    expect(page).to have_css('.ebwiki-map-credit')
     expect(page).to have_link('OpenStreetMap', href: 'https://www.openstreetmap.org/copyright')
     save_evidence('maps_index')
   end
@@ -225,11 +226,12 @@ RSpec.describe 'Case map', type: :system do
     centre_in_window('#case-location-map')
     longitude_before = map_longitude
 
-    drag_sideways('#case-location-map', -200)
+    # The map sits in the right-hand column, so both drags stay short enough to end in the window.
+    drag_sideways('#case-location-map', -150)
 
     expect(wait_for_change(longitude_before) { map_longitude }).to be > longitude_before
 
-    drag_sideways('#case-location-map', 300)
+    drag_sideways('#case-location-map', 220)
     sleep 0.5 # longer than the glide Leaflet adds after a drag
 
     expect(map_west_edge).to be_within(0.001).of(-180)
@@ -339,6 +341,8 @@ RSpec.describe 'Case map', type: :system do
     expect(map['data-marker-count']).to eq('1')
     expect(page).to have_css('#case-location-map .leaflet-marker-icon[title="New York case"]')
     expect(page).to have_no_css('#map-container')
+    expect(page).to have_css('.ebwiki-map-credit')
+    expect(page).to have_link('OpenStreetMap', href: 'https://www.openstreetmap.org/copyright')
     expect(BrowserConsoleErrors.read(page).messages).to be_empty
     save_evidence('case_location_map')
   end

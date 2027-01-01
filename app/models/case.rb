@@ -114,7 +114,7 @@ class Case < ApplicationRecord
   end
 
   def case_date_validator
-    errors.add(:date, 'must be present') && return if date.blank?
+    errors.add(:date, 'Please enter the date of death.') && return if date.blank?
 
     errors.add(:date, 'must be in the past') if date > Date.current
   end

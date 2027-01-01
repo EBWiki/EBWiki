@@ -8,7 +8,7 @@ class Subject < ApplicationRecord
   # Model validations
   sanitize :name
 
-  validates :name, presence: { message: "Name of the victim can't be blank." }
+  validates :name, presence: { message: 'Please enter the name of the person who was killed.' }
 end
 
 # == Schema Information

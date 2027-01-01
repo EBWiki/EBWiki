@@ -1,7 +1,168 @@
-.ebwiki-map-intro {
+// Map pages and search results (GKT-1979).
+.ebwiki-map,
+.ebwiki-search {
+  padding-top: var(--atlas-space-6);
+  padding-bottom: var(--atlas-section-gap);
+}
+
+.ebwiki-map-intro,
+.ebwiki-search__summary {
+  max-width: var(--atlas-measure);
+  margin-top: 0;
+  margin-bottom: var(--atlas-space-4);
+  font-weight: var(--type-lead-weight);
+  letter-spacing: 0;
   font-family: var(--type-lead-family);
   font-size: var(--type-lead-size);
-  margin-bottom: 1.5rem;
+  line-height: var(--type-lead-leading);
+  overflow-wrap: anywhere;
+}
+
+.ebwiki-map-note,
+.ebwiki-search__count {
+  color: var(--color-text-muted);
+}
+
+// The pin instructions are a heading in the page outline, set as ordinary text.
+.ebwiki-map-note {
+  margin: 0 0 var(--atlas-space-3);
+  font-family: var(--type-body-family);
+  font-weight: var(--type-body-weight);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-leading);
+  letter-spacing: 0;
+}
+
+.ebwiki-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--atlas-space-2) var(--atlas-space-5);
+}
+
+// The globe is pale, so the map library's dark buttons and white small print are restyled.
+.globe-viewport {
+  border: 1px solid var(--color-rule);
+  background: #fafbfc;
+
+  // Clear of the frame, so no button looks cut off.
+  .cesium-viewer-toolbar {
+    top: var(--atlas-space-3);
+    right: var(--atlas-space-3);
+  }
+
+  .cesium-viewer-fullscreenContainer {
+    right: var(--atlas-space-3);
+    bottom: var(--atlas-space-3);
+  }
+
+  .cesium-button {
+    border: 1px solid var(--color-rule);
+    border-radius: var(--atlas-radius);
+    background: #fff;
+    color: var(--color-text);
+    fill: var(--color-text);
+
+    &:hover {
+      border-color: var(--color-text-muted);
+      background: var(--atlas-mist);
+      color: var(--color-text);
+      fill: var(--color-text);
+      box-shadow: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-text);
+      outline-offset: 2px;
+    }
+  }
+
+  .cesium-fullscreenButton:focus-visible {
+    outline-offset: -3px;
+  }
+
+  // Keep tile credits expanded; the page also carries an OpenStreetMap line below the globe.
+  .cesium-credit-expand-link {
+    display: none !important;
+  }
+
+  .cesium-viewer .cesium-widget-credits {
+    max-height: none !important;
+  }
+
+  // Named with the viewer, because the map library's own rule for these does.
+  .cesium-viewer .cesium-widget-credits,
+  .cesium-viewer .cesium-widget-credits a,
+  .cesium-viewer .cesium-credit-expand-link {
+    color: var(--color-text-muted);
+    text-shadow: none;
+  }
+
+  // The closed list of map views hangs below its button and would take presses meant for the case
+  // details under it.
+  .cesium-sceneModePicker-wrapper {
+    pointer-events: none;
+
+    .cesium-button {
+      pointer-events: auto;
+    }
+
+    .cesium-sceneModePicker-hidden {
+      pointer-events: none;
+    }
+  }
+
+  // The case details open below the globe buttons, as a light panel.
+  .cesium-infoBox {
+    top: calc(var(--atlas-space-3) * 2 + 48px);
+    right: var(--atlas-space-3);
+    width: calc(100% - var(--atlas-space-3) * 2);
+    max-width: 320px;
+    border: 1px solid var(--color-rule);
+    border-radius: var(--atlas-radius);
+    background: #fff;
+    color: var(--color-text);
+    box-shadow: none;
+  }
+
+  .cesium-infoBox-title {
+    box-sizing: border-box;
+    height: 44px;
+    padding: 0 48px;
+    background: var(--atlas-mist);
+    line-height: 44px;
+  }
+
+  button.cesium-infoBox-close,
+  button.cesium-infoBox-camera {
+    top: 0;
+    min-width: var(--atlas-target-min);
+    min-height: var(--atlas-target-min);
+    width: var(--atlas-tap);
+    height: var(--atlas-tap);
+    margin: 0;
+  }
+
+  button.cesium-infoBox-close {
+    right: 0;
+    color: var(--color-text);
+  }
+
+  button.cesium-infoBox-camera {
+    left: 0;
+
+    // A group of cases has no single place to fly to.
+    &:disabled,
+    &.cesium-button-disabled {
+      display: none;
+    }
+  }
+
+  // The map library's logo is drawn for a dark map, so it keeps a dark ground to stay legible.
+  .cesium-credit-logoContainer img {
+    padding: 2px 4px;
+    border-radius: var(--atlas-radius);
+    background: var(--color-text-muted);
+  }
 }
 
 #map-container {
@@ -11,4 +172,83 @@
   max-height: 720px;
   margin: 0 auto;
   background: var(--color-map-land);
+}
+
+.ebwiki-map-credit {
+  margin: 0.5rem 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+    padding: 0 var(--atlas-space-2);
+  }
+}
+
+.case-location-map + .ebwiki-map-credit {
+  margin-bottom: 1rem;
+}
+
+#map-container + .ebwiki-map-credit,
+.globe-viewport + .ebwiki-map-credit {
+  max-width: 960px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+// Map pins and groups are pressed by thumb. The pin is drawn at its own size inside a wider
+// target, and its point stays where it was.
+.leaflet-container img.leaflet-marker-icon.leaflet-interactive {
+  box-sizing: content-box;
+  margin-top: -43px !important;
+  margin-left: -22px !important;
+  padding: 2px 10px 1px;
+}
+
+.leaflet-container .marker-cluster {
+  width: 44px !important;
+  height: 44px !important;
+  margin-top: -22px !important;
+  margin-left: -22px !important;
+
+  div {
+    margin-top: 7px;
+    margin-left: 7px;
+  }
+}
+
+// The globe and flat map switch starts at the same edge as the page heading.
+.ebwiki-main .maps-view-toggle .btn:first-child {
+  padding-left: 0;
+}
+
+// A pin's card has a close button and a case link that a finger can hit. The extra class
+// outweighs Leaflet's own rule, which loads after this file.
+.leaflet-container .leaflet-popup a.leaflet-popup-close-button {
+  width: var(--atlas-tap);
+  height: var(--atlas-tap);
+  font-size: 24px !important;
+  line-height: var(--atlas-tap);
+}
+
+.leaflet-popup-content .case-map-popup {
+  // Room for the close button in the corner.
+  padding-right: 24px;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+  }
+}
+
+// Leaflet puts attribution in a corner control; the always-visible page line carries the credit.
+.leaflet-control-attribution {
+  display: none !important;
 }

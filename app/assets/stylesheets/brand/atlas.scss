@@ -1,0 +1,336 @@
+// Atlas base styles for every page (GKT-1979). Imported after Bootstrap and the older page styles.
+
+// Type scale. Element selectors only, so named components can still set their own role.
+h1,
+.h1 {
+  font-family: var(--type-page-family);
+  font-weight: var(--type-page-weight);
+  font-size: var(--type-page-size);
+  line-height: var(--type-page-leading);
+  letter-spacing: var(--type-page-tracking);
+}
+
+h2,
+.h2 {
+  font-family: var(--type-section-family);
+  font-weight: var(--type-section-weight);
+  font-size: var(--type-section-size);
+  line-height: var(--type-section-leading);
+  letter-spacing: var(--type-section-tracking);
+}
+
+h3,
+.h3 {
+  font-family: var(--type-lead-family);
+  font-weight: var(--type-lead-weight);
+  font-size: var(--type-lead-size);
+  line-height: var(--type-lead-leading);
+}
+
+h4,
+h5,
+h6,
+.h4,
+.h5,
+.h6 {
+  font-family: var(--type-subhead-family);
+  font-weight: var(--type-subhead-weight);
+  font-size: var(--type-subhead-size);
+  line-height: var(--type-subhead-leading);
+}
+
+.lead {
+  font-family: var(--type-lead-family);
+  font-weight: var(--type-lead-weight);
+  font-size: var(--type-lead-size);
+  line-height: var(--type-lead-leading);
+}
+
+small,
+.small {
+  font-size: var(--type-meta-size);
+}
+
+.page-header,
+.page-subheader {
+  text-align: left;
+}
+
+.page-header {
+  border-bottom: 0;
+  margin: 0 0 24px;
+  padding-bottom: 0;
+}
+
+// Links use Atlas blue and stay underlined.
+a {
+  color: var(--color-link);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover,
+a:focus {
+  color: var(--color-action-hover);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+// One focus ring everywhere. The input selectors outrank Bootstrap's own ring for these fields.
+.ebwiki-body :focus-visible,
+.ebwiki-body input[type="checkbox"]:focus-visible,
+.ebwiki-body input[type="radio"]:focus-visible,
+.ebwiki-body input[type="file"]:focus-visible {
+  outline: var(--atlas-focus-width) solid var(--color-focus);
+  outline-offset: var(--atlas-focus-offset);
+}
+
+// WCAG 2.2: compact controls still meet a 24×24 CSS px target.
+.ebwiki-main input[type="checkbox"],
+.ebwiki-main input[type="radio"] {
+  min-width: var(--atlas-target-min);
+  min-height: var(--atlas-target-min);
+}
+
+::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+// Fields are underlined, not boxed. The header search keeps its box.
+.ebwiki-main .form-control,
+.ebwiki-main input[type="text"],
+.ebwiki-main input[type="email"],
+.ebwiki-main input[type="password"],
+.ebwiki-main input[type="search"],
+.ebwiki-main input[type="url"],
+.ebwiki-main input[type="tel"],
+.ebwiki-main input[type="number"],
+.ebwiki-main input[type="date"],
+.ebwiki-main textarea,
+.ebwiki-main select {
+  min-height: var(--atlas-tap);
+  padding: 6px 0 8px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  color: var(--color-text);
+  font-family: var(--type-body-family);
+  font-weight: 300;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.ebwiki-main .form-control:focus,
+.ebwiki-main input:focus,
+.ebwiki-main textarea:focus,
+.ebwiki-main select:focus {
+  border-bottom-color: var(--color-text);
+  box-shadow: none;
+}
+
+// The usual field line is too faint on the tinted surface (under 3:1).
+.ebwiki-main .well .form-control {
+  border-bottom-color: var(--color-text-muted);
+}
+
+.ebwiki-main .well .form-control:focus {
+  border-bottom-color: var(--color-text);
+}
+
+.ebwiki-main input[type="checkbox"],
+.ebwiki-main input[type="radio"] {
+  accent-color: var(--color-action);
+}
+
+// A field that cannot be changed is filled, dashed and muted, so it does not look editable.
+.ebwiki-main .form-control[disabled],
+.ebwiki-main input[disabled],
+.ebwiki-main textarea[disabled],
+.ebwiki-main select[disabled] {
+  padding-left: 8px;
+  border-bottom-style: dashed;
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.ebwiki-main .select2-container .select2-selection {
+  min-height: var(--atlas-tap);
+  border-width: 0 0 1px;
+  border-color: var(--color-border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.ebwiki-main .select2-container .select2-selection--single {
+  height: var(--atlas-tap);
+
+  .select2-selection__rendered {
+    height: auto;
+    padding-left: 0;
+    line-height: 42px;
+  }
+}
+
+// A long agency name wraps inside its chip instead of being cut off. The list also grows with
+// its choices: an older header rule holds every picker at 34px on wide screens.
+.ebwiki-main .select2-container--default,
+.ebwiki-main .select2-container--default .selection,
+.ebwiki-main .select2-container .select2-selection--multiple .select2-selection__rendered {
+  height: auto;
+}
+
+.ebwiki-main .select2-container .select2-selection--multiple .select2-selection__rendered {
+  white-space: normal;
+}
+
+.ebwiki-main .select2-container:focus-within .select2-selection {
+  outline: var(--atlas-focus-width) solid var(--color-focus);
+  outline-offset: var(--atlas-focus-offset);
+}
+
+.ebwiki-main .select2-container .select2-selection__choice {
+  max-width: calc(100% - 5px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-color: var(--color-rule);
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  // The mark that removes a choice is pressed by thumb.
+  .select2-selection__choice__remove {
+    display: inline-block;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+    margin-left: -5px;
+    color: var(--color-text);
+    line-height: var(--atlas-tap);
+    text-align: center;
+    vertical-align: middle;
+  }
+}
+
+// The box typed into stays wide and tall enough to press.
+.ebwiki-main .select2-container .select2-search--inline .select2-search__field {
+  min-width: var(--atlas-tap);
+  min-height: var(--atlas-tap);
+}
+
+// A message sits close to the page it is about: the page brings its own space.
+body > div.ebwiki-main {
+  padding-bottom: 0;
+}
+
+// Messages: words and a mark, on a quiet surface. No red.
+body > .ebwiki-main > .alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-rule);
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  .close {
+    order: 2;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
+    margin-left: auto;
+    color: var(--color-text);
+    opacity: 1;
+  }
+}
+
+body > .ebwiki-main > .alert::before,
+.has-error span.help-block::before {
+  content: "!";
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+body > .ebwiki-main > .alert-success::before,
+body > .ebwiki-main > .alert-notice::before {
+  content: "\2713";
+}
+
+.has-error .control-label,
+.has-error .help-block,
+.has-error .checkbox,
+.has-error .radio {
+  color: var(--color-error);
+}
+
+// Errors are spans and hints are paragraphs, so a hint never reads as a second error.
+.has-error span.help-block {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--atlas-radius);
+  background: var(--color-error-surface);
+  font-weight: 500;
+}
+
+.ebwiki-main .has-error .form-control {
+  border-color: var(--color-border);
+  border-bottom: 2px solid var(--color-error);
+  box-shadow: none;
+}
+
+.field_with_errors {
+  display: contents;
+
+  input,
+  textarea,
+  select {
+    border-bottom: 2px solid var(--color-error);
+  }
+}
+
+#error_explanation,
+.ebwiki-main .error-messages {
+  max-width: var(--atlas-measure);
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--atlas-radius);
+  background: var(--color-error-surface);
+  color: var(--color-error);
+
+  h2 {
+    margin: 0 0 8px;
+    font-size: var(--type-subhead-size);
+    font-weight: var(--type-subhead-weight);
+    letter-spacing: 0;
+  }
+
+  ul {
+    margin: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
