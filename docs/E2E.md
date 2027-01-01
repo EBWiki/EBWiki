@@ -31,7 +31,7 @@ Each use case has a happy path plus two primary errors (auth, validation, empty 
   - Member: `jsmith@example.com` / `password`
   - Case titles such as `Sven Svensson`, `Janez Novak`, `Kari Holm`
   - Agencies `City of Houston Police Department` and `City of Beaumont Police Department`
-- No outside network for the pages under test: `e2e/fixtures.js` serves the text editor from the pinned `ckeditor` package and answers the Google tag with an empty script. Specs import `test` from it.
+- No outside network for the pages under test: `e2e/fixtures.js` answers the Google tag with an empty script, answers profile pictures with a placeholder and blocks OpenStreetMap. Specs import `test` from it.
 - Start the isolated test server with `bundle exec ruby e2e/rails.rb server`. Use the same entry point for `db:reset` or `db:seed` to disable external address lookups. Both replace data, so they run only with `E2E_THROWAWAY_DB=1`, for a database you can lose. Other Rails commands are refused.
 
 ## Run in a Cloud / web agent

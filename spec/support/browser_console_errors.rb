@@ -5,9 +5,9 @@ require 'uri'
 # The errors a page wrote to the browser console, without the failures the specs cause on purpose.
 #
 # CaseMapChromeDriver resolves no host but the Capybara server, so every request to another site
-# fails at once. Chrome logs each one as a failed resource. Those are expected (the layout loads
-# CKEditor from its CDN) and are left out. Anything else at the SEVERE level, such as a script
-# error or a failed request to the app itself, is kept.
+# fails at once. Chrome logs each one as a failed resource. Those are expected (the layouts load
+# a Google tag from another site) and are left out. Anything else at the SEVERE level, such as a
+# script error or a failed request to the app itself, is kept.
 #
 # @example
 #   expect(BrowserConsoleErrors.read(page).messages).to be_empty

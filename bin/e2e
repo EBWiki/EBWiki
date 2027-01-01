@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [[ ! -d node_modules/@playwright/test || ! -d node_modules/ckeditor ]]; then
+if [[ ! -d node_modules/@playwright/test ]]; then
   npm ci
 fi
 

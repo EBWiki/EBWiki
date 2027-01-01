@@ -63,8 +63,7 @@ async function fillNewCase(page, overrides = {}) {
   await page.locator('.nested-fields input[name*="[name]"]').first().fill(overrides.subject || 'E2E Victim')
   await page.getByLabel('City').fill(overrides.city || 'Houston')
   await page.locator('#case_state_id').selectOption({ label: overrides.state || 'Texas' })
-  const overview = page.getByRole('application', { name: 'Rich Text Editor, case_overview', exact: true })
-  await overview.frameLocator('iframe').locator('body[contenteditable=true]').fill(
+  await page.locator('trix-editor[input="case_overview"]').fill(
     overrides.overview || 'Overview of the incident for e2e.'
   )
   await page.getByLabel('Blurb').fill(overrides.blurb || 'A short blurb about the case.')

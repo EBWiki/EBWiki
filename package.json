@@ -10,7 +10,6 @@
     "railway": "^3.19.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.55.0",
-    "ckeditor": "4.6.1"
+    "@playwright/test": "^1.55.0"
   }
 }

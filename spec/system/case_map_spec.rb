@@ -260,9 +260,15 @@ RSpec.describe 'Case map', type: :system do
     visit '/maps'
 
     expect(page).to have_css('#map-container[data-case-map-state="ready"]')
-    # The layout loads CKEditor from its CDN. The driver resolves no other host, so the script
-    # fails at once and the map does not wait on it.
-    expect(page.evaluate_script('typeof window.CKEDITOR')).to eq('undefined')
+    # The driver resolves no other host, so the layout's Google tag script fails at once and
+    # the map does not wait on it. Chrome would resolve another *.localhost name to this
+    # machine, so a request to one reaches the app server only when that block is missing.
+    other_host = "http://other-site.localhost:#{Capybara.current_session.server.port}/"
+    reached = page.evaluate_async_script(<<~JS, other_host)
+      const done = arguments[arguments.length - 1];
+      fetch(arguments[0], { mode: 'no-cors' }).then(() => done(true), () => done(false));
+    JS
+    expect(reached).to be(false)
   end
 
   it "stops at the world's west edge when the map is dragged past the antimeridian" do

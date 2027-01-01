@@ -207,6 +207,13 @@ form trix-toolbar .trix-button-row {
     margin: 0 0 10px;
 }
 
+// Saved case text keeps the size of the paragraphs it had before Trix, whose
+// <div> blocks would otherwise take the larger page text size.
+.case-rich-text {
+    font-size: 13px;
+    line-height: 18px;
+}
+
 .case-rich-text ul,
 trix-editor.trix-content ul {
     list-style-type: disc;
