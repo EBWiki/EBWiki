@@ -1,8 +1,6 @@
 // Case page and its history, followers, comments and photo pages (GKT-1979).
 
 .ebwiki-case__header {
-  container-type: inline-size;
-  container-name: case-header;
   display: flex;
   flex-direction: column;
   gap: var(--atlas-space-5);
@@ -23,7 +21,7 @@
   width: 100%;
   max-width: none;
 
-  @container case-header (min-width: 768px) {
+  @media (min-width: 768px) {
     max-width: 240px;
     width: auto;
   }
@@ -87,7 +85,7 @@
   font-size: 32px;
   font-weight: var(--atlas-weight-light);
 
-  @container case-header (min-width: 768px) {
+  @media (min-width: 768px) {
     width: 240px;
     max-width: 240px;
     height: 300px;
