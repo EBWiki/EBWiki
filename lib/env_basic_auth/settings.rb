@@ -9,6 +9,8 @@ module EnvBasicAuth
     # Would break the quoted realm in the 401's header.
     UNSAFE_REALM_CHARACTERS = /[[:cntrl:]"\\]/
     DEFAULT_EXEMPT_PATHS = ['/up'].freeze
+    # Only these methods skip auth on exempt paths (platform health probes).
+    HEALTH_CHECK_METHODS = %w[GET HEAD].freeze
 
     attr_reader :username, :password, :realm, :exempt_paths
 
@@ -47,8 +49,9 @@ module EnvBasicAuth
       !username.strip.empty? && !password.strip.empty?
     end
 
-    def exempt?(path)
-      exempt_paths.include?(path.to_s)
+    def exempt?(path, request_method)
+      exempt_paths.include?(path.to_s) &&
+        HEALTH_CHECK_METHODS.include?(request_method.to_s.upcase)
     end
 
     private
