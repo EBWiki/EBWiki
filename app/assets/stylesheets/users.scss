@@ -61,6 +61,14 @@
     left: 70%;
 }
 
+// The offsets above push these buttons off a phone screen.
+@media (max-width: 767px) {
+  .edit_user .btn-group.user-submit,
+  .btn-group.user-back {
+    left: 0;
+  }
+}
+
 label{
 	font-size: 16px;
 }
