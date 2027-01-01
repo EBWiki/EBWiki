@@ -15,9 +15,11 @@ RSpec.describe 'Following cases on the Get involved page', type: :request do
     expect(section.at_css("a[href='#{new_user_session_path}']").text).to eq('Log in')
   end
 
-  it 'does not ask a signed-in visitor to log in' do
+  it 'does not ask a signed-in visitor to log in or sign up' do
     sign_in create(:user)
 
     expect(following_section.text).not_to include('Log in')
+    page = Nokogiri::HTML(response.body)
+    expect(page.css("a[href='#{new_user_registration_path}']")).to be_empty
   end
 end
