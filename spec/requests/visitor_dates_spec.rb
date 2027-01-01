@@ -98,13 +98,14 @@ RSpec.describe 'Dates in the visitor\'s order', type: :request do
     expect(response.body).to include('Please enter a real date as DD/MM/YYYY.')
   end
 
-  ['2026-02-31', 'April 31, 2026', 'April 2026'].each do |typed|
+  ['2026-02-31', 'April 31, 2026', 'April 2026', 'March 2026'].each do |typed|
     it "keeps #{typed} in the field, since it is not a day" do
       patch case_path(this_case), headers: language('en-CA'),
                                   params: { date_order: 'ymd', case: { date: typed, summary: 'Moved' } }
 
       expect(field_value('case_date')).to eq(typed)
       expect(response.body).to include('Please enter a real date as YYYY-MM-DD.')
+      expect(this_case.reload.date).to eq(Date.new(2026, 4, 3))
     end
   end
 
