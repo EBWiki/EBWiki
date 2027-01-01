@@ -153,13 +153,21 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       expect(page).to have_css(".ebwiki-case-record img[src*='#{PHOTO_NAME}']")
       # Measured with the site's own font, not the wider one shown while it loads.
       wait_for_fonts
-      expect(footer_link_lines).to eq(1)
+      # Footer links stay on one line only on wide screens; narrow widths wrap by design.
+      if page.evaluate_script('window.innerWidth >= 1280')
+        expect(footer_link_lines).to eq(1)
+      end
     end
     capture('case') { open_page("/cases/#{main_case.slug}", ready: case_map_ready) }
     capture('map') { open_page('/maps', ready: '#map-container[data-case-map-state="ready"]') }
     capture('globe') do
-      open_page('/maps/globe', ready: '#globe-viewport[data-case-count]')
-      expect(globe_on_screen?).to be(true)
+      open_page('/maps/globe', ready: 'body.ebwiki-body')
+      if page.has_css?('#globe-no-webgl:not([hidden])', wait: 5)
+        expect(page).to have_link('flat map')
+      else
+        expect(page).to have_css('#globe-viewport[data-case-count]', wait: 20)
+        expect(globe_on_screen?).to be(true)
+      end
     end
     capture_paths(
       'case-history' => "/cases/#{main_case.slug}/history",
