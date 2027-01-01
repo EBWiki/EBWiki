@@ -34,8 +34,10 @@ module PageEvidence
     end
     write("#{name}.json", JSON.pretty_generate(measurements))
   rescue StandardError, RSpec::Expectations::ExpectationNotMetError => e
-    broken_pages << "#{name}: #{e.class}: #{e.message.lines.first&.strip}"
+    broken_pages << "#{name}: #{e.class}: #{e.message.strip}"
     Capybara.current_session.server&.reset_error!
+  ensure
+    reset_viewport
   end
 
   def broken_pages
@@ -43,6 +45,12 @@ module PageEvidence
   end
 
   private
+
+  def reset_viewport
+    cdp('Emulation.clearDeviceMetricsOverride')
+  rescue StandardError
+    cdp('Emulation.setDeviceMetricsOverride', **WIDTHS.fetch('desktop'), deviceScaleFactor: 1)
+  end
 
   def cdp(command, **params)
     page.driver.browser.execute_cdp(command, **params)
