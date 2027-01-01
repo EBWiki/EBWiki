@@ -151,14 +151,17 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
     JAVASCRIPT
   end
 
-  # Whether every map credit link sits wholly inside the globe, so none of its press area is cut off.
+  # Whether the map credit links are shown wholly inside the globe, so no press area is cut off.
   def globe_credits_inside?
     page.evaluate_script(<<~JAVASCRIPT)
       (function () {
         const viewer = document.querySelector('#globe-viewport .cesium-viewer').getBoundingClientRect();
-        return Array.from(document.querySelectorAll('#globe-viewport .cesium-viewer-bottom a'))
-          .flatMap((link) => Array.from(link.getClientRects()))
-          .every((box) => box.bottom <= viewer.bottom && box.left >= viewer.left);
+        const links = Array.from(document.querySelectorAll('#globe-viewport .cesium-viewer-bottom a'))
+          .filter((link) => link.getClientRects().length > 0);
+        return links.some((link) => link.textContent.includes('OpenStreetMap')) &&
+          links.flatMap((link) => Array.from(link.getClientRects())).every((box) =>
+            box.top >= viewer.top && box.bottom <= viewer.bottom &&
+            box.left >= viewer.left && box.right <= viewer.right);
       })()
     JAVASCRIPT
   end
@@ -182,8 +185,19 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
   def show_single_pins
     page.evaluate_async_script(<<~JAVASCRIPT)
       const done = arguments[arguments.length - 1];
-      window.__ebwikiGlobeViewer.dataSources.get(0).clustering.enabled = false;
-      setTimeout(() => done(true), 1000);
+      const viewer = window.__ebwikiGlobeViewer;
+      const cases = viewer.dataSources.get(0);
+      const first = cases.entities.values[0];
+      cases.clustering.enabled = false;
+      // Wait until a press where the first case is would land on a single pin.
+      const check = () => {
+        const at = Cesium.SceneTransforms.worldToWindowCoordinates(
+          viewer.scene, first.position.getValue(viewer.clock.currentTime));
+        const picked = at && viewer.scene.pick(at);
+        if (picked && picked.id && !Array.isArray(picked.id) && picked.id.billboard) return done(true);
+        setTimeout(check, 100);
+      };
+      check();
     JAVASCRIPT
   end
 
