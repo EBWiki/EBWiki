@@ -97,9 +97,12 @@ document.querySelectorAll('body *').forEach((element) => {
     const parent = element.parentElement;
     const inProse = element.tagName === 'A' && style.display === 'inline' &&
       parent.textContent.trim().length > element.textContent.trim().length;
-    if (!inProse && (box.width < 43.5 || box.height < 43.5)) {
+    // A checkbox or radio button is also pressed through the label around it.
+    const wrapper = element.matches('input[type=checkbox], input[type=radio]') && element.closest('label');
+    const target = wrapper ? wrapper.getBoundingClientRect() : box;
+    if (!inProse && (target.width < 43.5 || target.height < 43.5)) {
       const name = (element.textContent || element.value || '').trim().slice(0, 30);
-      result.smallTargets.push(`${Math.round(box.width)}x${Math.round(box.height)} ${label(element)} "${name}"`);
+      result.smallTargets.push(`${Math.round(target.width)}x${Math.round(target.height)} ${label(element)} "${name}"`);
     }
   }
 });

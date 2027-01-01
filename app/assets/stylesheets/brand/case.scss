@@ -126,10 +126,6 @@ button.case-btn,
   .ssb-tumblr::after {
     content: "Tumblr";
   }
-
-  .ssb-google_plus::after {
-    content: "Google+";
-  }
 }
 
 .ebwiki-case__facts {
@@ -150,6 +146,14 @@ button.case-btn,
   // Long agency names wrap inside their own column.
   dd {
     overflow-wrap: anywhere;
+  }
+
+  dt a,
+  .ebwiki-case__agency {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--atlas-tap);
+    min-height: var(--atlas-tap);
   }
 }
 
@@ -179,12 +183,16 @@ button.case-btn,
 .article_subheader {
   margin: var(--atlas-section-gap) 0 var(--atlas-space-4);
   color: var(--color-text);
+}
 
-  img {
-    width: 18px;
-    height: 18px;
-    vertical-align: middle;
-  }
+// Help marks are pressed to open their note, so the target is 44 px around a 16 px mark.
+.ebwiki-main img[data-toggle="popover"] {
+  box-sizing: content-box;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0;
+  padding: 14px;
+  vertical-align: middle;
 }
 
 .ebwiki-case__story > .article_subheader:first-child {
@@ -196,6 +204,12 @@ button.case-btn,
   font-size: var(--type-read-size);
   line-height: var(--type-read-leading);
   overflow-wrap: anywhere;
+
+  // Editors can give a picture a fixed size. It shrinks to the column.
+  img {
+    max-width: 100%;
+    height: auto !important;
+  }
 }
 
 .background-links,
@@ -212,6 +226,14 @@ button.case-btn,
 .ebwiki-comments li {
   padding: var(--atlas-space-4) 0;
   border-bottom: 1px solid var(--color-rule);
+  overflow-wrap: anywhere;
+}
+
+// Each resource link sits on its own line above its date, so it is a full target.
+.background-links a {
+  display: inline-block;
+  min-height: var(--atlas-tap);
+  padding: 10px 0;
   overflow-wrap: anywhere;
 }
 
@@ -289,21 +311,21 @@ button.case-btn,
 
 .ebwiki-followers__list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--atlas-space-6) var(--atlas-space-4);
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--atlas-space-5) var(--atlas-space-4);
 
   a {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--atlas-space-2);
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-
-  img {
+    display: inline-block;
     border-radius: 50%;
   }
+}
+
+// A plain figure shows where a follower has no picture.
+.ebwiki-initials-tile.ebwiki-followers__avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: var(--atlas-mist) image-url('large_avatar_default-user-icon.png') center / cover;
 }
 
 .ebwiki-photos__list {
