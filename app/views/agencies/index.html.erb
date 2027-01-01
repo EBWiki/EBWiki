@@ -18,7 +18,9 @@
     </tbody>
   </table>
 
-  <p class="ebwiki-actions">
-    <%= link_to 'Add a New Agency', new_agency_path, class: 'btn btn-main-action' %>
-  </p>
+  <% if user_signed_in? %>
+    <p class="ebwiki-actions">
+      <%= link_to 'Add a New Agency', new_agency_path, class: 'btn btn-main-action' %>
+    </p>
+  <% end %>
 </div>
