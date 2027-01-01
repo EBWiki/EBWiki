@@ -13,7 +13,7 @@
     <title><%= meta_title %></title>
     <meta name="description" content="<%= meta_description %>">
     <%= stylesheet_link_tag 'application', media: 'all' %>
-    <%= javascript_include_tag 'application' %>
+    <%= javascript_importmap_tags %>
     <%= csrf_meta_tags %>
     <%= render 'application/favicon' %>
     <%= yield :head %>

@@ -44,6 +44,7 @@ Pages built on the `application` and `maps` layouts share one light Atlas header
 We use [RSpec](https://github.com/rspec/rspec-rails), [shoulda-matchers](http://matchers.shoulda.io/), and [FactoryBot](https://github.com/thoughtbot/factory_bot) for our tests.  You can run the tests locally with the following commands:
 
 ```
+bin/rails dartsass:build
 rspec spec/
 ```
 

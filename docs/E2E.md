@@ -26,6 +26,7 @@ Each use case has a happy path plus two primary errors (auth, validation, empty 
 ## What it expects
 
 - A running EBWiki server at `BASE_URL` (default `http://127.0.0.1:3000`)
+- A compiled stylesheet: run `bin/rails dartsass:build` before starting the server. Without it every page fails with `The asset 'application.css' was not found in the load path`
 - Seeded development data from `db/seeds.rb`
   - Admin: `jdoe@example.com` / `password`
   - Member: `jsmith@example.com` / `password`
