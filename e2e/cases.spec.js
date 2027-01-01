@@ -109,7 +109,7 @@ test.describe('case dates for a year-first visitor', () => {
     await fillNewCase(page, { title: `E2E Year Last ${Date.now()}`, date: '04/03/1990' })
     await expect(page.locator('#case_date')).toHaveValue('04/03/1990')
     await page.getByRole('button', { name: 'Create Case' }).click()
-    await expect(page.getByText('Please enter the date of death.').first()).toBeVisible()
+    await expect(page.getByText('Please enter a real date as YYYY-MM-DD.').first()).toBeVisible()
     await expect(page.locator('#case_date')).toHaveValue('04/03/1990')
   })
 })

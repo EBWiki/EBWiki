@@ -40,7 +40,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
   # rubocop:enable Metrics/AbcSize
 
   def create
-    @this_case = Case.new(case_params)
+    @this_case = Case.new(case_params.merge(refused_date_hint))
     if @this_case.save
       current_user.follow(@this_case)
       flash[:success] = 'Case was created!'
@@ -59,7 +59,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
   def update
     @this_case = Case.find(params[:id])
     @this_case.slug = nil
-    if @this_case.update(case_params)
+    if @this_case.update(case_params.merge(refused_date_hint))
       flash[:success] = 'Case was updated!'
       CaseMailer.send_followers_email(users: @this_case.followers,
                                       this_case: @this_case).deliver_now
@@ -104,7 +104,8 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
     return unless typed.is_a?(String)
 
     params[:case][:date] = date_reader.parse(typed)
-    keep_refused_date(typed) if params[:case][:date].nil?
+    refused = typed.present? && Case.type_for_attribute('date').cast(params[:case][:date]).nil?
+    keep_refused_date(typed) if refused
   end
 
   # A refused date goes back into the field as typed, so it can be corrected. The
@@ -112,6 +113,11 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
   def keep_refused_date(typed)
     @refused_date = typed
     @visitor_dates = date_reader
+  end
+
+  # Tells the case which shape to ask for when a typed date was refused.
+  def refused_date_hint
+    @refused_date ? { expected_date_format: date_reader.picker_pattern } : {}
   end
 
   # Uses the order the form was shown in, or the visitor's own.

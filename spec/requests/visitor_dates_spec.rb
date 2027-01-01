@@ -61,6 +61,7 @@ RSpec.describe 'Dates in the visitor\'s order', type: :request do
                                 params: { date_order: 'ymd', case: { date: '04/03/1990', summary: 'Moved' } }
 
     expect(field_value('case_date')).to eq('04/03/1990')
+    expect(response.body).to include('Please enter a real date as YYYY-MM-DD.')
     expect(this_case.reload.date).to eq(Date.new(2026, 4, 3))
   end
 
@@ -69,6 +70,32 @@ RSpec.describe 'Dates in the visitor\'s order', type: :request do
                                 params: { date_order: 'ymd', case: { date: '04/03/1990', summary: 'Moved' } }
 
     expect(field_value('date_order')).to eq('ymd')
+  end
+
+  it 'asks for a date, not a format, when none was typed' do
+    patch case_path(this_case), headers: language('en-GB'),
+                                params: { date_order: 'dmy', case: { date: '', summary: 'Moved' } }
+
+    expect(response.body).to include('Please enter the date of death.')
+    expect(response.body).not_to include('Please enter a real date')
+  end
+
+  it 'names the format when a new case has a date that does not exist' do
+    post cases_path, headers: language('en-GB'),
+                     params: { date_order: 'dmy',
+                               case: { title: 'Not a day', date: '31/02/2026', city: 'Albany' } }
+
+    expect(response.body).to include('Please enter a real date as DD/MM/YYYY.')
+  end
+
+  ['2026-02-31', 'April 31, 2026', 'April 2026'].each do |typed|
+    it "keeps #{typed} in the field, since it is not a day" do
+      patch case_path(this_case), headers: language('en-CA'),
+                                  params: { date_order: 'ymd', case: { date: typed, summary: 'Moved' } }
+
+      expect(field_value('case_date')).to eq(typed)
+      expect(response.body).to include('Please enter a real date as YYYY-MM-DD.')
+    end
   end
 
   it 'shows the profile of someone who has never signed in' do

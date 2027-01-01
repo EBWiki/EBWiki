@@ -40,6 +40,9 @@ class Case < ApplicationRecord
   acts_as_followable
   include ExpiresCaseMapPins
 
+  # The date shape to ask for, set only when a typed date was refused.
+  attr_accessor :expected_date_format
+
   # Friendly ID
   extend FriendlyId
 
@@ -114,9 +117,17 @@ class Case < ApplicationRecord
   end
 
   def case_date_validator
-    errors.add(:date, 'Please enter the date of death.') && return if date.blank?
+    errors.add(:date, missing_date_message) && return if date.blank?
 
     errors.add(:date, 'must be in the past') if date > Date.current
+  end
+
+  # A date that was typed but not accepted needs the shape to use, not only a
+  # request for a date.
+  def missing_date_message
+    return 'Please enter the date of death.' if expected_date_format.blank?
+
+    "Please enter a real date as #{expected_date_format}."
   end
 
   def strip_html_from_blurb
