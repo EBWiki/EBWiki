@@ -13,22 +13,23 @@ module EBWiki
     }.freeze
 
     def regenerate_missing_versions(case_id:, filename:, source:, target:, missing_keys:)
-      created = []
       original_key = CaseAvatarPath.object_key(case_id, filename)
       version_missing = missing_keys.reject { |k| k == original_key }
-      return created if version_missing.empty?
-
-      return created unless source.exists?(original_key)
+      return [] if version_missing.empty?
+      return [] unless source.exists?(original_key)
 
       bytes = source.read(original_key)
-      VERSIONS.each do |prefix, dimensions|
+      create_missing_versions(case_id, filename, bytes, version_missing, target)
+    end
+
+    def create_missing_versions(case_id, filename, bytes, version_missing, target)
+      VERSIONS.each_with_object([]) do |(prefix, dimensions), created|
         key = CaseAvatarPath.object_key(case_id, filename, version_prefix: prefix)
         next unless version_missing.include?(key)
 
         write_resized(bytes, dimensions, key, target, filename)
         created << key
       end
-      created
     end
 
     private

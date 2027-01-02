@@ -41,7 +41,7 @@ RSpec.describe EBWiki::CarrierWaveStorage do
         expect(creds[:path_style]).to be(true)
         expect(creds[:region]).to eq('auto')
         expect(described_class.fog_attributes).to eq({})
-        expect(described_class.fog_public).to be(false)
+        expect(described_class.fog_public?).to be(false)
       end
     end
 
@@ -56,7 +56,7 @@ RSpec.describe EBWiki::CarrierWaveStorage do
         allow(Rails.env).to receive(:local?).and_return(false)
         expect(described_class.mode).to eq(described_class::MODE_AWS_S3)
         expect(described_class.fog_credentials).not_to have_key(:endpoint)
-        expect(described_class.fog_public).to be(true)
+        expect(described_class.fog_public?).to be(true)
         expect(described_class.fog_attributes).to be_nil
       end
     end

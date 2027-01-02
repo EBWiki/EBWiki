@@ -50,26 +50,19 @@ module EBWiki
       end
 
       def fog_credentials
-        base = {
-          provider: 'AWS',
-          aws_access_key_id: access_key_id,
-          aws_secret_access_key: secret_access_key,
-          region: region
-        }
+        aws_credential_hash.tap do |base|
+          next unless s3_compatible?
 
-        if s3_compatible?
           base[:endpoint] = endpoint
           base[:path_style] = true
         end
-
-        base
       end
 
       def fog_directory
         bucket
       end
 
-      def fog_public
+      def fog_public?
         !s3_compatible?
       end
 
@@ -82,16 +75,32 @@ module EBWiki
       end
 
       def apply!(config)
-        if use_file_storage?
-          config.storage = :file
-          config.enable_processing = false if Rails.env.test?
-          return
-        end
+        return apply_file_storage!(config) if use_file_storage?
 
+        apply_fog_storage!(config)
+      end
+
+      private
+
+      def aws_credential_hash
+        {
+          provider: 'AWS',
+          aws_access_key_id: access_key_id,
+          aws_secret_access_key: secret_access_key,
+          region: region
+        }
+      end
+
+      def apply_file_storage!(config)
+        config.storage = :file
+        config.enable_processing = false if Rails.env.test?
+      end
+
+      def apply_fog_storage!(config)
         config.storage = :fog
         config.fog_credentials = fog_credentials
         config.fog_directory = fog_directory
-        config.fog_public = fog_public
+        config.fog_public = fog_public?
         attrs = fog_attributes
         config.fog_attributes = attrs unless attrs.nil?
       end
