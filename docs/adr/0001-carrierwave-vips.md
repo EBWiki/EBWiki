@@ -14,8 +14,14 @@ CarrierWave 3.
 ## Decision
 
 Upgrade to CarrierWave 3.1+, `image_processing` 2.x, and `ruby-vips`. Replace
-`carrierwave-imageoptimizer` with libvips `saver(strip: true, quality: 85)` on each
-version. Install `libvips` in the Docker Hub and Railway images.
+`carrierwave-imageoptimizer` with libvips `resize_to_fill` plus `saver(strip: true,
+quality: 85)` in one step on each version. Animated GIFs still resize with ImageMagick
+so all frames keep moving. PNG text chunks are stripped on libvips 8.15 via
+`AvatarVipsProcessing`. Allowed upload types stay JPG, JPEG, GIF and PNG only (stricter
+than the ignored `extension_white_list` on CarrierWave 2, which let other types through).
+
+Install `libvips` and ImageMagick in the Docker Hub and Railway images (`libvips42`
+runtime only; no `libvips-dev` in production images).
 
 ## Consequences
 

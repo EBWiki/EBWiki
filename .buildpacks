@@ -1,4 +1,5 @@
-https://github.com/jayzes/heroku-buildpack-jpegoptim
-https://github.com/jayzes/heroku-buildpack-optipng
+# Case avatars use libvips (and ImageMagick only for animated GIF resizing). The
+# jpegoptim/optipng Heroku buildpacks were for carrierwave-imageoptimizer and are
+# no longer used (see docs/adr/0001-carrierwave-vips.md).
 https://github.com/heroku/heroku-buildpack-ruby
 https://github.com/gunpowderlabs/buildpack-ruby-db-migrate.git

@@ -11,7 +11,7 @@ RUN apt-get update -qq && apt-get install -y \
     build-essential \
     libpq-dev \
     libvips42 \
-    libvips-dev \
+    imagemagick \
     curl \
     git \
     && rm -rf /var/lib/apt/lists/*

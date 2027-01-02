@@ -14,7 +14,7 @@ RUN apt-get update -qq && apt-get install -y \
     build-essential \
     libpq-dev \
     libvips42 \
-    libvips-dev \
+    imagemagick \
     curl \
     ca-certificates \
     gnupg \

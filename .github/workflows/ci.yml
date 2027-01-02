@@ -47,7 +47,7 @@ jobs:
 
       - name: install dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y libcurl4-gnutls-dev libvips42
+          sudo apt-get update && sudo apt-get install -y libcurl4-gnutls-dev libvips42 imagemagick
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
@@ -212,7 +212,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install system packages
-        run: sudo apt-get update && sudo apt-get install -y libcurl4-gnutls-dev libvips42
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-gnutls-dev libvips42 imagemagick
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
@@ -251,6 +251,11 @@ jobs:
           echo "Rails did not become ready" >&2
           cat log/e2e-server.log >&2 || true
           exit 1
+
+      - name: CarrierWave portrait proof screenshots
+        env:
+          CARRIERWAVE_PROOF: '1'
+        run: bundle exec rspec spec/system/carrierwave_portrait_proof_spec.rb
 
       - name: Run Playwright
         run: npx playwright test

@@ -2,26 +2,23 @@
 
 class AvatarUploader < CarrierWave::Uploader::Base
   include CarrierWave::Vips
+  include CarrierWave::MiniMagick
 
   def store_dir
     "uploads/#{model.class.to_s.underscore}/#{mounted_as}/#{model.id}"
   end
 
   version :large_avatar do
-    process resize_to_fill: [250, 250]
-    process :optimize_save
-  end
-  version :small_avatar do
-    process resize_to_fill: [35, 35]
-    process :optimize_save
+    process resize_and_save: [250, 250]
   end
   version :medium_avatar do
-    process resize_to_fill: [150, 150]
-    process :optimize_save
+    process resize_and_save: [150, 150]
+  end
+  version :small_avatar do
+    process resize_and_save: [35, 35]
   end
   version :thumb do
-    process resize_to_fill: [50, 50]
-    process :optimize_save
+    process resize_and_save: [50, 50]
   end
 
   def extension_allowlist
@@ -34,9 +31,31 @@ class AvatarUploader < CarrierWave::Uploader::Base
 
   private
 
-  def optimize_save
+  def resize_and_save(width, height)
+    if AvatarVipsProcessing.animated_gif?(file.path)
+      resize_animated_gif_to_fill(width, height)
+    else
+      vips_resize_to_fill_and_save(width, height)
+    end
+  end
+
+  def vips_resize_to_fill_and_save(width, height)
     vips! do |builder|
-      builder.saver(strip: true, quality: 85)
+      builder
+        .resize_to_fill(width, height)
+        .custom { |image| AvatarVipsProcessing.strip_png_text_fields(image) }
+        .saver(strip: true, quality: 85)
+    end
+  end
+
+  def resize_animated_gif_to_fill(width, height)
+    manipulate! do |image|
+      image.coalesce
+      image.resize "#{width}x#{height}^"
+      image.gravity 'Center'
+      image.extent "#{width}x#{height}"
+      image.strip
+      image
     end
   end
 end

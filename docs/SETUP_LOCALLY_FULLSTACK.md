@@ -28,6 +28,7 @@ To work on EBWiki locally you will need to have PostgreSQL, NodeJS, and Redis ru
 * [PostGreSQL](https://www.postgresql.org/)
 * [NodeJS](https://nodejs.org/en/) - Note: if you are using Windows Subsystem for Linux, you will need to follow the instructions to install Node within Ubuntu, not the standalone Windows version.
 * [Redis](https://redis.io/)
+* **libvips** and **ImageMagick** for case photo uploads (`sudo apt-get install libvips42 imagemagick` on Debian/Ubuntu)
 
 
 It is generally recommended that you have PostGreSQL start at bootup.
