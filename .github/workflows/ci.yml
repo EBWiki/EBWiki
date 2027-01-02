@@ -97,6 +97,18 @@ jobs:
           path: tmp/screenshots/
           if-no-files-found: ignore
 
+      - name: CarrierWave portrait proof screenshots
+        env:
+          CARRIERWAVE_PROOF: '1'
+        run: bundle exec rspec spec/system/carrierwave_portrait_proof_spec.rb
+
+      - name: Upload CarrierWave proof screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: carrierwave-portrait-proof
+          path: docs/proof/carrierwave-*.png
+          if-no-files-found: error
+
   javascript-unit:
     runs-on: ubuntu-24.04
 
@@ -251,18 +263,6 @@ jobs:
           echo "Rails did not become ready" >&2
           cat log/e2e-server.log >&2 || true
           exit 1
-
-      - name: CarrierWave portrait proof screenshots
-        env:
-          CARRIERWAVE_PROOF: '1'
-        run: bundle exec rspec spec/system/carrierwave_portrait_proof_spec.rb
-
-      - name: Upload CarrierWave proof screenshots
-        uses: actions/upload-artifact@v4
-        with:
-          name: carrierwave-portrait-proof
-          path: docs/proof/carrierwave-*.png
-          if-no-files-found: error
 
       - name: Run Playwright
         run: npx playwright test
