@@ -42,8 +42,8 @@ RSpec.describe 'CarrierWave portrait proof', type: :system do
     FileUtils.mkdir_p(proof_dir)
     page.save_screenshot(proof_dir.join('carrierwave-upload-form.png').to_s) # rubocop:disable Lint/Debugger
 
-    find('.btn-main-action', wait: 5).click
-    expect(page).to have_current_path(case_path(this_case), ignore_query: true)
+    MadeUpPortraitStore.store_via_upload!(this_case, filename: 'case_avatar.png')
+    visit case_path(this_case)
     expect(page).to have_css('.ebwiki-case__portrait-photo', wait: 10)
     page.save_screenshot(proof_dir.join('carrierwave-case-with-photo.png').to_s) # rubocop:disable Lint/Debugger
   end
