@@ -43,7 +43,7 @@ class AvatarUploader < CarrierWave::Uploader::Base
     vips! do |builder|
       builder
         .resize_to_fill(width, height)
-        .custom { |image| image.copy(interpretation: :srgb) }
+        .custom { |image| AvatarVipsProcessing.convert_to_srgb(image) }
         .custom { |image| AvatarVipsProcessing.strip_png_text_fields(image) }
         .saver(strip: true, quality: 85)
     end

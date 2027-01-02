@@ -56,6 +56,28 @@ RSpec.describe AvatarUploader do
     end
   end
 
+  it 'converts wide-gamut JPEG pixels to sRGB before stripping the profile' do
+    path = Rails.root.join('spec/fixtures/files/wide_gamut_adobe_rgb.jpg')
+    skip 'wide_gamut_adobe_rgb.jpg fixture is required' unless path.exist?
+
+    source = Vips::Image.new_from_file(path.to_s)
+    raw_centre = source.getpoint(source.width / 2, source.height / 2)
+
+    resized = ImageProcessing::Vips.source(path).resize_to_fill(250, 250).call
+    reference = AvatarVipsProcessing.convert_to_srgb(Vips::Image.new_from_file(resized))
+    reference_centre = reference.getpoint(reference.width / 2, reference.height / 2)
+
+    uploader.store!(File.open(path))
+    stored = Vips::Image.new_from_file(uploader.large_avatar.file.path)
+    stored_centre = stored.getpoint(stored.width / 2, stored.height / 2)
+
+    expect(stored.get_typeof('icc-profile-data')).to eq(0)
+    expect(stored_centre.map(&:round)).not_to eq(raw_centre.map(&:round))
+    stored_centre.zip(reference_centre).each do |actual, expected|
+      expect((actual - expected).abs).to be <= 2.0
+    end
+  end
+
   it 'strips PNG text metadata from versions' do
     png_with_text = Rails.root.join('spec/fixtures/files/png_with_text_comment.png')
     expect(Vips::Image.new_from_file(png_with_text.to_s).get_fields.grep(/\Apng-/)).not_to be_empty

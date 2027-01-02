@@ -23,4 +23,16 @@ module AvatarVipsProcessing
   rescue Vips::Error, StandardError
     false
   end
+
+  def convert_to_srgb(image)
+    if image.get_typeof('icc-profile-data') != 0
+      image.icc_transform('srgb', embedded: true, intent: :relative)
+    elsif image.interpretation != :srgb
+      image.colourspace(:srgb)
+    else
+      image
+    end
+  rescue Vips::Error
+    image.colourspace(:srgb)
+  end
 end

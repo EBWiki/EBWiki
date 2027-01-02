@@ -44,6 +44,20 @@ RSpec.describe AvatarVipsProcessing do
     end
   end
 
+  describe '.convert_to_srgb' do
+    it 'changes pixel values when an Adobe RGB profile is embedded' do
+      path = Rails.root.join('spec/fixtures/files/wide_gamut_adobe_rgb.jpg')
+      skip 'wide_gamut_adobe_rgb.jpg fixture is required' unless path.exist?
+
+      image = Vips::Image.new_from_file(path.to_s)
+      raw_centre = image.getpoint(image.width / 2, image.height / 2)
+      converted = described_class.convert_to_srgb(image)
+      converted_centre = converted.getpoint(converted.width / 2, converted.height / 2)
+
+      expect(converted_centre.map(&:round)).not_to eq(raw_centre.map(&:round))
+    end
+  end
+
   describe '.strip_png_text_fields' do
     it 'removes png-* metadata fields' do
       path = Rails.root.join('spec/fixtures/files/png_with_text_comment.png')
