@@ -51,4 +51,24 @@ RSpec.describe 'Signed-in mobile navigation', type: :system do
       expect(page).to have_css('a[data-method="delete"]', text: 'Log Out')
     end
   end
+
+  it 'lets a touch screen reader follow a link in the account menu' do
+    user = create(:user, last_sign_in_at: Time.zone.local(2026, 12, 1, 9, 0))
+    login_as(user, scope: :user)
+    page.driver.browser.execute_cdp('Emulation.setTouchEmulationEnabled', enabled: true)
+    page.current_window.resize_to(390, 844)
+    visit root_path
+
+    within('.ebwiki-site-header') do
+      click_button 'Menu'
+      find('a.dropdown-toggle', text: user.email).click
+      # Bootstrap adds this only on touch screens. A link underneath it cannot be tapped.
+      expect(page).to have_css('.dropdown-backdrop', visible: :all)
+      click_link 'Profile'
+    end
+
+    expect(page).to have_current_path(user_path(user))
+  ensure
+    page.driver.browser.execute_cdp('Emulation.setTouchEmulationEnabled', enabled: false)
+  end
 end

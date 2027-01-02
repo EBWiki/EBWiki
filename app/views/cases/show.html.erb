@@ -4,115 +4,135 @@
 <% content_for :meta_keywords, "#{@this_case.subjects.first&.name} police violence people color" %>
 
 <!-- Page Content -->
-<div class="container">
+<div class="container ebwiki-case">
 
-<!-- Portfolio Item Heading -->
-  <div class="row">
-  </div>
-  <!-- /.row -->
-
-  <!-- Portfolio Item Row -->
-  <div class="row">
-    <div class="col-md-3">
-      <% if (portrait = case_portrait_url(@this_case)) %>
-        <%= image_tag(portrait, :class => "img-responsive articleImage") %>
-        <% if (credit = case_portrait_attribution(@this_case)) %>
-          <%= render 'portrait_credit', credit: credit %>
-        <% end %>
-      <% else %>
-        <%= image_tag('default-user-icon.png', :size => "250x250", :class => "img-responsive articleImage") %>
-      <% end %>
-
-      <div class="">
-        <%= social_share_button_tag("Take a look at what I just found on EBWiki:") %>
-      </div>
-      <div class="row case-btns">
-        <%= render 'button_group' %>
-        <% if user_signed_in? %>
-          <p><%= link_to 'Find a photo', case_friendly_photo_path(@this_case), class: 'btn btn-default' %></p>
-        <% end %>
-      </div>
-      <%= render "comments/add_comment_form" %>
-      <div class="commentList" >
-        <%= render "comments/comments" %>
-      </div>
-    </div>
-
-    <div class="col-md-9">
+  <header class="ebwiki-case__header">
+    <div class="ebwiki-case__heading">
       <h1 class="ebwiki-case-name case-title">
         <%= @subjects.first&.name %><%= @subjects.first&.age ? ", #{@subjects.first.age}" : "" %>
-        <p class="ebwiki-case-meta">
-          <%= @this_case.city %>, <%= @this_case.state.name %>
-          <br />
-          <%= @this_case.date.to_formatted_s(:long) %>
-        </p>
       </h1>
-      <%= render "maps/case_location", this_case: @this_case %>
-      <% if @this_case.agencies.present? %>
-        <p class="h5">Agencies:
-          <% @this_case.agencies.each_with_index do |agency, index| %>
-            <%= link_to agency.name, agency_path(agency) %>
-            <% unless index == @this_case.agencies.size - 1 %>
-              <%= "|" %>
-            <% end %>
-          <% end %>
-        </p>
-      <% end %>
-      <% if @this_case.cause_of_death %>
-        <p class="h5">
-          <b>Cause of death: <%= t("case.cause_of_death.#{@this_case.cause_of_death}") %></b>
-        </p>
-      <% else %>
-        <p class="h5">
-          <b>Cause of death: Not Yet Known</b>
-        </p>
-      <% end%>
-      <br />
-      <p>
-        <% if current_user %>
-          <% if current_user.following?(@this_case) %>
-          <% else %>
-            <%= link_to 'Follow This Case', follows_case_path(@this_case), method: :post, class: "btn-lg btn-primary text-center", data: { controller: 'popover', toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
-          <% end %>
-        <% else %>
-          <%= link_to 'Follow This Case', follows_case_path(@this_case), method: :post, class: "btn-lg btn-primary text-center", data: { controller: 'popover', toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', title: 'Login to Follow this case!', content: 'Click here to receive an email whenever this case is updated.' } %>
+      <p class="ebwiki-case-meta"><%= case_died_subtitle(@this_case) %></p>
+      <div class="ebwiki-case__actions">
+        <% if !current_user || !current_user.following?(@this_case) %>
+          <% popover = { controller: 'popover', toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
+          <% popover[:title] = 'Login to Follow this case!' unless current_user %>
+          <%= button_to 'Follow this case', follows_case_path(@this_case), class: 'btn btn-main-action', data: popover %>
+        <% end %>
+        <% if @this_case.followers.present? %>
+          <%= link_to "#{@this_case.followers.size} #{'person'.pluralize(@this_case.followers.size)} tracking",
+                      cases_followers_path(@this_case),
+                      class: 'ebwiki-case__action' %>
+        <% end %>
+      </div>
+      <div class="ebwiki-case__share" data-controller="copy-link" data-copy-link-url-value="<%= case_url(@this_case) %>">
+        <span>Share</span>
+        <%= social_share_button_tag("Take a look at what I just found on EBWiki:") %>
+        <button type="button" class="ebwiki-case__copy-link" data-action="copy-link#copy">
+          <span data-copy-link-target="label">Copy link</span>
+        </button>
+        <span class="visually-hidden" aria-live="polite" data-copy-link-target="status"></span>
+      </div>
+      <p class="ebwiki-case__editors">
+        <span class="ebwiki-case__editors-label">For editors</span>
+        <%= render 'button_group' %>
+        <% if user_signed_in? %>
+          <%= link_to 'Find a photo', case_friendly_photo_path(@this_case), class: 'ebwiki-case__action' %>
         <% end %>
       </p>
-      <hr />
-      <p class="timeAgo">Last updated: <%= time_ago_in_words(@this_case.updated_at) %> ago</p>
-        <% if @this_case.followers.present? %>
-          <p>
-            <%= link_to 'People tracking this case', cases_followers_path(@this_case) %>: <span class="timeAgo"><%= @this_case.followers.size %></span>
-              <% unless @this_case.followers.include?(current_user) %>
-                -- Click here to <%= link_to 'Track this', follows_case_path(@this_case), :method => :post %>.
-              <% end %>
-          </p>
-        <% end %>
-        <%= render 'main_content' %>
-      <div class="row">
-        <div class="col-md-12">
-          <% embed_html = VideoEmbed.iframe(@this_case.video_url) %>
-          <% if embed_html.present? %>
-            <div class="embed-container">
-                <%= embed_html %>
-            </div>
-          <% end %>
-        </div>
-      </div>
-      <div class="row">
-        <div class="col-md-12" >
-          <% if @this_case.links.size > 0 %>
-            <h4 class="article_subheader">Additional Resources:</h4>
-            <ul class="background-links" id="link-list" data-controller="show-more" data-show-more-threshold-value="10" data-action="click->show-more#handleToggle">
-              <%= render partial: 'case_link', collection: @this_case.links, as: :link %>
-            </ul>
-          <% end %>
-        </div>
-      </div>
     </div>
+
+    <div class="ebwiki-case__portrait">
+      <% subject_name = @subjects.first&.name %>
+      <% if (portrait = case_portrait_url(@this_case)) %>
+        <figure class="ebwiki-case__portrait-stack">
+          <%= render partial: 'no_photo_figure', locals: { subject_name: subject_name } %>
+          <%= image_tag(portrait, alt: '', class: 'ebwiki-case__portrait-photo img-responsive articleImage') %>
+        </figure>
+        <% if (credit = case_portrait_attribution(@this_case)) %>
+          <div class="ebwiki-case__portrait-credit">
+            <%= render 'portrait_credit', credit: credit %>
+          </div>
+        <% end %>
+      <% else %>
+        <%= render partial: 'no_photo_figure', locals: { subject_name: subject_name } %>
+      <% end %>
+    </div>
+  </header>
+
+  <section class="ebwiki-case__facts-block" aria-labelledby="case-key-facts-heading">
+    <div class="ebwiki-case__facts-card">
+      <div class="ebwiki-case__facts-banner">
+        <h2 id="case-key-facts-heading" class="ebwiki-case__facts-heading">Key facts</h2>
+        <p class="ebwiki-case__facts-updated">
+          Last updated
+          <time datetime="<%= @this_case.updated_at.iso8601 %>"><%= visitor_dates.long(@this_case.updated_at.to_date) %></time>
+        </p>
+      </div>
+      <dl class="ebwiki-case__facts">
+        <div>
+          <dt>Date</dt>
+          <dd>
+            <% if @this_case.date.present? %>
+              <time datetime="<%= @this_case.date.iso8601 %>"><%= visitor_dates.long(@this_case.date) %></time>
+            <% else %>
+              Not yet known
+            <% end %>
+          </dd>
+        </div>
+        <div>
+          <dt>Location</dt>
+          <dd><%= @this_case.city %>, <%= @this_case.state.name %></dd>
+        </div>
+        <div>
+          <dt>Agencies</dt>
+          <% if @this_case.agencies.present? %>
+            <% @this_case.agencies.each do |agency| %>
+              <dd><%= link_to agency.name, agency_path(agency), class: 'ebwiki-case__agency' %></dd>
+            <% end %>
+          <% else %>
+            <dd>Not yet recorded</dd>
+          <% end %>
+        </div>
+        <div>
+          <dt>Cause of death</dt>
+          <dd><%= @this_case.cause_of_death ? t("case.cause_of_death.#{@this_case.cause_of_death}") : 'Not yet known' %></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <% pin = case_location_pin(@this_case) %>
+  <div class="ebwiki-case__body<%= ' ebwiki-case__body--mapped' if pin %>">
+    <div class="ebwiki-case__story">
+      <%= render 'main_content' %>
+
+      <% embed_html = VideoEmbed.iframe(@this_case.video_url) %>
+      <% if embed_html.present? %>
+        <div class="embed-container">
+          <%= embed_html %>
+        </div>
+      <% end %>
+
+      <% if @this_case.links.size > 0 %>
+        <h2 class="article_subheader">Additional Resources:</h2>
+        <ul class="background-links" id="link-list" data-controller="show-more" data-show-more-threshold-value="10" data-action="click->show-more#handleToggle">
+          <%= render partial: 'case_link', collection: @this_case.links, as: :link %>
+        </ul>
+      <% end %>
+    </div>
+
+    <% if pin %>
+      <div class="ebwiki-case__aside">
+        <%= render "maps/case_location", this_case: @this_case %>
+      </div>
+    <% end %>
   </div>
+
+  <section class="ebwiki-case__comments" aria-labelledby="case-comments-heading">
+    <h2 id="case-comments-heading" class="article_subheader">Comments</h2>
+    <%= render "comments/add_comment_form" %>
+    <div class="commentList">
+      <%= render "comments/comments" %>
+    </div>
+  </section>
 </div>
-
-
-<!-- /.row -->
-

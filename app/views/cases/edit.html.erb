@@ -3,6 +3,8 @@
 <% content_for :meta_description, "#{@this_case.blurb}" %>
 <% content_for :meta_keywords, "#{@this_case.subjects.first&.name} police violence people color" %>
 
-<h1>Editing Case <%= @this_case.title %></h1>
+<div class="ebwiki-editor">
+  <h1>Editing Case <%= @this_case.title %></h1>
 
-<%= render 'form' %>
+  <%= render 'form' %>
+</div>

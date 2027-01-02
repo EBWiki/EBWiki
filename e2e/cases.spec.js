@@ -34,7 +34,7 @@ test.describe('view case', () => {
     await page.goto('/cases/sven-svensson')
     await expect(page).toHaveTitle(/Sven Svensson/)
     await expect(page.getByText(/Cause of death/)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Follow this case' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'History' })).toBeVisible()
   })
 
@@ -69,6 +69,48 @@ test.describe('create case', () => {
     await page.getByRole('button', { name: 'Create Case' }).click()
     await expect(page.getByRole('heading', { name: 'New Case' })).toBeVisible()
     await expect(page.locator('#error_explanation')).toContainText(/must be in the past/i)
+  })
+})
+
+// The typed date, the date picker and the saved case page use the same order.
+for (const { locale, typed, written, picked } of [
+  { locale: 'en-US', typed: '04/03/1990', written: 'April 3, 1990', picked: '04/05/1990' },
+  { locale: 'en-GB', typed: '03/04/1990', written: '3 April 1990', picked: '05/04/1990' }
+]) {
+  test.describe(`case dates for ${locale}`, () => {
+    test.use({ locale })
+
+    test('happy path: April 3 is saved and read back', async ({ page }) => {
+      await login(page)
+      await page.goto('/cases/new')
+      const title = await fillNewCase(page, { title: `E2E Date ${locale} ${Date.now()}`, date: typed })
+      await page.getByRole('button', { name: 'Create Case' }).click()
+      await expectFlash(page, 'Case was created!')
+      await expect(page).toHaveTitle(new RegExp(title))
+      await expect(page.getByText(written).first()).toBeVisible()
+      await page.getByRole('button', { name: 'Edit', exact: true }).click()
+      await expect(page.locator('#case_date')).toHaveValue(typed)
+
+      // A day chosen from the calendar, April 5, is written in the same order.
+      await page.getByRole('button', { name: 'Choose a date' }).click()
+      await page.locator('.bootstrap-datetimepicker-widget td.day:not(.old):not(.new)')
+        .getByText('5', { exact: true }).click()
+      await expect(page.locator('#case_date')).toHaveValue(picked)
+    })
+  })
+}
+
+test.describe('case dates for a year-first visitor', () => {
+  test.use({ locale: 'en-CA' })
+
+  test('error: a year-last date stays as typed and is refused', async ({ page }) => {
+    await login(page)
+    await page.goto('/cases/new')
+    await fillNewCase(page, { title: `E2E Year Last ${Date.now()}`, date: '04/03/1990' })
+    await expect(page.locator('#case_date')).toHaveValue('04/03/1990')
+    await page.getByRole('button', { name: 'Create Case' }).click()
+    await expect(page.getByText('Please enter a real date as YYYY-MM-DD.').first()).toBeVisible()
+    await expect(page.locator('#case_date')).toHaveValue('04/03/1990')
   })
 })
 
@@ -142,7 +184,7 @@ test.describe('case followers', () => {
       page.once('dialog', (dialog) => dialog.accept())
       await page.getByRole('button', { name: 'Unfollow' }).click()
     }
-    await page.getByRole('button', { name: 'Follow', exact: true }).click()
+    await page.getByRole('button', { name: 'Follow this case' }).click()
     await expect(page.getByRole('button', { name: 'Unfollow' })).toBeVisible()
 
     await page.goto('/cases/janez-novak/followers')
@@ -158,7 +200,7 @@ test.describe('case followers', () => {
     await page.goto('/cases/janez-novak')
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Unfollow' }).click()
-    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Follow this case' })).toBeVisible()
   })
 
   test('error: unknown case has no followers page', async ({ page }) => {
@@ -174,16 +216,16 @@ test.describe('follow case', () => {
       page.once('dialog', (dialog) => dialog.accept())
       await page.getByRole('button', { name: 'Unfollow' }).click()
     }
-    await page.getByRole('button', { name: 'Follow', exact: true }).click()
+    await page.getByRole('button', { name: 'Follow this case' }).click()
     await expect(page.getByRole('button', { name: 'Unfollow' })).toBeVisible()
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Unfollow' }).click()
-    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Follow this case' })).toBeVisible()
   })
 
   test('error: guest follow is sent to sign in', async ({ page }) => {
     await page.goto('/cases/sven-svensson')
-    await page.getByRole('button', { name: 'Follow', exact: true }).click()
+    await page.getByRole('button', { name: 'Follow this case' }).click()
     await expect(page).toHaveURL(/\/users\/sign_in/)
   })
 

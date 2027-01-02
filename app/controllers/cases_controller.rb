@@ -9,7 +9,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
     page_size = 12
     @total_cases = Case.count
     @recently_updated_cases = Case.sorted_by_update 10
-    @cases = Case.order(date: :desc).includes(:state).page(params[:page]).per(page_size)
+    @cases = Case.order(date: :desc).includes(:state, :subjects).page(params[:page]).per(page_size)
   end
 
   # rubocop:disable Metrics/AbcSize
@@ -80,14 +80,15 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
       CaseMailer.send_deletion_email(users: @this_case.followers,
                                      this_case: @this_case).deliver_now
     rescue ActiveRecord::RecordNotFound
-      flash[:notice] = I18n.t('cases_controller.case_not_found_message')
+      flash[:alert] = I18n.t('cases_controller.case_not_found_message')
     end
     redirect_to root_path
   end
 
   def history
     @this_case = Case.friendly.find(params[:case_slug])
-    @case_history = @this_case.versions.order(created_at: :desc)
+    # reorder: the association already sorts oldest first, which would win over order.
+    @case_history = @this_case.versions.reorder(created_at: :desc, id: :desc)
   rescue ActiveRecord::RecordNotFound # rubocop:todo Lint/SuppressedException
   end
 
@@ -97,8 +98,76 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
 
   private
 
+  # Reads the typed date in the order the form showed it.
+  def read_typed_date
+    typed = params[:case][:date]
+    return unless typed.is_a?(String)
+
+    stripped = typed.strip
+    params[:case][:date] = assign_parsed_date(stripped)
+    keep_refused_date(stripped) if stripped.present? && !a_date?(params[:case][:date])
+  end
+
+  def assign_parsed_date(stripped)
+    return stripped if VisitorDates::ISO_DATE.match?(stripped)
+    return parsed_update_date(stripped) if action_name == 'update'
+
+    date_reader.parse(stripped)
+  end
+
+  def parsed_update_date(stripped)
+    if params[:date_order].blank?
+      legacy_update_date(stripped) || VisitorDates.new('dmy').parse(stripped)
+    else
+      date_reader.parse(stripped)
+    end
+  end
+
+  # Text that only looks like a date, such as April 31, would be saved as nothing.
+  def a_date?(value)
+    Case.type_for_attribute('date').cast(value).present?
+  end
+
+  # A refused date goes back into the field as typed, so it can be corrected. The
+  # form keeps the order it was typed in, so saving again cannot change its meaning.
+  def keep_refused_date(typed)
+    @refused_date = typed
+    @visitor_dates = date_reader
+  end
+
+  # Tells the case which shape to ask for when a typed date was refused.
+  def refused_date_hint
+    return {} unless @refused_date
+
+    { missing_date_message: "Please enter a real date as #{date_reader.picker_pattern}." }
+  end
+
+  # Uses the order the form was shown in, or the visitor's own.
+  def date_reader
+    helpers.visitor_dates.typed_in(params[:date_order])
+  end
+
+  # Forms opened before the release have no date_order; numeric dates on them are day-first.
+  # Keep the stored date only when the submitted text exactly matches a long date the old form
+  # could have shown, not when digits merely match the stored day in another order.
+  def legacy_update_date(typed)
+    return nil if typed.blank? || @this_case.blank?
+
+    existing = @this_case.date
+    return existing if legacy_long_date_unchanged?(typed, existing)
+
+    nil
+  end
+
+  def legacy_long_date_unchanged?(typed, existing)
+    shown = VisitorDates::WORDS.keys.map { |order| VisitorDates.new(order).long(existing) }
+    shown << existing.strftime('%B %-d, %Y')
+    shown.uniq.include?(typed)
+  end
+
   def case_params # rubocop:todo Metrics/MethodLength
     params[:case][:date] ||= []
+    read_typed_date
     params.expect(
       case: [:title,
              :age,
@@ -124,7 +193,7 @@ class CasesController < ApplicationController # rubocop:todo Metrics/ClassLength
                subjects_attributes: %i[name age gender_id ethnicity_id unarmed homeless veteran
                                        mentally_ill id _destroy],
                agency_ids: [] }]
-    )
+    ).merge(refused_date_hint)
   end
 
   # from the tutorial (https://gorails.com/episodes/comments-with-polymorphic-associations)

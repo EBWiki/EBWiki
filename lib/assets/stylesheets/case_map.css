@@ -21,7 +21,7 @@
   width: 100%;
   height: 320px;
   margin: 15px 0;
-  border: 1px solid #ddd;
+  border: 1px solid var(--color-rule);
 }
 
 .case-map-popup a {
@@ -29,5 +29,39 @@
 }
 
 .case-map-popup-city {
-  color: #555;
+  color: var(--color-text-muted);
+}
+
+/* Leaflet brings its own font, blue links and small zoom buttons. */
+.leaflet-container {
+  font-family: var(--atlas-font);
+}
+
+.leaflet-container a {
+  color: var(--color-text);
+}
+
+/* The map credit is ink like the text around it, so the underline marks the link. */
+.leaflet-container .leaflet-control-attribution a {
+  text-decoration: underline;
+}
+
+.leaflet-container .leaflet-bar a {
+  width: var(--atlas-tap);
+  height: var(--atlas-tap);
+  line-height: var(--atlas-tap);
+  font-family: var(--atlas-font);
+}
+
+/* Grouped pins are ink on a soft ring. Color is kept for outcomes. */
+.leaflet-container .marker-cluster-small,
+.leaflet-container .marker-cluster-medium,
+.leaflet-container .marker-cluster-large {
+  background-color: rgba(31, 38, 48, 0.18);
+}
+
+.leaflet-container .marker-cluster div {
+  background-color: var(--color-text);
+  color: var(--color-bg);
+  font-family: var(--atlas-font);
 }

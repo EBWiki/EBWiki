@@ -1,8 +1,28 @@
-$(document).on('ready page:change', function() {
-  $('.datetimepicker').datetimepicker({
-    // put here your custom picker options, that should be applied for all pickers
-
+// The calendar's arrows are icons only; name them each time the calendar is drawn.
+$(document).on('dp.show', '.datetimepicker', function () {
+  var widget = $('.bootstrap-datetimepicker-widget');
+  widget.find('th.prev').attr({ role: 'button', 'aria-label': 'Previous', tabindex: 0 });
+  widget.find('th.next').attr({ role: 'button', 'aria-label': 'Next', tabindex: 0 });
+  widget.find('th.prev, th.next').on('keydown', function (event) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      $(this).click();
+    }
   });
+});
+
+// New case forms submit the date as YYYY-MM-DD so it is unambiguous.
+$(document).on('submit', 'form#new_case', function () {
+  var group = $(this).find('.datetimepicker').first();
+  var picker = group.data('DateTimePicker');
+  if (!picker || !picker.date()) return;
+  group.find('input').val(picker.date().format('YYYY-MM-DD'));
+});
+
+$(document).on('ready page:change', function() {
+  // A typed date the calendar cannot read stays as typed, so the server decides what it means.
+  // Without these the calendar rewrites 04/03/2026 on a year-first form into another date.
+  $('.datetimepicker').datetimepicker({ useStrict: true, keepInvalid: true });
 
   $('.datetimerange').each(function(){
     var $this = $(this)

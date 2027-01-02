@@ -187,6 +187,15 @@ RSpec.describe 'Cases', type: :request do
       it 'will return a list of followers' do
         expect(response.body).to include('followers')
       end
+
+      it 'shows their pictures without printing their names' do
+        list = Nokogiri::HTML(response.body).at_css('.ebwiki-followers__list')
+
+        expect(list.css('a[aria-label^="Profile of follower"]').size).to eq(users.size)
+        # A plain figure sits behind each picture, so a missing one is not a blank space.
+        expect(list.css('a .ebwiki-followers__avatar img[src*="gravatar.com/avatar/"]').size).to eq(users.size)
+        expect(list.text.strip).to be_empty
+      end
     end
   end
 
@@ -203,6 +212,46 @@ RSpec.describe 'Cases', type: :request do
       it 'will return the history of the case' do
         expect(response.body).to include('history')
       end
+    end
+
+    it 'lists the newest change first and marks the oldest as the addition', :versioning do
+      first_summary = _case.summary
+      # The summary alone is not versioned, so change a tracked field with it.
+      _case.update!(blurb: 'A later made-up blurb', summary: 'A later made-up edit')
+      get "/cases/#{_case.slug}/history"
+
+      expect(response.body.scan(/(Added|Edited) by:/).flatten).to eq(%w[Edited Added])
+      expect(response.body.index('A later made-up edit'))
+        .to be < response.body.index(ERB::Util.html_escape(first_summary))
+      expect(response.body).to include('Unknown user')
+    end
+
+    it 'names who added and who edited on their own rows', :versioning do
+      adder = create(:user, name: 'Sample Adder')
+      editor = create(:user, name: 'Sample Editor')
+      _case.versions.reload.first.update_columns(whodunnit: adder.id.to_s)
+      _case.update!(blurb: 'A later made-up blurb', summary: 'A later made-up edit')
+      _case.versions.reload.last.update_columns(whodunnit: editor.id.to_s)
+      get "/cases/#{_case.slug}/history"
+
+      rows = Nokogiri::HTML(response.body).css('.ebwiki-history li')
+      expect(rows.map { |row| row.css('p')[1].text.squish })
+        .to eq(['Edited by: Sample Editor', 'Added by: Sample Adder'])
+    end
+
+    it 'does not call an edit the addition when the addition has no row' do
+      _case.versions.create!(event: 'update', whodunnit: 'Guest')
+      get "/cases/#{_case.slug}/history"
+
+      expect(response.body.scan(/(Added|Edited) by:/).flatten).to eq(%w[Edited])
+    end
+
+    it 'offers a visitor one way to follow the case' do
+      get "/cases/#{_case.slug}"
+
+      follow_links = Nokogiri::HTML(response.body)
+                             .css("[href$='/follows'], form[action$='/follows']")
+      expect(follow_links.map { |node| node.text.strip }).to eq(['Follow this case'])
     end
   end
 end

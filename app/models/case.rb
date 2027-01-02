@@ -40,6 +40,9 @@ class Case < ApplicationRecord
   acts_as_followable
   include ExpiresCaseMapPins
 
+  # Replaces the request for a date when one was typed but refused.
+  attr_writer :missing_date_message
+
   # Friendly ID
   extend FriendlyId
 
@@ -114,9 +117,13 @@ class Case < ApplicationRecord
   end
 
   def case_date_validator
-    errors.add(:date, 'must be present') && return if date.blank?
+    errors.add(:date, missing_date_message) && return if date.blank?
 
     errors.add(:date, 'must be in the past') if date > Date.current
+  end
+
+  def missing_date_message
+    @missing_date_message || 'Please enter the date of death.'
   end
 
   def strip_html_from_blurb

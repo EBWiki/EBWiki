@@ -9,7 +9,9 @@ import { Controller } from "@hotwired/stimulus"
 // ran before `$` existed.
 export default class extends Controller {
   connect() {
-    window.jQuery(this.element).popover()
+    // Help marks are images, so they also open on keyboard focus.
+    const options = this.element.tagName === "IMG" ? { trigger: "hover focus" } : {}
+    window.jQuery(this.element).popover(options)
   }
 
   disconnect() {

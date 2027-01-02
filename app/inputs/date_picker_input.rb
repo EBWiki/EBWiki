@@ -20,8 +20,10 @@ class DatePickerInput < SimpleForm::Inputs::StringInput
 
   def input_button
     template.content_tag :span, class: 'input-group-btn' do
-      template.content_tag :button, class: 'btn btn-default datepickerbutton', type: 'button' do
-        template.content_tag :span, '', class: 'glyphicon glyphicon-calendar'
+      template.content_tag :button, class: 'btn btn-default datepickerbutton', type: 'button',
+                                    aria: { label: 'Choose a date' } do
+        template.content_tag :span, '', class: 'glyphicon glyphicon-calendar',
+                                        aria: { hidden: true }
       end
     end
   end
@@ -35,19 +37,23 @@ class DatePickerInput < SimpleForm::Inputs::StringInput
   def set_value_html_option
     return if value.blank?
 
-    input_html_options[:value] ||= I18n.l(value, format: display_pattern)
+    input_html_options[:value] ||= display_value
+  end
+
+  def display_value
+    dates.date(value)
   end
 
   def value
     object.send(attribute_name) if object.respond_to? attribute_name
   end
 
-  def display_pattern
-    I18n.t('datepicker.dformat', default: '%d/%m/%Y')
+  def dates
+    template.visitor_dates
   end
 
   def picker_pattern
-    I18n.t('datepicker.pformat', default: 'DD/MM/YYYY')
+    dates.picker_pattern
   end
 
   def date_view_header_format

@@ -1,0 +1,85 @@
+// Atlas values for Bootstrap (GKT-1979). Sass variables cannot read CSS custom properties,
+// so these repeat the hex values in brand/tokens.scss. Import before "bootstrap".
+$atlas-ink: #141D2B;
+$atlas-ink-2: #4A586B;
+$atlas-ink-muted: #59677A;
+$atlas-bg: #F7F9FC;
+$atlas-paper: #FFFFFF;
+$atlas-mist: #EEF3F9;
+$atlas-line: #D6DFEA;
+$atlas-control-border: #6E8199;
+$atlas-blue: #234B82;
+$atlas-blue-hover: #1A3A66;
+$atlas-link: #2B5694;
+
+$brand-primary: $atlas-blue;
+$brand-success: $atlas-ink;
+$brand-info: $atlas-link;
+$brand-warning: $atlas-ink;
+$brand-danger: #9B1C1C;
+
+$gray-light: $atlas-ink-muted;
+$text-muted: $atlas-ink-muted;
+$body-bg: $atlas-bg;
+$text-color: $atlas-ink;
+$link-color: $atlas-link;
+$link-hover-color: $atlas-blue-hover;
+
+$font-family-sans-serif: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+$font-size-base: 16px;
+$line-height-base: 1.5;
+$headings-font-weight: 300;
+$headings-color: $atlas-ink;
+
+$border-radius-base: 6px;
+$border-radius-large: 6px;
+$border-radius-small: 6px;
+
+$input-bg: transparent;
+$input-color: $atlas-ink;
+$input-color-placeholder: $atlas-ink-muted;
+$input-border: $atlas-control-border;
+$input-border-focus: $atlas-blue;
+
+$panel-bg: $atlas-paper;
+$panel-inner-border: $atlas-line;
+$panel-default-border: $atlas-line;
+$panel-default-heading-bg: $atlas-mist;
+$panel-footer-bg: $atlas-mist;
+$well-bg: $atlas-mist;
+
+$state-success-text: $atlas-ink;
+$state-success-bg: $atlas-mist;
+$state-success-border: $atlas-line;
+$state-info-text: $atlas-ink;
+$state-info-bg: $atlas-mist;
+$state-info-border: $atlas-line;
+$state-warning-text: $atlas-ink;
+$state-warning-bg: $atlas-mist;
+$state-warning-border: $atlas-line;
+$state-danger-text: #9B1C1C;
+$state-danger-bg: #FDF2F2;
+$state-danger-border: $atlas-line;
+
+$dropdown-bg: $atlas-paper;
+$dropdown-link-color: $atlas-ink;
+$dropdown-link-hover-color: $atlas-link;
+$dropdown-link-hover-bg: $atlas-mist;
+$component-active-bg: $atlas-blue;
+
+$pagination-color: $atlas-link;
+$pagination-bg: $atlas-paper;
+$pagination-border: $atlas-line;
+$pagination-hover-color: $atlas-blue-hover;
+$pagination-hover-bg: $atlas-mist;
+$pagination-hover-border: $atlas-line;
+$pagination-active-bg: $atlas-blue;
+$pagination-active-border: $atlas-blue;
+$pagination-disabled-color: $atlas-ink-muted;
+
+$nav-link-hover-bg: $atlas-mist;
+$table-border-color: $atlas-line;
+$table-bg-hover: $atlas-mist;
+$hr-border: $atlas-line;
+$page-header-border-color: $atlas-line;
+$legend-border-color: $atlas-line;

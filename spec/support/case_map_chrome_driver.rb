@@ -28,9 +28,13 @@ class CaseMapChromeDriver < Capybara::Selenium::Driver
   WINDOW_SIZE = [1280, 800].freeze
   # Chrome's rules for what each host resolves to. The rules match IP addresses as well as names,
   # so the address the Capybara server listens on is excluded along with localhost.
+  # MAP_EVIDENCE_HOSTS, unset in CI, names further hosts (comma separated) that a screenshot run
+  # may reach, so a picture can show the real map tiles.
   # @see https://chromium.googlesource.com/chromium/src/+/main/net/dns/README.md
-  def self.local_only_host_rules(server_host: Capybara.server_host)
-    ['MAP * ~NOTFOUND', 'EXCLUDE localhost', "EXCLUDE #{server_host}"].uniq.join(', ')
+  def self.local_only_host_rules(server_host: Capybara.server_host,
+                                 also: ENV.fetch('MAP_EVIDENCE_HOSTS', '').split(','))
+    hosts = ['localhost', server_host, *also].uniq
+    ['MAP * ~NOTFOUND', *hosts.map { |host| "EXCLUDE #{host}" }].join(', ')
   end
 
   # Registers the driver with Capybara under {NAME}.
