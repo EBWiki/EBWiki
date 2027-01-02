@@ -63,8 +63,8 @@ RSpec.describe AvatarUploader do
     source = Vips::Image.new_from_file(path.to_s)
     raw_centre = source.getpoint(source.width / 2, source.height / 2)
 
-    resized = ImageProcessing::Vips.source(path).resize_to_fill(250, 250).call
-    reference = AvatarVipsProcessing.convert_to_srgb(Vips::Image.new_from_file(resized))
+    resized_path = ImageProcessing::Vips.source(path).resize_to_fill(250, 250).call
+    reference = AvatarVipsProcessing.convert_to_srgb(Vips::Image.new_from_file(resized_path.path))
     reference_centre = reference.getpoint(reference.width / 2, reference.height / 2)
 
     uploader.store!(File.open(path))
