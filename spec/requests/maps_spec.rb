@@ -40,6 +40,9 @@ RSpec.describe 'Maps', type: :request do
     end
 
     it 'points the map at the OpenStreetMap tile server with its credit' do
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with('CASE_MAP_TILE_URL').and_return(nil)
+
       get '/maps'
 
       expect(response.body).to include('data-tile-url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"')
@@ -108,6 +111,43 @@ RSpec.describe 'Maps', type: :request do
 
       expect(pin_titled('Removed case')).to be_nil
       expect(pin_titled('Moved case')).to be_present
+    end
+  end
+
+  describe 'tile provider setting' do
+    def tile_container(body)
+      Nokogiri::HTML(body).at_css('[data-case-map]')
+    end
+
+    def with_tile_env(url, attribution = nil)
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with('CASE_MAP_TILE_URL').and_return(url)
+      allow(ENV).to receive(:[]).with('CASE_MAP_TILE_ATTRIBUTION').and_return(attribution)
+    end
+
+    it "points /maps at another https provider's tiles and credit" do
+      with_tile_env('https://tiles.example.com/{z}/{x}/{y}.png', 'Example tiles')
+      create(:case, title: 'Mapped case')
+
+      get '/maps'
+
+      expect(response).to have_http_status(:ok)
+      expect(tile_container(response.body)['data-tile-url'])
+        .to eq('https://tiles.example.com/{z}/{x}/{y}.png')
+      expect(tile_container(response.body)['data-tile-attribution']).to eq('Example tiles')
+    end
+
+    it 'still shows /maps, with OpenStreetMap tiles, when the setting is refused' do
+      with_tile_env('http://tiles.example.com/{z}/{x}/{y}.png', 'Example tiles')
+      create(:case, title: 'Mapped case')
+
+      get '/maps'
+
+      expect(response).to have_http_status(:ok)
+      expect(tile_container(response.body)['data-tile-url'])
+        .to eq(Maps::TileLayerSettings::DEFAULT_URL)
+      expect(tile_container(response.body)['data-tile-attribution'])
+        .to eq(Maps::TileLayerSettings::DEFAULT_ATTRIBUTION)
     end
   end
 
