@@ -23,7 +23,7 @@ RSpec.describe 'CarrierWave portrait proof', type: :system do
     MadeUpPortraitStore.enable_upload_processing!
     example.run
   ensure
-    MadeUpPortraitStore.restore_processing!(saved)
+    MadeUpPortraitStore.restore_processing!(saved) if defined?(saved) && saved
     MadeUpPortraitStore.remove!(this_case) if this_case&.persisted?
   end
 
