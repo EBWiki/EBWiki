@@ -12,10 +12,12 @@ module EBWiki
 
   module FogAwsFileR2Acl
     def public=(new_public)
-      return super unless EBWiki::CarrierWaveStorage.s3_compatible?
-
-      @acl = nil
-      new_public
+      if EBWiki::CarrierWaveStorage.s3_compatible?
+        @acl = nil
+        new_public
+      else
+        super
+      end
     end
 
     def save(options = {})
@@ -30,10 +32,12 @@ module EBWiki
 
   module FogAwsDirectoryR2Acl
     def public=(new_public)
-      return super unless EBWiki::CarrierWaveStorage.s3_compatible?
-
-      @acl = nil
-      new_public
+      if EBWiki::CarrierWaveStorage.s3_compatible?
+        @acl = nil
+        new_public
+      else
+        super
+      end
     end
   end
 
