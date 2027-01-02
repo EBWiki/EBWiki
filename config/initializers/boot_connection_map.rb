@@ -14,7 +14,7 @@ Rails.application.config.after_initialize do
 
   Rails.logger.info(
     "[boot] connections db=#{db.adapter}@#{db.host || 'local'} redis=#{redis} " \
-    "s3=#{ENV['S3_BUCKET'].presence || 'unset'} smtp=#{smtp.presence || 'unset'} " \
+    "s3=#{EBWiki::CarrierWaveStorage.active_bucket_label} smtp=#{smtp.presence || 'unset'} " \
     "error_tracker=#{tracker} rev=#{rev || 'unknown'}"
   )
 rescue StandardError => e

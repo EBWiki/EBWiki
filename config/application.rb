@@ -18,7 +18,9 @@ module EBWiki
 
     # Use structure.sql instead of schema.rb for database schema
     config.active_record.schema_format = :sql
-    config.autoload_lib(ignore: %w[assets tasks])
+    # The Rails app module is EBWiki, so Zeitwerk does not autoload nested constants from
+    # lib/ebwiki; see config/initializers/00_ebwiki_lib.rb.
+    config.autoload_lib(ignore: %w[assets tasks ebwiki])
 
     # Optional HTTP Basic auth for any deployment, switched on by BASIC_AUTH_ENABLED.
     # It runs after the HTTPS redirect. See lib/env_basic_auth.rb.
