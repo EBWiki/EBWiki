@@ -61,9 +61,9 @@ resource "cloudflare_r2_bucket" "staging_case_uploads" {
 }
 
 locals {
-  staging_case_uploads_bucket_name                 = "ebwiki-staging-case-uploads"
-  staging_case_uploads_bucket_resource_key         = "com.cloudflare.edge.r2.bucket.${var.cloudflare_r2_account_id}_default_${local.staging_case_uploads_bucket_name}"
-  staging_case_uploads_s3_endpoint                 = "https://${var.cloudflare_r2_account_id}.r2.cloudflarestorage.com"
+  staging_case_uploads_bucket_name         = "ebwiki-staging-case-uploads"
+  staging_case_uploads_bucket_resource_key = "com.cloudflare.edge.r2.bucket.${var.cloudflare_r2_account_id}_default_${local.staging_case_uploads_bucket_name}"
+  staging_case_uploads_s3_endpoint         = "https://${var.cloudflare_r2_account_id}.r2.cloudflarestorage.com"
 }
 
 resource "cloudflare_api_token" "staging_case_uploads_runtime" {
