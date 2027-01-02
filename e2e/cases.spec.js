@@ -100,6 +100,95 @@ for (const { locale, typed, written, picked } of [
   })
 }
 
+// Types over whatever the date field holds, key by key, then leaves the field.
+async function retypeDate(page, text) {
+  const field = page.locator('#case_date')
+  await field.press('ControlOrMeta+a')
+  await field.pressSequentially(text)
+  await field.press('Tab')
+}
+
+// What is typed is what is saved. The calendar keeps its own date while the field is not in
+// its padded format, such as 4/5/1990, so that date must never replace the typed text.
+for (const { locale, first, corrected, savedCorrected, overCalendar, savedOverCalendar } of [
+  {
+    locale: 'en-US',
+    first: '03/04/1990',
+    corrected: '4/5/1990',
+    savedCorrected: '04/05/1990',
+    overCalendar: '3/4/1990',
+    savedOverCalendar: '03/04/1990'
+  },
+  {
+    locale: 'en-GB',
+    first: '04/03/1990',
+    corrected: '5/3/1990',
+    savedCorrected: '05/03/1990',
+    overCalendar: '4/3/1990',
+    savedOverCalendar: '04/03/1990'
+  }
+]) {
+  test.describe(`typed case dates for ${locale}`, () => {
+    test.use({ locale })
+
+    async function startNewCase(page, date) {
+      await login(page)
+      await page.goto('/cases/new')
+      await fillNewCase(page, { title: `E2E Typed Date ${locale} ${Date.now()}`, date })
+    }
+
+    async function startEdit(page) {
+      await startNewCase(page, first)
+      await page.getByRole('button', { name: 'Create Case' }).click()
+      await expectFlash(page, 'Case was created!')
+      await page.getByRole('button', { name: 'Edit', exact: true }).click()
+      await expect(page.locator('#case_date')).toHaveValue(first)
+      await page.getByLabel('Summary').fill('Fixed the date.')
+    }
+
+    // Saves the form, then reads the stored date back from the edit form.
+    async function expectSaved(page, button, flash, date) {
+      await page.getByRole('button', { name: button }).click()
+      await expectFlash(page, flash)
+      await page.getByRole('button', { name: 'Edit', exact: true }).click()
+      await expect(page.locator('#case_date')).toHaveValue(date)
+    }
+
+    test('new case: a corrected date is saved', async ({ page }) => {
+      await startNewCase(page, first)
+      await retypeDate(page, corrected)
+      await expectSaved(page, 'Create Case', 'Case was created!', savedCorrected)
+    })
+
+    test('new case: a date typed after opening the calendar is saved', async ({ page }) => {
+      await startNewCase(page)
+      const field = page.locator('#case_date')
+      await field.fill('')
+      await field.press('Tab')
+      // Opening the calendar on an empty field fills in today.
+      await page.getByRole('button', { name: 'Choose a date' }).click()
+      await expect(field).not.toHaveValue('')
+      await retypeDate(page, overCalendar)
+      await expectSaved(page, 'Create Case', 'Case was created!', savedOverCalendar)
+    })
+
+    test('edit form: a corrected date is saved', async ({ page }) => {
+      await startEdit(page)
+      await retypeDate(page, '06/07/1990')
+      await retypeDate(page, corrected)
+      await expectSaved(page, 'Update Case', 'Case was updated!', savedCorrected)
+    })
+
+    test('edit form: a date typed after opening the calendar is saved', async ({ page }) => {
+      await startEdit(page)
+      await page.getByRole('button', { name: 'Choose a date' }).click()
+      await expect(page.locator('.bootstrap-datetimepicker-widget')).toBeVisible()
+      await retypeDate(page, '6/7/1990')
+      await expectSaved(page, 'Update Case', 'Case was updated!', '06/07/1990')
+    })
+  })
+}
+
 test.describe('case dates for a year-first visitor', () => {
   test.use({ locale: 'en-CA' })
 
