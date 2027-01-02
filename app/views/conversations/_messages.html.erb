@@ -4,7 +4,7 @@
     <%# A subject that matches the page heading is not repeated. %>
     <% subject = message.subject unless message.subject == conversation.subject %>
     <h2 class="ebwiki-mail-thread__meta">
-      <%= [message.sender.name, subject, message.created_at.to_formatted_s(:stamp)].compact_blank.join(', ') %>
+      <%= [message.sender.name, subject, visitor_dates.stamp(message.created_at)].compact_blank.join(', ') %>
     </h2>
     <div class="ebwiki-mail-thread__body"><%= message.body %></div>
   </li>

@@ -57,7 +57,7 @@ async function fillNewCase(page, overrides = {}) {
   await page.locator('#case_title').fill(title)
   // Older than every seeded case, so cases left by earlier runs never push the
   // seeded ones off the first page of the home page, which lists newest first.
-  await page.locator('#case_date').fill(overrides.date || '15/06/1990')
+  await page.locator('#case_date').fill(overrides.date || '06/15/1990')
   await page.locator('#case_cause_of_death').selectOption(overrides.cause || 'shooting')
   await page.getByRole('link', { name: 'Add a Subject' }).click()
   await page.locator('.nested-fields input[name*="[name]"]').first().fill(overrides.subject || 'E2E Victim')

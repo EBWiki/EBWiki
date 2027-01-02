@@ -18,6 +18,7 @@ class ApplicationController < ActionController::Base
   before_action :set_paper_trail_whodunnit
 
   helper_method :mailbox, :conversation
+  after_action :vary_by_language
 
   def info_for_paper_trail
     # Save additional info
@@ -30,6 +31,12 @@ class ApplicationController < ActionController::Base
   end
 
   private
+
+  # Dates are written in the visitor's order, so say the page depends on it.
+  def vary_by_language
+    varies = [response.headers['Vary'], 'Accept-Language'].compact_blank
+    response.headers['Vary'] = varies.join(', ')
+  end
 
   def set_state_objects
     @state_objects = SortCollectionOrdinally.call(collection: State.all)
