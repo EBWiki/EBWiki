@@ -19,11 +19,11 @@ RSpec.describe 'CarrierWave portrait proof', type: :system do
       skip 'Set CARRIERWAVE_PROOF=1 to write docs/proof screenshots'
     end
 
-    saved_processing = CarrierWave::Uploader::Base.enable_processing
-    CarrierWave::Uploader::Base.enable_processing = true
+    saved = MadeUpPortraitStore.processing_state
+    MadeUpPortraitStore.enable_upload_processing!
     example.run
   ensure
-    CarrierWave::Uploader::Base.enable_processing = saved_processing
+    MadeUpPortraitStore.restore_processing!(saved)
     MadeUpPortraitStore.remove!(this_case) if this_case&.persisted?
   end
 
