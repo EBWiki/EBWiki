@@ -11,14 +11,6 @@ $(document).on('dp.show', '.datetimepicker', function () {
   });
 });
 
-// New case forms submit the date as YYYY-MM-DD so it is unambiguous.
-$(document).on('submit', 'form#new_case', function () {
-  var group = $(this).find('.datetimepicker').first();
-  var picker = group.data('DateTimePicker');
-  if (!picker || !picker.date()) return;
-  group.find('input').val(picker.date().format('YYYY-MM-DD'));
-});
-
 $(document).on('ready page:change', function() {
   // A typed date the calendar cannot read stays as typed, so the server decides what it means.
   // Without these the calendar rewrites 04/03/2026 on a year-first form into another date.
