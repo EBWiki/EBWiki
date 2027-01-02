@@ -5,6 +5,11 @@ require 'rails_helper'
 RSpec.describe CaseMapChromeDriver do
   let(:app) { ->(_env) { [200, {}, []] } }
 
+  before do
+    allow(ENV).to receive(:fetch).and_call_original
+    allow(ENV).to receive(:fetch).with('MAP_EVIDENCE_HOSTS', '').and_return('')
+  end
+
   def chrome_options(path)
     described_class.build(app, locator: instance_double(ChromeLocator, path:)).options[:options]
   end
@@ -30,12 +35,24 @@ RSpec.describe CaseMapChromeDriver do
       expect(chrome_options(nil).args)
         .to include("--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE #{Capybara.server_host}")
     end
+
+    it 'passes the map hosts named in MAP_EVIDENCE_HOSTS on to Chrome' do
+      allow(ENV).to receive(:fetch).with('MAP_EVIDENCE_HOSTS', '').and_return('a.example,b.example')
+
+      expect(chrome_options(nil).args.grep(/host-resolver-rules/).first)
+        .to end_with('EXCLUDE a.example, EXCLUDE b.example')
+    end
   end
 
   describe '.local_only_host_rules' do
     it 'excludes the address the Capybara server listens on' do
       expect(described_class.local_only_host_rules(server_host: '127.0.0.1'))
         .to eq('MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1')
+    end
+
+    it 'also excludes the map hosts a screenshot run asks for' do
+      expect(described_class.local_only_host_rules(server_host: 'localhost', also: ['tiles.example']))
+        .to eq('MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE tiles.example')
     end
 
     it 'lists localhost once when the server listens there' do

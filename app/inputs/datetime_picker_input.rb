@@ -4,13 +4,11 @@
 class DatetimePickerInput < DatePickerInput
   private
 
-  def display_pattern
-    "#{I18n.t('datepicker.dformat',
-              default: '%d/%m/%Y')} #{I18n.t('timepicker.dformat', default: '%R')}"
+  def display_value
+    "#{dates.date(value)} #{value.strftime('%H:%M')}"
   end
 
   def picker_pattern
-    "#{I18n.t('datepicker.pformat',
-              default: 'DD/MM/YYYY')} #{I18n.t('timepicker.pformat', default: 'HH:mm')}"
+    "#{dates.picker_pattern} HH:mm"
   end
 end

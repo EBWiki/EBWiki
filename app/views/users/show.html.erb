@@ -3,9 +3,11 @@
     <%= initials_tile(@user.name, avatar_url(@user, 200), css_class: 'ebwiki-profile__photo') %>
     <div>
       <h1><%= @user.name %></h1>
-      <p class="ebwiki-profile__seen">
-        Last seen at <%= l(@user.last_sign_in_at, format: "%-d.%m.%Y %H:%M:%S") %>
-      </p>
+      <% if @user.last_sign_in_at %>
+        <p class="ebwiki-profile__seen">
+          Last seen at <%= visitor_dates.timestamp(@user.last_sign_in_at) %>
+        </p>
+      <% end %>
       <% if policy(@user).edit? %>
         <p class="ebwiki-actions">
           <%= link_to 'Edit profile', edit_user_path(@user), class: 'btn btn-default' %>
