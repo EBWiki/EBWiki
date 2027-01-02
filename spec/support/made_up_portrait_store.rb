@@ -9,11 +9,7 @@ module MadeUpPortraitStore
   module_function
 
   def store!(record, filename:)
-    record.update_columns(avatar: filename) # rubocop:disable Rails/SkipsModelValidations
-    portrait_directory(record).tap do |directory|
-      FileUtils.mkdir_p(directory)
-      write_portrait_files(directory, filename, MadeUpPortrait.png)
-    end
+    store_via_upload!(record, filename: filename)
     record.reload
   end
 
