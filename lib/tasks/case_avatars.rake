@@ -1,20 +1,20 @@
 # frozen_string_literal: true
 
 namespace :case_avatars do
-  desc 'Copy case portraits from legacy blackopswiki into STORAGE_* / S3 (dry-run by default). ' \
-       'PASS fix_db=1 to persist malformed avatar filename fixes; PASS execute=1 to copy objects.'
+  desc 'Copy case portraits from legacy blackopswiki (dry-run by default). ' \
+       'execute=1 copies objects; fix_db=1 fixes malformed avatar filenames (without execute).'
   task backfill: :environment do
-    dry_run = !ActiveModel::Type::Boolean.new.cast(ENV.fetch('execute', nil))
-    fix_db = ActiveModel::Type::Boolean.new.cast(ENV.fetch('fix_db', nil))
+    execute = ENV.fetch('execute', '') == '1'
+    fix_db = ENV.fetch('fix_db', '') == '1'
 
-    target = dry_run ? nil : EBWiki::CaseAvatarBackfill.build_fog_target
-    if !dry_run && target.nil?
+    target = execute ? EBWiki::CaseAvatarBackfill.build_fog_target : nil
+    if execute && target.nil?
       abort('execute=1 requires STORAGE_* or AWS_* credentials and a bucket')
     end
 
-    regenerator = dry_run ? nil : EBWiki::CaseAvatarVersionRegenerator.new
+    regenerator = execute ? EBWiki::CaseAvatarVersionRegenerator.new : nil
     report = EBWiki::CaseAvatarBackfill.new(
-      dry_run: dry_run,
+      dry_run: !execute,
       fix_db: fix_db,
       target: target,
       regenerator: regenerator

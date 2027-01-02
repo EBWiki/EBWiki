@@ -27,6 +27,8 @@ data "cloudflare_api_token_permission_groups_list" "r2_bucket_item_write" {
   }
 }
 
+# Short-lived admin token for bucket creation only. If apply fails with an expired token,
+# mint a fresh admin token (same pattern as infra/bootstrap stage 2) and re-apply.
 resource "cloudflare_api_token" "r2_staging_case_uploads_admin" {
   provider   = cloudflare.token_maker
   name       = "ebwiki-staging-r2-case-uploads-admin"
@@ -84,6 +86,7 @@ resource "cloudflare_api_token" "staging_case_uploads_runtime" {
 }
 
 resource "doppler_secret" "staging_storage_bucket" {
+  count   = var.write_storage_doppler_secrets ? 1 : 0
   project = var.doppler_project
   config  = var.doppler_config
   name    = "STORAGE_BUCKET"
@@ -91,6 +94,7 @@ resource "doppler_secret" "staging_storage_bucket" {
 }
 
 resource "doppler_secret" "staging_storage_endpoint" {
+  count   = var.write_storage_doppler_secrets ? 1 : 0
   project = var.doppler_project
   config  = var.doppler_config
   name    = "STORAGE_ENDPOINT"
@@ -98,6 +102,7 @@ resource "doppler_secret" "staging_storage_endpoint" {
 }
 
 resource "doppler_secret" "staging_storage_access_key_id" {
+  count   = var.write_storage_doppler_secrets ? 1 : 0
   project = var.doppler_project
   config  = var.doppler_config
   name    = "STORAGE_ACCESS_KEY_ID"
@@ -105,6 +110,7 @@ resource "doppler_secret" "staging_storage_access_key_id" {
 }
 
 resource "doppler_secret" "staging_storage_secret_access_key" {
+  count   = var.write_storage_doppler_secrets ? 1 : 0
   project = var.doppler_project
   config  = var.doppler_config
   name    = "STORAGE_SECRET_ACCESS_KEY"

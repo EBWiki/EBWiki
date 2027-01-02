@@ -19,7 +19,9 @@ Staging is HTTP-basic-auth protected. Portrait objects should not rely on a shar
 
 ## Consequences
 
-- Operators create the bucket and scoped token via OpenTofu apply, store secrets in Doppler `ebwiki/stg`, remove duplicate legacy Railway `AWS_*` / placeholder `S3_BUCKET`, then run backfill dry-run, copy, and env switch.
+- **Safe OpenTofu order:** Apply `infra/staging` to create the R2 bucket and runtime token while `write_storage_doppler_secrets` remains `false` (default). Run `case_avatars:backfill` dry-run and `execute=1` copy against the new bucket using operator-supplied credentials. Only then re-apply with `write_storage_doppler_secrets = true` (or set Doppler `STORAGE_*` by hand) so Railway does not route traffic to an empty bucket before objects exist.
+- Operators export `CLOUDFLARE_TOKEN_MAKER` and `CLOUDFLARE_ACCOUNT_ID` from Doppler `ebwiki/infra` (see `scripts/lib/infra-export-tf-vars.sh`) before staging plan/apply.
+- Post-deploy `CASE_PORTRAIT_SAMPLE_URL` must be an **app** portrait URL on staging (basic-auth protected), not a direct R2 URL.
 - Malformed avatar filenames in the database (for example cases 4385 and 4386) are reported and only corrected when a dedicated flag is passed.
 - Boot logs should report the active storage bucket name (`STORAGE_BUCKET` or `S3_BUCKET`).
 

@@ -13,6 +13,12 @@ RSpec.describe EBWiki::CaseAvatarPath do
       expect(described_class.corrected_filename(raw)).to eq('face.jpg')
       expect(described_class.malformed?(raw)).to be(true)
     end
+
+    it 'terminates on repeatedly doubled path segments' do
+      raw = 'uploads/case/avatar/1/uploads/case/avatar/1/uploads/case/avatar/1/face.jpg'
+      expect { described_class.corrected_filename(raw) }.not_to raise_error
+      expect(described_class.corrected_filename(raw)).to eq('face.jpg')
+    end
   end
 
   describe '.object_key' do

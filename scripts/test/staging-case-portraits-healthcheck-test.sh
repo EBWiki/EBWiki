@@ -28,6 +28,7 @@ if [[ "$*" == *"max-keys=1"* ]]; then
   exit 0
 fi
 echo 000
+exit 22
 CURL
 chmod +x "$stub_bin/curl"
 export PATH="$stub_bin:$PATH"
@@ -39,6 +40,17 @@ if ! grep -q 'endpoint reachable' <<<"$output"; then
   fail "expected endpoint reachable message, got: $output"
 fi
 pass "healthcheck passes with stubbed endpoint"
+
+cat >"$stub_bin/curl" <<'CURL'
+#!/usr/bin/env bash
+exit 7
+CURL
+chmod +x "$stub_bin/curl"
+
+if "$SCRIPT" 2>/dev/null; then
+  fail "expected healthcheck to fail when endpoint is unreachable"
+fi
+pass "healthcheck fails on unreachable endpoint"
 
 export CASE_PORTRAIT_SAMPLE_URL=https://staging.example/uploads/case/avatar/1/sample.jpg
 cat >"$stub_bin/curl" <<'CURL'
@@ -55,5 +67,11 @@ if ! "$SCRIPT" | grep -q 'sample portrait HTTP 200'; then
   fail "expected sample portrait pass"
 fi
 pass "sample portrait check"
+
+export CASE_PORTRAIT_SAMPLE_URL=https://acct.r2.cloudflarestorage.com/bucket/key.jpg
+if "$SCRIPT" 2>/dev/null; then
+  fail "expected reject of direct R2 sample URL"
+fi
+pass "rejects direct R2 sample URL"
 
 echo "All case portrait healthcheck tests passed."

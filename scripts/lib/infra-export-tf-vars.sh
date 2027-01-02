@@ -12,6 +12,12 @@ infra_export_tf_vars_from_infra_config() {
   if [ -n "${CLOUDFLARE_DNS_API_TOKEN:-}" ]; then
     export TF_VAR_cloudflare_dns_api_token="$CLOUDFLARE_DNS_API_TOKEN"
   fi
+  if [ -n "${CLOUDFLARE_TOKEN_MAKER:-}" ]; then
+    export TF_VAR_cloudflare_token_maker="$CLOUDFLARE_TOKEN_MAKER"
+  fi
+  if [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+    export TF_VAR_cloudflare_r2_account_id="$CLOUDFLARE_ACCOUNT_ID"
+  fi
   if [ -n "${STAGING_RUNTIME_DOPPLER_TOKEN:-}" ]; then
     export TF_VAR_staging_runtime_doppler_token="$STAGING_RUNTIME_DOPPLER_TOKEN"
   fi
@@ -31,4 +37,6 @@ infra_require_staging_tf_vars() {
   : "${TF_VAR_cloudflare_dns_api_token:?CLOUDFLARE_DNS_API_TOKEN must be set in ebwiki/infra}"
   : "${TF_VAR_staging_runtime_doppler_token:?STAGING_RUNTIME_DOPPLER_TOKEN must be set in ebwiki/infra}"
   : "${TF_VAR_staging_basic_auth_username:?STAGING_BASIC_AUTH_USERNAME must be set in ebwiki/infra}"
+  : "${TF_VAR_cloudflare_token_maker:?CLOUDFLARE_TOKEN_MAKER must be set in ebwiki/infra}"
+  : "${TF_VAR_cloudflare_r2_account_id:?CLOUDFLARE_ACCOUNT_ID must be set in ebwiki/infra}"
 }

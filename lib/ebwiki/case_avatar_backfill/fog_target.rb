@@ -2,17 +2,41 @@
 
 module EBWiki
   class CaseAvatarBackfill
+    class TargetError < StandardError; end
+
     # Fog-backed target; constructed only when storage credentials exist.
     class FogTarget
+      FORBIDDEN_BUCKET_FRAGMENTS = %w[blackopswiki ebwiki-staging-placeholder].freeze
+
+      def self.guard_bucket!(bucket)
+        normalized = bucket.to_s.downcase
+        return bucket if FORBIDDEN_BUCKET_FRAGMENTS.none? { |frag| normalized.include?(frag) }
+
+        raise TargetError, "refusing to write to legacy or placeholder bucket #{bucket}"
+      end
+
       def initialize(credentials:, bucket:)
+        self.class.guard_bucket!(bucket)
         require 'fog/aws'
         connection = Fog::Storage.new(credentials)
         dir = connection.directories
-        @directory = dir.get(bucket) || dir.create(key: bucket)
+        @directory = dir.get(bucket)
+        return if @directory
+
+        raise TargetError, "bucket #{bucket} not found (refusing to create buckets)"
       end
 
-      def write(key, body, content_type: 'application/octet-stream')
+      def exists?(key)
+        @directory.files.get(key).present?
+      rescue Excon::Error::NotFound
+        false
+      end
+
+      def store_bytes(key, body, content_type: 'application/octet-stream')
+        return false if exists?(key)
+
         @directory.files.create(key: key, body: body, public: false, content_type: content_type)
+        true
       end
     end
 
@@ -20,9 +44,10 @@ module EBWiki
       def build_fog_target
         return nil unless CarrierWaveStorage.storage_credentials_present?
 
+        bucket = CarrierWaveStorage.fog_directory
         FogTarget.new(
           credentials: CarrierWaveStorage.fog_credentials,
-          bucket: CarrierWaveStorage.fog_directory
+          bucket: bucket
         )
       end
     end

@@ -21,7 +21,7 @@ module EBWiki
       return value unless malformed?(value)
 
       loop do
-        prefixed = value[%r{\Auploads/case/avatar/\d+/(.+)\z}]
+        prefixed = value[%r{\Auploads/case/avatar/\d+/(.+)\z}, 1]
         break if prefixed.nil?
 
         value = prefixed

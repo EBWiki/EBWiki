@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'case_avatar_backfill/copier'
 require_relative 'case_avatar_backfill/fog_target'
 require_relative 'case_avatar_backfill/legacy_source'
 require_relative 'case_avatar_backfill/report'
@@ -7,6 +8,8 @@ require_relative 'case_avatar_backfill/report'
 module EBWiki
   # Copies case portrait objects from the legacy blackopswiki bucket into the target store.
   class CaseAvatarBackfill
+    include Copier
+
     def initialize(options = {})
       @source = options.fetch(:source) { LegacySource.new }
       @target = options[:target]
@@ -35,6 +38,16 @@ module EBWiki
       return skipped_for(this_case, skip) if skip
 
       backfill_case(this_case)
+    rescue SourceError, FogTarget::TargetError => e
+      error_result(this_case, e.message)
+    end
+
+    def error_result(this_case, message)
+      Result.errored(
+        case_id: this_case.id,
+        avatar_column: this_case.read_attribute(:avatar),
+        message: message
+      )
     end
 
     def skipped_for(this_case, skipped_reason)
@@ -47,13 +60,13 @@ module EBWiki
 
     def backfill_case(this_case)
       raw, corrected, malformed = avatar_fields(this_case)
-      apply_avatar_filename_fix(this_case, corrected) if malformed && fix_db && !dry_run
+      apply_avatar_filename_fix(this_case, corrected) if malformed && fix_db
 
-      copied, missing = copy_version_objects(case_id: this_case.id, filename: corrected)
+      copied, missing, errors = copy_version_objects(case_id: this_case.id, filename: corrected)
       regenerated = maybe_regenerate(case_id: this_case.id, filename: corrected, copied:, missing:)
       build_success_result(
         case_id: this_case.id, avatar_column: raw, corrected_filename: corrected, malformed:,
-        copied_keys: copied, missing_keys: missing, regenerated_keys: regenerated
+        copied_keys: copied, missing_keys: missing, regenerated_keys: regenerated, errors: errors
       )
     end
 
@@ -75,22 +88,12 @@ module EBWiki
       this_case.update_column(:avatar, corrected)
     end
 
-    def copy_version_objects(case_id:, filename:)
-      present, absent = version_keys(case_id, filename).partition { |key| source.exists?(key) }
-      present.each { |key| copy_object(key) unless dry_run }
-      [present, absent]
-    end
-
-    def version_keys(case_id, filename)
-      CaseAvatarPath.version_prefixes.map do |prefix|
-        CaseAvatarPath.object_key(case_id, filename, version_prefix: prefix)
-      end
-    end
-
     def maybe_regenerate(case_id:, filename:, copied:, missing:)
       return [] unless regeneration_allowed?(case_id, filename, copied)
 
       apply_regeneration(case_id:, filename:, missing:)
+    rescue SourceError, FogTarget::TargetError
+      []
     end
 
     def regeneration_allowed?(case_id, filename, copied)
@@ -113,11 +116,6 @@ module EBWiki
       return 'photo_hidden' if this_case.photo_hidden?
 
       nil
-    end
-
-    def copy_object(key)
-      body = source.read(key)
-      target.write(key, body, content_type: source.content_type(key))
     end
   end
 end

@@ -19,7 +19,13 @@ variable "cloudflare_token_maker" {
 
 variable "cloudflare_r2_account_id" {
   type        = string
-  description = "Cloudflare account ID that owns staging case-upload R2 buckets."
+  description = "Cloudflare account ID that owns staging case-upload R2 buckets. Set TF_VAR_cloudflare_r2_account_id from CLOUDFLARE_ACCOUNT_ID in ebwiki/infra."
+}
+
+variable "write_storage_doppler_secrets" {
+  type        = bool
+  description = "When true, write STORAGE_* secrets to Doppler stg. Leave false until portrait backfill completes so deploys keep the old bucket until objects exist."
+  default     = false
 }
 
 variable "cloudflare_zone_id" {

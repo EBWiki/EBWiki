@@ -17,6 +17,7 @@ RSpec.describe EBWiki::CaseAvatarBackfill do
 
   def legacy_source_stub
     double('legacy_source').tap do |source|
+      allow(source).to receive(:object_status).and_return(:present)
       allow(source).to receive(:exists?).and_return(true)
       allow(source).to receive(:read).and_return('bytes')
       allow(source).to receive(:content_type).and_return('image/jpeg')
@@ -62,7 +63,8 @@ RSpec.describe EBWiki::CaseAvatarBackfill do
     it 'copies objects on execute' do
       this_case = case_row(id: 3, avatar: 'face.jpg')
       target = double('fog_target')
-      allow(target).to receive(:write)
+      allow(target).to receive(:exists?).and_return(false)
+      allow(target).to receive(:store_bytes)
       source = legacy_source_stub
 
       described_class.new(
@@ -73,7 +75,7 @@ RSpec.describe EBWiki::CaseAvatarBackfill do
         regenerator: nil
       ).call
 
-      expect(target).to have_received(:write).at_least(:once)
+      expect(target).to have_received(:store_bytes).at_least(:once)
     end
   end
 end

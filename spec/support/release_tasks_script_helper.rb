@@ -42,7 +42,7 @@ module ReleaseTasksScriptHelper
       'PATH' => [bin_dir, ENV.fetch('PATH', '/usr/bin:/bin')].join(File::PATH_SEPARATOR)
     ).tap do |env|
       %w[STORAGE_BUCKET S3_BUCKET STORAGE_ENDPOINT CASE_PORTRAIT_SAMPLE_URL].each do |key|
-        env.delete(key)
+        env[key] = nil
       end
     end
   end
