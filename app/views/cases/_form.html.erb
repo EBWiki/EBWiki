@@ -15,7 +15,12 @@
 			<legend class="legendStyle">Basic Case Information, Media <%= image_tag('help_icon.png', data: {:controller => 'popover', :toggle => 'popover', :container => 'body', :trigger => 'hover',:placement => "bottom", :title => "Basic Information and Media", :content => "This fieldset includes the incident date, a photo of the subject or the event as well as a link to a youtube video of the event. Editors should seek out images beyond mug shots where possible. Likewise, our preference is for videos of the actual events as recorded as they occurred vs news reports or other secondary sources, though we have included secondary sources in a few cases."}, alt: "Help: Basic Information and Media", tabindex: 0)%></legend>
 			<div>
 				<%= f.input :title %>
-				<%= f.input :date, as: :date_picker, :label => 'Date of Death', class: "datetimepicker" %>
+				<%= hidden_field_tag :date_order, visitor_dates.order %>
+				<%= f.input :date, as: :date_picker, :label => 'Date of Death', class: "datetimepicker",
+					            hint: "Type the date as #{visitor_dates.picker_pattern}.",
+					            hint_html: { id: 'case_date_hint' },
+					            input_html: { value: @refused_date.presence,
+					                          'aria-describedby': 'case_date_hint' }.compact %>
 				<% if params[:action] == "new" %>
 				  <%= image_tag('default-user-icon.png', :size => "150x150", :class => "img-responsive") %>
 					<%# <h4>Upload a new image to replace the placeholder:</h4> %>

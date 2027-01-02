@@ -236,6 +236,11 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       open_page('/cases/new')
       submit_unchecked('#new_case')
       expect(page).to have_css('#error_explanation')
+      # The date hint sits under a field with an error and carries no error mark.
+      expect(page).to have_css('.has-error #case_date_hint')
+      expect(page.evaluate_script(<<~JAVASCRIPT)).to eq('none')
+        getComputedStyle(document.querySelector('#case_date_hint'), '::before').content
+      JAVASCRIPT
     end
     expect(broken_pages).to be_empty
     expect(overlaps).to be_empty

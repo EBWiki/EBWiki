@@ -8,5 +8,5 @@
       <%= link_to 'View', conversation_path(conversation), aria: { describedby: subject_id } %>
     </p>
   </div>
-  <span class="ebwiki-mail-list__date"><%= conversation.messages.last.created_at.to_formatted_s(:stamp) %></span>
+  <span class="ebwiki-mail-list__date"><%= visitor_dates.stamp(conversation.messages.last.created_at) %></span>
 </li>

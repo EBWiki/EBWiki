@@ -13,7 +13,7 @@
       <% @case_history.each_with_index do |version, i| %>
         <li>
           <div>
-            <p>Date: <%= l(version.created_at, format: "%-d.%m.%Y %H:%M:%S %Z") %></p>
+            <p>Date: <%= visitor_dates.timestamp(version.created_at) %> <%= version.created_at.strftime('%Z') %></p>
             <p>
               <% if version.event == 'create' %>
                 Added by:
