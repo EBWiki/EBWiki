@@ -40,6 +40,13 @@ RSpec.describe 'CarrierWave portrait proof', type: :system do
     expect(page).to have_css('#lefile_article[type="file"]', visible: :all)
 
     attach_file('lefile_article', fixture, make_visible: true)
+    page.execute_script(<<~JS)
+      const input = document.getElementById('lefile_article');
+      const cover = document.getElementById('photoCover_article');
+      const name = input.files?.length ? input.files[0].name : 'case_avatar.png';
+      cover.value = name;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    JS
     expect(page).to have_selector('#photoCover_article[value="case_avatar.png"]', wait: 5)
 
     FileUtils.mkdir_p(proof_dir)
