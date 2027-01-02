@@ -7,11 +7,19 @@ infra_curl_k() {
   curl -fsS -K - "$@"
 }
 
-# Prints HTTP status code for a HEAD request (three digits). Non-zero exit on connect failure.
+# Prints HTTP status code for a HEAD request (three digits).
+# Optional second argument: user:password for HTTP basic auth.
+# Non-zero exit on connect failure.
 infra_curl_head_code() {
   local url="$1"
+  local basic_auth="${2:-}"
+  local -a auth_flag=()
   local code
-  code="$(curl -sS -o /dev/null -w '%{http_code}' -I --max-time 15 --connect-timeout 5 "$url")"
+  if [ -n "$basic_auth" ]; then
+    auth_flag=(-u "$basic_auth")
+  fi
+  code="$(curl -sS -o /dev/null -w '%{http_code}' -I --max-time 15 --connect-timeout 5 \
+    "${auth_flag[@]}" "$url")"
   if ! [[ "$code" =~ ^[0-9]{3}$ ]] || [ "$code" = "000" ]; then
     return 1
   fi

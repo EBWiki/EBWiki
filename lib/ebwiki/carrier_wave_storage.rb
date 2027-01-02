@@ -44,9 +44,12 @@ module EBWiki
       end
 
       def region
+        explicit = ENV['STORAGE_REGION'].presence || ENV['S3_REGION'].presence
+        return explicit if explicit.present?
+
         return 'auto' if s3_compatible?
 
-        ENV['STORAGE_REGION'].presence || ENV['S3_REGION'].presence || 'us-east-1'
+        'us-east-1'
       end
 
       def fog_credentials
@@ -100,7 +103,7 @@ module EBWiki
         config.storage = :fog
         config.fog_credentials = fog_credentials
         config.fog_directory = fog_directory
-        config.fog_public = fog_public?
+        config.fog_public = fog_public? unless s3_compatible?
         attrs = fog_attributes
         config.fog_attributes = attrs unless attrs.nil?
       end

@@ -27,11 +27,11 @@ data "cloudflare_api_token_permission_groups_list" "r2_bucket_item_write" {
   }
 }
 
-# Short-lived admin token for bucket creation only. If apply fails with an expired token,
-# mint a fresh admin token (same pattern as infra/bootstrap stage 2) and re-apply.
+# Short-lived admin token for bucket creation. Valid 24h from apply; bump
+# r2_staging_admin_token_nonce when apply fails with an expired admin token.
 resource "cloudflare_api_token" "r2_staging_case_uploads_admin" {
   provider   = cloudflare.token_maker
-  name       = "ebwiki-staging-r2-case-uploads-admin"
+  name       = "ebwiki-staging-r2-case-uploads-admin-${var.r2_staging_admin_token_nonce}"
   expires_on = timeadd(timestamp(), "24h")
 
   policies = [{
@@ -44,9 +44,6 @@ resource "cloudflare_api_token" "r2_staging_case_uploads_admin" {
     })
   }]
 
-  lifecycle {
-    ignore_changes = [expires_on]
-  }
 }
 
 resource "cloudflare_r2_bucket" "staging_case_uploads" {

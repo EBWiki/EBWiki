@@ -33,7 +33,7 @@ module EBWiki
 
         copy_object(key) unless dry_run
         copied << key
-      rescue SourceError, FogTarget::TargetError => e
+      rescue SourceError, TargetError => e
         errors << "#{key}: #{e.message}"
       end
 

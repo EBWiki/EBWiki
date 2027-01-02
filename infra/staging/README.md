@@ -18,6 +18,14 @@ After bootstrap, **`infra`** holds **`CLOUDFLARE_DNS_API_TOKEN`**, **`RAILWAY_TO
 
 Staging uses minted **`CLOUDFLARE_DNS_API_TOKEN`** on **ebwiki.org** only (staging CNAME + Railway verify TXT).
 
+## Case-upload R2 bucket (`r2_case_uploads.tf`)
+
+Plan/apply needs **`CLOUDFLARE_TOKEN_MAKER`** and **`CLOUDFLARE_ACCOUNT_ID`** from **`ebwiki/infra`** (exported by **`scripts/lib/infra-export-tf-vars.sh`**).
+
+The **Workers R2 Storage Write** admin token lives **24 hours**. When apply fails because it expired, bump **`TF_VAR_r2_staging_admin_token_nonce`** (for example to `v2`) and re-run apply so OpenTofu mints a new admin token via the renamed API token resource.
+
+Leave **`write_storage_doppler_secrets`** at **`false`** until portrait backfill finishes, then set it **`true`** on a follow-up apply so Doppler does not point Railway at an empty bucket early.
+
 ## Commands
 
 ```bash

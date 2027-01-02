@@ -42,6 +42,8 @@ module EBWiki
         c.extent "#{dimensions[0]}x#{dimensions[1]}"
       end
       target.upload_object(key, image.to_blob, content_type: content_type_for(filename))
+    rescue MiniMagick::Error => e
+      raise CaseAvatarBackfill::RegenerationError, e.message
     end
 
     def content_type_for(filename)

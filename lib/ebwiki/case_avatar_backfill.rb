@@ -8,6 +8,8 @@ require_relative 'case_avatar_backfill/report'
 module EBWiki
   # Copies case portrait objects from the legacy blackopswiki bucket into the target store.
   class CaseAvatarBackfill
+    class RegenerationError < StandardError; end
+
     include Copier
 
     def initialize(options = {})
@@ -38,7 +40,7 @@ module EBWiki
       return skipped_for(this_case, skip) if skip
 
       backfill_case(this_case)
-    rescue SourceError, FogTarget::TargetError => e
+    rescue SourceError, TargetError, RegenerationError => e
       error_result(this_case, e.message)
     end
 
@@ -60,10 +62,12 @@ module EBWiki
 
     def backfill_case(this_case)
       raw, corrected, malformed = avatar_fields(this_case)
-      apply_avatar_filename_fix(this_case, corrected) if malformed && fix_db
+      apply_avatar_filename_fix(this_case, corrected) if malformed && fix_db && !dry_run
 
       copied, missing, errors = copy_version_objects(case_id: this_case.id, filename: corrected)
-      regenerated = maybe_regenerate(case_id: this_case.id, filename: corrected, copied:, missing:)
+      regenerated, regen_errors = maybe_regenerate(case_id: this_case.id, filename: corrected,
+                                                   copied:, missing:)
+      errors.concat(regen_errors)
       build_success_result(
         case_id: this_case.id, avatar_column: raw, corrected_filename: corrected, malformed:,
         copied_keys: copied, missing_keys: missing, regenerated_keys: regenerated, errors: errors
@@ -89,11 +93,11 @@ module EBWiki
     end
 
     def maybe_regenerate(case_id:, filename:, copied:, missing:)
-      return [] unless regeneration_allowed?(case_id, filename, copied)
+      return [[], []] unless regeneration_allowed?(case_id, filename, copied)
 
-      apply_regeneration(case_id:, filename:, missing:)
-    rescue SourceError, FogTarget::TargetError
-      []
+      [apply_regeneration(case_id:, filename:, missing:), []]
+    rescue SourceError, TargetError, RegenerationError => e
+      [[], ["regenerate: #{e.message}"]]
     end
 
     def regeneration_allowed?(case_id, filename, copied)

@@ -34,7 +34,8 @@ RSpec.describe EBWiki::CaseAvatarBackfill do
       report = described_class.new(
         source: legacy_source_stub,
         scope: [this_case],
-        dry_run: true
+        dry_run: true,
+        fix_db: true
       ).call
 
       row = report.results.first
@@ -44,6 +45,7 @@ RSpec.describe EBWiki::CaseAvatarBackfill do
         'uploads/case/avatar/4385/sample.jpg',
         'uploads/case/avatar/4385/large_avatar_sample.jpg'
       )
+      expect(this_case).not_to have_received(:update_column)
     end
 
     it 'skips hidden and removed photos' do
@@ -76,6 +78,51 @@ RSpec.describe EBWiki::CaseAvatarBackfill do
       ).call
 
       expect(target).to have_received(:upload_object).at_least(:once)
+    end
+
+    it 'records a target upload error and continues with the next case' do
+      first = case_row(id: 1, avatar: 'a.jpg')
+      second = case_row(id: 2, avatar: 'b.jpg')
+      target = double('fog_target')
+      allow(target).to receive(:exists?).and_return(false)
+      uploads = 0
+      allow(target).to receive(:upload_object) do
+        uploads += 1
+        raise described_class::TargetError, 'upload failed' if uploads == 1
+      end
+
+      report = described_class.new(
+        source: legacy_source_stub,
+        target: target,
+        scope: [first, second],
+        dry_run: false,
+        regenerator: nil
+      ).call
+
+      expect(report.results.size).to eq(2)
+      expect(report.results.first.errors).not_to be_empty
+      expect(report.results.second.errors).to eq([])
+    end
+
+    it 'records regeneration errors instead of aborting the run' do
+      this_case = case_row(id: 4, avatar: 'face.jpg')
+      target = double('fog_target')
+      allow(target).to receive(:exists?).and_return(false)
+      allow(target).to receive(:upload_object)
+      regenerator = instance_double(EBWiki::CaseAvatarVersionRegenerator)
+      allow(regenerator).to receive(:regenerate_missing_versions).and_raise(
+        described_class::RegenerationError, 'not an image'
+      )
+
+      report = described_class.new(
+        source: legacy_source_stub,
+        target: target,
+        regenerator: regenerator,
+        scope: [this_case],
+        dry_run: false
+      ).call
+
+      expect(report.results.first.errors.join).to include('regenerate:')
     end
   end
 end

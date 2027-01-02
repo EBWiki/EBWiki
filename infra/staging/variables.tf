@@ -28,6 +28,12 @@ variable "write_storage_doppler_secrets" {
   default     = false
 }
 
+variable "r2_staging_admin_token_nonce" {
+  type        = string
+  description = "Bump (TF_VAR_r2_staging_admin_token_nonce) when the short-lived R2 admin token expired so apply mints a fresh Workers R2 Storage Write token."
+  default     = "v1"
+}
+
 variable "cloudflare_zone_id" {
   type        = string
   description = "Cloudflare zone ID for ebwiki.org (staging.ebwiki.org)."

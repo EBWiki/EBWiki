@@ -25,6 +25,11 @@ Staging is HTTP-basic-auth protected. Portrait objects should not rely on a shar
 - Malformed avatar filenames in the database (for example cases 4385 and 4386) are reported and only corrected when a dedicated flag is passed.
 - Boot logs should report the active storage bucket name (`STORAGE_BUCKET` or `S3_BUCKET`).
 
+## Merge order with related PRs
+
+- **[#4720](https://github.com/EBWiki/EBWiki/pull/4720)** touches the same staging OpenTofu variables and **`infra-export-tf-vars.sh`** files. Merge or rebase one PR first and reconcile the other before either lands.
+- **[#4572](https://github.com/EBWiki/EBWiki/pull/4572)** adds more Ruby under **`lib/ebwiki`** as **`module Ebwiki`**. This PR loads every **`lib/ebwiki/**/*.rb`** at boot via **`00_ebwiki_lib.rb`**. Land #4572 first only if those files are renamed to **`EBWiki`** or verified to load without a **`NameError`**; otherwise merge this portrait-storage PR first and have #4572 align its module name before it reaches **`main`**.
+
 ## Alternatives considered
 
 - **Point staging at `blackopswiki`:** Rejected. Mixes environments, inherits production ACL assumptions, and does not fix missing staging bucket credentials.

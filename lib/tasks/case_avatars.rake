@@ -2,10 +2,10 @@
 
 namespace :case_avatars do
   desc 'Copy case portraits from legacy blackopswiki (dry-run by default). ' \
-       'execute=1 copies objects; fix_db=1 fixes malformed avatar filenames (without execute).'
+       'execute=1 copies objects and enables fix_db writes; fix_db=1 without execute only reports.'
   task backfill: :environment do
     execute = ENV.fetch('execute', '') == '1'
-    fix_db = ENV.fetch('fix_db', '') == '1'
+    fix_db = execute && ENV.fetch('fix_db', '') == '1'
 
     target = execute ? EBWiki::CaseAvatarBackfill.build_fog_target : nil
     if execute && target.nil?

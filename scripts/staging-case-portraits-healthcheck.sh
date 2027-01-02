@@ -48,11 +48,17 @@ if [[ "$sample_url" == *".r2.cloudflarestorage.com"* ]]; then
   fail "CASE_PORTRAIT_SAMPLE_URL must be an app URL (CarrierWave on staging), not a direct R2 object URL"
 fi
 
-if ! portrait_code="$(infra_curl_head_code "$sample_url")"; then
-  fail "sample portrait ${sample_url} is unreachable"
+sample_path="${sample_url%%\?*}"
+basic_auth=""
+if [ -n "${STAGING_USERNAME:-}" ] && [ -n "${STAGING_PASSWORD:-}" ]; then
+  basic_auth="${STAGING_USERNAME}:${STAGING_PASSWORD}"
+fi
+
+if ! portrait_code="$(infra_curl_head_code "$sample_url" "$basic_auth")"; then
+  fail "sample portrait ${sample_path} is unreachable"
 fi
 if [ "$portrait_code" != "200" ]; then
-  fail "sample portrait ${sample_url} returned HTTP ${portrait_code}, expected 200"
+  fail "sample portrait ${sample_path} returned HTTP ${portrait_code}, expected 200"
 fi
 
 pass "sample portrait HTTP 200"

@@ -35,7 +35,9 @@ module EBWiki
       def upload_object(key, body, content_type: 'application/octet-stream')
         return if exists?(key)
 
-        @directory.files.create(key: key, body: body, public: false, content_type: content_type)
+        attrs = { key: key, body: body, content_type: content_type }
+        attrs[:public] = false unless CarrierWaveStorage.s3_compatible?
+        @directory.files.create(attrs)
       end
     end
 

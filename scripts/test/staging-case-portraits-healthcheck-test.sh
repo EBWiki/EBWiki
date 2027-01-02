@@ -17,6 +17,7 @@ export STORAGE_BUCKET=ebwiki-staging-case-uploads
 export STORAGE_ENDPOINT=https://example.r2.cloudflarestorage.com
 export STORAGE_ACCESS_KEY_ID=fake
 export STORAGE_SECRET_ACCESS_KEY=fake
+unset CASE_PORTRAIT_SAMPLE_URL
 
 # Stub curl for infra_curl_head_code
 stub_bin="$(mktemp -d)"
@@ -59,14 +60,25 @@ if [[ "$*" == *"max-keys=1"* ]]; then
   echo 403
   exit 0
 fi
-echo 200
+if [[ "$*" == *"-u"* ]]; then
+  echo 200
+  exit 0
+fi
+echo 401
 CURL
 chmod +x "$stub_bin/curl"
 
-if ! "$SCRIPT" | grep -q 'sample portrait HTTP 200'; then
-  fail "expected sample portrait pass"
+if "$SCRIPT" 2>/dev/null; then
+  fail "expected sample check to fail with 401 and no basic auth"
 fi
-pass "sample portrait check"
+pass "sample portrait fails with 401 without staging login"
+
+export STAGING_USERNAME=ci
+export STAGING_PASSWORD=secret
+if ! "$SCRIPT" | grep -q 'sample portrait HTTP 200'; then
+  fail "expected sample portrait pass with basic auth"
+fi
+pass "sample portrait passes with staging basic auth"
 
 export CASE_PORTRAIT_SAMPLE_URL=https://acct.r2.cloudflarestorage.com/bucket/key.jpg
 if "$SCRIPT" 2>/dev/null; then

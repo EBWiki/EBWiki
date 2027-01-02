@@ -45,6 +45,18 @@ RSpec.describe EBWiki::CarrierWaveStorage do
       end
     end
 
+    it 'honors an explicit STORAGE_REGION on S3-compatible storage' do
+      with_env(
+        'STORAGE_ENDPOINT' => 'https://account.r2.cloudflarestorage.com',
+        'STORAGE_BUCKET' => 'ebwiki-staging-case-uploads',
+        'STORAGE_ACCESS_KEY_ID' => 'key',
+        'STORAGE_SECRET_ACCESS_KEY' => 'secret',
+        'STORAGE_REGION' => 'eu-west-2'
+      ) do
+        expect(described_class.region).to eq('eu-west-2')
+      end
+    end
+
     it 'keeps legacy AWS S3 when endpoint is absent' do
       with_env(
         'STORAGE_ENDPOINT' => nil,
@@ -78,6 +90,7 @@ RSpec.describe EBWiki::CarrierWaveStorage do
         expect(config.storage).to eq(:fog)
         expect(config.fog_directory).to eq('portraits')
         expect(config.fog_attributes).to eq({})
+        expect(config.fog_public).to be_nil
       end
     end
   end
