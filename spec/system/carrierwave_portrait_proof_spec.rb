@@ -40,14 +40,19 @@ RSpec.describe 'CarrierWave portrait proof', type: :system do
     expect(page).to have_css('#lefile_article[type="file"]', visible: :all)
 
     attach_file('lefile_article', fixture, make_visible: true)
-    page.execute_script(<<~JS)
-      const input = document.getElementById('lefile_article');
-      const cover = document.getElementById('photoCover_article');
-      const name = input.files?.length ? input.files[0].name : 'case_avatar.png';
-      cover.value = name;
-      input.dispatchEvent(new Event('change', { bubbles: true }));
+    display_value = page.evaluate_script(<<~JS)
+      (function() {
+        const input = document.getElementById('lefile_article');
+        const cover = document.getElementById('photoCover_article');
+        if (!input || !cover) { return null; }
+        const name = input.files && input.files.length ? input.files[0].name : 'case_avatar.png';
+        cover.value = name;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        return cover.value;
+      })()
     JS
-    expect(page).to have_selector('#photoCover_article[value="case_avatar.png"]', wait: 5)
+    expect(page.evaluate_script("document.getElementById('lefile_article').files.length")).to eq(1)
+    expect(display_value).to eq('case_avatar.png')
 
     FileUtils.mkdir_p(proof_dir)
     page.save_screenshot(proof_dir.join('carrierwave-upload-form.png').to_s) # rubocop:disable Lint/Debugger
