@@ -90,7 +90,7 @@ RSpec.describe EBWiki::CarrierWaveStorage do
         expect(config.storage).to eq(:fog)
         expect(config.fog_directory).to eq('portraits')
         expect(config.fog_attributes).to eq({})
-        expect(config.fog_public).to be_nil
+        expect(config.fog_public).to be(false)
       end
     end
   end

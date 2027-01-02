@@ -6,6 +6,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=lib/infra-curl.sh
 source "$ROOT/scripts/lib/infra-curl.sh"
+# shellcheck source=lib/infra-sample-portrait-url.sh
+source "$ROOT/scripts/lib/infra-sample-portrait-url.sh"
 
 fail() {
   echo "case-portraits-healthcheck: FAIL: $*" >&2
@@ -44,14 +46,14 @@ if [ -z "$sample_url" ]; then
   exit 0
 fi
 
-if [[ "$sample_url" == *".r2.cloudflarestorage.com"* ]]; then
-  fail "CASE_PORTRAIT_SAMPLE_URL must be an app URL (CarrierWave on staging), not a direct R2 object URL"
+if ! sample_err="$(infra_refuse_unsafe_sample_portrait_url "$sample_url" 2>&1)"; then
+  fail "$sample_err"
 fi
 
 sample_path="${sample_url%%\?*}"
 basic_auth=""
-if [ -n "${STAGING_USERNAME:-}" ] && [ -n "${STAGING_PASSWORD:-}" ]; then
-  basic_auth="${STAGING_USERNAME}:${STAGING_PASSWORD}"
+if ! basic_auth="$(infra_staging_basic_auth_for_sample "$sample_url" 2>&1)"; then
+  fail "$basic_auth"
 fi
 
 if ! portrait_code="$(infra_curl_head_code "$sample_url" "$basic_auth")"; then

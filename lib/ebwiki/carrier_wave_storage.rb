@@ -103,7 +103,7 @@ module EBWiki
         config.storage = :fog
         config.fog_credentials = fog_credentials
         config.fog_directory = fog_directory
-        config.fog_public = fog_public? unless s3_compatible?
+        config.fog_public = s3_compatible? ? false : fog_public?
         attrs = fog_attributes
         config.fog_attributes = attrs unless attrs.nil?
       end
