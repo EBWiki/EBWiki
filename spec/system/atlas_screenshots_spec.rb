@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
-require 'support/made_up_portrait'
+require 'support/made_up_portrait_store'
 
 # Phone and desktop evidence for every page that shares the site layout, using made-up records
 # only. An example fails when a page does not render, when something on it or in an opened menu
@@ -82,19 +82,13 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
   # A stored upload so case lists and the case page show a filled photo slot. The
   # file is written straight to disk, so no image tool is needed.
   def give_made_up_photo(record)
-    record.update_columns(avatar: PHOTO_NAME)
-    directory = Rails.public_path.join("uploads/case/avatar/#{record.id}")
-    FileUtils.mkdir_p(directory)
-    ['', 'large_avatar_', 'medium_avatar_'].each do |prefix|
-      file = directory.join("#{prefix}#{PHOTO_NAME}")
-      File.binwrite(file, MadeUpPortrait.png)
-      made_up_files << file
-    end
+    MadeUpPortraitStore.store!(record, filename: PHOTO_NAME)
+    portrait_records << record
   end
 
-  let(:made_up_files) { [] }
+  let(:portrait_records) { [] }
 
-  after { made_up_files.each { |file| FileUtils.rm_f(file) } }
+  after { portrait_records.each { |record| MadeUpPortraitStore.remove!(record) } }
 
   before do
     give_made_up_photo(
@@ -154,9 +148,7 @@ RSpec.describe 'Page evidence', type: :system, versioning: true do
       # Measured with the site's own font, not the wider one shown while it loads.
       wait_for_fonts
       # Footer links stay on one line only on wide screens; narrow widths wrap by design.
-      if page.evaluate_script('window.innerWidth >= 1280')
-        expect(footer_link_lines).to eq(1)
-      end
+      expect(footer_link_lines).to eq(1) if page.evaluate_script('window.innerWidth >= 1280')
     end
     capture('case') { open_page("/cases/#{main_case.slug}", ready: case_map_ready) }
     capture('map') { open_page('/maps', ready: '#map-container[data-case-map-state="ready"]') }

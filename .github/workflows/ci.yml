@@ -47,7 +47,7 @@ jobs:
 
       - name: install dependencies
         run: |
-          sudo apt-get update && sudo apt-get install libcurl4-gnutls-dev
+          sudo apt-get update && sudo apt-get install -y libcurl4-gnutls-dev libvips42 imagemagick
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
@@ -96,6 +96,18 @@ jobs:
           name: case-map-screenshots
           path: tmp/screenshots/
           if-no-files-found: ignore
+
+      - name: CarrierWave portrait proof screenshots
+        env:
+          CARRIERWAVE_PROOF: '1'
+        run: bundle exec rspec spec/system/carrierwave_portrait_proof_spec.rb
+
+      - name: Upload CarrierWave proof screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: carrierwave-portrait-proof
+          path: docs/proof/carrierwave-*.png
+          if-no-files-found: error
 
   javascript-unit:
     runs-on: ubuntu-24.04
@@ -212,7 +224,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install system packages
-        run: sudo apt-get update && sudo apt-get install -y libcurl4-gnutls-dev
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-gnutls-dev libvips42 imagemagick
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
-require 'support/made_up_portrait'
+require 'support/made_up_portrait_store'
 
 # Case page header order matches the Light Atlas case spec (portrait, share row, editors row).
 RSpec.describe 'Case page header', type: :system do
@@ -25,7 +25,7 @@ RSpec.describe 'Case page header', type: :system do
   end
 
   let(:state) { create(:state_ny) }
-  let(:portrait_files) { [] }
+  let(:portrait_records) { [] }
 
   let(:this_case) do
     record = create(:case, city: 'Albany', state: state, date: Date.new(2020, 3, 4),
@@ -44,18 +44,9 @@ RSpec.describe 'Case page header', type: :system do
     record
   end
 
-  def attach_case_portrait(record)
-    photo_name = 'atlas-case-header-portrait.png'
-    record.update_columns(avatar: photo_name)
-    directory = Rails.public_path.join("uploads/case/avatar/#{record.id}")
-    FileUtils.mkdir_p(directory)
-    MadeUpPortrait.png.tap do |bytes|
-      ['', 'large_avatar_', 'medium_avatar_'].each do |prefix|
-        file = directory.join("#{prefix}#{photo_name}")
-        File.binwrite(file, bytes)
-        portrait_files << file
-      end
-    end
+  def attach_case_portrait(record, photo_name: 'atlas-case-header-portrait.png')
+    MadeUpPortraitStore.store!(record, filename: photo_name)
+    portrait_records << record
   end
 
   def set_viewport(width:, height:, mobile:)
@@ -170,8 +161,8 @@ RSpec.describe 'Case page header', type: :system do
   end
 
   after do
-    portrait_files.each { |file| FileUtils.rm_f(file) }
-    portrait_files.clear
+    portrait_records.each { |record| MadeUpPortraitStore.remove!(record) }
+    portrait_records.clear
     page.driver.browser.execute_cdp('Emulation.clearDeviceMetricsOverride')
   rescue StandardError
     nil

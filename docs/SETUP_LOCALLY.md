@@ -70,6 +70,12 @@ Once your tools are in place, follow these steps to download and run the EBWiki 
     ```
     docker pull ebwiki/ebwiki
     ```
+
+    Case photo uploads need **libvips** (and ImageMagick for animated GIF resizing). When you
+    run from a checkout with `make all` instead of Hub, install `libvips42` and
+    `imagemagick` on the host (`sudo apt-get install libvips42 imagemagick` on
+    Debian/Ubuntu) and rebuild the image so the container includes those packages too.
+
 1. Start a locally running application with the following command:
     ```
     make run
