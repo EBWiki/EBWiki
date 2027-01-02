@@ -48,19 +48,12 @@ RSpec.describe AvatarUploader do
   end
 
   it 'strips PNG text metadata from versions' do
-    png_with_text = Tempfile.new(['gps-comment', '.png'])
-    png_with_text.binmode
-    png_with_text.write(Vips::Image.black(40, 40).write_to_buffer('.png', strip: false))
-    png_with_text.flush
-    image = Vips::Image.new_from_file(png_with_text.path)
-    image = image.mutate { |m| m.set!('png-comment-EXIF', 'gps data') }
-    image.write_to_file(png_with_text.path)
+    png_with_text = Rails.root.join('spec/fixtures/files/png_with_text_comment.png')
+    expect(Vips::Image.new_from_file(png_with_text.to_s).get_fields.grep(/\Apng-/)).not_to be_empty
 
-    uploader.store!(File.open(png_with_text.path))
+    uploader.store!(File.open(png_with_text))
     stored = Vips::Image.new_from_file(uploader.large_avatar.file.path)
     expect(stored.get_fields.grep(/\Apng-/)).to be_empty
-  ensure
-    png_with_text&.close!
   end
 
   it 'rejects disallowed extensions' do

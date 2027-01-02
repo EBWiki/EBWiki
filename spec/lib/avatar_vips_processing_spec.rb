@@ -12,7 +12,10 @@ RSpec.describe AvatarVipsProcessing do
 
   describe '.strip_png_text_fields' do
     it 'removes png-* metadata fields' do
-      image = Vips::Image.black(10, 10).mutate { |m| m.set!('png-comment-test', 'value') }
+      path = Rails.root.join('spec/fixtures/files/png_with_text_comment.png')
+      image = Vips::Image.new_from_file(path.to_s)
+      expect(image.get_fields.grep(/\Apng-/)).not_to be_empty
+
       stripped = described_class.strip_png_text_fields(image)
       expect(stripped.get_fields.grep(/\Apng-/)).to be_empty
     end
