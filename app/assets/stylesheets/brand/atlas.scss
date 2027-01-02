@@ -93,6 +93,19 @@ a:focus {
   min-height: var(--atlas-target-min);
 }
 
+// Bootstrap hangs a checkbox or radio button in its label's 20px left padding, which is too
+// narrow for a 24px control.
+.ebwiki-main .checkbox label,
+.ebwiki-main .radio label {
+  padding-left: calc(var(--atlas-target-min) + var(--atlas-space-2));
+}
+
+.ebwiki-main .checkbox input[type="checkbox"],
+.ebwiki-main .radio input[type="radio"] {
+  margin-top: 0;
+  margin-left: calc(-1 * (var(--atlas-target-min) + var(--atlas-space-2)));
+}
+
 ::placeholder {
   color: var(--color-text-muted);
   opacity: 1;

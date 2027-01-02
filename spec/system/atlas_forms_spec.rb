@@ -43,6 +43,49 @@ RSpec.describe 'Multiple choice fields', type: :system do
     end
   end
 
+  it 'keeps each checkbox clear of its label' do
+    this_case = create(:case)
+    this_case.subjects.create!(name: 'Sample Person', age: 30,
+                               gender: create(:gender), ethnicity: create(:ethnicity))
+    pages = [new_user_session_path, new_user_registration_path]
+    expect_checkboxes_clear_of_labels(pages)
+
+    login_as(create(:user), scope: :user)
+    expect_checkboxes_clear_of_labels([edit_case_path(this_case)])
+  end
+
+  def expect_checkboxes_clear_of_labels(paths)
+    paths.each do |path|
+      visit path
+      expect(page).to have_css('.checkbox input[type="checkbox"]')
+      boxes = page.evaluate_script(checkbox_geometry_script)
+
+      expect(boxes.map { |box| box['gap'] }).to all(be >= 4), "#{path}: #{boxes}"
+      expect(boxes.map { |box| box['size'] }).to all(be >= 24), "#{path}: #{boxes}"
+    end
+  end
+
+  # The gap between each checkbox and the first letter of its label.
+  def checkbox_geometry_script
+    <<~JS
+      Array.from(document.querySelectorAll('.checkbox input[type="checkbox"]')).map((box) => {
+        const walker = document.createTreeWalker(box.closest('label'), NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode();
+        while (!node.textContent.trim()) node = walker.nextNode();
+        const first = document.createRange();
+        const start = node.textContent.search(/\\S/);
+        first.setStart(node, start);
+        first.setEnd(node, start + 1);
+        const bounds = box.getBoundingClientRect();
+        return {
+          label: node.textContent.trim(),
+          gap: first.getBoundingClientRect().left - bounds.right,
+          size: Math.min(bounds.width, bounds.height)
+        };
+      })
+    JS
+  end
+
   it 'offers no editing of the directory to a visitor' do
     organization = create(:organization)
     agency = create(:agency)

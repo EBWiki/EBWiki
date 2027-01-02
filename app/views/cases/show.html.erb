@@ -13,7 +13,9 @@
       </h1>
       <p class="ebwiki-case-meta"><%= case_died_subtitle(@this_case) %></p>
       <div class="ebwiki-case__actions">
-        <% if !current_user || !current_user.following?(@this_case) %>
+        <% if current_user&.following?(@this_case) %>
+          <%= button_to 'Unfollow', follows_case_path(@this_case), method: :delete, form_class: "case-btn", class: "case-btn", data: { confirm: "Are you sure you want to unfollow this case?" } %>
+        <% else %>
           <% popover = { controller: 'popover', toggle: 'popover', container: 'body', trigger: 'hover', placement: 'bottom', content: 'Click here to receive an email whenever this case is updated.' } %>
           <% popover[:title] = 'Login to Follow this case!' unless current_user %>
           <%= button_to 'Follow this case', follows_case_path(@this_case), class: 'btn btn-main-action', data: popover %>
@@ -32,13 +34,13 @@
         </button>
         <span class="visually-hidden" aria-live="polite" data-copy-link-target="status"></span>
       </div>
-      <p class="ebwiki-case__editors">
+      <div class="ebwiki-case__editors">
         <span class="ebwiki-case__editors-label">For editors</span>
         <%= render 'button_group' %>
         <% if user_signed_in? %>
           <%= link_to 'Find a photo', case_friendly_photo_path(@this_case), class: 'ebwiki-case__action' %>
         <% end %>
-      </p>
+      </div>
     </div>
 
     <div class="ebwiki-case__portrait">

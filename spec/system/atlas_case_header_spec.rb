@@ -87,7 +87,10 @@ RSpec.describe 'Case page header', type: :system do
         const portraitBox = portrait.getBoundingClientRect();
         const nameBox = name.getBoundingClientRect();
         const noPhotoBox = noPhoto ? noPhoto.getBoundingClientRect() : null;
+        const headingBox = heading.getBoundingClientRect();
         return {
+          viewportWidth: window.innerWidth,
+          portraitBelowHeading: portraitBox.top >= headingBox.bottom - 2,
           headingFollowedByPortrait: heading.nextElementSibling === portrait,
           shareBeforeEditors: share.compareDocumentPosition(editors) & Node.DOCUMENT_POSITION_FOLLOWING,
           editorsBeforePortrait: editors.compareDocumentPosition(portrait) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -111,6 +114,7 @@ RSpec.describe 'Case page header', type: :system do
       expect(page).to have_css('#case-location-map[data-case-map-state="ready"]', wait: 20)
 
       order = page.evaluate_script(header_order_script)
+      expect(order['viewportWidth']).to eq(width)
       expect(order['headingFollowedByPortrait']).to be(true)
       expect(order['shareBeforeEditors']).to be_positive
       expect(order['editorsBeforePortrait']).to be_positive
@@ -125,6 +129,7 @@ RSpec.describe 'Case page header', type: :system do
         expect(order['portraitWidth']).to be_within(12).of(240)
       else
         save_header_evidence('case-header-no-photo-360')
+        expect(order['portraitBelowHeading']).to be(true)
         expect(order['noPhotoWidth']).to be >= order['portraitWidth'] - 4
         expect(order['noPhotoHeight']).to be <= 96
         expect(order['noPhotoHeight']).to be >= 56
@@ -132,10 +137,29 @@ RSpec.describe 'Case page header', type: :system do
     end
   end
 
-  include_examples 'case header matches the Atlas spec', width: 360, height: 780, mobile: true,
-                                                         desktop: false
-  include_examples 'case header matches the Atlas spec', width: 1280, height: 900, mobile: false,
-                                                         desktop: true
+  # it_behaves_like gives each width its own group, so one width cannot take over the other.
+  it_behaves_like 'case header matches the Atlas spec', width: 360, height: 780, mobile: true,
+                                                        desktop: false
+  it_behaves_like 'case header matches the Atlas spec', width: 1280, height: 900, mobile: false,
+                                                        desktop: true
+
+  it 'keeps Unfollow with the follow control and the editor controls in their own row' do
+    user = create(:user)
+    user.follow(this_case)
+    login_as(user, scope: :user)
+    set_viewport(width: 1280, height: 900, mobile: false)
+    visit case_path(this_case)
+
+    within('.ebwiki-case__actions') { expect(page).to have_button('Unfollow') }
+    within('.ebwiki-case__editors') do
+      expect(page).to have_button('Edit')
+      expect(page).to have_button('History')
+      expect(page).to have_link('Find a photo')
+      expect(page).to have_no_button('Unfollow')
+    end
+  ensure
+    Warden.test_reset!
+  end
 
   it 'shows a visible "Link copied" label and keeps the aria-live announcement' do
     set_viewport(width: 1280, height: 900, mobile: false)
