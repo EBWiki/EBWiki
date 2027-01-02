@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'rails_helper'
+require 'support/made_up_portrait_store'
 
 # Saves portrait proof images under docs/proof/ when CARRIERWAVE_PROOF=1 (CI or local).
 RSpec.describe 'CarrierWave portrait proof', type: :system do
@@ -13,10 +14,20 @@ RSpec.describe 'CarrierWave portrait proof', type: :system do
   let(:fixture) { Rails.root.join('spec/fixtures/files/case_avatar.png') }
   let(:proof_dir) { Rails.root.join('docs/proof') }
 
-  before do
+  around do |example|
     unless ENV['CARRIERWAVE_PROOF'] == '1'
       skip 'Set CARRIERWAVE_PROOF=1 to write docs/proof screenshots'
     end
+
+    saved_processing = CarrierWave::Uploader::Base.enable_processing
+    CarrierWave::Uploader::Base.enable_processing = true
+    example.run
+  ensure
+    CarrierWave::Uploader::Base.enable_processing = saved_processing
+    MadeUpPortraitStore.remove!(this_case) if this_case&.persisted?
+  end
+
+  before do
     skip 'Chrome is required' unless ChromeLocator.new.available?
 
     driven_by CaseMapChromeDriver::NAME
