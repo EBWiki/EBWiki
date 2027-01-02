@@ -41,7 +41,7 @@ module EBWiki
         c.gravity 'center'
         c.extent "#{dimensions[0]}x#{dimensions[1]}"
       end
-      target.store_bytes(key, image.to_blob, content_type: content_type_for(filename))
+      target.upload_object(key, image.to_blob, content_type: content_type_for(filename))
     end
 
     def content_type_for(filename)

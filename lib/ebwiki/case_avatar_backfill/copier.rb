@@ -39,7 +39,7 @@ module EBWiki
 
       def copy_object(key)
         body = source.read(key)
-        target.store_bytes(key, body, content_type: source.content_type(key))
+        target.upload_object(key, body, content_type: source.content_type(key))
       end
 
       def version_keys(case_id, filename)

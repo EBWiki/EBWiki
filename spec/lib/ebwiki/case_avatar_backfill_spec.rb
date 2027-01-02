@@ -64,7 +64,7 @@ RSpec.describe EBWiki::CaseAvatarBackfill do
       this_case = case_row(id: 3, avatar: 'face.jpg')
       target = double('fog_target')
       allow(target).to receive(:exists?).and_return(false)
-      allow(target).to receive(:store_bytes)
+      allow(target).to receive(:upload_object)
       source = legacy_source_stub
 
       described_class.new(
@@ -75,7 +75,7 @@ RSpec.describe EBWiki::CaseAvatarBackfill do
         regenerator: nil
       ).call
 
-      expect(target).to have_received(:store_bytes).at_least(:once)
+      expect(target).to have_received(:upload_object).at_least(:once)
     end
   end
 end
