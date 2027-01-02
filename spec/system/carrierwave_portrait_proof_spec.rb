@@ -7,7 +7,7 @@ require 'support/made_up_portrait_store'
 RSpec.describe 'CarrierWave portrait proof', type: :system do
   let(:admin) { create(:admin, name: 'Portrait Proof Editor', email: 'proof-editor@example.com') }
   let(:state) { create(:state_ny) }
-  let!(:this_case) do
+  let(:this_case) do
     create(:case, title: 'Portrait Proof Case', city: 'Albany', state: state,
                   date: Date.new(2020, 3, 4), latitude: 42.6526, longitude: -73.7562)
   end
