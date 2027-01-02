@@ -385,6 +385,8 @@ GEM
       mime-types-data (~> 3.2025, >= 3.2025.0507)
     mime-types-data (3.2026.1229)
     mini_histogram (0.3.1)
+    mini_magick (5.4.2)
+      logger
     mini_mime (1.1.5)
     minitest (6.1.0)
       drb (~> 2.0)
@@ -766,6 +768,7 @@ DEPENDENCIES
   listen (~> 3.10)
   lograge (~> 0.16)
   mailboxer (~> 0.15)
+  mini_magick (~> 5.0)
   mock_redis (~> 0.56)
   momentjs-rails (~> 2.20)
   montrose (~> 0.12)
