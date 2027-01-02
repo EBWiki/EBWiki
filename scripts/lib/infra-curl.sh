@@ -7,6 +7,12 @@ infra_curl_k() {
   curl -fsS -K - "$@"
 }
 
+# Prints HTTP status code for a HEAD request (e.g. 200). Returns 000 on connection failure.
+infra_curl_head_code() {
+  local url="$1"
+  curl -sS -o /dev/null -w '%{http_code}' -I --max-time 15 "$url" 2>/dev/null || echo '000'
+}
+
 infra_curl_get() {
   local url="$1"
   local token="$2"

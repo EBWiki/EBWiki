@@ -8,3 +8,8 @@ set -euo pipefail
 
 echo "*** Running any new migrations ***"
 bundle exec rails db:migrate
+
+if [ -n "${STORAGE_BUCKET:-}" ] || [ -n "${S3_BUCKET:-}" ]; then
+  echo "*** Case portrait storage health check ***"
+  bash scripts/staging-case-portraits-healthcheck.sh
+fi

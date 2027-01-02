@@ -202,13 +202,25 @@ required vs optional) are grouped in `.env.example`.
 | `DEPLOY_REV` | Optional explicit git SHA for `/up` and footer |
 | `RAILWAY_GIT_COMMIT_SHA` | Auto-set by Railway when deploying from GitHub |
 
-### AWS / uploads
+### Case portrait storage (CarrierWave)
 
 | Variable | Purpose |
 | --- | --- |
-| `AWS_ACCESS_KEY_ID` | S3 / CarrierWave (optional on staging: file storage when unset) |
-| `AWS_SECRET_KEY_ID` | S3 secret (note `_KEY_ID` suffix in this app) |
-| `S3_BUCKET` | Upload bucket |
+| `STORAGE_ENDPOINT` | S3-compatible endpoint for Cloudflare R2 on staging |
+| `STORAGE_BUCKET` | Private bucket for case portrait uploads (`ebwiki-staging-case-uploads` after OpenTofu apply) |
+| `STORAGE_ACCESS_KEY_ID` | R2 access key for CarrierWave |
+| `STORAGE_SECRET_ACCESS_KEY` | R2 secret for CarrierWave |
+| `CASE_PORTRAIT_SAMPLE_URL` | Optional URL for post-deploy portrait health check (`scripts/staging-case-portraits-healthcheck.sh`) |
+
+Legacy `AWS_ACCESS_KEY_ID`, `AWS_SECRET_KEY_ID`, and `S3_BUCKET` still work when `STORAGE_*` is unset. Remove duplicate Railway AWS vars after Doppler carries the R2 values.
+
+### AWS / uploads (legacy names)
+
+| Variable | Purpose |
+| --- | --- |
+| `AWS_ACCESS_KEY_ID` | Fallback S3 access key when `STORAGE_*` is unset |
+| `AWS_SECRET_KEY_ID` | Fallback secret (note `_KEY_ID` suffix in this app) |
+| `S3_BUCKET` | Fallback upload bucket |
 | `FOG_DIRECTORY` | Sitemap / Fog directory name |
 
 ### Mail / marketing

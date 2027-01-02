@@ -6,6 +6,7 @@ on:
       - 'infra/staging/**'
       - 'scripts/lib/**'
       - 'scripts/staging-*.sh'
+      - 'scripts/staging-case-portraits-healthcheck.sh'
       - 'scripts/lib/infra-railway-config.sh'
       - 'scripts/lib/infra-staging-plan-gate.sh'
       - '.railway/**'
@@ -56,6 +57,10 @@ jobs:
         working-directory: .
         run: ./scripts/test/infra-doppler-names-test.sh
 
+      - name: Case portrait storage healthcheck tests
+        working-directory: .
+        run: bash scripts/test/staging-case-portraits-healthcheck-test.sh
+
       - name: Setup OpenTofu
         uses: opentofu/setup-opentofu@v1.0.8
         with:
@@ -78,4 +83,6 @@ jobs:
           TF_VAR_railway_service_domain_fqdn: "placeholder.up.railway.app"
           TF_VAR_staging_basic_auth_username: ci-validate-only
           TF_VAR_staging_runtime_doppler_token: ci-validate-only
+          TF_VAR_cloudflare_token_maker: ci-validate-only
+          TF_VAR_cloudflare_r2_account_id: "00000000000000000000000000000000"
         run: tofu validate

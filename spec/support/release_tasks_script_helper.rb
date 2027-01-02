@@ -40,7 +40,11 @@ module ReleaseTasksScriptHelper
       'RELEASE_TASKS_STUB_LOG' => log_path,
       'RELEASE_TASKS_STUB_MIGRATE_EXIT' => migrate_exit.to_s,
       'PATH' => [bin_dir, ENV.fetch('PATH', '/usr/bin:/bin')].join(File::PATH_SEPARATOR)
-    )
+    ).tap do |env|
+      %w[STORAGE_BUCKET S3_BUCKET STORAGE_ENDPOINT CASE_PORTRAIT_SAMPLE_URL].each do |key|
+        env.delete(key)
+      end
+    end
   end
 
   def run_release_tasks_script(child_env, log_path)

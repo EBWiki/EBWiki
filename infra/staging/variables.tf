@@ -11,6 +11,17 @@ variable "cloudflare_dns_api_token" {
   default     = null
 }
 
+variable "cloudflare_token_maker" {
+  type        = string
+  description = "Cloudflare API token with permission to create other API tokens (from grandkru/prd). Set TF_VAR_cloudflare_token_maker in ebwiki/infra."
+  sensitive   = true
+}
+
+variable "cloudflare_r2_account_id" {
+  type        = string
+  description = "Cloudflare account ID that owns staging case-upload R2 buckets."
+}
+
 variable "cloudflare_zone_id" {
   type        = string
   description = "Cloudflare zone ID for ebwiki.org (staging.ebwiki.org)."
