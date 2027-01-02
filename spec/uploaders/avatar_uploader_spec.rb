@@ -2,7 +2,7 @@
 
 require 'rails_helper'
 
-# rubocop:disable Metrics/BlockLength
+# rubocop:disable-next Metrics/BlockLength
 RSpec.describe AvatarUploader do
   let(:case_record) { create(:case) }
   let(:uploader) { described_class.new(case_record, :avatar) }
@@ -12,18 +12,21 @@ RSpec.describe AvatarUploader do
   around do |example|
     saved = {
       storage: CarrierWave::Uploader::Base.storage,
-      enable_processing: CarrierWave::Uploader::Base.enable_processing,
+      base_processing: CarrierWave::Uploader::Base.enable_processing,
+      avatar_processing: AvatarUploader.enable_processing,
       root: CarrierWave::Uploader::Base.root
     }
     CarrierWave::Uploader::Base.storage = :file
     CarrierWave::Uploader::Base.enable_processing = true
+    AvatarUploader.enable_processing = true
     CarrierWave::Uploader::Base.root = spec_root
     FileUtils.mkdir_p(spec_root)
 
     example.run
   ensure
     CarrierWave::Uploader::Base.storage = saved[:storage]
-    CarrierWave::Uploader::Base.enable_processing = saved[:enable_processing]
+    CarrierWave::Uploader::Base.enable_processing = saved[:base_processing]
+    AvatarUploader.enable_processing = saved[:avatar_processing]
     CarrierWave::Uploader::Base.root = saved[:root]
     FileUtils.rm_rf(spec_root)
   end
@@ -89,4 +92,3 @@ RSpec.describe AvatarUploader do
     expect(uploader.extension_allowlist).to match_array(%w[jpg jpeg gif png])
   end
 end
-# rubocop:enable Metrics/BlockLength
