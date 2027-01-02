@@ -74,6 +74,75 @@ RSpec.describe AvatarUploader do
     webp&.close!
   end
 
+  def centre_pixels_for_each_frame(path)
+    page_count = Vips::Image.new_from_file(path.to_s).get('n-pages').to_i
+    (0...page_count).map do |page|
+      image = Vips::Image.new_from_file(path.to_s, page: page)
+      image.getpoint(image.width / 2, image.height / 2)
+    end
+  end
+
+  def yellow_channel?(sample)
+    channels = Array(sample).map(&:to_i)
+    return false if channels.size < 3
+
+    channels[0] > 200 && channels[1] > 200 && channels[2] < 80
+  end
+
+  it 'routes a TIFF renamed as .gif through libvips, not the animated GIF pipeline' do
+    tiff = Rails.root.join('spec/fixtures/files/multipage.tiff')
+    skip 'Committed multipage.tiff fixture is required' unless tiff.exist?
+
+    Dir.mktmpdir do |tmpdir|
+      fake_gif = Pathname.new(tmpdir).join('pages.tiff.gif')
+      FileUtils.cp(tiff, fake_gif)
+      expect(AvatarVipsProcessing.animated_gif?(fake_gif)).to be(false)
+
+      uploader.store!(File.open(fake_gif))
+      stored = uploader.large_avatar.file.path
+      expect(stored).to be_present
+      image = Vips::Image.new_from_file(stored)
+      expect(image.width).to eq(250)
+      expect(image.height).to eq(250)
+    end
+  end
+
+  it 'centre-crops every frame of a wide animated GIF' do
+    unless system('which convert > /dev/null 2>&1')
+      skip 'ImageMagick convert is required to build the animated GIF fixture'
+    end
+
+    wide_gif = Rails.root.join('spec/fixtures/files/wide_animated_center.gif')
+    unless wide_gif.exist?
+      frame_one = Rails.root.join('tmp/wide_gif_frame1.png')
+      frame_two = Rails.root.join('tmp/wide_gif_frame2.png')
+      FileUtils.mkdir_p(Rails.root.join('tmp'))
+      system(
+        'convert', '-size', '100x40', 'xc:navy', '-fill', 'yellow', '-draw', 'rectangle 40,0 60,40',
+        frame_one.to_s,
+        exception: true
+      )
+      system(
+        'convert', '-size', '100x40', 'xc:maroon',
+        '-fill', 'yellow', '-draw', 'rectangle 40,0 60,40',
+        frame_two.to_s,
+        exception: true
+      )
+      system('convert', '-delay', '20', '-loop', '0', frame_one.to_s, frame_two.to_s, wide_gif.to_s,
+             exception: true)
+    end
+
+    uploader.store!(File.open(wide_gif))
+    path = uploader.large_avatar.file.path
+    pages = Vips::Image.new_from_file(path).get('n-pages').to_i
+    expect(pages).to be > 1
+
+    centre_pixels_for_each_frame(path).each_with_index do |sample, index|
+      message = "frame #{index} centre was #{sample.inspect}, expected yellow"
+      expect(yellow_channel?(sample)).to eq(true), message
+    end
+  end
+
   it 'keeps multiple frames for animated GIF versions' do
     unless system('which convert > /dev/null 2>&1')
       skip 'ImageMagick convert is required to build the animated GIF fixture'

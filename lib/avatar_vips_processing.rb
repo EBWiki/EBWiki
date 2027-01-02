@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'marcel'
+
 # libvips helpers for case avatar versions (PNG text strips on older libvips).
 module AvatarVipsProcessing
   module_function
@@ -10,8 +12,12 @@ module AvatarVipsProcessing
     end
   end
 
+  def image_gif?(path)
+    Marcel::MimeType.for(Pathname.new(path.to_s)) == 'image/gif'
+  end
+
   def animated_gif?(path)
-    return false unless File.extname(path).casecmp('.gif').zero?
+    return false unless image_gif?(path)
 
     Vips::Image.new_from_file(path, access: :sequential).get('n-pages').to_i > 1
   rescue Vips::Error, StandardError

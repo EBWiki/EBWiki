@@ -28,7 +28,8 @@ To work on EBWiki locally you will need to have PostgreSQL, NodeJS, and Redis ru
 * [PostGreSQL](https://www.postgresql.org/)
 * [NodeJS](https://nodejs.org/en/) - Note: if you are using Windows Subsystem for Linux, you will need to follow the instructions to install Node within Ubuntu, not the standalone Windows version.
 * [Redis](https://redis.io/)
-* **libvips** and **ImageMagick** for case photo uploads (`sudo apt-get install libvips42 imagemagick` on Debian/Ubuntu)
+* **libvips** (8.13 or newer) and **ImageMagick** for case photo uploads (`sudo apt-get install libvips42 imagemagick` on Debian/Ubuntu; the `libvips42` package on Ubuntu 24.04 meets this minimum)
+* **Production / Heroku:** case photo processing needs **libvips 8.13+** and ImageMagick on the dyno or container (for example Heroku **heroku-24** stack with the Aptfile buildpack, or the project Docker image which installs `libvips42`). Animated GIF resizing uses ImageMagick only when the upload is a true GIF detected by content type, not by filename alone.
 
 
 It is generally recommended that you have PostGreSQL start at bootup.

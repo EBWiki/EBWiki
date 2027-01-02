@@ -4,6 +4,7 @@ require 'rails_helper'
 require 'support/made_up_portrait_store'
 
 # Saves portrait proof images under docs/proof/ when CARRIERWAVE_PROOF=1 (CI or local).
+# rubocop:disable-next Metrics/BlockLength
 RSpec.describe 'CarrierWave portrait proof', type: :system do
   let(:admin) { create(:admin, name: 'Portrait Proof Editor', email: 'proof-editor@example.com') }
   let(:state) { create(:state_ny) }
@@ -39,11 +40,14 @@ RSpec.describe 'CarrierWave portrait proof', type: :system do
     expect(page).to have_css('#lefile_article[type="file"]', visible: :all)
 
     attach_file('lefile_article', fixture, make_visible: true)
+    expect(page).to have_field('Chosen photo', with: 'case_avatar.png', wait: 5)
+
     FileUtils.mkdir_p(proof_dir)
     page.save_screenshot(proof_dir.join('carrierwave-upload-form.png').to_s) # rubocop:disable Lint/Debugger
 
-    MadeUpPortraitStore.store_via_upload!(this_case, filename: 'case_avatar.png')
-    visit case_path(this_case)
+    fill_in 'Summary', with: 'CarrierWave proof: attach case portrait via the edit form.'
+    click_button 'Update Case'
+
     expect(page).to have_css('.ebwiki-case__portrait-photo', wait: 10)
     page.save_screenshot(proof_dir.join('carrierwave-case-with-photo.png').to_s) # rubocop:disable Lint/Debugger
   end
