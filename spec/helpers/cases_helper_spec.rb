@@ -11,6 +11,9 @@ RSpec.describe CasesHelper, type: :helper do
       build(:case, city: 'Albany', state: state, date: Date.new(2024, 3, 14))
     end
 
+    before do
+      allow(helper).to receive(:visitor_dates).and_return(VisitorDates.new('mdy'))
+    end
     it 'reads as died on the date in the city and state' do
       expect(helper.case_died_subtitle(this_case)).to eq('Died March 14, 2024, in Albany, New York')
     end
@@ -20,6 +23,12 @@ RSpec.describe CasesHelper, type: :helper do
     it 'names the subject and notes that no photograph is on file' do
       expect(helper.case_no_photo_label('Sample Person'))
         .to eq('Sample Person, no photograph on file')
+    end
+  end
+
+  describe '#case_subject_initials' do
+    it 'uses up to two initials from the subject name' do
+      expect(helper.case_subject_initials('Sample Person')).to eq('SP')
     end
   end
 

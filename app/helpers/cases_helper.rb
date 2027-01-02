@@ -4,7 +4,7 @@
 module CasesHelper
   def case_died_subtitle(this_case)
     line = 'Died'
-    line = "#{line} #{this_case.date.to_fs(:long)}" if this_case.date.present?
+    line = "#{line} #{visitor_dates.long(this_case.date)}" if this_case.date.present?
     if this_case.city.present? && this_case.state
       line = "#{line}, in #{this_case.city}, #{this_case.state.name}"
     end
@@ -14,6 +14,10 @@ module CasesHelper
   def case_no_photo_label(subject_name)
     name = subject_name.presence || 'This person'
     "#{name}, no photograph on file"
+  end
+
+  def case_subject_initials(subject_name)
+    subject_name.to_s.split.first(2).filter_map { |word| word[0] }.join.upcase
   end
 
   # Shown only when a resource link changed or failed a check. Healthy links carry no badge.
