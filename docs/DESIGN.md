@@ -45,19 +45,24 @@ phase. It does not make this project “designed.”
 
 ## Visual system (keep; do not restyle in hygiene PRs)
 
-- **Framework:** Bootstrap 3 via `bootstrap-sprockets` in
-  `app/assets/stylesheets/application.scss`. Simple Form uses the Bootstrap
+- **Framework:** Bootstrap 3. The styles come from the `bootstrap-sass`
+  gem through `@import "bootstrap"` in
+  `app/assets/stylesheets/application.scss`, and the JavaScript is
+  `vendor/javascript/bootstrap.js`. Simple Form uses the Bootstrap
   wrappers in `config/initializers/simple_form_bootstrap.rb`.
-- **Layout:** `app/views/layouts/application.html.erb` — `container`,
-  header, `col-md-8` main column, footer. New pages use this layout unless
-  they are a documented embed (`embed.scss`).
-- **Color:** `$color-orange: #F65732` is the brand accent
-  (`application.scss`, `bootstrap-mods.scss`). Do not introduce a second
-  primary orange.
-- **Type:** `verdana, arial, helvetica, sans-serif` on `html`.
-- **Assets:** Sprockets. Per-feature sheets (`cases`, `search`, `forms`,
-  …). Add a new sheet only for a new feature; do not dump one-off rules
-  into `scaffolds.scss`.
+- **Layout:** `app/views/layouts/application.html.erb` — header, one
+  `ebwiki-main` column, footer. New pages use this layout. The globe page
+  uses `app/views/layouts/maps.html.erb`.
+- **Color:** light Atlas blue. The values live in
+  `app/assets/stylesheets/brand/tokens.scss` (see
+  [`BRAND_SHEET.md`](../brand/ebwiki/BRAND_SHEET.md)). Do not introduce a
+  second primary color.
+- **Type:** self-hosted Public Sans.
+- **Assets:** Propshaft, `importmap-rails` and Dart Sass (see
+  [`DEVELOPMENT.md`](../DEVELOPMENT.md)). Per-feature sheets (`cases`,
+  `maps`, `forms`, …) are imported by `application.scss`. Add a new
+  sheet only for a new feature; do not dump one-off rules into
+  `scaffolds.scss`.
 
 Do not add Tailwind, Bootstrap 5, or a second component library on a
 feature PR. That is a migration, same class as Puma 7 → 8.
@@ -93,10 +98,11 @@ quality checks:
 2. **Shared state:** if the change writes or derives data, open the other
    pages that read it (case show, search, agency, user).
 3. **Empty and error:** blank search, failed save, unauthorized.
-4. **Viewport:** the layout is Bootstrap 3 / `col-md-8`. Check a desktop
-   width and a phone width when layout or CSS changed.
+4. **Viewport:** the layout is Bootstrap 3 with the Atlas styles. Check a
+   desktop width and a phone width when layout or CSS changed.
 5. **Focus:** buttons, links, and form controls use `:focus-visible`
-   with a 3px `$color-orange` ring (`bootstrap-mods.scss`). Do not add
+   with a 2px Atlas blue ring (`brand/atlas.scss`); the globe buttons use a
+   dark one (`brand/map.scss`). Do not add
    `outline: 0` or `outline: none` on new controls.
 6. **Copy:** case pages are about real people. No playful empty states,
    no joke alt text. Editor photo help asks for a healthy photo of the
