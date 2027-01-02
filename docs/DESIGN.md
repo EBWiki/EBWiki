@@ -51,8 +51,8 @@ phase. It does not make this project “designed.”
   `vendor/javascript/bootstrap.js`. Simple Form uses the Bootstrap
   wrappers in `config/initializers/simple_form_bootstrap.rb`.
 - **Layout:** `app/views/layouts/application.html.erb` — header, one
-  `ebwiki-main` column, footer. New pages use this layout unless they are
-  a documented embed (`embed.scss`).
+  `ebwiki-main` column, footer. New pages use this layout. The globe page
+  uses `app/views/layouts/maps.html.erb`.
 - **Color:** light Atlas blue. The values live in
   `app/assets/stylesheets/brand/tokens.scss` (see
   [`BRAND_SHEET.md`](../brand/ebwiki/BRAND_SHEET.md)). Do not introduce a
@@ -60,7 +60,7 @@ phase. It does not make this project “designed.”
 - **Type:** self-hosted Public Sans.
 - **Assets:** Propshaft, `importmap-rails` and Dart Sass (see
   [`DEVELOPMENT.md`](../DEVELOPMENT.md)). Per-feature sheets (`cases`,
-  `search`, `forms`, …) are imported by `application.scss`. Add a new
+  `maps`, `forms`, …) are imported by `application.scss`. Add a new
   sheet only for a new feature; do not dump one-off rules into
   `scaffolds.scss`.
 
@@ -101,7 +101,8 @@ quality checks:
 4. **Viewport:** the layout is Bootstrap 3 with the Atlas styles. Check a
    desktop width and a phone width when layout or CSS changed.
 5. **Focus:** buttons, links, and form controls use `:focus-visible`
-   with a 2px Atlas blue ring (`brand/atlas.scss`). Do not add
+   with a 2px Atlas blue ring (`brand/atlas.scss`); the globe buttons use a
+   dark one (`brand/map.scss`). Do not add
    `outline: 0` or `outline: none` on new controls.
 6. **Copy:** case pages are about real people. No playful empty states,
    no joke alt text. Editor photo help asks for a healthy photo of the
