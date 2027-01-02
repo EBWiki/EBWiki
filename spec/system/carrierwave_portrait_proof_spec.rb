@@ -40,7 +40,7 @@ RSpec.describe 'CarrierWave portrait proof', type: :system do
     expect(page).to have_css('#lefile_article[type="file"]', visible: :all)
 
     attach_file('lefile_article', fixture, make_visible: true)
-    expect(page).to have_field('Chosen photo', with: 'case_avatar.png', wait: 5)
+    expect(page).to have_selector('#photoCover_article[value="case_avatar.png"]', wait: 5)
 
     FileUtils.mkdir_p(proof_dir)
     page.save_screenshot(proof_dir.join('carrierwave-upload-form.png').to_s) # rubocop:disable Lint/Debugger
