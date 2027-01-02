@@ -50,11 +50,13 @@ class AvatarUploader < CarrierWave::Uploader::Base
 
   def resize_animated_gif_to_fill(width, height)
     manipulate! do |image|
-      image.coalesce
-      image.resize "#{width}x#{height}^"
-      image.gravity 'Center'
-      image.extent "#{width}x#{height}"
-      image.strip
+      image.combine_options do |command|
+        command.coalesce
+        command.resize "#{width}x#{height}^"
+        command.gravity 'Center'
+        command.extent "#{width}x#{height}"
+        command.strip
+      end
       image
     end
   end

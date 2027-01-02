@@ -28,6 +28,12 @@ RSpec.describe AvatarUploader do
     CarrierWave::Uploader::Base.enable_processing = saved[:base_processing]
     AvatarUploader.enable_processing = saved[:avatar_processing]
     CarrierWave::Uploader::Base.root = saved[:root]
+    uploader_setting_ivars = %i[@root @storage @enable_processing]
+    ObjectSpace.each_object(Class).select { |klass| klass <= AvatarUploader }.each do |klass|
+      uploader_setting_ivars.each do |name|
+        klass.remove_instance_variable(name) if klass.instance_variable_defined?(name)
+      end
+    end
     FileUtils.rm_rf(spec_root)
   end
 
